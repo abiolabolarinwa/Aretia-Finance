@@ -14,7 +14,7 @@ import Base from '../layouts/Base.astro';
     </header>
 
     <section id="owner-admin-signin" class="oa-signin" aria-labelledby="oa-signin-title">
-      <h2 id="oa-signin-title">Sign in to see the numbers</h2>
+      <h2 id="oa-signin-title">Sign in with the owner wallet</h2>
       <p class="oa-lead">Use the owner wallet. Signing is a free message, not a transaction, and nothing is spent. The server decides who may see anything here: a wallet that is not on its list sees nothing.</p>
       <div id="owner-admin-buttons" class="oa-row"></div>
     </section>
@@ -67,6 +67,30 @@ import Base from '../layouts/Base.astro';
   .oa-kpi-value.is-off { font-size: 15px; font-weight: 550; letter-spacing: 0; color: var(--color-faint); }
   .oa-kpi-sub { margin: 6px 0 0; font-size: 12px; color: var(--color-faint); }
 
+  .oa-shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .oa-menu { position: sticky; top: calc(var(--nav-height, 72px) + 16px); display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-md, 14px); background: var(--color-surface); }
+  .oa-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 550; text-align: left; color: var(--color-muted); background: transparent; cursor: pointer; }
+  .oa-menu-item:hover { color: var(--color-strong); background: var(--color-surface-2); }
+  .oa-menu-item[aria-current='true'] { color: var(--color-strong); background: var(--color-surface-2); box-shadow: inset 3px 0 0 var(--color-ink); }
+  .oa-menu-item:focus-visible, .oa-shortcut:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .oa-menu-count { min-width: 20px; padding: 1px 7px; border-radius: 999px; font-size: 12px; text-align: center; color: #fff; background: var(--color-ink); }
+  .oa-main { min-width: 0; outline: none; }
+  .oa-main > .oa-section > .oa-section-title:first-child { margin-top: 0; }
+  .oa-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+  .oa-shortcut { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md, 14px); font: inherit; text-align: left; color: var(--color-text); background: var(--color-surface); cursor: pointer; transition: border-color 120ms ease, transform 120ms ease; }
+  .oa-shortcut:hover { border-color: var(--color-border-strong); }
+  .oa-shortcut:active { transform: scale(0.99); }
+  .oa-shortcut strong { font-size: 15px; color: var(--color-strong); }
+  .oa-shortcut span { font-size: 13px; line-height: 1.45; color: var(--color-muted); }
+  .oa-bar { position: sticky; top: var(--nav-height, 72px); z-index: 6; padding: 10px 0; background: var(--color-bg); }
+  @media (max-width: 860px) {
+    .oa-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .oa-menu { top: calc(var(--nav-height, 72px) + 58px); z-index: 5; flex-direction: row; overflow-x: auto; padding: 6px; scrollbar-width: none; }
+    .oa-menu::-webkit-scrollbar { display: none; }
+    .oa-menu-item { flex: none; width: auto; padding: 8px 12px; }
+    .oa-menu-item[aria-current='true'] { box-shadow: inset 0 -2px 0 var(--color-ink); }
+  }
+  @media (prefers-reduced-motion: reduce) { .oa-shortcut { transition: none; } }
   .oa-nav { position: sticky; top: var(--nav-height, 72px); z-index: 5; display: flex; gap: 6px; padding: 8px 0; margin-bottom: 8px; background: var(--color-bg); overflow-x: auto; }
   .oa-nav a { flex: none; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-pill, 999px); font-size: 13px; font-weight: 550; color: var(--color-muted); text-decoration: none; }
   .oa-nav a:hover { color: var(--color-strong); background: var(--color-surface-2); }

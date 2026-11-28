@@ -24,6 +24,7 @@ import { initTopBar } from './walletTopBar';
 import { initPullRefresh, restorePullReturn } from './walletPullRefresh';
 import { initPaySend } from './walletPaySend';
 import { initSystemBars } from './walletSystemBars';
+import { initAppPushTaps } from './walletAppPush';
 import { initSidebar as initPhoneSidebar } from './walletSidebar';
 import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
@@ -1443,6 +1444,7 @@ export function initWalletApp(): void {
   initTopBar();
   initPullRefresh();
   initPhoneSidebar();
+  initAppPushTaps();
   // Nothing about the phone's bars may stop the wallet from starting.
   try {
     initSystemBars();

@@ -70,6 +70,9 @@ const sendTips = [
   <link slot="head" rel="preconnect" href="https://api.geckoterminal.com" crossorigin />
   <link slot="head" rel="preconnect" href="https://api.dexscreener.com" crossorigin />
   <script slot="head" is:inline>document.documentElement.dataset.wappSidebar = 'collapsed';</script>
+  <!-- The Android and iPhone apps draw the page under the status bar and the navigation bar: the page is told it may use the whole
+       screen, and is marked as the app so the site bar makes room for the status bar (see html.is-app below). -->
+  <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; document.documentElement.classList.add('is-app'); const m = document.querySelector('meta[name="viewport"]'); if (m && !/viewport-fit/.test(m.content)) m.content += ', viewport-fit=cover'; } catch { /* not the app */ } })();</script>
   <!-- The Android and iPhone apps open on a short indigo celebration: swirling smoke, rising bubbles, the logo bursting in. Shown only
        inside the app (the website never sees it), once per launch, and not after a pull-to-refresh. -->
   <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; if (sessionStorage.getItem('aretia.intro')) return; sessionStorage.setItem('aretia.intro', '1'); const h = document.documentElement; h.classList.add('app-intro'); setTimeout(function () { h.classList.add('app-intro--out'); }, 2300); setTimeout(function () { h.classList.remove('app-intro', 'app-intro--out'); }, 2900); } catch { /* storage blocked: no opening */ } })();</script>
@@ -3289,4 +3292,9 @@ const sendTips = [
   @media (max-width: 720px) {
     .wapp-dash__holdings [data-unpriced-toggle], .wapp-dash__holdings .wapp-unpriced-note { display: none; }
   }
+  /* The app, edge to edge: the site bar reaches up under the status bar (its colour, indigo on Home, fills it) and its contents sit
+     below it; the page continues under the navigation bar, where the bottom bar and buttons already keep clear of it. */
+  html.is-app { --nav-height: calc(var(--nav-bar-height) + var(--nav-notice-height) + env(safe-area-inset-top, 0px)); }
+  html.is-app .nav--wallet { padding-top: env(safe-area-inset-top, 0px); }
+  html.is-app body { background: var(--color-bg); }
 </style>

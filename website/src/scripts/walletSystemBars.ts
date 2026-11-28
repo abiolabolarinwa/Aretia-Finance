@@ -1,0 +1,37 @@
+/**
+ * The Android and iPhone apps draw the page edge to edge, under the status bar and the navigation bar (the safe-area plugin,
+ * @capacitor-community/safe-area). This keeps the bars' icons readable: light icons on a dark page (and on Home's indigo top), dark
+ * icons on a light page. Nothing happens on the website.
+ */
+import { isNativeApp } from '../lib/nativeApp';
+
+type Style = 'DARK' | 'LIGHT';
+interface SafeAreaPlugin {
+  setSystemBarsStyle(o: { style: Style; type?: 'STATUS_BAR' | 'NAVIGATION_BAR' | null }): Promise<void>;
+}
+
+/** Which icon style each bar needs. `DARK` means a dark background, so light icons. Pure. */
+export function barStyles(theme: string | undefined, homeIndigo: boolean): { status: Style; navigation: Style } {
+  const page: Style = theme === 'light' ? 'LIGHT' : 'DARK';
+  return { status: homeIndigo ? 'DARK' : page, navigation: page };
+}
+
+export function initSystemBars(): void {
+  if (!isNativeApp()) return;
+  const plugin = (window as unknown as { Capacitor?: { Plugins?: { SafeArea?: SafeAreaPlugin } } }).Capacitor?.Plugins?.SafeArea;
+  if (!plugin) return;
+  const root = document.querySelector<HTMLElement>('[data-wapp]');
+  let last = '';
+  const apply = (): void => {
+    const home = root?.dataset.view === 'dashboard' && root.dataset.connected === 'true';
+    const s = barStyles(document.documentElement.dataset.theme, home);
+    const key = `${s.status}/${s.navigation}`;
+    if (key === last) return;
+    last = key;
+    void plugin.setSystemBarsStyle({ style: s.status, type: 'STATUS_BAR' }).catch(() => undefined);
+    void plugin.setSystemBarsStyle({ style: s.navigation, type: 'NAVIGATION_BAR' }).catch(() => undefined);
+  };
+  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (root) new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-connected'] });
+  apply();
+}

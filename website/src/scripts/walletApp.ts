@@ -23,6 +23,7 @@ import { initInsights, openInsight } from './walletInsights';
 import { initTopBar } from './walletTopBar';
 import { initPullRefresh, restorePullReturn } from './walletPullRefresh';
 import { initPaySend } from './walletPaySend';
+import { scanLog } from './walletQrScan';
 import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
 import type { initShield } from './walletShield';
@@ -1481,6 +1482,13 @@ export function initWalletApp(): void {
   };
   initSidebar();
   // Opened with no page named: go back to the page this person was last on. The Android and iPhone apps always open on the dashboard.
+  // TEMPORARY diagnostics for the app (see walletQrScan.ts scanLog).
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    scanLog('page start', { type: nav?.type ?? null, url: location.pathname + location.hash, theme: localStorage.getItem('aretia-theme'), html: document.documentElement.dataset.theme });
+  } catch {
+    // nothing to log
+  }
   restorePullReturn();
   const resume = isNativeApp() ? null : viewToResume(browserStorage(), location.pathname, location.hash);
   if (resume) history.replaceState(null, '', `/wallet#/${resume}`);

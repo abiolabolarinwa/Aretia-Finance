@@ -68,12 +68,19 @@ export const canScan = (): boolean => native() !== null || browserDetector() !==
 export type ScanResult = { ok: true; text: string } | { ok: false; reason: string };
 
 /** Opens the camera and resolves with the first QR code read, or the plain reason there is none (closed, no permission...). */
+/** TEMPORARY (app only): steps written to the phone's log, to find why scanning fails on the owner's phone. */
+export function scanLog(...parts: unknown[]): void {
+  if (native() || (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) console.error('[aretia-diag]', ...parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))));
+}
+
 export async function scanQr(): Promise<ScanResult> {
   const n = native();
+  scanLog('scan start', { native: !!n, platform: n?.platform ?? null, detector: !!browserDetector() });
   if (n) {
     try {
       if (n.platform === 'android' && n.kit.isGoogleBarcodeScannerModuleAvailable) {
         const { available } = await n.kit.isGoogleBarcodeScannerModuleAvailable();
+        scanLog('module available', available);
         if (!available) {
           await n.kit.installGoogleBarcodeScannerModule?.();
           return { ok: false, reason: 'The scanner is being added to your phone by Google Play. Try again in a moment.' };
@@ -82,11 +89,14 @@ export async function scanQr(): Promise<ScanResult> {
         const { camera } = await n.kit.requestPermissions();
         if (camera !== 'granted' && camera !== 'limited') return { ok: false, reason: 'Allow Aretia to use the camera in your phone settings, then try again.' };
       }
+      scanLog('calling scan');
       const { barcodes } = await n.kit.scan({ formats: ['QR_CODE'] });
+      scanLog('scan returned', barcodes.length);
       const text = barcodes.find((b) => b.rawValue)?.rawValue;
       return text ? { ok: true, text } : { ok: false, reason: '' };
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
+      scanLog('scan error', m);
       return { ok: false, reason: /cancel/i.test(m) ? '' : 'The scanner could not start. Paste the address instead.' };
     }
   }

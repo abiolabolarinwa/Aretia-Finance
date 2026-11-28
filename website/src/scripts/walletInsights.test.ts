@@ -43,7 +43,7 @@ describe('the Markets overview on phones', () => {
     expect(sheet.hasAttribute('open')).toBe(true);
     expect(sheet.querySelector('.wapp-ins-sheet__body')!.firstElementChild).toBe(mood);
     expect(sheet.querySelector('strong')!.textContent).toBe('Market mood 62');
-    (sheet as HTMLElement).click(); // a tap outside the sheet (on its backdrop)
+    document.querySelector<HTMLElement>('.wapp-ins-scrim')!.click(); // a tap outside the sheet (on its backdrop)
     expect(sheet.hasAttribute('open')).toBe(false);
     expect(card.querySelector('.wapp-ov__cards')!.firstElementChild).toBe(mood);
   });
@@ -53,7 +53,7 @@ describe('the Markets overview on phones', () => {
     const items = insightsOf(card);
     openInsight(items[1]!);
     card.querySelector('.wapp-ov')!.replaceWith(document.createElement('div'));
-    document.querySelector<HTMLDialogElement>('.wapp-ins-sheet')!.click();
+    document.querySelector<HTMLElement>('.wapp-ins-scrim')!.click();
     expect(items[1]!.el.isConnected).toBe(false);
   });
 });

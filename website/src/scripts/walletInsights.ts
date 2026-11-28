@@ -26,6 +26,7 @@ export function insightsOf(card: ParentNode): Insight[] {
 
 let sheet: { dialog: HTMLDialogElement; title: HTMLElement; body: HTMLElement } | null = null;
 let restore: (() => void) | null = null;
+let scrim: HTMLElement | null = null;
 
 /** Closes the sheet (when something picked inside it is done). */
 export function closeInsight(): void {
@@ -35,6 +36,7 @@ export function closeInsight(): void {
 function closeSheet(): void {
   restore?.();
   restore = null;
+  if (scrim) scrim.hidden = true;
   if (sheet?.dialog.open) {
     if (typeof sheet.dialog.close === 'function') sheet.dialog.close();
     else sheet.dialog.removeAttribute('open');
@@ -43,7 +45,7 @@ function closeSheet(): void {
 
 function ensureSheet(): NonNullable<typeof sheet> {
   if (sheet) {
-    if (!sheet.dialog.isConnected) document.body.append(sheet.dialog);
+    if (!sheet.dialog.isConnected) document.body.append(...(scrim ? [scrim] : []), sheet.dialog);
     return sheet;
   }
   const dialog = document.createElement('dialog');
@@ -66,7 +68,17 @@ function ensureSheet(): NonNullable<typeof sheet> {
     restore?.();
     restore = null;
   });
-  document.body.append(dialog);
+  // The sheet opens as an ordinary layer over a dimmed backdrop of its own (not as a modal dialog, which the browser always draws above
+  // everything): the swap's confirm screen and the token list then open on top of it, as they must.
+  scrim = document.createElement('div');
+  scrim.className = 'wapp-ins-scrim';
+  scrim.hidden = true;
+  scrim.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => {
+    // Escape closes the sheet unless something opened on top of it (the swap's own window handles its Escape).
+    if (e.key === 'Escape' && sheet?.dialog.open && !document.querySelector('.wapp-ssh, .wapp-pk')) closeSheet();
+  });
+  document.body.append(scrim, dialog);
   sheet = { dialog, title, body };
   return sheet;
 }
@@ -84,8 +96,10 @@ export function openInsight(item: Insight): void {
     if (mark.isConnected) mark.replaceWith(item.el);
     else item.el.remove();
   };
-  if (typeof s.dialog.showModal === 'function') s.dialog.showModal();
+  if (scrim) scrim.hidden = false;
+  if (typeof s.dialog.show === 'function') s.dialog.show();
   else s.dialog.setAttribute('open', '');
+  s.dialog.focus?.();
 }
 
 /** Keeps a chip row in each Markets card in step with the overview it holds. */

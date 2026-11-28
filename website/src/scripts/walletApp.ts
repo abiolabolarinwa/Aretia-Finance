@@ -1442,7 +1442,12 @@ export function initWalletApp(): void {
   initInsights();
   initTopBar();
   initPullRefresh();
-  initSystemBars();
+  // Nothing about the phone's bars may stop the wallet from starting.
+  try {
+    initSystemBars();
+  } catch {
+    // the bars keep their style
+  }
   // Phones: the "Before you send" tips open in a sheet from a link under the send form (the card is beside the form on wider screens).
   const tipsCard = document.querySelector<HTMLElement>('[data-pay-tips-card]');
   document.querySelector('[data-pay-tips]')?.addEventListener('click', () => {

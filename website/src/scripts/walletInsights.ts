@@ -65,6 +65,8 @@ function ensureSheet(): NonNullable<typeof sheet> {
     if (e.target === dialog) closeSheet();
   });
   dialog.addEventListener('close', () => {
+    // The close event comes a moment after close(): if the sheet was opened again with something new in that moment, it is not undone.
+    if (dialog.open) return;
     restore?.();
     restore = null;
   });

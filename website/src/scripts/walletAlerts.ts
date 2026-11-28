@@ -404,6 +404,20 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
   return box;
 }
 
+let opener: (() => void) | null = null;
+
+/** Markets registers how to open the alerts card on its own (it holds the wallet sign-in the card needs). */
+export function setAlertsOpener(fn: () => void): void {
+  opener = fn;
+}
+
+/** Opens "Alerts on your phone" in a sheet, from anywhere (Settings). False when Markets has not started yet. */
+export function openAlerts(): boolean {
+  if (!opener) return false;
+  opener();
+  return true;
+}
+
 /** Test seam: forget what the card remembered. */
 export function resetAlertsCard(): void {
   config = null;

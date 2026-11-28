@@ -8,6 +8,8 @@ import { clearRecent, loadRecent } from './walletRecentTokens';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
 import { notifySound } from './walletNotifications';
+import { openAlerts } from './walletAlerts';
+import { isNativeApp } from '../lib/nativeApp';
 import type { SoundStyle } from './walletSound';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -131,8 +133,14 @@ export function settingsPage(): HTMLElement {
     section('Notifications', [
       soundRow,
       row('Notifications', 'What Aretia told you recently', null, then(() => press('[data-bell]'))),
-      row('Price alerts', 'Phone or Telegram alerts for your favourites', null, () => go('#/favourites')),
-      row('This phone', browserOn === 'granted' ? 'Allowed to show notifications' : browserOn === 'denied' ? 'Blocked: allow Aretia in the phone settings' : browserOn === 'default' ? 'Not asked yet: turn alerts on in Price alerts' : 'Not available here', el('span', `wst__dot is-${browserOn}`)),
+      row('Alerts on your phone', 'Pop-up notifications for your favourites and the tokens you bought', null, () => {
+        closeInsight();
+        // The card opens in its own sheet; before Markets has started it is on the Favourites page.
+        window.setTimeout(() => {
+          if (!openAlerts()) go('#/favourites');
+        }, 80);
+      }),
+      ...(isNativeApp() ? [] : [row('This browser', browserOn === 'granted' ? 'Allowed to show notifications' : browserOn === 'denied' ? 'Blocked: allow Aretia in the phone settings' : browserOn === 'default' ? 'Not asked yet' : 'Not available here', el('span', `wst__dot is-${browserOn}`))]),
     ]),
   );
 

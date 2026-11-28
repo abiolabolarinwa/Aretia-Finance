@@ -875,7 +875,7 @@ export function initWalletApp(): void {
         }
         renderDashboard();
       });
-      body.append(toggle, el('p', { class: 'wapp-sub', text: 'Tokens with no market price are often airdropped spam, so they are hidden by default. They are still in your wallet.' }));
+      body.append(toggle, el('p', { class: 'wapp-sub wapp-unpriced-note', text: 'Tokens with no market price are often airdropped spam, so they are hidden by default. They are still in your wallet.' }));
     }
   }
 

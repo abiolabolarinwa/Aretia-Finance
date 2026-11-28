@@ -545,9 +545,11 @@ const sendTips = [
   <script is:inline defer src={`/assets/wallet/wallet.js?v=${walletJsVersion}`}></script>
   <script>
     import { initWalletApp } from '../../scripts/walletApp';
+    import { isNativeApp } from '../../lib/nativeApp';
     initWalletApp();
-    // Guided tours: first-visit onboarding, a Take a tour button on the feature pages, and a Tours list in the sidebar.
-    import('../../scripts/tour/walletTours').then((m) => m.initWalletTours());
+    // Guided tours: first-visit onboarding, a Take a tour button on the feature pages, and a Tours list in the sidebar. Not in the
+    // Android and iPhone apps (the owner's choice: the app is learnt by using it).
+    if (!isNativeApp()) import('../../scripts/tour/walletTours').then((m) => m.initWalletTours());
   </script>
 </Base>
 
@@ -3274,4 +3276,17 @@ const sendTips = [
   .wapp-ins-sheet:focus { outline: none; }
   .wapp-ins-sheet .wapp__swap-quick > .wapp__swap-shares + .wapp__swap-shares { display: none; }
   .wapp-ins-sheet .wapp-po { display: none; }
+  /* Phones: while a token card is swiped, its Trade or Favourite label sits in the space the card has uncovered (beside it), never on
+     the price; it grows clearer as the swipe gets far enough to count. */
+  @media (max-width: 720px) {
+    .wapp-bd__card[data-swipe]::after { top: 0; bottom: 0; display: grid; place-items: center; width: var(--swipe-gap, 0px); padding: 0; overflow: hidden; font-size: 12.5px; white-space: nowrap; background: none; border-radius: 0; transform: none; }
+    .wapp-bd__card[data-swipe='trade']::after { left: auto; right: calc(-1 * var(--swipe-gap, 0px)); color: var(--color-brand); }
+    .wapp-bd__card[data-swipe='favourite']::after { right: auto; left: calc(-1 * var(--swipe-gap, 0px)); color: #d99a00; }
+    .wapp-bd__card.is-swipe-ready[data-swipe='trade']::after { color: #fff; background: var(--color-brand); }
+    .wapp-bd__card.is-swipe-ready[data-swipe='favourite']::after { color: #fff; background: #b8860b; }
+  }
+  /* Phones: Home lists priced tokens only, without the Show unpriced tokens button or its note (unpriced ones stay hidden). */
+  @media (max-width: 720px) {
+    .wapp-dash__holdings [data-unpriced-toggle], .wapp-dash__holdings .wapp-unpriced-note { display: none; }
+  }
 </style>

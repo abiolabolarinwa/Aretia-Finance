@@ -93,6 +93,8 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(e.clientY - startY)) return;
     dx = Math.max(-140, Math.min(140, mx));
     c.style.transform = `translateX(${dx}px)`;
+    // How much space the card has uncovered: the Trade or Favourite label is drawn there, not over the card (wallet/index.astro).
+    c.style.setProperty('--swipe-gap', `${Math.abs(dx)}px`);
     const act = swipeAction(dx);
     c.dataset.swipe = dx < 0 ? 'trade' : 'favourite';
     c.classList.toggle('is-swipe-ready', act !== null);
@@ -102,6 +104,7 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     active = false;
     const act = swipeAction(dx);
     c.style.transform = '';
+    c.style.removeProperty('--swipe-gap');
     c.classList.remove('is-swipe-ready');
     delete c.dataset.swipe;
     if (Math.abs(dx) > 8) swallowClick = true;

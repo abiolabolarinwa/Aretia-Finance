@@ -55,3 +55,14 @@ describe('symbols in messages (audit I-26)', () => {
     expect(telegramText(plan.messages[0]!, 'https://aretiafinance.org')).not.toMatch(/claim\.example/);
   });
 });
+
+describe('a token the wallet bought', () => {
+  it('says so and links to its own page', async () => {
+    const { planForOwner } = await import('./plan.js');
+    const { watchKey } = await import('../account/priceAlerts.js');
+    const t = { chain: 'solana' as const, address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', symbol: 'JUP', icon: null, bought: true };
+    const plan = planForOwner({ movePct: 5, favourites: [t], orders: [], baselines: { [watchKey(t.chain, t.address)]: 1 } }, { [watchKey(t.chain, t.address)]: 1.2 }, 1_800_000_000_000);
+    expect(plan.messages[0]!.body).toContain('you bought this');
+    expect(plan.messages[0]!.url).toBe(`/wallet/solana/${t.address}`);
+  });
+});

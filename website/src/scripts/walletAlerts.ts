@@ -4,6 +4,8 @@
  * server watches the favourites and price orders saved under that wallet. Nothing here asks for a key or a transaction.
  */
 import { PCT_CHOICES } from '../swings/account/priceAlerts.js';
+import { isNativeApp } from '../lib/nativeApp';
+import { canRegisterPhone, registerPhone } from './walletAppPush';
 import type { AccountClient, Session } from '../swings/account/client.js';
 import { b64uDecode } from '../swings/notify/vapid.js';
 import { BIG_BUY_CHOICES, LAUNCH_MIN_LIQ_CHOICES, LIQ_DROP_CHOICES, MARKET_PREFS_OFF, MAX_MARKET_PER_HOUR, MAX_MARKET_PER_RUN, type MarketPrefs } from '../swings/notify/market.js';
@@ -26,16 +28,18 @@ interface Config {
   telegram: boolean;
   webpush: boolean;
   vapidPublicKey: string | null;
+  /** Phone alerts for the app (Firebase) are set up on the server. */
+  app?: boolean;
 }
 interface Channel {
   id: number;
-  kind: 'telegram' | 'webpush';
+  kind: 'telegram' | 'webpush' | 'fcm';
   label: string;
   secret: string | null;
 }
 interface Status {
   channels: Channel[];
-  prefs: { movePct: number; enabled: boolean };
+  prefs: { movePct: number; enabled: boolean; favourites?: boolean; bought?: boolean };
   /** null: this server's database does not hold market alerts yet. */
   market?: MarketPrefs | null;
 }
@@ -159,6 +163,7 @@ function waitForTelegram(deps: AlertsDeps): void {
 const ICONS = {
   bell: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
   telegram: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
   browser: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>',
   shield: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>',
 };
@@ -221,7 +226,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
     return row;
   }
 
-  function channelTile(kind: 'telegram' | 'browser', name: string, connected: boolean, state: string, action: HTMLButtonElement): HTMLElement {
+  function channelTile(kind: 'telegram' | 'browser' | 'phone', name: string, connected: boolean, state: string, action: HTMLButtonElement): HTMLElement {
     const tile = el('div', `wapp-pa__ch${connected ? ' is-on' : ''}`);
     const text = el('div', 'wapp-pa__ch-text');
     text.append(el('strong', '', name), el('span', 'wapp-pa__ch-state', state));
@@ -244,6 +249,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
 
   function draw(): void {
     box.replaceChildren();
+    const inApp = isNativeApp();
     const session = deps.session();
     const channels = session ? (status?.channels ?? []) : [];
     const head = el('header', 'wapp-pa__head');
@@ -260,7 +266,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
 
     if (!config) {
       body.append(el('div', 'wapp-pa__skel'), el('div', 'wapp-pa__skel wapp-pa__skel--short'));
-    } else if (!config.telegram && !config.webpush) {
+    } else if (!config.telegram && !config.webpush && !(inApp && config.app)) {
       body.append(el('p', 'wapp-pa__empty', 'Alerts to your phone are not switched on yet. They will appear here as soon as Aretia finishes setting them up.'));
     } else if (!session) {
       const cta = el('div', 'wapp-pa__cta');
@@ -289,7 +295,22 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
               }), busy === 'telegram');
         tiles.append(channelTile('telegram', 'Telegram', !!tg, tg ? 'Connected' : 'Not connected', action));
       }
-      if (config.webpush) {
+      // The app: this phone, through the app's own push (the web view cannot take browser push, so that tile is not offered here).
+      if (inApp && config.app) {
+        const phone = channels.find((c) => c.kind === 'fcm' && c.id === here);
+        const action = phone
+          ? button('Turn off', 'ghost', busy !== '', () => run('unlink-phone', async () => { await deps.account.call(session, { op: 'unlink', id: phone.id }, NOTIFY); setMine(session.owner, null); await loadStatus(deps); }))
+          : button(busy === 'phone' ? 'Setting up…' : 'Turn on', 'primary', busy !== '' || !canRegisterPhone(), () =>
+              run('phone', async () => {
+                const token = await registerPhone();
+                const r = await deps.account.call<{ id: number }>(session, { op: 'fcm-subscribe', token }, NOTIFY);
+                setMine(session.owner, r.id);
+                await loadStatus(deps);
+                message = 'Phone alerts are on. Press "Send a test" to see one.';
+              }), busy === 'phone');
+        tiles.append(channelTile('phone', 'This phone', !!phone, phone ? 'On' : canRegisterPhone() ? 'Off' : 'Update the app to turn this on', action));
+      }
+      if (config.webpush && !inApp) {
         const action = hereChannel
           ? button('Turn off', 'ghost', busy !== '', () => run('unlink-web', async () => { await deps.account.call(session, { op: 'unlink', id: hereChannel.id }, NOTIFY); await turnOffBrowser(); setMine(session.owner, null); await loadStatus(deps); }))
           : button(busy === 'web' ? 'Setting up…' : 'Turn on', 'primary', busy !== '', () => run('web', async () => { await turnOnBrowser(deps, session); await loadStatus(deps); message = 'Browser alerts are on. Press "Send a test" to see one.'; }), busy === 'web');
@@ -304,9 +325,19 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
         if (status) status.prefs = { ...status.prefs, movePct: p };
         run('prefs', async () => { await deps.account.call(session, { op: 'prefs', movePct: p, enabled: status?.prefs.enabled ?? true }, NOTIFY); });
       })));
+      // Which tokens price moves are reported for: favourites, and the tokens this wallet bought (its saved swaps).
+      const prefsNow = status?.prefs ?? { movePct: 5, enabled: true };
+      const savePrefs = (next: Partial<NonNullable<Status['prefs']>>): void => {
+        const merged = { ...prefsNow, ...next };
+        if (status) status.prefs = merged;
+        run('prefs', async () => { await deps.account.call(session, { op: 'prefs', movePct: merged.movePct, enabled: merged.enabled, favourites: merged.favourites !== false, bought: merged.bought !== false }, NOTIFY); });
+      };
+      const onOff = (label: string, on: boolean, pick: (v: boolean) => void): HTMLElement => choices(label, [1, 0] as const, on ? 1 : 0, (v) => (v === 1 ? 'On' : 'Off'), (v) => pick(v === 1));
+      rules.append(rule('Favourites', 'Price moves of the tokens you starred.', prefsNow.favourites !== false, onOff('Alerts for favourites', prefsNow.favourites !== false, (v) => savePrefs({ favourites: v }))));
+      rules.append(rule('Tokens you bought', 'Price moves of tokens you bought on Aretia (from swaps saved to your wallet).', prefsNow.bought !== false, onOff('Alerts for tokens you bought', prefsNow.bought !== false, (v) => savePrefs({ bought: v }))));
       rules.append(...marketRules(session));
       body.append(rules);
-      if (channels.length === 0) body.append(el('p', 'wapp-pa__hint', 'Connect Telegram or this browser above to receive these.'));
+      if (channels.length === 0) body.append(el('p', 'wapp-pa__hint', inApp ? 'Turn on this phone or connect Telegram above to receive these.' : 'Connect Telegram or this browser above to receive these.'));
 
       const foot = el('div', 'wapp-pa__foot');
       foot.append(el('span', 'wapp-pa__hint', `At most ${MAX_MARKET_PER_RUN} market alerts at a time and ${MAX_MARKET_PER_HOUR} an hour. They can arrive a few minutes after the event.`));

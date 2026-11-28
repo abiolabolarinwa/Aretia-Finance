@@ -46,7 +46,7 @@ describe('notify: settings', () => {
     const f = fake([]);
     const keys = await generateVapidKeys();
     const out = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'config' }, env: env({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey }) }));
-    expect(JSON.parse(out.body)).toEqual({ telegram: true, webpush: true, vapidPublicKey: keys.publicKey });
+    expect(JSON.parse(out.body)).toEqual({ telegram: true, webpush: true, vapidPublicKey: keys.publicKey, app: false });
     const bare = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'config' }, env: env({ TELEGRAM_BOT_TOKEN: '' }) }));
     expect(JSON.parse(bare.body)).toMatchObject({ telegram: false, webpush: false, vapidPublicKey: null });
   });
@@ -283,5 +283,21 @@ describe('audit regressions (2026-10 review)', () => {
     expect(ok.status).toBe(200);
     expect((await handleNotify(input({ fetchImpl: fake(routes).fetchImpl, method: 'GET', query: { inbox: '3', s: 'k'.repeat(48) } }))).status).toBe(200);
     expect((await handleNotify(input({ fetchImpl: fake(routes).fetchImpl, method: 'GET', query: { inbox: '3' }, inboxSecret: 'k'.repeat(47) + 'x' }))).status).toBe(404);
+  });
+});
+
+describe('notify: tokens a wallet bought', () => {
+  it('takes confirmed swaps, newest first, one per token, without coins and dollar tokens', async () => {
+    const { boughtTokens } = await import('./_swingsNotify.js');
+    const rows = [
+      { data: { status: 'confirmed', chain: 'solana', toSymbol: 'JUP', toAddress: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' } },
+      { data: { status: 'failed', chain: 'solana', toSymbol: 'BONK', toAddress: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' } },
+      { data: { status: 'confirmed', chain: 'solana', toSymbol: 'USDC', toAddress: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' } },
+      { data: { status: 'confirmed', chain: 'solana', toSymbol: 'SOL', toAddress: 'So11111111111111111111111111111111111111112' } },
+      { data: { status: 'confirmed', chain: 'solana', toSymbol: 'JUP', toAddress: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' } },
+      { data: { status: 'confirmed', chain: 'mars', toSymbol: 'X', toAddress: 'abc' } },
+    ];
+    const got = boughtTokens(rows);
+    expect(got).toEqual([{ chain: 'solana', address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', symbol: 'JUP', icon: null, bought: true }]);
   });
 });

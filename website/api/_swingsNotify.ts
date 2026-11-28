@@ -5,8 +5,11 @@
  *                             { op: 'status' }                               the person's linked channels and settings
  *                             { op: 'telegram-link' }                        a link that opens the bot with a one-time code
  *                             { op: 'push-subscribe', endpoint }             remember this browser for push
+ *                             { op: 'fcm-subscribe', token }                 remember this phone (the Android/iPhone app, Firebase)
  *                             { op: 'unlink', id }                           remove one channel
- *                             { op: 'prefs', movePct, enabled }              how big a move to report, and on/off
+ *                             { op: 'prefs', movePct, enabled, favourites?, bought? }
+ *                                                                            how big a move to report, on/off, and which tokens: favourites,
+ *                                                                            and tokens this wallet bought (its saved swaps, user_trades)
  *                             { op: 'orders', orders: [...] }                copy the browser's price orders so the server watches them
  *                             { op: 'market-prefs', launchChains, launchMinLiqUsd, bigBuyUsd, liqDropPct }
  *                                                                            new launches, large buys and liquidity alerts (see notify/market.ts)
@@ -25,7 +28,7 @@ import { sessionOwner, sessionSecret } from './_swingsAuth.js';
 import { bearerMatches, sameSecret } from './_secrets.js';
 import { overBudget } from './_limits.js';
 import { rest, type Rest } from './_swingsAccount.js';
-import { isChainId, type ChainId } from '../src/swings/core/types.js';
+import { EVM_NATIVE_ADDRESS, isChainId, type ChainId } from '../src/swings/core/types.js';
 import { normalizeTokenRef } from '../src/swings/core/token.js';
 import { cleanLogo, cleanText } from '../src/swings/tokens/registry.js';
 import { rowsFromFavourites } from '../src/swings/market/registryRows.js';
@@ -34,6 +37,7 @@ import type { PriceOrder } from '../src/swings/account/priceOrders.js';
 import { planForOwner, telegramText, type PlannedMessage, type WatchedFavourite } from '../src/swings/notify/plan.js';
 import { isStop, readUpdate, sendTelegram, startCode, telegramLink } from '../src/swings/notify/telegram.js';
 import { sendPush, validPushEndpoint, type VapidKeys } from '../src/swings/notify/vapid.js';
+import { parseServiceAccount, sendFcm, validFcmToken } from '../src/swings/notify/fcm.js';
 import type { TokensEnv, TokensOutput } from './_swingsTokens.js';
 import { cleanMarketPrefs, MARKET_PREFS_OFF, type MarketPrefs } from '../src/swings/notify/market.js';
 import { runMarketAlerts, type MarketAlertsEnv } from './_swingsMarketAlerts.js';
@@ -46,6 +50,8 @@ export interface NotifyEnv extends TokensEnv, MarketAlertsEnv {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  /** The Firebase service account key (JSON), for notifications to the app on a phone. */
+  FCM_SERVICE_ACCOUNT?: string;
   /** The site's address, for links in messages. */
   SITE_ORIGIN?: string;
 }
@@ -73,6 +79,31 @@ const LINK_TTL_MS = 15 * 60_000;
 const TESTS_PER_10_MIN = 3;
 /** Favourites per owner the alert job watches (the most recently added). Price orders are always watched. */
 export const MAX_WATCHED_PER_OWNER = 50;
+/** Tokens a wallet bought (its most recent saved swaps) that the alert job watches as well. */
+export const MAX_BOUGHT_PER_OWNER = 20;
+/** Coins and dollar tokens are what a swap pays with, not what someone wants to follow. */
+const NOT_FOLLOWED = new Set(['USDC', 'USDT', 'USDG', 'DAI', 'USDS', 'FDUSD', 'PYUSD', 'SOL', 'WSOL', 'ETH', 'WETH', 'BNB', 'WBNB', 'POL', 'MATIC', 'WPOL']);
+const WRAPPED_SOL = 'So11111111111111111111111111111111111111112';
+
+/**
+ * The tokens a wallet bought through Aretia, newest first, from its saved swaps (only those it chose to save to its wallet): confirmed
+ * swaps only, one entry per token, without coins and dollar tokens. Pure.
+ */
+export function boughtTokens(rows: readonly { data: unknown }[], max = MAX_BOUGHT_PER_OWNER): WatchedFavourite[] {
+  const out = new Map<string, WatchedFavourite>();
+  for (const r of rows) {
+    const d = obj(r.data);
+    if (d.status !== 'confirmed' || typeof d.chain !== 'string' || !isChainId(d.chain)) continue;
+    const symbol = cleanText(d.toSymbol, 24);
+    if (!symbol || NOT_FOLLOWED.has(symbol.toUpperCase())) continue;
+    const ref = normalizeTokenRef(d.chain, typeof d.toAddress === 'string' ? d.toAddress : '');
+    if (!ref || ref.address === WRAPPED_SOL || ref.address.toLowerCase() === EVM_NATIVE_ADDRESS.toLowerCase()) continue;
+    const k = watchKey(d.chain, ref.address);
+    if (!out.has(k)) out.set(k, { chain: d.chain, address: ref.address, symbol, icon: null, bought: true });
+    if (out.size >= max) break;
+  }
+  return [...out.values()];
+}
 /** Tokens priced per alert run, shared fairly between owners. */
 export const PRICE_BUDGET = 400;
 /** Channels read per page, and pages per run. */
@@ -95,7 +126,7 @@ const vapidFrom = (env: NotifyEnv): VapidKeys | null => {
 interface Channel {
   id: number;
   owner: string;
-  kind: 'telegram' | 'webpush';
+  kind: 'telegram' | 'webpush' | 'fcm';
   ref: string;
   secret: string | null;
   created_at?: number;
@@ -118,6 +149,16 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
         return false;
       }
       if (status !== 200) return false;
+    } else if (ch.kind === 'fcm') {
+      const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
+      if (!sa) return false;
+      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url }, now);
+      // The app was removed, or the phone's registration changed: forget it.
+      if (status === 404) {
+        await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
+        return false;
+      }
+      if (status < 200 || status >= 300) return false;
     } else {
       const keys = vapidFrom(env);
       if (!keys) return false;
@@ -138,6 +179,16 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
     return true;
   } catch {
     return false;
+  }
+}
+
+type PrefRow = { owner?: string; move_pct: number; enabled: boolean; favourites?: boolean; bought?: boolean };
+/** Alert settings for the owners matched by `filter`, with the favourites/bought choices when the database has them (migration 0029). */
+async function readPrefs(db: Rest, filter: string): Promise<PrefRow[]> {
+  try {
+    return (await db.call(`notify_prefs?${filter}&select=owner,move_pct,enabled,favourites,bought`)) as PrefRow[];
+  } catch {
+    return (await db.call(`notify_prefs?${filter}&select=owner,move_pct,enabled`)) as PrefRow[];
   }
 }
 
@@ -207,7 +258,7 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
   const botName = input.env.TELEGRAM_BOT_USERNAME?.trim() || null;
   const vapid = vapidFrom(input.env);
 
-  if (op === 'config') return json(200, { telegram: !!(botName && input.env.TELEGRAM_BOT_TOKEN?.trim() && input.env.TELEGRAM_WEBHOOK_SECRET?.trim()), webpush: !!vapid, vapidPublicKey: vapid?.publicKey ?? null }, headers);
+  if (op === 'config') return json(200, { telegram: !!(botName && input.env.TELEGRAM_BOT_TOKEN?.trim() && input.env.TELEGRAM_WEBHOOK_SECRET?.trim()), webpush: !!vapid, vapidPublicKey: vapid?.publicKey ?? null, app: !!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT) }, headers);
 
   if (!base) return json(503, { error: 'not-configured', message: 'Alerts to your phone are not set up on this server yet.' }, headers);
   if (overLimit(`notify:${input.ip}`, input.now)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
@@ -225,8 +276,24 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     const channels = async (): Promise<Channel[]> => (await db.call(`notify_channels?owner=eq.${q}&select=id,owner,kind,ref,secret,created_at&order=created_at.asc`)) as Channel[];
 
     if (op === 'status') {
-      const [chs, prefs, market] = await Promise.all([channels(), db.call(`notify_prefs?owner=eq.${q}&select=move_pct,enabled`) as Promise<{ move_pct: number; enabled: boolean }[]>, readMarketPrefs(db, q)]);
-      return json(200, { channels: chs.map((c) => ({ id: c.id, kind: c.kind, label: c.kind === 'telegram' ? 'Telegram' : 'This browser', createdAt: Number(c.created_at ?? 0), secret: c.kind === 'webpush' ? c.secret : null })), prefs: { movePct: prefs[0]?.move_pct ?? 5, enabled: prefs[0]?.enabled ?? true }, market }, headers);
+      const [chs, prefs, market] = await Promise.all([channels(), readPrefs(db, `owner=eq.${q}`), readMarketPrefs(db, q)]);
+      const p = prefs[0];
+      return json(200, { channels: chs.map((c) => ({ id: c.id, kind: c.kind, label: c.kind === 'telegram' ? 'Telegram' : c.kind === 'fcm' ? 'This phone' : 'This browser', createdAt: Number(c.created_at ?? 0), secret: c.kind === 'webpush' ? c.secret : null })), prefs: { movePct: p?.move_pct ?? 5, enabled: p?.enabled ?? true, favourites: p?.favourites ?? true, bought: p?.bought ?? true }, market }, headers);
+    }
+    if (op === 'fcm-subscribe') {
+      if (!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT)) return json(503, { error: 'not-configured', message: 'Phone alerts are not set up on this server yet.' }, headers);
+      if (!validFcmToken(body.token)) return json(400, { error: 'bad-request' }, headers);
+      const existing = await channels();
+      const same = existing.find((c) => c.kind === 'fcm' && c.ref === body.token);
+      if (same) return json(200, { id: same.id }, headers);
+      if (existing.length >= MAX_CHANNELS) return json(409, { error: 'limit', message: `You can link up to ${MAX_CHANNELS} places. Remove one first.` }, headers);
+      try {
+        const made = (await db.call('notify_channels?select=id', { method: 'POST', headers: { prefer: 'return=representation' }, body: JSON.stringify({ owner, kind: 'fcm', ref: body.token, created_at: input.now }) })) as { id: number }[];
+        return json(200, { id: made[0]?.id }, headers);
+      } catch {
+        // The database refuses a phone until migration 0029 has run.
+        return json(503, { error: 'not-ready', message: 'Phone alerts are not switched on on this server yet.' }, headers);
+      }
     }
     if (op === 'market-prefs') {
       const p = cleanMarketPrefs(body);
@@ -264,7 +331,13 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     if (op === 'prefs') {
       const movePct = typeof body.movePct === 'number' && (PCT_CHOICES as readonly number[]).includes(body.movePct) ? body.movePct : 5;
       const enabled = body.enabled !== false;
-      await db.call('notify_prefs?on_conflict=owner', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ owner, move_pct: movePct, enabled }) });
+      const row = { owner, move_pct: movePct, enabled, favourites: body.favourites !== false, bought: body.bought !== false };
+      try {
+        await db.call('notify_prefs?on_conflict=owner', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(row) });
+      } catch {
+        // Before migration 0029 the table has no favourites/bought columns: the move size and on/off are still saved.
+        await db.call('notify_prefs?on_conflict=owner', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ owner, move_pct: movePct, enabled }) });
+      }
       return json(200, { ok: true }, headers);
     }
     if (op === 'orders') {
@@ -375,20 +448,26 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
     }
     const byOwner = new Map<string, Channel[]>();
     for (const c of chs) byOwner.set(c.owner, [...(byOwner.get(c.owner) ?? []), c]);
-    const prefs = new Map<string, { movePct: number; enabled: boolean }>();
+    const prefs = new Map<string, { movePct: number; enabled: boolean; favourites: boolean; bought: boolean }>();
     const favs = new Map<string, WatchedFavourite[]>();
+    const bought = new Map<string, WatchedFavourite[]>();
     const orders = new Map<string, PriceOrder[]>();
     const states = new Map<string, Record<string, number>>();
     const owners = [...byOwner.keys()];
     for (let i = 0; i < owners.length; i += OWNER_BATCH) {
       const list = encodeURIComponent(inList(owners.slice(i, i + OWNER_BATCH)));
-      const [p, f, o, s] = await Promise.all([
-        db.call(`notify_prefs?owner=${list}&select=owner,move_pct,enabled`) as Promise<{ owner: string; move_pct: number; enabled: boolean }[]>,
+      const [p, f, o, s, t] = await Promise.all([
+        readPrefs(db, `owner=${list}`),
         db.call(`user_favourites?owner=${list}&select=owner,chain,address,symbol,icon&order=owner.asc,added_at.desc&limit=5000`) as Promise<{ owner: string; chain: ChainId; address: string; symbol: string; icon: string | null }[]>,
         db.call(`user_price_orders?owner=${list}&hit_at=is.null&select=owner,id,chain,address,symbol,name,icon,side,target_usd,created_at&limit=2000`) as Promise<{ owner: string; id: string; chain: ChainId; address: string; symbol: string; name: string; icon: string | null; side: 'buy' | 'sell'; target_usd: number; created_at: number }[]>,
         db.call(`notify_state?owner=${list}&select=owner,token_key,baseline&limit=20000`) as Promise<{ owner: string; token_key: string; baseline: number }[]>,
+        // The wallet's saved swaps (only those it chose to save), newest first: the tokens it bought.
+        (db.call(`user_trades?owner=${list}&select=owner,data&order=owner.asc,at.desc&limit=3000`) as Promise<{ owner: string; data: unknown }[]>).catch(() => [] as { owner: string; data: unknown }[]),
       ]);
-      for (const r of p) prefs.set(r.owner, { movePct: r.move_pct, enabled: r.enabled });
+      for (const r of p) prefs.set(r.owner!, { movePct: r.move_pct, enabled: r.enabled, favourites: r.favourites ?? true, bought: r.bought ?? true });
+      const tradesBy = new Map<string, { data: unknown }[]>();
+      for (const r of t) tradesBy.set(r.owner, [...(tradesBy.get(r.owner) ?? []), r]);
+      for (const [o, rows] of tradesBy) bought.set(o, boughtTokens(rows));
       for (const r of f) {
         const list = favs.get(r.owner) ?? [];
         if (list.length < MAX_WATCHED_PER_OWNER) list.push({ chain: r.chain, address: r.address, symbol: r.symbol, icon: r.icon });
@@ -398,20 +477,28 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
       for (const r of s) states.set(r.owner, { ...(states.get(r.owner) ?? {}), [r.token_key]: Number(r.baseline) });
     }
     stats.owners = owners.length;
+    // What each owner's price alerts watch: their favourites and the tokens they bought, each as they chose (both on unless switched off).
+    const watchedOf = (o: string): WatchedFavourite[] => {
+      const pref = prefs.get(o) ?? { movePct: 5, enabled: true, favourites: true, bought: true };
+      const f = pref.favourites ? favs.get(o) ?? [] : [];
+      const have = new Set(f.map((x) => watchKey(x.chain, x.address)));
+      const b = pref.bought ? (bought.get(o) ?? []).filter((x) => !have.has(watchKey(x.chain, x.address))) : [];
+      return [...f, ...b];
+    };
 
     // One price lookup for every token anyone watches, however many people watch it, within a budget shared fairly.
     const tokens = fairTokens(owners, (o) => [
       ...(orders.get(o) ?? []).map((x) => ({ chain: x.chain, address: x.address, symbol: x.symbol, name: x.name, icon: x.icon, addedAt: input.now })),
-      ...(favs.get(o) ?? []).map((f) => ({ chain: f.chain, address: f.address, symbol: f.symbol, name: '', icon: f.icon, addedAt: input.now })),
+      ...watchedOf(o).map((f) => ({ chain: f.chain, address: f.address, symbol: f.symbol, name: '', icon: f.icon, addedAt: input.now })),
     ], PRICE_BUDGET, Math.floor(input.now / 60_000));
     stats.tokens = tokens.length;
     const prices: Record<string, number | null> = {};
     if (tokens.length > 0) for (const r of await rowsFromFavourites(tokens, input.fetchImpl, () => input.now)) prices[watchKey(r.chain, r.address)] = r.priceUsd;
 
     for (const owner of owners) {
-      const pref = prefs.get(owner) ?? { movePct: 5, enabled: true };
+      const pref = prefs.get(owner) ?? { movePct: 5, enabled: true, favourites: true, bought: true };
       if (!pref.enabled) continue;
-      const plan = planForOwner({ movePct: pref.movePct, favourites: favs.get(owner) ?? [], orders: orders.get(owner) ?? [], baselines: states.get(owner) ?? {} }, prices, input.now);
+      const plan = planForOwner({ movePct: pref.movePct, favourites: watchedOf(owner), orders: orders.get(owner) ?? [], baselines: states.get(owner) ?? {} }, prices, input.now);
       let delivered = plan.messages.length === 0;
       for (const m of plan.messages) {
         let any = false;

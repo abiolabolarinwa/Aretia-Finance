@@ -23,6 +23,8 @@ export interface WatchedFavourite {
   address: string;
   symbol: string;
   icon: string | null;
+  /** Watched because this wallet bought it through Aretia (its saved swaps), not because it was starred. */
+  bought?: boolean;
 }
 
 export interface OwnerWatch {
@@ -55,11 +57,20 @@ export const MAX_MESSAGES_PER_RUN = 5;
 export function planForOwner(w: OwnerWatch, prices: Readonly<Record<string, number | null>>, now: number, max = MAX_MESSAGES_PER_RUN): OwnerPlan {
   const items: WatchedPrice[] = w.favourites.map((f) => ({ chain: f.chain, address: f.address, symbol: f.symbol, icon: f.icon, priceUsd: prices[watchKey(f.chain, f.address)] ?? null }));
   const moves = evaluateMoves(items, w.baselines, w.movePct, now);
+  const boughtKeys = new Set(w.favourites.filter((f) => f.bought).map((f) => watchKey(f.chain, f.address)));
   const hits = evaluateOrders(w.orders, prices);
 
   const all: PlannedMessage[] = [
     ...hits.map(({ order, price }): PlannedMessage => ({ kind: 'order', title: `${messageSymbol(order.symbol)} reached ${formatPrice(order.targetUsd)}`, body: `Your ${order.side} price. Now ${formatPrice(price)}.`, url: '/wallet#/swings' })),
-    ...moves.alerts.map((a): PlannedMessage => ({ kind: 'move', title: `${messageSymbol(a.symbol)} ${a.movePct > 0 ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`, body: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}`, url: '/wallet#/favourites' })),
+    ...moves.alerts.map((a): PlannedMessage => {
+      const bought = boughtKeys.has(watchKey(a.chain, a.address));
+      return {
+        kind: 'move',
+        title: `${messageSymbol(a.symbol)} ${a.movePct > 0 ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`,
+        body: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}${bought ? ' · you bought this' : ''}`,
+        url: bought ? `/wallet/${a.chain}/${a.address}` : '/wallet#/favourites',
+      };
+    }),
   ];
   const messages = all.slice(0, max);
   if (all.length > max) messages.push({ kind: 'move', title: `${all.length - max} more price alerts`, body: 'Open Aretia to see all of them.', url: '/wallet#/favourites' });

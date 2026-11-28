@@ -132,7 +132,87 @@ interface Controls {
   onSignOut(): void;
 }
 
-function render(stats: Stats, ctl: Controls): void {
+/** A section of the page shown on its own, chosen from the menu. */
+export interface Panel {
+  id: string;
+  label: string;
+  el: HTMLElement;
+  /** A small count beside the menu entry (for example requests waiting). */
+  badge?: () => number | null;
+}
+
+const TAB_KEY = 'aretia-owner-tab';
+const tabFromHash = (): string | null => {
+  const h = location.hash.replace(/^#/, '');
+  return /^[a-z-]+$/.test(h) ? h : null;
+};
+
+/**
+ * The page as one menu and one section at a time: a menu on the left (a scrolling row of tabs on a phone) and the chosen section beside it.
+ * The section is in the address (#traffic), so the browser's back button and a bookmark work, and the last one is remembered.
+ */
+function shell(panels: Panel[]): HTMLElement {
+  const wrap = el('div', undefined, 'oa-shell');
+  const menu = el('nav', undefined, 'oa-menu');
+  menu.setAttribute('aria-label', 'Owner sections');
+  const main = el('div', undefined, 'oa-main');
+  const buttons = new Map<string, HTMLButtonElement>();
+  const show = (id: string, focus = false): void => {
+    const pick = panels.find((p) => p.id === id) ?? panels[0]!;
+    for (const p of panels) p.el.hidden = p !== pick;
+    for (const [pid, b] of buttons) {
+      b.setAttribute('aria-current', String(pid === pick.id));
+      if (pid === pick.id) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    try {
+      localStorage.setItem(TAB_KEY, pick.id);
+    } catch {
+      // remembered for this visit only
+    }
+    if (focus) main.focus({ preventScroll: true });
+  };
+  for (const p of panels) {
+    const b = el('button', undefined, 'oa-menu-item');
+    b.type = 'button';
+    b.append(el('span', p.label));
+    const n = p.badge?.() ?? null;
+    if (n) b.append(el('span', String(n), 'oa-menu-count'));
+    b.addEventListener('click', () => {
+      if (location.hash !== `#${p.id}`) history.pushState(null, '', `#${p.id}`);
+      show(p.id, true);
+    });
+    buttons.set(p.id, b);
+    menu.append(b);
+    main.append(p.el);
+  }
+  main.tabIndex = -1;
+  window.addEventListener('popstate', () => show(tabFromHash() ?? panels[0]!.id));
+  let first: string | null = tabFromHash();
+  if (!first) {
+    try {
+      first = localStorage.getItem(TAB_KEY);
+    } catch {
+      first = null;
+    }
+  }
+  wrap.append(menu, main);
+  show(first ?? panels[0]!.id);
+  return wrap;
+}
+
+/** A shortcut card on the overview that opens another section. */
+function shortcut(title: string, text: string, to: string): HTMLElement {
+  const b = el('button', undefined, 'oa-shortcut');
+  b.type = 'button';
+  b.append(el('strong', title), el('span', text));
+  b.addEventListener('click', () => {
+    history.pushState(null, '', `#${to}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  return b;
+}
+
+function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
   if (!root) return;
   root.replaceChildren();
 
@@ -169,14 +249,6 @@ function render(stats: Stats, ctl: Controls): void {
     kpi('Held at fee addresses', stats.revenue.heldNow.status === 'ok' ? usd(stats.revenue.heldNow.heldUsd) : null, 'Right now'),
     kpi('Tokens created', stats.launch.status === 'ok' ? num(stats.launch.tokensCreated) : null, 'Through Aretia Launch'),
   );
-
-  const nav = el('nav', undefined, 'oa-nav');
-  nav.setAttribute('aria-label', 'Sections');
-  for (const [id, label] of [['traffic', 'Traffic'], ['trading', 'Trading'], ['revenue', 'Revenue'], ['issues', 'Issues'], ['profiles', 'Token profiles']] as const) {
-    const a = el('a', label);
-    a.href = `#oa-${id}`;
-    nav.append(a);
-  }
 
   // Traffic.
   const traffic = section('oa-traffic', 'Traffic');
@@ -246,7 +318,25 @@ function render(stats: Stats, ctl: Controls): void {
   for (const l of stats.limits) ul.append(el('li', l));
   limits.append(ul);
 
-  root.append(bar, kpis, nav, traffic.box, trading.box, revenue.box, issues.box, limits);
+  // Overview: the headline numbers, shortcuts to the owner's actions, and what the numbers are not.
+  const overview = section('oa-overview', 'Overview');
+  const actions = el('div', undefined, 'oa-shortcuts');
+  actions.append(
+    shortcut('Give an Aretia check', 'Put the lemon-green check beside a token you have verified.', 'checks'),
+    shortcut('Review token profiles', 'Approve or remove profiles creators sent in.', 'profiles'),
+    shortcut('See where users get stuck', 'Failed swaps and errors, by kind.', 'issues'),
+  );
+  overview.box.replaceChildren(el('h2', 'Overview', 'oa-section-title'), kpis, el('h3', 'Things to do'), actions, limits);
+
+  const panels: Panel[] = [
+    { id: 'overview', label: 'Overview', el: overview.box },
+    { id: 'traffic', label: 'Traffic', el: traffic.box },
+    { id: 'trading', label: 'Trading', el: trading.box },
+    { id: 'revenue', label: 'Revenue', el: revenue.box },
+    { id: 'issues', label: 'Issues', el: issues.box },
+    ...extras,
+  ];
+  root.append(bar, shell(panels));
 }
 
 /** Grey placeholders while the numbers load, so the page does not jump when they arrive. */
@@ -343,8 +433,10 @@ function init(): void {
           showSignedOut();
           say('Signed out on this device.');
         },
-      });
-      root!.append(checksSection(session.token), profilesSection(session.token));
+      }, [
+        { id: 'checks', label: 'Aretia check', el: checksSection(session.token) },
+        { id: 'profiles', label: 'Token profiles', el: profilesSection(session.token) },
+      ]);
     } catch {
       showSignedOut();
       say('The numbers could not be loaded. Check your connection and sign in again.', true);

@@ -3303,4 +3303,8 @@ const sendTips = [
   .wst__row--stack { flex-direction: column; align-items: stretch; gap: 10px; }
   .wst__seg--wide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wst__seg--wide button { padding: 0 6px; }
+  /* The app's own scanner: the camera runs behind the page, so while it does the page hides everything but Aretia's frame. */
+  html.is-qr-scanning, html.is-qr-scanning body { background: transparent !important; }
+  html.is-qr-scanning body > :not(.wqr) { visibility: hidden !important; }
+  .wqr.wqr--app { background: transparent; }
 </style>

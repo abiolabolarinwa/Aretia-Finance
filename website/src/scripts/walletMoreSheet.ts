@@ -1,4 +1,6 @@
 import { openSettings } from './walletSettings';
+import { openPromote } from './walletPromote';
+import { PROMOTE_ICON } from './walletSidebar';
 
 /**
  * Phones: the "More" button in the wallet's bottom bar opens every section as a sheet (see the max-width 720px rules in
@@ -55,6 +57,11 @@ export function initMoreSheet(root: HTMLElement | null = document.querySelector<
   };
   const theme = extra('wapp__nav-theme', () => document.querySelector<HTMLButtonElement>('header.nav [data-theme-toggle]')?.click());
   const wallet = extra('wapp__nav-wallet', () => document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn')?.click());
+  const promote = extra('wapp__nav-promote', () => openPromote('featured'));
+  const promoteLabel = document.createElement('span');
+  promoteLabel.className = 'wapp__label';
+  promoteLabel.textContent = 'Promote';
+  promote.b.append(svg(PROMOTE_ICON), promoteLabel);
   const settings = extra('wapp__nav-settings', () => openSettings());
   settings.label.textContent = 'Settings';
   settings.b.append(

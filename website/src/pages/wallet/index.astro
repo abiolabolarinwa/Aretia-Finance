@@ -3299,4 +3299,8 @@ const sendTips = [
   html.is-app body { background: var(--color-bg); }
   /* A card being swiped draws its Trade / Favourite label beside itself: the off-screen skipping (content-visibility) would clip it. */
   .wapp-bd__card[data-swipe] { content-visibility: visible; contain: none; }
+  /* Settings: the notification sound choice under its name, across the row. */
+  .wst__row--stack { flex-direction: column; align-items: stretch; gap: 10px; }
+  .wst__seg--wide { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wst__seg--wide button { padding: 0 6px; }
 </style>

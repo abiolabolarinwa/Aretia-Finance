@@ -61,11 +61,11 @@ export function initTopBar(): void {
 
   // Scrolling down the page moves the value to the middle of the bar; back at the top it returns beside the logo. On Home it only
   // shows once the page's own large value has scrolled away.
-  const html = document.documentElement;
+  const page = document.documentElement;
   let scrolled: boolean | null = null;
   const onScroll = (): void => {
     const y = window.scrollY;
-    html.classList.toggle('is-scrolled-far', y > 200);
+    page.classList.toggle('is-scrolled-far', y > 200);
     const now = y > 24;
     if (now === scrolled) return;
     scrolled = now;
@@ -74,7 +74,7 @@ export function initTopBar(): void {
       const v = value.getBoundingClientRect();
       value.style.setProperty('--shift', `${Math.round(b.left + b.width / 2 - (v.left + v.width / 2))}px`);
     }
-    html.classList.toggle('is-scrolled', now);
+    page.classList.toggle('is-scrolled', now);
   };
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('hashchange', () => {

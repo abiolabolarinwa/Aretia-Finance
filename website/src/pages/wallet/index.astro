@@ -3252,4 +3252,17 @@ const sendTips = [
     html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance__btn { visibility: hidden; }
   }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .nav-balance__value { transition: none; } }
+  /* Pay: Scan beside Paste in the recipient box, and the browser's camera view for scanning (walletQrScan.ts). */
+  @media (max-width: 720px) {
+    .wps-scan { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--color-brand); background: var(--color-brand-soft); border: 0; border-radius: 10px; transform: translateY(-50%); cursor: pointer; }
+    .wps-scan[hidden] { display: none; }
+    .wps-scan svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+    .wps-field.has-scan .wps-paste { right: 48px; }
+    .wapp-pay .wps .wps-field.has-scan [data-send-to] { padding-right: 124px; }
+  }
+  .wqr { position: fixed; inset: 0; z-index: 10001; display: grid; place-items: center; background: #000; }
+  .wqr__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .wqr__frame { position: relative; width: min(70vw, 280px); aspect-ratio: 1; border: 3px solid #fff; border-radius: 24px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); }
+  .wqr__hint { position: absolute; top: calc(50% + min(35vw, 140px) + 20px); margin: 0; font-size: 14px; font-weight: 600; color: #fff; }
+  .wqr__close { position: absolute; bottom: calc(32px + env(safe-area-inset-bottom)); min-height: 48px; padding: 0 28px; font: inherit; font-size: 15px; font-weight: 700; color: #111; background: #fff; border: 0; border-radius: 999px; cursor: pointer; }
 </style>

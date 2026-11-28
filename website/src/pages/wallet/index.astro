@@ -3297,4 +3297,6 @@ const sendTips = [
   html.is-app { --nav-height: calc(var(--nav-bar-height) + var(--nav-notice-height) + env(safe-area-inset-top, 0px)); }
   html.is-app .nav--wallet { padding-top: env(safe-area-inset-top, 0px); }
   html.is-app body { background: var(--color-bg); }
+  /* A card being swiped draws its Trade / Favourite label beside itself: the off-screen skipping (content-visibility) would clip it. */
+  .wapp-bd__card[data-swipe] { content-visibility: visible; contain: none; }
 </style>

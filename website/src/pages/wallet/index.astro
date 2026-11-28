@@ -3245,6 +3245,8 @@ const sendTips = [
   @media (max-width: 720px) {
     .nav-balance__value { position: relative; z-index: 1; transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
     html.is-scrolled .nav-balance__value { transform: translateX(var(--shift, 0px)); }
+    /* The wallet's site bar stays in place while scrolling on phones (the site hides its bar on the way down), so the value stays in sight. */
+    .nav--wallet.is-hidden { transform: none !important; }
     html.is-scrolled-far:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance { visibility: visible; }
     html.is-scrolled-far:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance__value { color: #fff; }
     html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance__btn { visibility: hidden; }

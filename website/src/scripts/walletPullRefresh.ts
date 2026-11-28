@@ -3,8 +3,6 @@
  * the finger and turns once it has gone far enough; nothing is written. It only starts when the page, and any list the finger is on,
  * is already scrolled to the top, and never for a sideways move (token cards swipe sideways).
  */
-import { scanLog } from './walletQrScan';
-
 export const PULL_AT = 80;
 const RETURN_KEY = 'aretia.pull-return';
 
@@ -21,7 +19,6 @@ export function restorePullReturn(): void {
 }
 
 function reloadHere(): void {
-  scanLog('pull refresh reload');
   try {
     sessionStorage.setItem(RETURN_KEY, `${location.pathname}${location.hash}`);
   } catch {

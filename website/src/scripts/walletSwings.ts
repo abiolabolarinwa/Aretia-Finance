@@ -1975,8 +1975,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let previewAt: number | null = null;
     /** The key a network's list is saved under for the next visit. Kept apart from the older "last good list" copies. */
     const previewKey = (): string => listKey({ kind: `fast-${m.kind}`, chain: m.chain, window: m.window, page: 0 });
-    /** Single-network lists only: the all-networks board is built column by column and is not previewed. */
-    const previewable = (): boolean => isRanked(m.kind) && m.chain !== '';
+    /** Every list but Favourites (read from the person's own list) is kept on the device, the all-networks board included, so a refresh
+     *  or a new visit shows the last list at once while the fresh one is gathered. */
+    const previewable = (): boolean => m.kind !== 'favourites';
     /** When the list on screen was loaded, if it is the last saved one because the market service could not be reached. */
     let staleAt: number | null = null;
     /** The list on screen is Aretia's own market index, because the outside market service has nothing right now. */

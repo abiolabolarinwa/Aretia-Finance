@@ -3240,4 +3240,14 @@ const sendTips = [
   @media (max-width: 720px) {
     .wapp > .wapp-island { z-index: 40; }
   }
+  /* Phones: scrolled down, the wallet's value slides to the middle of the site bar (walletTopBar.ts); on Home it appears there once
+     the large value above the tokens has scrolled away. */
+  @media (max-width: 720px) {
+    .nav-balance__value { position: relative; z-index: 1; transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    html.is-scrolled .nav-balance__value { transform: translateX(var(--shift, 0px)); }
+    html.is-scrolled-far:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance { visibility: visible; }
+    html.is-scrolled-far:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance__value { color: #fff; }
+    html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .nav-balance__btn { visibility: hidden; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .nav-balance__value { transition: none; } }
 </style>

@@ -32,6 +32,7 @@ import { markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiv
 import { createLiveStream } from './walletLiveStream.js';
 import { applyLive, capAtPrice, type LiveUpdate } from '../swings/market/liveFields.js';
 import { createBoardFeed, poolKey as boardKey } from '../swings/charts/chainBoard.js';
+import { loadAretiaChecks, onAretiaChecks } from '../lib/aretiaChecks.js';
 import { createLockQueue } from './walletLocks.js';
 import { tokenOpenMode } from './walletNav';
 import { checkLock, LOCK_MIN_PCT } from '../swings/market/lock.js';
@@ -2006,6 +2007,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // stream above only sends what the index has written, a few seconds behind. While a chain price is fresh, the stream does not move the price.
     let chainRows = new Map<string, MarketRow>();
     const chainLast = new Map<string, { at: number; usd: number }>();
+    void loadAretiaChecks();
     const chainBoard = createBoardFeed({
       onPrices: (list) => {
         const changed: MarketRow[] = [];
@@ -2047,6 +2049,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       },
     });
     document.addEventListener('visibilitychange', () => live.visibility());
+    // The Aretia check list arrives after the first list is drawn: draw again so the checks appear beside the names.
+    onAretiaChecks(() => {
+      if (!page && rows !== null) draw();
+    });
     /** Names the rows of the table just drawn to the stream. Only rows read from Aretia's index have live numbers. */
     const watchRows = (shown: readonly MarketRow[]): void => {
       liveRows = new Map(shown.filter((r) => r.source === 'index' && r.pool).map((r) => [`${r.chain}:${r.chain === 'solana' ? r.pool : r.pool.toLowerCase()}`, r]));

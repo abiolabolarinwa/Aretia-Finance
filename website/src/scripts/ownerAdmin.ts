@@ -4,6 +4,7 @@
  * protect nothing: the server decides. See docs/admin-page.md.
  */
 import { profilesSection } from './ownerAdminProfiles';
+import { checksSection } from './ownerAdminChecks';
 import { AccountClient, type Session, type Signer } from '../swings/account/client';
 
 interface Tally { key: string; n: number }
@@ -343,7 +344,7 @@ function init(): void {
           say('Signed out on this device.');
         },
       });
-      root!.append(profilesSection(session.token));
+      root!.append(checksSection(session.token), profilesSection(session.token));
     } catch {
       showSignedOut();
       say('The numbers could not be loaded. Check your connection and sign in again.', true);

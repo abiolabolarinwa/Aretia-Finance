@@ -332,9 +332,9 @@ export function marketTable(o: TableOptions): HTMLElement {
     chain.src = `/assets/chains/${r.chain}.png`;
     const names = el('span', 'wapp-mt__names');
     const line = el('span', 'wapp-mt__line');
-    line.append(el('strong', '', r.symbol), el('small', '', r.quoteSymbol ? `/ ${r.quoteSymbol}` : ''));
+    // The Aretia check sits just after the token's name, like a verified mark.
     const verified = verifiedBadge(r.chain, r.address, { plain: true });
-    if (verified) line.append(verified);
+    line.append(el('strong', '', r.symbol), ...(verified ? [verified] : []), el('small', '', r.quoteSymbol ? `/ ${r.quoteSymbol}` : ''));
     const imitates = imitationChip(r.chain, r.address, r.symbol, r.name);
     if (imitates) line.append(imitates);
     const full = el('small', 'wapp-mt__fullname', r.name || 'No name given');

@@ -28,8 +28,15 @@ export function initSystemBars(): void {
     const key = `${s.status}/${s.navigation}`;
     if (key === last) return;
     last = key;
-    void plugin.setSystemBarsStyle({ style: s.status, type: 'STATUS_BAR' }).catch(() => undefined);
-    void plugin.setSystemBarsStyle({ style: s.navigation, type: 'NAVIGATION_BAR' }).catch(() => undefined);
+    // The plugin's answer is not always a promise (in the app it can come back as nothing), and the bars must never stop the page: any
+    // answer, or any error, is ignored.
+    for (const [style, type] of [[s.status, 'STATUS_BAR'], [s.navigation, 'NAVIGATION_BAR']] as const) {
+      try {
+        void Promise.resolve(plugin.setSystemBarsStyle({ style, type })).catch(() => undefined);
+      } catch {
+        // the bars keep their last style
+      }
+    }
   };
   new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   if (root) new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-connected'] });

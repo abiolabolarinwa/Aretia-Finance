@@ -52,8 +52,12 @@ export function checksSection(token: string): HTMLElement {
 
   const call = async (payload: Record<string, unknown>): Promise<unknown> => {
     const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(payload) });
-    const out = (await res.json().catch(() => null)) as { message?: string } | null;
-    if (!res.ok) throw new Error(out?.message ?? 'That did not work. Sign in again and retry.');
+    const out = (await res.json().catch(() => null)) as { message?: string; error?: string; upstream?: number } | null;
+    if (!res.ok) {
+      // Say what the server said, so a missing table, a refused sign-in and a server error can be told apart.
+      const why = out?.message ?? (res.status === 404 ? 'The server did not accept this sign-in as the owner. Sign out, sign in again with the owner wallet and retry.' : `The server answered ${out?.upstream ?? res.status}${out?.error ? ` (${out.error})` : ''}.`);
+      throw new Error(why);
+    }
     return out;
   };
   const fail = (e: unknown): void => {

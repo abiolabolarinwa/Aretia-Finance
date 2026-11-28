@@ -7,6 +7,8 @@
 import { clearRecent, loadRecent } from './walletRecentTokens';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
+import { notifySound } from './walletNotifications';
+import type { SoundStyle } from './walletSound';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -101,8 +103,33 @@ export function settingsPage(): HTMLElement {
 
   // Notifications
   const browserOn = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+  // The notification sound: Chime, Bell, Soft or Off. Picking one plays it, so the choice is made by ear.
+  const sound = el('div', 'wst__seg wst__seg--wide');
+  sound.setAttribute('role', 'group');
+  sound.setAttribute('aria-label', 'Notification sound');
+  const current = (): string => (notifySound.on() ? notifySound.style() : 'off');
+  for (const [key, label] of [['chime', 'Chime'], ['bell', 'Bell'], ['soft', 'Soft'], ['off', 'Off']] as const) {
+    const b = el('button', '', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(current() === key));
+    b.addEventListener('click', () => {
+      if (key === 'off') notifySound.setOn(false);
+      else {
+        notifySound.setOn(true);
+        notifySound.setStyle(key as SoundStyle);
+        void notifySound.play(key as SoundStyle, 'up');
+      }
+      sound.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    sound.append(b);
+  }
+  const soundRow = el('div', 'wst__row wst__row--stack');
+  const soundText = el('span', 'wst__text');
+  soundText.append(el('strong', '', 'Sound'), el('small', '', 'Rises for a price rise, falls for a drop. Tap one to hear it.'));
+  soundRow.append(soundText, sound);
   page.append(
     section('Notifications', [
+      soundRow,
       row('Notifications', 'What Aretia told you recently', null, then(() => press('[data-bell]'))),
       row('Price alerts', 'Phone or Telegram alerts for your favourites', null, () => go('#/favourites')),
       row('This phone', browserOn === 'granted' ? 'Allowed to show notifications' : browserOn === 'denied' ? 'Blocked: allow Aretia in the phone settings' : browserOn === 'default' ? 'Not asked yet: turn alerts on in Price alerts' : 'Not available here', el('span', `wst__dot is-${browserOn}`)),

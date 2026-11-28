@@ -5,7 +5,7 @@
  */
 import { browserStorage } from '../swings/history.js';
 import { NotificationStore, type NewNotification } from '../swings/account/notifications.js';
-import { createRinger } from './walletSound.js';
+import { createRinger, loadStyle, saveStyle, type SoundStyle } from './walletSound.js';
 
 /** Fired when a notification about a token is clicked; the Markets page listens and opens that token's chart and details. */
 export const SHOW_MARKET_EVENT = 'aretia:show-market';
@@ -24,8 +24,17 @@ const getRinger = (): ReturnType<typeof createRinger> => (ringer ??= createRinge
 export function notify(n: NewNotification, o: { quiet?: boolean } = {}): void {
   getStore().add(n);
   refresh();
-  if (!o.quiet && getStore().soundOn()) void getRinger().play(n.tone ?? 'info');
+  if (!o.quiet && getStore().soundOn()) void getRinger().play(n.tone ?? 'info', loadStyle(browserStorage()));
 }
+
+/** The sound settings, for the Settings page: on or off, which sound, and a way to hear it. */
+export const notifySound = {
+  on: (): boolean => getStore().soundOn(),
+  setOn: (on: boolean): void => getStore().setSound(on),
+  style: (): SoundStyle => loadStyle(browserStorage()),
+  setStyle: (s: SoundStyle): void => saveStyle(browserStorage(), s),
+  play: (s: SoundStyle, tone: 'up' | 'down' | 'info' = 'up'): Promise<boolean> => getRinger().play(tone, s),
+};
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -163,13 +172,13 @@ export function initNotifications(): void {
     box.checked = s.soundOn();
     box.addEventListener('change', () => {
       s.setSound(box.checked);
-      if (box.checked) void r.play('info');
+      if (box.checked) void r.play('info', loadStyle(browserStorage()));
     });
     label.append(box, el('span', '', 'Ring when a notification arrives'));
     const test = el('button', 'wapp-bell__link', 'Play sound');
     test.type = 'button';
     test.addEventListener('click', () => {
-      void r.play('info').then((ok) => {
+      void r.play('info', loadStyle(browserStorage())).then((ok) => {
         test.textContent = ok ? 'Play sound' : 'Your browser is blocking sound';
       });
     });

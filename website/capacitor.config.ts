@@ -20,9 +20,13 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: false,
-    // Android 15 draws apps edge to edge; without this the page would sit under the status bar and the navigation buttons.
-    adjustMarginsForEdgeToEdge: 'auto',
+    // Edge to edge: the page draws under the status bar and the navigation bar and keeps clear of them itself (env(safe-area-inset-*)
+    // in wallet/index.astro); the safe-area plugin below fixes the insets on older Android web views.
+    adjustMarginsForEdgeToEdge: 'disable',
     webContentsDebuggingEnabled: false,
+  },
+  plugins: {
+    SafeArea: { statusBarStyle: 'DARK', navigationBarStyle: 'DARK' },
   },
   ios: {
     contentInset: 'automatic',

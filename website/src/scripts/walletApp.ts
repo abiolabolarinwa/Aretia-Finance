@@ -23,6 +23,7 @@ import { initInsights, openInsight } from './walletInsights';
 import { initTopBar } from './walletTopBar';
 import { initPullRefresh, restorePullReturn } from './walletPullRefresh';
 import { initPaySend } from './walletPaySend';
+import { initSystemBars } from './walletSystemBars';
 import { scanLog } from './walletQrScan';
 import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
@@ -1441,6 +1442,7 @@ export function initWalletApp(): void {
   initInsights();
   initTopBar();
   initPullRefresh();
+  initSystemBars();
   // Phones: the "Before you send" tips open in a sheet from a link under the send form (the card is beside the form on wider screens).
   const tipsCard = document.querySelector<HTMLElement>('[data-pay-tips-card]');
   document.querySelector('[data-pay-tips]')?.addEventListener('click', () => {

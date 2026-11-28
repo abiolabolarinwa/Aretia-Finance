@@ -13,6 +13,8 @@ import { mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
 import { cachedLogo } from '../swings/tokens/logos.js';
+import { verifiedBadge } from '../lib/verifiedBadge.js';
+import { onAretiaChecks } from '../lib/aretiaChecks.js';
 import { tokenShare } from './tokenPageCore';
 import { rememberToken } from './walletRecentTokens';
 import { shareButton } from './walletShareButton';
@@ -146,7 +148,15 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     side.id = 'wapp-tp-side';
     grid.append(chart, side);
     root.append(bar, grid);
-    title.append(picture(o.symbol, o.icon ?? cachedLogo(o.chain, o.address)), el('strong', 'wapp-tp__name', o.symbol), el('span', 'wapp-tp__net', `${o.name ? `${o.name} · ` : ''}${CHAINS[o.chain].name}`));
+    const nameEl = el('strong', 'wapp-tp__name', o.symbol);
+    const placeCheck = (): void => {
+      if (title.querySelector('.avb')) return;
+      const check = verifiedBadge(o.chain, o.address);
+      if (check) nameEl.after(check);
+    };
+    onAretiaChecks(placeCheck);
+    title.append(picture(o.symbol, o.icon ?? cachedLogo(o.chain, o.address)), nameEl, el('span', 'wapp-tp__net', `${o.name ? `${o.name} · ` : ''}${CHAINS[o.chain].name}`));
+    placeCheck();
     chart.append(el('p', 'wapp__fine', 'Finding the main pool for this token…'));
     mountSwapInto(o, side);
     side.append(el('p', 'wapp__fine', 'Loading the numbers…'));

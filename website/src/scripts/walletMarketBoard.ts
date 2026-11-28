@@ -7,6 +7,7 @@
 import type { ChainId } from '../swings/core/types.js';
 import { compactUsd, formatChange, formatPrice, type MarketRow } from '../swings/market/types.js';
 import { marketLogo, tableRowKey } from './walletMarketTable.js';
+import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { knownCap } from './walletMarketCap.js';
 
 export type FourthChain = 'base' | 'robinhood';
@@ -200,7 +201,8 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   // Two short lines: symbol and name above the market cap on the left; the price (large) above the price change on the right.
   const mid = el('div', 'wapp-bd__mid');
   const top = el('div', 'wapp-bd__top');
-  top.append(el('strong', 'wapp-bd__sym', r.symbol), el('span', 'wapp-bd__name', r.name));
+  const check = verifiedBadge(r.chain, r.address, { plain: true });
+  top.append(el('strong', 'wapp-bd__sym', r.symbol), ...(check ? [check] : []), el('span', 'wapp-bd__name', r.name));
   const subLine = el('span', 'wapp-bd__sub');
   const capEl = el('span', 'wapp-bd__cap', compactUsd(capNow));
   capEl.title = (r.capUsd !== null ? r.capIsFdv : earlier?.isFdv) ? 'Market cap (fully diluted: price times total supply)' : 'Market cap';

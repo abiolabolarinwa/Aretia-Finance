@@ -15,7 +15,7 @@ interface Env {
 const DROP = new Set(['host', 'cf-connecting-ip', 'cf-ray', 'cf-visitor', 'cf-ipcountry', 'x-forwarded-for', 'x-real-ip', 'x-aretia-proxy-secret', 'x-aretia-client-ip']);
 
 /** Public, shared reads that Vercel marks cacheable (s-maxage). Kept at Cloudflare's edge so a visitor is not sent to Vercel in the US for each one. */
-const EDGE_CACHED = new Set(['/api/swings-ohlcv', '/api/swings-market']);
+const EDGE_CACHED = new Set(['/api/swings-ohlcv', '/api/swings-market', '/api/swings-checks']);
 /** The Marketplace lists also keep a long-lived copy of the last good answer, served (marked old) when the API fails or the source refuses. */
 const LAST_GOOD = '/api/swings-market';
 const LAST_GOOD_SECONDS = 86_400;

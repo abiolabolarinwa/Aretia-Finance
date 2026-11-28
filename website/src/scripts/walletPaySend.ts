@@ -11,6 +11,7 @@ import { loadBook, suitsNetwork, type SavedRecipient } from './walletAddressBook
 import { closeInsight, openInsight } from './walletInsights';
 import { isSolanaAddress } from './walletTools';
 import { readClipboard } from './walletClipboard';
+import { canScan, parseScanned, scanQr } from './walletQrScan';
 import type { StorageLike } from '../swings/history.js';
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
@@ -231,6 +232,52 @@ export function initPaySend(store: StorageLike | null): void {
   const field = el('div', 'wps-field');
   to.before(field);
   field.append(to, paste);
+  // Scan: a QR code fills the recipient (and the amount, when a Solana Pay code asks for one).
+  const scan = el('button', 'wps-scan');
+  scan.type = 'button';
+  scan.setAttribute('aria-label', 'Scan a QR code');
+  scan.title = 'Scan a QR code';
+  {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    for (const d of ['M4 8V5a1 1 0 0 1 1-1h3', 'M16 4h3a1 1 0 0 1 1 1v3', 'M20 16v3a1 1 0 0 1-1 1h-3', 'M8 20H5a1 1 0 0 1-1-1v-3', 'M4 12h16']) {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d', d);
+      s.append(p);
+    }
+    scan.append(s);
+  }
+  scan.hidden = !canScan();
+  field.append(scan);
+  field.classList.toggle('has-scan', !scan.hidden);
+  scan.addEventListener('click', async () => {
+    const r = await scanQr();
+    if (!r.ok) {
+      if (r.reason) {
+        check.textContent = r.reason;
+        check.dataset.tone = 'none';
+      }
+      return;
+    }
+    const got = parseScanned(r.text);
+    if (!got) {
+      check.textContent = 'That QR code holds no address to pay.';
+      check.dataset.tone = 'bad';
+      return;
+    }
+    // A Solana Pay code may name the token: choose it when this wallet holds it.
+    if (got.token && [...asset.options].some((o) => o.value === got.token)) {
+      asset.value = got.token;
+      asset.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (got.amount && !amount.value.trim()) {
+      amount.value = got.amount;
+      amount.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    to.value = got.address;
+    to.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   paste.addEventListener('click', async () => {
     const t = await readClipboard();
     if (t) {

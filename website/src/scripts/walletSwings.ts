@@ -42,7 +42,7 @@ import { createMarketPanel } from './walletMarketPanel.js';
 import { PriceOrderStore, evaluateOrders, parseTarget, type OrderSide } from '../swings/account/priceOrders.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
 import { mountIsland, selectNewest, type IslandToken } from './walletIsland.js';
-import { alertsCard } from './walletAlerts.js';
+import { setAlertsOpener, alertsCard } from './walletAlerts.js';
 import { loadingBlock } from '../lib/loader';
 import { clearsMinLiquidity, loadMinLiquidity, saveMinLiquidity } from './walletMinLiquidity.js';
 import { ago, listKey, readList, retryDelayMs, saveList } from './walletListCache.js';
@@ -91,7 +91,7 @@ import { isChainEnabled, loadRuntime, runtime } from '../swings/runtime.js';
 import { browserStorage, lastSwapOf, repeatLabel, SwapHistory, type HistoryItem } from '../swings/history.js';
 import { AretiaRouter, explainNoRoute } from '../swings/router/router.js';
 import { fetchSizeImpact, searchTokens, SOL_MINT, type Quote as JupiterQuote, type TokenInfo } from './walletSwap';
-import { closeInsight } from './walletInsights';
+import { closeInsight, openInsight } from './walletInsights';
 import { canAfford, loadSlippage, quickAmountsFor, saveSlippage } from './walletQuickTrade';
 import { KNOWN_TOKENS, SLIPPAGE_PRESETS_BPS, autoSlippage, defaultSlippageBps, fromSmallestUnit, retrySlippageBps, toSmallestUnit } from './walletTools';
 import { cushionUnits, FEE_CUSHION, shareOfBalance, SHARES, type Share } from './walletAmount.js';
@@ -2965,6 +2965,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       }
     }
+
+    // "Alerts on your phone" in a sheet, for Settings: on phones the Favourites list fills the screen, so the card under it cannot be reached.
+    setAlertsOpener(() => openInsight({ label: 'Alerts on your phone', el: alertsCard({ account, session: sessionNow, signIn: signInNow, canSign: () => signerNow() !== null }) }));
 
     /** What the alerts do, and the recent ones, so a pop-up that has gone is never lost. */
     function favouriteAlerts(): HTMLElement {

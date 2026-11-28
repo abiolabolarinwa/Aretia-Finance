@@ -3188,7 +3188,7 @@ const sendTips = [
   @media (max-width: 720px) {
     .wapp-bd__card { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 14px; padding: 13px 2px; background: none !important; border-bottom: 1px solid var(--color-border); contain-intrinsic-size: auto 80px; }
     .wapp-bd__card::before { content: none; }
-    .wapp-bd__card .wapp-mt__logo { width: 54px; height: 54px; border-radius: 14px; font-size: 14px; }
+    .wapp-bd__card .wapp-mt__logo { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 14px; font-size: 14px; object-fit: cover; }
     .wapp-bd__netbadge { position: absolute; right: -4px; bottom: -4px; display: block; width: 20px; height: 20px; background: #fff; border: 2px solid var(--color-bg); border-radius: 50%; }
     .wapp-bd__mid > :is(.wapp-bd__top, .wapp-bd__sub) { display: none; }
     .wapp-bd__mid { gap: 3px; }

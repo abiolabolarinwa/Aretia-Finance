@@ -91,6 +91,7 @@ import { isChainEnabled, loadRuntime, runtime } from '../swings/runtime.js';
 import { browserStorage, lastSwapOf, repeatLabel, SwapHistory, type HistoryItem } from '../swings/history.js';
 import { AretiaRouter, explainNoRoute } from '../swings/router/router.js';
 import { fetchSizeImpact, searchTokens, SOL_MINT, type Quote as JupiterQuote, type TokenInfo } from './walletSwap';
+import { closeInsight } from './walletInsights';
 import { canAfford, loadSlippage, quickAmountsFor, saveSlippage } from './walletQuickTrade';
 import { KNOWN_TOKENS, SLIPPAGE_PRESETS_BPS, autoSlippage, defaultSlippageBps, fromSmallestUnit, retrySlippageBps, toSmallestUnit } from './walletTools';
 import { cushionUnits, FEE_CUSHION, shareOfBalance, SHARES, type Share } from './walletAmount.js';
@@ -1817,6 +1818,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       resetQuote();
       s.amount = '';
       render();
+      // Phones: a Buy or Sell opened from a token page ends back on that page, with the sheet closed.
+      if (swapEmbedded) closeInsight();
     },
     retry: () => {
       resetQuote();

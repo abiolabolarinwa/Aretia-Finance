@@ -3265,4 +3265,13 @@ const sendTips = [
   .wqr__frame { position: relative; width: min(70vw, 280px); aspect-ratio: 1; border: 3px solid #fff; border-radius: 24px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); }
   .wqr__hint { position: absolute; top: calc(50% + min(35vw, 140px) + 20px); margin: 0; font-size: 14px; font-weight: 600; color: #fff; }
   .wqr__close { position: absolute; bottom: calc(32px + env(safe-area-inset-bottom)); min-height: 48px; padding: 0 28px; font: inherit; font-size: 15px; font-weight: 700; color: #111; background: #fff; border: 0; border-radius: 999px; cursor: pointer; }
+  /* Bottom sheets open as an ordinary layer over their own backdrop (walletInsights.ts), so the swap's confirm window and the token list
+     can open on top of them. The Buy / Sell sheet keeps to what a trade needs: the percentage buttons, not the round amounts too, and
+     price orders stay on the Swap page. */
+  .wapp-ins-scrim { position: fixed; inset: 0; z-index: 299; background: rgba(0, 0, 0, 0.45); }
+  .wapp-ins-scrim[hidden] { display: none; }
+  .wapp-ins-sheet[open] { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 300; margin: 0 auto; }
+  .wapp-ins-sheet:focus { outline: none; }
+  .wapp-ins-sheet .wapp__swap-quick > .wapp__swap-shares + .wapp__swap-shares { display: none; }
+  .wapp-ins-sheet .wapp-po { display: none; }
 </style>

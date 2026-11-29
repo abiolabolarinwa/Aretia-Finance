@@ -3346,4 +3346,46 @@ const sendTips = [
     html.is-bar-hidden .wapp__side, html.is-bar-hidden .wapp-search-fab { transform: translateY(calc(100% + 24px + env(safe-area-inset-bottom, 0px))); pointer-events: none; }
   }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .wapp__side, .wapp-search-fab { transition: none; } }
+  /* Phones: token lists load as placeholder rows (lib/loader.ts listSkeleton) with a soft shimmer. */
+  .aretia-skel { display: grid; }
+  .aretia-skel__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .aretia-skel__row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 72px; grid-template-rows: auto auto; align-items: center; gap: 8px 14px; padding: 14px 2px; border-bottom: 1px solid var(--color-border); }
+  .aretia-skel__row > span { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--color-bg-alt) 0%, color-mix(in srgb, var(--color-bg-alt) 55%, var(--color-border-strong)) 50%, var(--color-bg-alt) 100%) 0 0 / 300% 100%; animation: aretia-skel 1.4s ease-in-out infinite; }
+  .aretia-skel__pic { grid-row: 1 / 3; width: 54px; height: 54px; border-radius: 16px !important; }
+  .aretia-skel__line { width: 72%; height: 16px; }
+  .aretia-skel__short { grid-column: 2; width: 44%; height: 12px; }
+  .aretia-skel__figure { grid-column: 3; grid-row: 1; height: 16px; }
+  @keyframes aretia-skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .aretia-skel__row > span { animation: none; } }
+
+  /* Launch Box on phones, after the owner's reference: a Top today strip, tabs underlined, and each token one clean row: a large round
+     picture with its network, the name, the market cap and age under it, the price over the day's change on the right. */
+  .wapp-lb__top, .wapp-lb__psub { display: none; }
+  @media (max-width: 720px) {
+    .wapp-lb__top:not([hidden]) { display: grid; gap: 8px; }
+    .wapp-lb__toptitle { margin: 0; font-size: 15px; font-weight: 700; }
+    .wapp-lb__topcards { display: flex; gap: 10px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 4px; scrollbar-width: none; scroll-snap-type: x mandatory; }
+    .wapp-lb__topcard { flex: none; display: grid; gap: 8px; width: 156px; padding: 12px; font: inherit; color: var(--color-strong); text-align: left; background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 16px; cursor: pointer; scroll-snap-align: start; }
+    .wapp-lb__tophead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .wapp-lb__tophead strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+    .wapp-lb__toppic .wapp-mt__logo { width: 30px; height: 30px; border-radius: 50%; }
+    .wapp-lb__topchg { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #22c55e; }
+    .wapp-lb__topcard small { font-size: 12px; color: var(--color-muted); }
+
+    .wapp-lb__tabs { gap: 0; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; }
+    .wapp-lb__tab { min-height: 42px; font-size: 14px; color: var(--color-muted); border-radius: 0; box-shadow: none !important; background: none !important; border-bottom: 2.5px solid transparent; }
+    .wapp-lb__tab[aria-pressed='true'] { color: var(--color-strong); border-bottom-color: var(--color-brand); }
+
+    .wapp-lb__row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'tok price' 'tok chg'; gap: 4px 12px; padding: 14px 2px; }
+    .wapp-lb__row > td:is(:nth-child(3), :nth-child(4), :nth-child(7), :nth-child(8)) { display: none; }
+    .wapp-lb__row > td:nth-child(5) { font-size: 16px; font-weight: 800; }
+    .wapp-lb__row > td:nth-child(6) { font-size: 13px; font-weight: 700; }
+    .wapp-lb__row .wapp-lb__pic { position: relative; flex: none; }
+    .wapp-lb__row .wapp-lb__pic .wapp-mt__logo { width: 52px; height: 52px; border-radius: 50%; font-size: 14px; }
+    .wapp-lb__row .wapp-lb__pic .wapp-mt__chain { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; background: #fff; border: 2px solid var(--color-bg); border-radius: 50%; }
+    .wapp-lb__row .wapp-mt__cell { gap: 14px; align-items: center; }
+    .wapp-lb__row .wapp-mt__line strong { font-size: 16px; font-weight: 750; }
+    .wapp-lb__row :is(.wapp-mt__fullname, .wapp-lb__desc, .wapp-lb__links, .wapp-lb__tag) { display: none; }
+    .wapp-lb__row .wapp-lb__psub { display: block; margin-top: 2px; font-size: 13px; color: var(--color-muted); }
+  }
 </style>

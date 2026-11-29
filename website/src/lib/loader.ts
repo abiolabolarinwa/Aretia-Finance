@@ -29,6 +29,32 @@ export function markSvg(size: number | string = 40): string {
 }
 
 /**
+ * Phones: grey placeholder rows in the shape of token rows (picture, two lines, a figure on the right), with a soft shimmer, while a
+ * token list loads. `label` is read to screen readers only.
+ */
+export function listSkeleton(rows = 8, label = 'Loading…'): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'aretia-skel';
+  box.setAttribute('role', 'status');
+  const sr = document.createElement('span');
+  sr.className = 'aretia-skel__label';
+  sr.textContent = label;
+  box.append(sr);
+  for (let i = 0; i < rows; i++) {
+    const row = document.createElement('div');
+    row.className = 'aretia-skel__row';
+    row.setAttribute('aria-hidden', 'true');
+    for (const part of ['pic', 'line', 'short', 'figure']) {
+      const s = document.createElement('span');
+      s.className = `aretia-skel__${part}`;
+      row.append(s);
+    }
+    box.append(row);
+  }
+  return box;
+}
+
+/**
  * A loading placeholder for a whole area: the mark above a line of text, centred, announced to screen readers as a status.
  * Used where a list or chart has nothing to show yet.
  */

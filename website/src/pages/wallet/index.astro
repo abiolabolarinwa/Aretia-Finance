@@ -525,11 +525,11 @@ const sendTips = [
         </div>
       )}
       <div data-pane="activity" class="wapp__pane" hidden>
-        <div class="wapp__card" data-swings-activity></div>
-        <div class="wapp__card">
-          <h2 class="wapp__h2">Buys, sells and transfers</h2>
+        <div class="wapp__card wapp-af-card">
+          <h2 class="wapp__h2">Activity</h2>
           <div data-activity></div>
         </div>
+        <div class="wapp__card wapp-af-mine" data-swings-activity></div>
       </div>
     </section>
   </div>
@@ -3480,4 +3480,51 @@ const sendTips = [
   /* A pop-up that opens a token can be tapped (the stack itself lets taps through everywhere else). */
   .wapp-toast.is-link { pointer-events: auto; cursor: pointer; }
   .wapp-toast.is-link:active { transform: scale(0.98); }
+  /* Activity: a feed. Filter chips with counts, days as headings, one row per transaction (an icon for what happened, what and
+     how much, the value and the time), the explorer link as a small arrow. The same on every screen; only the sizes change. */
+  .wapp-af { display: grid; gap: 6px; }
+  .wapp-af__chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0 6px; }
+  .wapp-af__chips::-webkit-scrollbar { display: none; }
+  .wapp-af__chip { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 650; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 999px; cursor: pointer; }
+  .wapp-af__chip small { font-size: 12px; font-weight: 600; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wapp-af__chip[aria-selected='true'] { color: #fff; background: var(--color-brand); border-color: var(--color-brand); }
+  .wapp-af__chip[aria-selected='true'] small { color: rgba(255, 255, 255, 0.8); }
+  .wapp-af__day { margin: 12px 2px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--color-muted); }
+  .wapp-af__group { display: grid; margin: 0; padding: 0; list-style: none; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 16px; overflow: hidden; }
+  .wapp-af__row { display: flex; align-items: center; }
+  .wapp-af__row + .wapp-af__row { border-top: 1px solid var(--color-border); }
+  .wapp-af__main { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; padding: 12px 4px 12px 14px; font: inherit; color: inherit; text-align: left; background: none; border: 0; }
+  button.wapp-af__main { cursor: pointer; }
+  button.wapp-af__main:active, button.wapp-af__main:hover { background: var(--color-bg-alt); }
+  .wapp-af__icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; color: var(--color-brand); background: var(--color-brand-soft); }
+  .wapp-af__icon svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .wapp-af__row.is-buy .wapp-af__icon, .wapp-af__row.is-in .wapp-af__icon { color: var(--color-ok); background: rgba(27, 138, 75, 0.12); }
+  .wapp-af__row.is-sell .wapp-af__icon, .wapp-af__row.is-fail .wapp-af__icon { color: #d03a2f; background: rgba(208, 58, 47, 0.12); }
+  .wapp-af__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+  .wapp-af__text strong { overflow: hidden; font-size: 15px; font-weight: 650; color: var(--color-strong); text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-af__text small { overflow: hidden; font-size: 12.5px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-af__side { display: grid; justify-items: end; gap: 2px; flex: none; text-align: right; }
+  .wapp-af__side strong { font-size: 14.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-strong); }
+  .wapp-af__side small { font-size: 12px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wapp-af__row.is-fail .wapp-af__text strong { color: #d03a2f; }
+  .wapp-af__tx { display: grid; place-items: center; flex: none; width: 40px; align-self: stretch; color: var(--color-muted); }
+  .wapp-af__tx:hover { color: var(--color-brand); }
+  .wapp-af__tx svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .wapp-af__empty { margin: 16px 2px; color: var(--color-muted); }
+  .wapp-af__how { margin-top: 14px; }
+  .wapp-af__how summary { font-size: 13px; font-weight: 600; color: var(--color-muted); cursor: pointer; }
+  .wapp-af__how p { max-width: 72ch; margin: 8px 0 0; }
+  /* The swaps made in Aretia come second, as a quieter card. */
+  .wapp-af-mine .wapp__provider { padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  .wapp-af-mine .wapp__provider:last-child { border-bottom: 0; }
+  @media (max-width: 720px) {
+    .wapp__pane[data-pane='activity'] { display: grid; gap: 12px; }
+    .wapp-af-card { padding: 14px 12px; }
+    .wapp-af-card > .wapp__h2 { margin: 0 2px 8px; font-size: 22px; }
+    .wapp-af__main { gap: 10px; padding: 11px 2px 11px 12px; }
+    .wapp-af__icon { width: 36px; height: 36px; }
+    .wapp-af__text strong { font-size: 14.5px; }
+    .wapp-af-mine .wapp__provider { flex-wrap: wrap; gap: 6px 10px; }
+    .wapp-af-mine .wapp__provider > div:first-child span { font-size: 12.5px; }
+  }
 </style>

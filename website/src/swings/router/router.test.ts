@@ -204,6 +204,16 @@ describe('execution', () => {
   });
 });
 
+describe('Aretia Router first', () => {
+  it('puts Aretia routes ahead of a better aggregator quote, keeping each group in order', () => {
+    const order = AretiaRouter.preferOwn([quoteFrom('jupiter', 110n), quoteFrom('aretia-sol', 100n), quoteFrom('0x', 105n), quoteFrom('aretia', 90n)]).map((q) => q.providerId);
+    expect(order).toEqual(['aretia-sol', 'aretia', 'jupiter', '0x']);
+  });
+  it('leaves Jupiter as the only route when Aretia has none', () => {
+    expect(AretiaRouter.preferOwn([quoteFrom('jupiter', 110n)]).map((q) => q.providerId)).toEqual(['jupiter']);
+  });
+});
+
 describe('what counts against a provider', () => {
   it('a node or service saying slow down is not a broken provider, but a crash or a bad answer still is', () => {
     expect(isProviderFault(new Error('Jupiter answered 429'))).toBe(false);

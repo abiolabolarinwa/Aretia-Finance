@@ -333,6 +333,15 @@ export class AretiaRouter {
   }
 
   /**
+   * Aretia Router's own routes first, whatever an outside aggregator (Jupiter, 0x) quotes; the aggregators stay as a backup
+   * for swaps Aretia cannot route, or when its route cannot be built. Each group keeps its own best-first order. Pure.
+   */
+  static preferOwn(routes: readonly Quote[]): Quote[] {
+    const own = routes.filter((q) => q.providerId.startsWith('aretia'));
+    return [...own, ...routes.filter((q) => !q.providerId.startsWith('aretia'))];
+  }
+
+  /**
    * How much less a fallback route pays than the one the user was shown, in basis points (0 if equal or better).
    * The UI uses it to ask for explicit acceptance: a worse route is never taken automatically.
    */

@@ -70,6 +70,9 @@ const sendTips = [
   <link slot="head" rel="preconnect" href="https://api.geckoterminal.com" crossorigin />
   <link slot="head" rel="preconnect" href="https://api.dexscreener.com" crossorigin />
   <script slot="head" is:inline>document.documentElement.dataset.wappSidebar = 'collapsed';</script>
+  <!-- Opening (or refreshing) on another page than Home, such as a token's chart: Home is kept out of sight until the page has
+       routed, instead of showing first and then jumping (walletApp.ts lifts this; it also lifts itself after a few seconds). -->
+  <script slot="head" is:inline>(function () { try { const h = location.hash; const v = h && h.length > 2 ? h.slice(2).split('/')[0] : (/^\/wallet\/[a-z]+\/[A-Za-z0-9]+\/?$/.test(location.pathname) ? 'swings' : ''); if (!v || v === 'dashboard') return; document.documentElement.classList.add('wapp-booting'); setTimeout(function () { document.documentElement.classList.remove('wapp-booting'); }, 5000); } catch { /* opens as before */ } })();</script>
   <!-- The Android and iPhone apps draw the page under the status bar and the navigation bar: the page is told it may use the whole
        screen, and is marked as the app so the site bar makes room for the status bar (see html.is-app below). -->
   <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; document.documentElement.classList.add('is-app'); const m = document.querySelector('meta[name="viewport"]'); if (m && !/viewport-fit/.test(m.content)) m.content += ', viewport-fit=cover'; } catch { /* not the app */ } })();</script>
@@ -3784,4 +3787,78 @@ const sendTips = [
   }
   /* The phone app leaves Radar and Shield out for now (the website keeps them): every button that opens them is hidden in the app. */
   html.is-app :is(button, a)[data-nav='radar'], html.is-app :is(button, a)[data-nav='shield'], html.is-app li:has(> [data-nav='radar']), html.is-app li:has(> [data-nav='shield']) { display: none !important; }
+  /* Launch, everywhere: the picture is a round avatar with a badge (+ to add, pencil to change) and a small bin to remove it;
+     links carry an icon instead of a word. Then, on phones, the four steps in Apple's manner: a large title over a progress bar
+     in four parts, filled fields with no outlines, grouped sections, and Back / Next as one pair at the bottom. */
+  .lh-ico { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .lh-det__pick { position: relative; flex: none; width: 88px; height: 88px; }
+  .lh-det__thumb { position: relative; display: grid; place-items: center; width: 88px; height: 88px; overflow: visible; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border: 0; border-radius: 50%; cursor: pointer; transition: transform 120ms ease; }
+  .lh-det__thumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .lh-det__thumb:active { transform: scale(0.96); }
+  .lh-det__thumb.is-disabled { opacity: 0.45; cursor: not-allowed; pointer-events: none; }
+  .lh-det__choose { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 28px; height: 28px; color: #fff; background: var(--color-brand); border: 3px solid var(--color-bg-alt); border-radius: 50%; box-sizing: border-box; }
+  .lh-det__remove { position: absolute; top: -2px; right: -2px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; color: #fff; background: #ff453a; border: 3px solid var(--color-bg-alt); border-radius: 50%; box-sizing: border-box; cursor: pointer; }
+  .lh-det__remove[hidden] { display: none; }
+  .lh-det__side { display: grid; gap: 3px; align-content: center; }
+  .lh-det__ptitle { font-size: 16px; font-weight: 600; letter-spacing: -0.016em; color: var(--color-strong); }
+  .lh-det__note { margin: 0; }
+  .lh-det__status:empty { display: none; }
+  .lh-det__link { position: relative; display: flex; align-items: center; gap: 0; }
+  .lh-det__lico { display: grid; place-items: center; flex: none; width: 40px; color: var(--color-muted); }
+  .lh-det__link .wapp__input { flex: 1 1 auto; min-width: 0; }
+
+  @media (max-width: 720px) {
+    /* Header: "Step 2 of 4", then the step as a large title, then four bars that fill as you go. */
+    .wapp-ln__form[data-ln-step] { gap: 14px; }
+    .lh-steps-head { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 0 0 6px; }
+    .lh-steps-head > span:first-child { font-size: 13px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; color: var(--color-muted); }
+    .lh-steps-head > strong { font-size: 28px; font-weight: 700; line-height: 1.12; letter-spacing: -0.028em; color: var(--color-strong); }
+    .lh-steps-dots { order: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; }
+    .lh-steps-dots i { width: auto; height: 4px; background: var(--ap-fill-2, rgba(118, 118, 128, 0.3)); border-radius: 2px; transition: background-color 300ms cubic-bezier(0.32, 0.72, 0, 1); }
+    .lh-steps-dots i.is-on { background: var(--color-brand); }
+
+    /* Fields: grey caption, filled input with no outline, 12pt corners; focus draws a thin accent ring. */
+    .wapp-ln__form[data-ln-step] .wapp-ln__field { display: grid; gap: 6px; }
+    .wapp-ln__form[data-ln-step] .wapp__eyebrow { margin: 0 4px; font-size: 13px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; color: var(--color-muted); }
+    .wapp-ln__form[data-ln-step] .wapp__input { min-height: 48px; padding: 12px 14px; font-size: 16px; letter-spacing: -0.012em; color: var(--color-strong); background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border: 0; border-radius: 12px; box-shadow: none; }
+    .wapp-ln__form[data-ln-step] .wapp__input:focus { outline: 0; box-shadow: 0 0 0 2px var(--color-brand); }
+    .wapp-ln__form[data-ln-step] .wapp__input::placeholder { color: var(--color-muted); opacity: 0.8; }
+    .wapp-ln__form[data-ln-step] .wapp__fine { font-size: 13px; }
+
+    /* Step 2: a grouped section. The avatar sits centred above its caption, like a contact card. */
+    .wapp-ln__form[data-ln-step] .lh-det { gap: 16px; padding: 18px 14px; background: var(--color-surface); border: 0; border-radius: 18px; }
+    html:not([data-theme='dark']) .wapp-ln__form[data-ln-step] .lh-det { background: #fff; }
+    .wapp-ln__form[data-ln-step] .lh-det__head { display: none; }
+    .wapp-ln__form[data-ln-step] .lh-det__picker { flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+    .wapp-ln__form[data-ln-step] .lh-det__pick, .wapp-ln__form[data-ln-step] .lh-det__thumb { width: 104px; height: 104px; }
+    .lh-det__choose, .lh-det__remove { border-color: var(--color-surface); }
+    html:not([data-theme='dark']) :is(.lh-det__choose, .lh-det__remove) { border-color: #fff; }
+    .wapp-ln__form[data-ln-step] .lh-det__side { justify-items: center; }
+    .wapp-ln__form[data-ln-step] .lh-det textarea { min-height: 96px; resize: none; }
+    .wapp-ln__form[data-ln-step] .lh-det__count { margin: 0 4px; text-align: right; }
+    /* Links: one grouped list, an icon at the start of each row, hairlines that start after the icon. */
+    .wapp-ln__form[data-ln-step] .lh-det__links { display: grid; grid-template-columns: 1fr; gap: 0; }
+    .wapp-ln__form[data-ln-step] .lh-det__links > .wapp__eyebrow { margin-bottom: 6px; }
+    .wapp-ln__form[data-ln-step] .lh-det__link { flex-wrap: wrap; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
+    .wapp-ln__form[data-ln-step] .lh-det__links > .lh-det__link:nth-child(2) { border-radius: 12px 12px 0 0; }
+    .wapp-ln__form[data-ln-step] .lh-det__links > .lh-det__link:last-child { border-radius: 0 0 12px 12px; }
+    .wapp-ln__form[data-ln-step] .lh-det__link + .lh-det__link::before { content: ''; position: absolute; top: 0; left: 44px; right: 0; height: 0.5px; background: var(--color-border); }
+    .wapp-ln__form[data-ln-step] .lh-det__link .wapp__input { background: transparent; border-radius: 0; padding-left: 4px; }
+    .wapp-ln__form[data-ln-step] .lh-det__link .wapp__input:focus { box-shadow: none; }
+    .wapp-ln__form[data-ln-step] .lh-det__link:focus-within .lh-det__lico { color: var(--color-brand-bright, var(--color-brand)); }
+    .wapp-ln__form[data-ln-step] .lh-det__link > .wapp-ln__problem { flex-basis: 100%; margin: 0; padding: 0 12px 8px 44px; }
+
+    /* Back and Next: one pair, Back the quieter of the two. */
+    .lh-steps-nav { grid-auto-flow: column; grid-auto-columns: auto; grid-template-columns: auto minmax(0, 1fr); gap: 10px; margin-top: 10px; }
+    .lh-steps-nav .wapp__btn { min-height: 50px; padding: 0 22px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; border-radius: 14px; }
+    .lh-steps-nav .wapp__btn:not(.wapp__btn--primary) { color: var(--color-strong); background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border: 0; }
+    .lh-steps-nav .wapp__btn[hidden] + .wapp__btn { grid-column: 1 / -1; }
+  }
+
+  /* A favourited token's star is gold, wherever it shows. */
+  .wapp-tp__fav[aria-pressed='true'] { color: #ffcc00 !important; }
+  .wapp-tp__fav[aria-pressed='true'] svg { fill: #ffcc00; stroke: #ffcc00; }
+  .wapp-bd__star.is-on, .wapp-bd__star[aria-pressed='true'], .wapp-mt__star[aria-pressed='true'] { color: #ffcc00; }
+  /* While the page routes to the page it was opened on, Home stays out of sight (see the wapp-booting script in the head). */
+  html.wapp-booting [data-wapp] [data-pane='dashboard'] { display: none !important; }
 </style>

@@ -6,13 +6,98 @@
 export const PULL_AT = 80;
 const RETURN_KEY = 'aretia.pull-return';
 
-/** After a pull-to-refresh reload: back to the page (and token) that was open, if the reload landed anywhere else. */
+/** Where the person was when they pulled to refresh: the page, the network and list chosen on Markets, the Pay tab, and how far down. */
+export interface PullPlace {
+  path: string;
+  scrollY: number;
+  listTop: number;
+  chain: string | null;
+  kind: string | null;
+  pay: string | null;
+}
+
+/** Reads a saved place: the current object, or the older plain path. Pure. */
+export function parsePlace(raw: string | null): PullPlace | null {
+  if (!raw) return null;
+  if (raw.startsWith('/')) return { path: raw, scrollY: 0, listTop: 0, chain: null, kind: null, pay: null };
+  try {
+    const v = JSON.parse(raw) as Partial<PullPlace>;
+    if (typeof v.path !== 'string') return null;
+    const num = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : 0);
+    const str = (s: unknown): string | null => (typeof s === 'string' && s.length > 0 && s.length < 80 ? s : null);
+    return { path: v.path, scrollY: num(v.scrollY), listTop: num(v.listTop), chain: str(v.chain), kind: str(v.kind), pay: str(v.pay) };
+  } catch {
+    return null;
+  }
+}
+
+const LIST = '.wapp-bd__list';
+
+function currentPlace(): PullPlace {
+  const q = <T extends HTMLElement>(s: string): T | null => document.querySelector<T>(s);
+  return {
+    path: `${location.pathname}${location.hash}`,
+    scrollY: Math.round(window.scrollY),
+    listTop: Math.round(q(LIST)?.scrollTop ?? 0),
+    chain: q('[data-rail] .wapp__netbtn[aria-pressed="true"]')?.getAttribute('aria-label') ?? null,
+    kind: q('.wapp-mt__bar [data-kind][aria-pressed="true"]')?.dataset.kind ?? null,
+    pay: q('[data-pay-tab][aria-selected="true"]')?.dataset.payTab ?? null,
+  };
+}
+
+/** Puts the choices and the scroll back, trying for a few seconds while the page and its list load. */
+function putBack(p: PullPlace): void {
+  let tries = 0;
+  let chainDone = !p.chain;
+  let kindDone = !p.kind;
+  let payDone = !p.pay;
+  let scrollDone = p.scrollY === 0 && p.listTop === 0;
+  const step = (): void => {
+    tries++;
+    if (!chainDone) {
+      const b = [...document.querySelectorAll<HTMLElement>('[data-rail] .wapp__netbtn')].find((x) => x.getAttribute('aria-label') === p.chain);
+      if (b) {
+        if (b.getAttribute('aria-pressed') !== 'true') b.click();
+        chainDone = true;
+      }
+    }
+    if (chainDone && !kindDone) {
+      const b = document.querySelector<HTMLElement>(`.wapp-mt__bar [data-kind="${CSS.escape(p.kind!)}"]`);
+      if (b) {
+        if (b.getAttribute('aria-pressed') !== 'true') b.click();
+        kindDone = true;
+      }
+    }
+    if (!payDone) {
+      const b = document.querySelector<HTMLElement>(`[data-pay-tab="${CSS.escape(p.pay!)}"]`);
+      if (b) {
+        if (b.getAttribute('aria-selected') !== 'true') b.click();
+        payDone = true;
+      }
+    }
+    if (chainDone && kindDone && !scrollDone) {
+      const list = document.querySelector<HTMLElement>(LIST);
+      const listReady = !p.listTop || (list && list.scrollHeight - list.clientHeight >= p.listTop);
+      const pageReady = !p.scrollY || document.documentElement.scrollHeight - window.innerHeight >= p.scrollY;
+      if (listReady && pageReady) {
+        if (p.listTop && list) list.scrollTop = p.listTop;
+        if (p.scrollY) window.scrollTo(0, p.scrollY);
+        scrollDone = true;
+      }
+    }
+    if ((!chainDone || !kindDone || !payDone || !scrollDone) && tries < 40) window.setTimeout(step, 200);
+  };
+  window.setTimeout(step, 150);
+}
+
+/** After a pull-to-refresh reload: back to the page (and token) that was open, then to the same choices and scroll position. */
 export function restorePullReturn(): void {
   try {
-    const want = sessionStorage.getItem(RETURN_KEY);
-    if (!want) return;
+    const p = parsePlace(sessionStorage.getItem(RETURN_KEY));
+    if (!p) return;
     sessionStorage.removeItem(RETURN_KEY);
-    if (want.startsWith('/wallet') && `${location.pathname}${location.hash}` !== want) history.replaceState(null, '', want);
+    if (p.path.startsWith('/wallet') && `${location.pathname}${location.hash}` !== p.path) history.replaceState(null, '', p.path);
+    putBack(p);
   } catch {
     // Storage blocked: the page opens as it would.
   }
@@ -20,7 +105,7 @@ export function restorePullReturn(): void {
 
 function reloadHere(): void {
   try {
-    sessionStorage.setItem(RETURN_KEY, `${location.pathname}${location.hash}`);
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify(currentPlace()));
   } catch {
     // Storage blocked: reload anyway.
   }

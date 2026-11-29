@@ -3766,4 +3766,20 @@ const sendTips = [
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
     :is(.wapp__btn, .wapp__chip--btn, .wapp-tp__tab, .wsb__item, .wst__row, .wapp-af__main, .wapp-tp__sell, .wapp-tp__buy):active { transform: none; }
   }
+  /* Phones: the balance stays beside the face, larger, and no longer slides to the middle on scroll (the trend line stays too). */
+  @media (max-width: 720px) {
+    .nav-balance { margin-left: 2px; gap: 10px; }
+    .nav-balance__value { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
+    html.is-scrolled .nav-balance__value { transform: none !important; }
+    html.is-scrolled .nav-trend { opacity: 1; pointer-events: auto; }
+  }
+  /* Phones, Pay > Send: compact. The recipient box holds just the label, the field and a line that only takes room when it has
+     something to say; the label is a plain grey caption, not shouting capitals. */
+  @media (max-width: 720px) {
+    .wapp-pay .wapp-pay__to { gap: 8px; padding: 12px; border-radius: 14px; }
+    .wapp-pay .wapp-pay__to > p:empty { display: none; }
+    .wapp-pay .wapp-pay__to > label { margin: 0 2px; font-size: 13px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; color: var(--color-muted); }
+    .wapp-pay .wapp-pay__to .wapp__input { min-height: 44px; border-radius: 11px; }
+    .wapp-pay .wps { gap: 10px; }
+  }
 </style>

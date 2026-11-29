@@ -176,7 +176,8 @@ export function mountSwapSheet(actions: SheetActions, doc: Document = document):
   function tick(): void {
     if (!card || !current) return;
     const left = card.querySelector<HTMLElement>('[data-ssh-refresh]');
-    if (left && current.refreshAt !== null) {
+    if (left && current.refreshAt === null) left.textContent = 'Price locked for this swap';
+    else if (left && current.refreshAt !== null) {
       const s = Math.ceil((current.refreshAt - Date.now()) / 1000);
       left.textContent = s > 0 ? `Best price is read again in ${s}s` : 'Reading the best price again…';
     }

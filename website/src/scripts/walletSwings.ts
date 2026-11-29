@@ -748,10 +748,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     return BigInt(held.raw.split('.')[0]!) < amountIn ? `You hold less ${s.from!.symbol} than that.` : null;
   }
 
-  /** A price this old is read again before anything is signed. */
-  const FRESH_MS = 8_000;
-  /** While the swap is on screen the price is read again this often, quietly. */
-  const REFRESH_MS = 6_000;
+  /**
+   * The price on the review screen is locked: it is not read again while the person looks at it, and Swap sends that same checked
+   * transaction. The minimum received in it still protects against a move before it lands. Only a transaction older than this is
+   * rebuilt first, because a Solana transaction stops being accepted about a minute after it is made.
+   */
+  const LOCK_MS = 50_000;
   let swapBusy = false;
   let autoTimer: ReturnType<typeof setTimeout> | undefined;
   let detailsOpen = false;
@@ -949,6 +951,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const problem = evmGasProblem({ nativeBalance: native, networkFee: quote.costs.network?.amount ?? null, sellsNative: s.from.mint === EVM_NATIVE_ADDRESS, amountIn: quote.inAmount, nativeSymbol: CHAINS[quote.request.chain].nativeSymbol });
         if (problem) s.extraBlockers.push(problem);
       }
+      // The price is locked from here: the checked transaction stays good to sign for LOCK_MS, whatever the provider's own
+      // shorter quote life, because its minimum received still guards the person on-chain.
+      quote.expiresAt = Math.max(quote.expiresAt, Date.now() + LOCK_MS);
       s.quote = quote;
       s.alternatives = alternatives;
       s.quotedAt = Date.now();
@@ -981,7 +986,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     swapPressedAt = Date.now();
     timingNote = '';
     try {
-      const stale = !s.quote || !s.prepared || Date.now() - s.preparedAt > FRESH_MS || expiryLabel(s.quote).expired;
+      const stale = !s.quote || !s.prepared || Date.now() - s.preparedAt > LOCK_MS;
       const shown = s.quote;
       if (stale) await getQuote(true);
       // A refreshed quote is signed straight away only when it is the same route and no worse than what was on screen.
@@ -1451,10 +1456,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   let ticker: ReturnType<typeof setInterval> | undefined;
-  function expiryLabel(quote: Quote): { text: string; expired: boolean } {
-    const left = Math.ceil((quote.expiresAt - Date.now()) / 1000);
-    return left > 0 ? { text: `Quote valid for ${left}s`, expired: false } : { text: 'This quote has expired', expired: true };
-  }
 
   function renderSwap(): void {
     const info = CHAINS[s.chain];
@@ -1788,7 +1789,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       receive: { symbol: to.symbol, amount: fmt(sum.swap.expectedOut, to.decimals), icon: logoOf(s.chain, to) },
       rate: rateLabel(inN, outN, from.symbol, to.symbol),
       rows: stage === 'review' ? rows : stage === 'done' ? rows.filter(([k]) => k === 'Fees') : [],
-      refreshAt: stage === 'review' ? s.quotedAt + REFRESH_MS : null,
+      refreshAt: null,
       blockers: stage === 'review' ? [...(s.prepared?.simulation.blockers ?? []), ...s.extraBlockers] : [],
       notices: stage === 'review' ? [...(q.notes ?? []), ...(s.notice ? [s.notice] : [])] : [],
       canConfirm: ok,
@@ -1908,13 +1909,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.phase === 'idle' && !s.error && s.from && s.to && s.from.mint !== s.to.mint && rawAmount() !== null && accountFor(s.chain) && autoTimer === undefined) scheduleAuto();
     syncSheet();
     clearInterval(ticker);
-    // While a checked price is on screen it is read again every few seconds, so it is always current when Swap is pressed.
-    if (s.quote && s.phase === 'review') {
-      ticker = setInterval(() => {
-        if (s.phase !== 'review' || swapBusy || document.hidden) return;
-        if (Date.now() - s.quotedAt > REFRESH_MS) void getQuote(true);
-      }, 1000);
-    }
+    // The checked price on screen is locked (LOCK_MS): it is not read again in the background.
   }
 
   // ------------------------------------------------------------------ token lists (New Tokens, Markets)

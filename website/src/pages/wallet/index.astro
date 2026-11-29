@@ -3590,4 +3590,174 @@ const sendTips = [
     }
   }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .wsb-avatar .wsb-emoji.is-nav { animation: none !important; } }
+  /* ==================================================================================================================
+     Phones: one design system, in the manner of Apple's own apps. Everything below is the last word on phones, so the app
+     reads as one piece: one set of colours that adapt to light and dark, one type scale (weight, size, tracking and leading
+     chosen together), one corner and spacing rhythm, translucent bars that content scrolls under, inset hairlines in lists,
+     and a press response on everything that can be tapped. Wider screens are untouched.
+     ================================================================================================================== */
+  @media (max-width: 720px) {
+    /* Colour. Dark: true black with three raised greys (Apple's system backgrounds), labels in white and grey with the
+       contrast of iOS's secondary label, and the system green, red and indigo. Light: white with a grouped grey. */
+    html:root[data-theme='dark'] {
+      --color-bg: #000000;
+      --color-bg-alt: #1c1c1e;
+      --color-offwhite: #0a0a0a;
+      --color-surface: #1c1c1e;
+      --color-surface-2: #2c2c2e;
+      --color-surface-3: #3a3a3c;
+      --color-strong: #ffffff;
+      --color-text: #f2f2f7;
+      --color-muted: #98989f;
+      --color-faint: #8e8e93;
+      --color-border: rgba(84, 84, 88, 0.55);
+      --color-border-strong: rgba(255, 255, 255, 0.16);
+      --color-brand: #5e5ce6;
+      --color-brand-bright: #7d7aff;
+      --color-accent: #7d7aff;
+      --color-brand-soft: rgba(94, 92, 230, 0.2);
+      --color-ok: #30d158;
+      --color-warn: #ffd60a;
+      --ap-green: #30d158;
+      --ap-red: #ff453a;
+      --ap-fill: rgba(118, 118, 128, 0.24);
+      --ap-fill-2: rgba(118, 118, 128, 0.32);
+      --ap-material: rgba(22, 22, 24, 0.72);
+      --ap-material-line: rgba(255, 255, 255, 0.08);
+      --shadow-soft: 0 8px 30px -12px rgba(0, 0, 0, 0.7);
+    }
+    html:root:not([data-theme='dark']) {
+      --color-bg: #ffffff;
+      --color-bg-alt: #f2f2f7;
+      --color-surface: #ffffff;
+      --color-surface-2: #f2f2f7;
+      --color-surface-3: #e5e5ea;
+      --color-strong: #000000;
+      --color-text: #1c1c1e;
+      --color-muted: #6c6c70;
+      --color-faint: #6c6c70;
+      --color-border: rgba(60, 60, 67, 0.18);
+      --color-border-strong: rgba(60, 60, 67, 0.29);
+      --color-brand: #5856d6;
+      --color-brand-bright: #5e5ce6;
+      --color-accent: #5856d6;
+      --color-brand-soft: rgba(88, 86, 214, 0.1);
+      --color-ok: #248a3d;
+      --ap-green: #34c759;
+      --ap-red: #ff3b30;
+      --ap-fill: rgba(118, 118, 128, 0.12);
+      --ap-fill-2: rgba(118, 118, 128, 0.2);
+      --ap-material: rgba(250, 250, 252, 0.78);
+      --ap-material-line: rgba(0, 0, 0, 0.06);
+      --shadow-soft: 0 8px 30px -14px rgba(0, 0, 0, 0.25);
+    }
+    .wapp-bd, :root[data-theme='dark'] .wapp-bd { --bd-up: var(--ap-green); --bd-down: var(--ap-red); }
+    /* Page and surfaces: grouped pages on black (dark) or Apple's light grey, cards raised on them; the lists of tokens sit on
+       plain black or white, as Stocks does. */
+    .wapp { background: var(--ap-grouped) !important; }
+    html:root[data-theme='dark'] { --ap-grouped: #000000; }
+    html:root:not([data-theme='dark']) { --ap-grouped: #f2f2f7; }
+    .wapp:is([data-view='swings'], [data-view='favourites'], [data-view='launchbox']) { background: var(--color-bg) !important; }
+    .wapp-bd__col { background: transparent; border: 0; border-radius: 0; }
+
+    /* Type. The system face first (San Francisco on an iPhone), Geist elsewhere; smoothing on; numbers line up. */
+    html:root { --font-body: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, 'Segoe UI', sans-serif; --font-display: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif; }
+    body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.006em; }
+    .wapp .wapp__h2 { font-size: 22px; font-weight: 700; line-height: 1.18; letter-spacing: -0.022em; }
+    .wapp .wapp__fine, .wapp .wapp-sub { font-size: 13px; line-height: 1.38; letter-spacing: -0.004em; color: var(--color-muted); }
+
+    /* Bars: a translucent material the page scrolls under, edged by a hairline, not an opaque strip. Home's indigo top stays. */
+    html:not(:has(.wapp[data-view='dashboard'][data-connected='true'])) .nav.nav--wallet { background: var(--ap-material) !important; -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); border-bottom: 0.5px solid var(--color-border); }
+    .wapp__side { background: var(--ap-material) !important; -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); border: 0.5px solid var(--ap-material-line) !important; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45), inset 0 0.5px 0 var(--ap-material-line) !important; }
+    .wapp-search-fab { background: var(--ap-material) !important; -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); border: 0.5px solid var(--ap-material-line) !important; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45) !important; }
+    .nav-balance__value { font-weight: 700; letter-spacing: -0.024em; }
+    .nav-balance__btn { min-height: 34px; padding: 0 16px; font-size: 15px; font-weight: 600; letter-spacing: -0.012em; border-radius: 999px; }
+
+    /* Markets list, the way Stocks draws one: 44pt round icons, a semibold name over a grey line, the price over a filled pill,
+       rows parted by a hairline that starts where the text starts. */
+    .wapp-bd__card { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; padding: 11px 0; contain-intrinsic-size: auto 66px; border-bottom: 0 !important;
+      background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px !important; border-radius: 0; transition: background-color 120ms ease; }
+    .wapp-bd__card:active { background-color: var(--ap-fill) !important; }
+    .wapp-bd__card .wapp-mt__logo { width: 44px; height: 44px; border-radius: 50%; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+    .wapp-bd__netbadge { right: -3px; bottom: -3px; width: 17px; height: 17px; border-width: 2px; }
+    .wapp-bd__ptitle strong { font-size: 16px; font-weight: 600; letter-spacing: -0.018em; }
+    .wapp-bd__new { padding: 1px 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em; color: var(--ap-red); border: 0; background: color-mix(in srgb, var(--ap-red) 16%, transparent); border-radius: 5px; }
+    .wapp-bd__psub { gap: 8px; font-size: 13px; letter-spacing: -0.004em; }
+    .wapp-bd__age { font-weight: 500; }
+    .wapp-bd__age.is-hour { color: var(--ap-green); }
+    .wapp-bd__age.is-day { color: #ff9f0a; }
+    .wapp-bd__right { gap: 4px; }
+    .wapp-bd__big { font-size: 16px; font-weight: 600; letter-spacing: -0.018em; }
+    .wapp-bd__chg { min-width: 70px; padding: 4px 8px; box-sizing: border-box; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: -0.006em; border-radius: 7px; color: #fff; background: var(--ap-fill-2); }
+    .wapp-bd__chg.is-up { color: #fff; background: var(--ap-green); }
+    .wapp-bd__chg.is-down { color: #fff; background: var(--ap-red); }
+    html:not([data-theme='dark']) .wapp-bd__chg:not(.is-up):not(.is-down) { color: var(--color-muted); }
+
+    /* Pills and round buttons above the list: system fills, not tinted indigo; the chosen one is the accent. */
+    .wapp .wapp__chip { font-weight: 600; letter-spacing: -0.01em; }
+    .wapp-mt__bar .wapp__chip--btn, .wapp-mt__bar button { background: var(--ap-fill); color: var(--color-strong); border-color: transparent; }
+    .wapp-mt__bar :is(.wapp__chip--btn, button)[aria-pressed='true'], .wapp-mt__bar :is(.wapp__chip--btn, button)[aria-selected='true'] { background: var(--color-brand); color: #fff; }
+
+    /* Buttons: 50pt tall, 14pt corners, semibold 17pt; they give way under the finger at once. */
+    .wapp .wapp__btn { min-height: 50px; padding: 0 20px; font-size: 16px; font-weight: 600; letter-spacing: -0.016em; border-radius: 14px; transition: transform 120ms ease, opacity 120ms ease, background-color 150ms ease; }
+    .wapp .wapp__btn--ghost { background: var(--ap-fill); border-color: transparent; color: var(--color-brand-bright); }
+    :is(.wapp__btn, .wapp__chip--btn, .wapp-tp__tab, .wapp-tp__tfbtn, .wsb__item, .wst__row, .wapp-af__main, .nav-balance__btn, .wapp__nav button, .wapp-search-fab, .wapp-tp__sell, .wapp-tp__buy, .wapp-af__chip):active { transform: scale(0.97); opacity: 0.85; transition-duration: 60ms; }
+
+    /* Cards: grouped surfaces with continuous-looking 16pt corners and no outline in dark; a hairline in light. */
+    .wapp .wapp__card { border-radius: 16px; }
+    html[data-theme='dark'] .wapp .wapp__card { border-color: transparent; background: var(--color-surface); }
+
+    /* The token page: a quiet header, a segmented control like iOS's, one row of filters, and the two big trade buttons. */
+    .wapp-tp__price { letter-spacing: -0.03em; font-weight: 700; }
+    .wapp-tp__chg { font-weight: 600; border-radius: 7px; }
+    .wapp-tp__tabs { gap: 0; padding: 2px; background: var(--ap-fill) !important; border: 0 !important; border-radius: 9px !important; }
+    .wapp-tp__tab { min-height: 32px; font-size: 13px; font-weight: 600; letter-spacing: -0.006em; color: var(--color-strong); border-radius: 7px; opacity: 0.75; }
+    .wapp-tp__tab[aria-selected='true'] { opacity: 1; background: var(--color-surface-3); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04); }
+    html:not([data-theme='dark']) .wapp-tp__tab[aria-selected='true'] { background: #fff; }
+    .wapp-tp__tfbtn { font-weight: 600; letter-spacing: -0.006em; border-radius: 8px; }
+    .wapp-tx__head { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .wapp-tx__head::-webkit-scrollbar { display: none; }
+    .wapp-tx__head > * { flex: none; }
+    .wapp-tx__filters, .wapp-tx__views { flex-wrap: nowrap; }
+    .wapp-tp__dock .wapp-tp__sell, .wapp-tp__dock .wapp-tp__buy { min-height: 50px; font-size: 17px; font-weight: 600; letter-spacing: -0.02em; border: 0; border-radius: 14px; }
+    .wapp-tp__dock .wapp-tp__sell { background: var(--ap-red); }
+    .wapp-tp__dock .wapp-tp__buy { background: var(--ap-green); color: #fff; }
+    .wapp-tp__dock { background: var(--ap-material); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); }
+
+    /* Sheets, sidebar and settings: grouped lists on the raised grey, a short grabber, hairlines inset like Settings. */
+    .wst__list { background: var(--color-surface); border: 0; border-radius: 12px; }
+    html:not([data-theme='dark']) .wst__list { background: #fff; }
+    .wst__row { min-height: 50px; padding: 10px 16px; }
+    .wst__text strong { font-size: 16px; font-weight: 500; letter-spacing: -0.016em; }
+    .wst__text small { font-size: 13px; }
+    .wst__title { padding: 0 16px; font-size: 13px; font-weight: 400; letter-spacing: -0.004em; text-transform: none; color: var(--color-muted); }
+    .wst__seg { padding: 2px; background: var(--ap-fill); border: 0; border-radius: 9px; }
+    .wst__seg button { min-height: 30px; border-radius: 7px; font-weight: 600; }
+    .wst__seg button[aria-pressed='true'] { color: var(--color-strong); background: var(--color-surface-3); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
+    html:not([data-theme='dark']) .wst__seg button[aria-pressed='true'] { background: #fff; }
+    .wsb:not([hidden]) { background: var(--color-bg-alt); }
+    html:not([data-theme='dark']) .wsb:not([hidden]) { background: #f2f2f7; }
+    .wsb__title { font-size: 13px; font-weight: 400; letter-spacing: -0.004em; text-transform: none; padding: 0 8px; }
+    .wsb__item { border-radius: 10px; }
+    .wsb__item[aria-current='page'] { background: var(--ap-fill); }
+    .wsb__icon { border-radius: 8px; background: var(--color-brand); color: #fff; }
+    .wsb__icon svg { width: 18px; height: 18px; }
+    .wsb__text strong { font-size: 16px; font-weight: 500; letter-spacing: -0.016em; }
+
+    /* Activity feed in the same grouped style. */
+    .wapp-af__group { background: var(--color-surface); border: 0; border-radius: 12px; }
+    .wapp-af__row + .wapp-af__row { border-top: 0; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 62px 0 / calc(100% - 62px) 0.5px; }
+    .wapp-af__chip { background: var(--ap-fill); border: 0; font-weight: 600; }
+    .wapp-af__day { font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: -0.004em; margin: 14px 16px 6px; }
+
+    /* Motion: iOS's sheet curve for things that slide, and nothing that cannot be interrupted by the next tap. */
+    .wsb:not([hidden]) { transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); transition-duration: 380ms; }
+    .wapp-ins, .wapp-ssh__card { transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+  }
+  @media (max-width: 720px) and (prefers-reduced-transparency: reduce) {
+    .nav.nav--wallet, .wapp__side, .wapp-search-fab, .wapp-tp__dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-bg) !important; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+    :is(.wapp__btn, .wapp__chip--btn, .wapp-tp__tab, .wsb__item, .wst__row, .wapp-af__main, .wapp-tp__sell, .wapp-tp__buy):active { transform: none; }
+  }
 </style>

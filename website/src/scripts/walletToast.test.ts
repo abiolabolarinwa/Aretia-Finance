@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createToaster, TOAST_MS } from './walletToast.js';
+import { createToaster, TAP_TOAST_MS, TOAST_MS } from './walletToast.js';
 
 /** A very small stand-in for the parts of the DOM the toaster touches. */
 class Node_ {
@@ -32,7 +32,15 @@ class Node_ {
   setAttribute(k: string, v: string): void {
     this.attrs[k] = v;
   }
-  addEventListener(): void {}
+  tabIndex = -1;
+  readonly classList = { add: (c: string): void => void (this.className = `${this.className} ${c}`.trim()) };
+  private readonly on: Record<string, (() => void)[]> = {};
+  addEventListener(type: string, fn: () => void): void {
+    (this.on[type] ??= []).push(fn);
+  }
+  click(): void {
+    for (const fn of this.on.click ?? []) fn();
+  }
 }
 
 const fakeDoc = () => {
@@ -81,5 +89,30 @@ describe('the price-alert pop-up', () => {
     vi.advanceTimersByTime(2000);
     t.show({ title: 'B' });
     expect(shown(body)).toHaveLength(1);
+  });
+});
+
+describe('a pop-up that opens a token', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('runs its action when tapped and closes at once', () => {
+    const { doc, body } = fakeDoc();
+    let opened = 0;
+    createToaster(doc).show({ title: 'BONK ▲ +12%', onTap: () => opened++ });
+    const box = shown(body)[0]!;
+    expect(box.className).toContain('is-link');
+    box.click();
+    expect(opened).toBe(1);
+    expect(shown(body)).toHaveLength(0);
+  });
+
+  it('stays long enough to be tapped', () => {
+    const { doc, body } = fakeDoc();
+    createToaster(doc).show({ title: 'BONK ▲ +12%', onTap: () => undefined });
+    vi.advanceTimersByTime(TAP_TOAST_MS - 1);
+    expect(shown(body)).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(shown(body)).toHaveLength(0);
   });
 });

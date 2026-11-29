@@ -5,7 +5,8 @@
  * shown in the bell (with its sound) instead.
  */
 import { isNativeApp } from '../lib/nativeApp';
-import { notify } from './walletNotifications';
+import { notify, SHOW_MARKET_EVENT } from './walletNotifications';
+import { createToaster } from './walletToast';
 
 interface Listener {
   remove(): Promise<void> | void;
@@ -70,6 +71,14 @@ export async function registerPhone(timeoutMs = 20_000): Promise<string> {
   });
 }
 
+/**
+ * The token an alert's link is about (`/wallet/<chain>/<address>` or `/token#/<chain>/<address>`), or null. Pure.
+ */
+export function tokenFromAlertPath(path: string | null): { chain: string; address: string } | null {
+  const m = path ? /^\/(?:wallet\/|token#\/)([a-z]+)\/([A-Za-z0-9]{20,64})$/.exec(path) : null;
+  return m ? { chain: m[1]!, address: m[2]! } : null;
+}
+
 /** Opens what a tapped notification links to; shows one that arrives while the app is open in the bell. */
 export function initAppPushTaps(): void {
   const p = plugin();
@@ -79,8 +88,21 @@ export function initAppPushTaps(): void {
       const path = safeAlertPath(a?.notification?.data?.url);
       if (path) window.location.href = path;
     })).catch(() => undefined);
+    let toaster: ReturnType<typeof createToaster> | null = null;
     void Promise.resolve(p.addListener('pushNotificationReceived', (n) => {
-      if (n?.title) notify({ title: n.title.slice(0, 120), detail: (n.body ?? '').slice(0, 240), tone: /▲/.test(n.title) ? 'up' : /▼/.test(n.title) ? 'down' : 'info' });
+      if (!n?.title) return;
+      const title = n.title.slice(0, 120);
+      const detail = (n.body ?? '').slice(0, 240);
+      const tone = /▲/.test(title) ? 'up' : /▼/.test(title) ? 'down' : 'info';
+      const path = safeAlertPath(n.data?.url);
+      const at = tokenFromAlertPath(path);
+      // The alert's title starts with the token's symbol ("BONK ▲ +12.0%", "BONK reached $1").
+      const symbol = title.split(/\s|:/)[0] || 'Token';
+      const token = at ? { ...at, symbol, name: symbol } : undefined;
+      notify({ title, detail, tone, ...(token ? { token } : {}) });
+      // While the app is open the alert also pops up; tapping it opens the token's chart (or the page it links to).
+      const open = token ? () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { ...token, icon: null } })) : path ? () => (window.location.href = path) : undefined;
+      (toaster ??= createToaster()).show({ title, detail, tone, ...(open ? { onTap: open } : {}) });
     })).catch(() => undefined);
   } catch {
     // no taps handled; notifications still arrive

@@ -3452,4 +3452,9 @@ const sendTips = [
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
     :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { transition: none; }
   }
+  /* Phones, Markets: the seven list icons always come first in the card. Before, anything without its own place (the loading
+     rows, a note) came ahead of them, so the icons sat halfway down the page while the list loaded and then jumped up. */
+  @media (max-width: 720px) {
+    .wapp-mt__card > .wapp-mt__bar { order: -1; }
+  }
 </style>

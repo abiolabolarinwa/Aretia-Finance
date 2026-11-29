@@ -45,7 +45,7 @@ import { mountIsland, selectNewest, type IslandToken } from './walletIsland.js';
 import { setAlertsOpener, alertsCard } from './walletAlerts.js';
 import { listSkeleton, loadingBlock } from '../lib/loader';
 import { clearsMinLiquidity, loadMinLiquidity, saveMinLiquidity } from './walletMinLiquidity.js';
-import { ago, listKey, readList, retryDelayMs, saveList } from './walletListCache.js';
+import { ago, askToKeepStorage, listKey, readList, retryDelayMs, saveList } from './walletListCache.js';
 import { revokeTx } from '../swings/shield/approvals.js';
 import { summariseSwap } from '../swings/account/trades.js';
 import { FEE_PERCENT } from '../swings/core/fee.js';
@@ -226,6 +226,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   const alerts = new AlertStore(browserStorage());
   const orders = new PriceOrderStore(browserStorage());
   const toaster = createToaster();
+  // Saved token lists are meant to stay on the phone: ask for the storage not to be cleared.
+  askToKeepStorage();
   let alertsChanged: () => void = () => undefined;
 
   /**

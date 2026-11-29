@@ -3527,4 +3527,34 @@ const sendTips = [
     .wapp-af-mine .wapp__provider { flex-wrap: wrap; gap: 6px 10px; }
     .wapp-af-mine .wapp__provider > div:first-child span { font-size: 12.5px; }
   }
+  /* Phones: the face follows the wallet's value (walletBalanceMood.ts). A rise: a grin that hops and keeps a light bounce. A fall: a
+     frown that droops and sways a little. No change: a slow breath. The trend line sits between the value and Deposit. */
+  @media (max-width: 720px) {
+    .wsb-emoji { display: inline-block; transform-origin: 50% 80%; }
+    html[data-mood='flat'] .wsb-avatar .wsb-emoji { animation: wsb-breathe 4s ease-in-out infinite; }
+    html[data-mood='up'] .wsb-avatar .wsb-emoji { animation: wsb-bounce 2.4s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+    html[data-mood='down'] .wsb-avatar .wsb-emoji { animation: wsb-sway 3.2s ease-in-out infinite; }
+    html[data-mood='up'] .wsb-emoji.is-changing { animation: wsb-hop 700ms cubic-bezier(0.2, 0.8, 0.2, 1.4) 2; }
+    html[data-mood='down'] .wsb-emoji.is-changing { animation: wsb-droop 900ms ease-in-out 1; }
+    @keyframes wsb-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    @keyframes wsb-bounce { 0%, 60%, 100% { transform: translateY(0) rotate(0); } 70% { transform: translateY(-4px) rotate(-6deg); } 80% { transform: translateY(0) rotate(0); } 88% { transform: translateY(-2px) rotate(5deg); } }
+    @keyframes wsb-sway { 0%, 100% { transform: rotate(0) translateY(1px); } 30% { transform: rotate(-5deg) translateY(2px); } 60% { transform: rotate(4deg) translateY(1px); } }
+    @keyframes wsb-hop { 0% { transform: scale(0.6) rotate(-15deg); } 50% { transform: scale(1.25) translateY(-6px) rotate(8deg); } 100% { transform: scale(1); } }
+    @keyframes wsb-droop { 0% { transform: scale(1.1); } 40% { transform: translateY(5px) rotate(-8deg) scale(0.92); } 70% { transform: translateY(3px) rotate(5deg); } 100% { transform: none; } }
+
+    .nav-trend { display: grid; justify-items: center; gap: 1px; flex: none; padding: 2px 4px; color: var(--color-muted); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+    .nav-trend[hidden] { display: none; }
+    .nav-trend svg { display: block; overflow: visible; }
+    .nav-trend__line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    .nav-trend__area { fill: currentColor; opacity: 0.14; stroke: none; }
+    .nav-trend__pct { font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+    .nav-trend[data-mood='up'] { color: #16a34a; }
+    .nav-trend[data-mood='down'] { color: #e5484d; }
+    .nav-trend__line { stroke-dasharray: 200; stroke-dashoffset: 0; animation: nav-trend-draw 900ms ease-out; }
+    @keyframes nav-trend-draw { from { stroke-dashoffset: 200; } }
+    html.is-scrolled .nav-trend { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+    .wsb-emoji, .nav-trend__line { animation: none !important; }
+  }
 </style>

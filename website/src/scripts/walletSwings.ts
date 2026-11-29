@@ -985,7 +985,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return prepareQuote(mySeq, next, false, alternatives.slice(1));
       }
       s.phase = 'quoted';
+      // An unexpected failure is no longer thrown away: it goes to the console (the app's log on a phone) and, in short, under
+      // Details, so a failed swap can be diagnosed.
+      const why = e instanceof Error ? e.message : String(e);
+      if (!(e instanceof SwingsError)) console.error('[aretia-swap] prepare failed', quote.providerId, e);
       s.error = e instanceof SwingsError ? e.message : 'The swap could not be prepared. Nothing was sent.';
+      s.failures = [...s.failures.filter((f) => !f.text.startsWith('Preparing: ')), { text: `Preparing: ${providerLabel(quote.providerId)} could not build the swap (${why.slice(0, 160)}).`, answered: true }];
     }
     render();
   }
@@ -1695,7 +1700,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       label.append(box, el('span', { text: ' Protected sending (Jito): sent privately, with a tip of about 0.00001 SOL, to lower the chance of being sandwiched. Not a guarantee.' }));
       more.append(label);
     }
-    for (const f of s.failures) more.append(el('p', { class: 'wapp__fine', text: f.answered ? `${f.text}${s.quote ? ' Other routes were used.' : ''}` : `A provider did not answer (${f.text}).${s.quote ? ' Other routes were used.' : ''}` }));
+    for (const f of s.failures) more.append(el('p', { class: 'wapp__fine', text: f.text.startsWith('Preparing: ') ? f.text : f.answered ? `${f.text}${s.quote ? ' Other routes were used.' : ''}` : `A provider did not answer (${f.text}).${s.quote ? ' Other routes were used.' : ''}` }));
     if (ready && s.quote) {
       const q = s.quote;
       more.append(el('span', { class: 'wapp__eyebrow', text: 'The route' }));

@@ -3431,4 +3431,12 @@ const sendTips = [
     .wapp[data-view='swings'] .wapp-mt__bar { max-height: 120px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
     html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__bar { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; pointer-events: none; }
   }
+  /* Phones, Markets: while the list is scrolled down only the tokens stay: the list icons, the Market mood / Rising or falling
+     chips, the notes and the network's name collapse with the bars (walletBarHide.ts), and the list fills the screen. */
+  @media (max-width: 720px) {
+    .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head { max-height: 160px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main),
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd__head { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; }
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  }
 </style>

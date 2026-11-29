@@ -164,7 +164,7 @@ describe('the scheduled check', () => {
     expect(sent).toHaveLength(1);
     expect((sent[0]!.body as { text: string; chat_id: string }).chat_id).toBe('555');
     expect((sent[0]!.body as { text: string }).text).toContain('AAA ▲ +20.0%');
-    expect((sent[0]!.body as { text: string }).text).toContain('https://aretiafinance.org/wallet#/favourites');
+    expect((sent[0]!.body as { text: string }).text).toContain('https://aretiafinance.org/wallet/base/0x');
     expect((f.find(/POST .*notify_state/)[0]!.body as { baseline: number }[])[0]!.baseline).toBeCloseTo(1.2, 6);
   });
   it('keeps the price alerts when the market alerts fail, and says why in the answer', async () => {
@@ -212,7 +212,7 @@ describe('the scheduled check', () => {
       const f = fake(r);
       const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret', env: e }));
       expect(JSON.parse(out.body)).toMatchObject({ sent: status === 201 ? 1 : 0 });
-      expect(f.find(/POST .*notify_inbox/)[0]!.body).toMatchObject({ channel_id: 4, title: 'AAA ▲ +20.0%', url: '/wallet#/favourites' });
+      expect(f.find(/POST .*notify_inbox/)[0]!.body).toMatchObject({ channel_id: 4, title: 'AAA ▲ +20.0%', url: expect.stringMatching(/^\/wallet\/base\/0x/) });
       const push = f.find(/POST https:\/\/fcm\.googleapis\.com\/fcm/)[0]!;
       expect(push.body).toBeNull();
       expect(f.find(/DELETE .*notify_channels\?id=eq\.4/)).toHaveLength(removed);

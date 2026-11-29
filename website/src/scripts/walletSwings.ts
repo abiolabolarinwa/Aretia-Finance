@@ -43,7 +43,7 @@ import { PriceOrderStore, evaluateOrders, parseTarget, type OrderSide } from '..
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
 import { mountIsland, selectNewest, type IslandToken } from './walletIsland.js';
 import { setAlertsOpener, alertsCard } from './walletAlerts.js';
-import { loadingBlock } from '../lib/loader';
+import { listSkeleton, loadingBlock } from '../lib/loader';
 import { clearsMinLiquidity, loadMinLiquidity, saveMinLiquidity } from './walletMinLiquidity.js';
 import { ago, listKey, readList, retryDelayMs, saveList } from './walletListCache.js';
 import { revokeTx } from '../swings/shield/approvals.js';
@@ -2804,7 +2804,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         again.addEventListener('click', () => void load());
         card.append(again);
       }
-      else if (rows === null || (gathering && previewAt === null)) card.append(loadingBlock(gathering && gatherCount > 0 ? `Loading all tokens… ${gatherCount.toLocaleString('en-US')} so far` : 'Loading the list…', 72, true));
+      else if (rows === null || (gathering && previewAt === null)) {
+        const words = gathering && gatherCount > 0 ? `Loading all tokens… ${gatherCount.toLocaleString('en-US')} so far` : 'Loading the list…';
+        // Phones: placeholder rows in the shape of the list; wider screens keep the mark.
+        card.append(window.matchMedia('(max-width: 720px)').matches ? listSkeleton(9, words) : loadingBlock(words, 72, true));
+      }
       else if (m.kind === 'favourites' && favourites.list().length === 0) card.append(el('p', { class: 'wapp__fine', text: 'No favourites yet. Tap the ☆ beside any token to keep it here.' }));
       else if (shownRows.length === 0 && (rows?.length ?? 0) > 0 && f.age !== '0' && !autoAge) {
         card.append(el('p', { class: 'wapp__fine', text: `None of the ${rows?.length ?? 0} tokens in this list were created in that time. Age here means how long ago the pool was created.` }));

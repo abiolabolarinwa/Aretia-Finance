@@ -17,7 +17,7 @@ import { cleanText } from '../swings/tokens/safeText.js';
 import { imitationChip } from '../lib/imitationChip';
 import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { trackMarket } from '../swings/mi/clientRows.js';
-import { loadingBlock } from '../lib/loader';
+import { listSkeleton, loadingBlock } from '../lib/loader';
 import { mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
 
@@ -228,6 +228,8 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     const imitates = imitationChip(r.chain, r.address, symbol, name);
     if (imitates) line.append(imitates);
     names.append(line, el('small', 'wapp-mt__fullname', `${name || 'No name given'} · ${CHAINS[r.chain].name}`));
+    // Phones: one quiet line under the name, the market cap and the age (the other figures are left out there).
+    names.append(el('small', 'wapp-lb__psub', [r.capUsd !== null ? `${compactUsd(r.capUsd)} MC` : r.curve ? 'On a curve' : 'No market yet', r.createdAt === null ? '' : formatAge(h.now - r.createdAt)].filter(Boolean).join(' · ')));
     const meta = h.meta?.(r);
     if (meta?.description) names.append(el('small', 'wapp-mt__fullname wapp-lb__desc', meta.description.replace(/\s+/g, ' ')));
     const links = meta ? ([['Website', meta.website], ['X', meta.x], ['Telegram', meta.telegram]] as const).filter(([, u]) => u) : [];
@@ -522,6 +524,38 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   }
 
   const statsHost = el('div', 'wapp-lb__stats');
+  /** Phones: the launched tokens rising most today, as cards to swipe through (after the owner's reference). */
+  const topHost = el('section', 'wapp-lb__top');
+  topHost.setAttribute('aria-label', 'Top today');
+  topHost.hidden = true;
+  const openRow = (r: LaunchView): void => {
+    if (window.matchMedia('(max-width: 720px)').matches) location.hash = `#/swings/${r.chain}/${r.chain === 'solana' ? r.address : r.address.toLowerCase()}`;
+    else choose(r);
+  };
+  function drawTop(): void {
+    topHost.replaceChildren();
+    const list = (data?.launches ?? [])
+      .filter((r) => r.priceUsd !== null && r.change24h !== null && r.change24h > 0 && !(r.pool && r.pool.quoteMajor === false))
+      .sort((a, b) => (b.change24h ?? 0) - (a.change24h ?? 0))
+      .slice(0, 8);
+    topHost.hidden = list.length === 0;
+    if (list.length === 0) return;
+    topHost.append(el('h3', 'wapp-lb__toptitle', 'Top today'));
+    const row = el('div', 'wapp-lb__topcards');
+    for (const r of list) {
+      const card = el('button', 'wapp-lb__topcard');
+      card.type = 'button';
+      const pic = el('span', 'wapp-lb__toppic');
+      pic.append(logo(r));
+      const head = el('span', 'wapp-lb__tophead');
+      head.append(pic, el('strong', '', cleanText(r.symbol, 16) || '?'));
+      card.append(head, el('span', 'wapp-lb__topchg', `+${formatChange(r.change24h).replace(/^\+/, '')}`), el('small', '', formatPrice(r.priceUsd)));
+      card.setAttribute('aria-label', `${cleanText(r.symbol, 16)}, up ${formatChange(r.change24h)} today`);
+      card.addEventListener('click', () => openRow(r));
+      row.append(card);
+    }
+    topHost.append(row);
+  }
   const statusHost = el('div');
   const footHost = el('div');
   let sortSelect: HTMLSelectElement | null = null;
@@ -534,7 +568,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       sortSelect.value = `${cur.key}:${cur.dir}`;
     }
     if (!data) {
-      listHost.append(failed ? empty('Launch Box could not be loaded', 'Check your connection and try again in a moment.', false) : loadingBlock('Loading Launch Box…', 72, true));
+      listHost.append(failed ? empty('Launch Box could not be loaded', 'Check your connection and try again in a moment.', false) : window.matchMedia('(max-width: 720px)').matches ? listSkeleton(8, 'Loading Launch Box…') : loadingBlock('Loading Launch Box…', 72, true));
       return;
     }
     if (data.setup !== 'ok') {
@@ -550,6 +584,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       listHost.append(empty('Nothing matches', filter.query ? 'No token matches that search with the filters on.' : filter.tab === 'curve' ? 'No launched token is on an Aretia Curve right now.' : filter.tab === 'pool' ? 'No launched token has a trading pool yet.' : 'No token on that network yet.', false));
       return;
     }
+    drawTop();
     verified ??= verifiedChecker();
     listHost.append(
       launchTable(rows, {
@@ -578,7 +613,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     // The list on one side, the chart of the chosen token on the other (stacked on a narrow screen).
     const split = el('div', 'wapp-lb__split');
     split.append(listHost, chartHost);
-    root!.append(head, controls(), statusHost, split, footHost);
+    root!.append(head, topHost, controls(), statusHost, split, footHost);
     // The chart node was taken out of the page with the rest; it is drawn again for the same token.
     shownChart = null;
     disposeChart();

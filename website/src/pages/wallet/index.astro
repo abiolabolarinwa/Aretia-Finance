@@ -3917,4 +3917,6 @@ const sendTips = [
     .wapp-peek__stack { transform: none !important; transition: opacity 150ms ease; }
     .wapp-bd__card.is-pressing { transform: none; }
   }
+  /* The quick look's text is not selectable: the long press that opens it must not start a selection. */
+  .wapp-peek, .wapp-peek * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 </style>

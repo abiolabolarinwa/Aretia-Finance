@@ -30,6 +30,7 @@ import { handleCandles } from './_swingsCandles.js';
 import { handleMeta, handleUpload } from './_swingsUpload.js';
 import { handleProfiles } from './_tokenProfiles.js';
 import { handleChecks } from './_tokenChecks.js';
+import { handleOnramp } from './_onramp.js';
 import { handleReferrals } from './_swingsReferrals.js';
 import { handleLaunchbox, handleLaunchboxRun } from './_launchbox.js';
 import { handleMarket } from './_swingsMarket.js';
@@ -100,6 +101,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'meta') out = await handleMeta({ ...common, query, body });
   else if (route === 'profiles') out = await handleProfiles({ ...common, query, body });
   else if (route === 'checks') out = await handleChecks({ ...common, body });
+  else if (route === 'onramp') out = await handleOnramp({ ...common, body });
   else if (route === 'mi') out = await handleMi({ ...common, query, body });
   else if (route === 'mi-run') out = await handleMiRun({ ...common, query });
   else if (route === 'mi-admin') out = await handleMiAdmin({ ...common, body });

@@ -126,6 +126,10 @@ export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): voi
   const r = from.getBoundingClientRect();
   stack.style.setProperty('--from-y', `${Math.round(r.top + r.height / 2 - window.innerHeight / 2)}px`);
   document.body.append(layer);
+  // The finger that opened it is still down: the phone would start selecting the text under it. Nothing is selected here.
+  const unselect = (): void => window.getSelection?.()?.removeAllRanges();
+  unselect();
+  document.addEventListener('selectionchange', unselect);
   requestAnimationFrame(() => layer.classList.add('is-open'));
 
   const onKey = (e: KeyboardEvent): void => {
@@ -135,6 +139,7 @@ export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): voi
     if (current?.close !== close) return;
     current = null;
     document.removeEventListener('keydown', onKey);
+    document.removeEventListener('selectionchange', unselect);
     layer.classList.remove('is-open');
     layer.classList.add('is-closing');
     window.setTimeout(() => layer.remove(), 220);

@@ -3706,6 +3706,8 @@ const sendTips = [
     /* Cards: grouped surfaces with continuous-looking 16pt corners and no outline in dark; a hairline in light. */
     .wapp .wapp__card { border-radius: 16px; }
     html[data-theme='dark'] .wapp .wapp__card { border-color: transparent; background: var(--color-surface); }
+    /* The token lists themselves are not cards: they sit straight on the page. */
+    .wapp:is([data-view='swings'], [data-view='favourites'], [data-view='launchbox']) .wapp__card.wapp-mt__card { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 
     /* The token page: a quiet header, a segmented control like iOS's, one row of filters, and the two big trade buttons. */
     .wapp-tp__price { letter-spacing: -0.03em; font-weight: 700; }

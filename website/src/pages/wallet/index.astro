@@ -3388,4 +3388,16 @@ const sendTips = [
     .wapp-lb__row :is(.wapp-mt__fullname, .wapp-lb__desc, .wapp-lb__links, .wapp-lb__tag) { display: none; }
     .wapp-lb__row .wapp-lb__psub { display: block; margin-top: 2px; font-size: 13px; color: var(--color-muted); }
   }
+  /* Pop-up alerts are dark in every theme: the toasts and the notification list use the dark palette whatever the page uses. */
+  .wapp-toast, .wapp-bell-pop {
+    color-scheme: dark;
+    --color-bg: #0b0b0d; --color-bg-alt: #131316; --color-surface: #131316; --color-surface-2: #17171b; --color-surface-3: #1d1d22;
+    --color-strong: #fafafa; --color-text: #e8e8ea; --color-muted: #a6a6ad; --color-faint: #94949b;
+    --color-border: rgba(255, 255, 255, 0.1); --color-border-strong: rgba(255, 255, 255, 0.2);
+    --color-accent: #8b86ff; --color-brand: #5b54ec; --color-brand-soft: rgba(139, 134, 255, 0.14);
+  }
+  .wapp-toast { color: #fafafa; background: #17171b; border: 1px solid rgba(255, 255, 255, 0.1); border-left: 4px solid #5b54ec; }
+  .wapp-toast.wapp-toast--up { border-left-color: #2fbf71; }
+  .wapp-toast.wapp-toast--down { border-left-color: #ef5b50; }
+  .wapp-bell-pop { color: #e8e8ea; background: #0b0b0d; border-color: rgba(255, 255, 255, 0.12); }
 </style>

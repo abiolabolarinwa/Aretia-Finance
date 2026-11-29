@@ -71,7 +71,7 @@ describe('runMarketAlerts', () => {
     const { f, sent, input } = setup();
     const stats = await runMarketAlerts(input);
     expect(stats).toMatchObject({ marketOwners: 1, pools: 1, buys: 1, marketSent: 1 });
-    expect(sent[0]!.m).toEqual({ kind: 'buy', title: 'AAA: $6K buy', body: 'On Base, 1 min ago.', url: `/token#/base/${TOKEN}` });
+    expect(sent[0]!.m).toEqual({ kind: 'buy', title: 'AAA: $6K buy', body: 'On Base, 1 min ago.', url: `/wallet/base/${TOKEN}` });
     const saved = f.find(/POST .*notify_market_sent/)[0]!.body as { key: string; msg: boolean }[];
     expect(saved).toEqual([{ owner: OWNER, key: 'buy:base:0xtx:1', at: NOW, msg: true }]);
     // Small: the index is asked only for the favourite's pools and their recent buys, each with a row limit.

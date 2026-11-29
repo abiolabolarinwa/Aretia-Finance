@@ -115,7 +115,7 @@ describe('liquidity drops', () => {
 
 describe('messages', () => {
   it('carry only a title, numbers and a link to the token page', () => {
-    expect(eventMessage({ kind: 'launch', key: 'k', chain: 'solana', token: TOKEN, symbol: 'CAT', amount: 12_300, at: NOW - 4 * MIN }, NOW)).toEqual({ kind: 'launch', title: 'New on Solana: CAT', body: 'Liquidity $12.3K, opened 4 min ago.', url: `/token#/solana/${TOKEN}` });
+    expect(eventMessage({ kind: 'launch', key: 'k', chain: 'solana', token: TOKEN, symbol: 'CAT', amount: 12_300, at: NOW - 4 * MIN }, NOW)).toEqual({ kind: 'launch', title: 'New on Solana: CAT', body: 'Liquidity $12.3K, opened 4 min ago.', url: `/wallet/solana/${TOKEN}` });
     expect(eventMessage({ kind: 'buy', key: 'k', chain: 'base', token: '0xabc', symbol: 'DOG', amount: 5_000, at: NOW }, NOW).title).toBe('DOG: $5K buy');
     expect(eventMessage({ kind: 'liquidity', key: 'k', chain: 'bnb', token: '0xabc', symbol: 'X', amount: 60, at: NOW }, NOW).title).toBe('X: 60% of liquidity removed');
   });

@@ -3477,4 +3477,7 @@ const sendTips = [
     .wsb__text strong { font-size: 14px; }
     .wsb__foot { padding-top: 4px; font-size: 11px; }
   }
+  /* A pop-up that opens a token can be tapped (the stack itself lets taps through everywhere else). */
+  .wapp-toast.is-link { pointer-events: auto; cursor: pointer; }
+  .wapp-toast.is-link:active { transform: scale(0.98); }
 </style>

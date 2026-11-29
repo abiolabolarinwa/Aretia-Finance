@@ -61,14 +61,14 @@ export function planForOwner(w: OwnerWatch, prices: Readonly<Record<string, numb
   const hits = evaluateOrders(w.orders, prices);
 
   const all: PlannedMessage[] = [
-    ...hits.map(({ order, price }): PlannedMessage => ({ kind: 'order', title: `${messageSymbol(order.symbol)} reached ${formatPrice(order.targetUsd)}`, body: `Your ${order.side} price. Now ${formatPrice(price)}.`, url: '/wallet#/swings' })),
+    ...hits.map(({ order, price }): PlannedMessage => ({ kind: 'order', title: `${messageSymbol(order.symbol)} reached ${formatPrice(order.targetUsd)}`, body: `Your ${order.side} price. Now ${formatPrice(price)}.`, url: `/wallet/${order.chain}/${order.address}` })),
     ...moves.alerts.map((a): PlannedMessage => {
       const bought = boughtKeys.has(watchKey(a.chain, a.address));
       return {
         kind: 'move',
         title: `${messageSymbol(a.symbol)} ${a.movePct > 0 ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`,
         body: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}${bought ? ' · you bought this' : ''}`,
-        url: bought ? `/wallet/${a.chain}/${a.address}` : '/wallet#/favourites',
+        url: `/wallet/${a.chain}/${a.address}`,
       };
     }),
   ];

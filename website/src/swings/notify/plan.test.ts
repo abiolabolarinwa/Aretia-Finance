@@ -17,7 +17,7 @@ describe('planForOwner', () => {
   it('reports a move of the chosen size and moves the baseline', () => {
     const p = planForOwner(watch(), { [k(1)]: 1.1 }, 1);
     expect(p.messages).toHaveLength(1);
-    expect(p.messages[0]).toMatchObject({ kind: 'move', title: 'T1 ▲ +10.0%', url: '/wallet#/favourites' });
+    expect(p.messages[0]).toMatchObject({ kind: 'move', title: 'T1 ▲ +10.0%', url: `/wallet/${fav(1).chain}/${fav(1).address}` });
     expect(p.baselines[k(1)]).toBe(1.1);
   });
   it('reports a price order once, when it is reached, and lists it to be marked', () => {

@@ -109,7 +109,8 @@ export interface MarketEvent {
   at: number;
 }
 
-const tokenUrl = (chain: string, token: string): string => `/token#/${chain}/${token}`;
+// The app's own token page (chart and details): a tapped alert opens it inside the wallet.
+const tokenUrl = (chain: string, token: string): string => `/wallet/${chain}/${token}`;
 const chainName = (c: MiChain): string => CHAINS[c]?.name ?? c;
 const agoText = (now: number, at: number): string => {
   const min = Math.max(0, Math.round((now - at) / 60_000));

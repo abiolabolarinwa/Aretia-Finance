@@ -228,6 +228,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   const toaster = createToaster();
   // Saved token lists are meant to stay on the phone: ask for the storage not to be cleared.
   askToKeepStorage();
+  /** Opens a token's chart and details, as a tapped notification in the bell does. */
+  const openTokenChart = (token: { chain: string; address: string; symbol: string; name: string }, icon: string | null): void => {
+    window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { ...token, icon } }));
+  };
   let alertsChanged: () => void = () => undefined;
 
   /**
@@ -252,7 +256,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const up = a.movePct > 0;
       const note = { title: `${a.symbol} ${up ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`, detail: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}`, tone: up ? 'up' : 'down', icon: a.icon } as const;
       const token = { chain: a.chain, address: a.address, symbol: a.symbol, name: favourites.list().find((f) => f.chain === a.chain && f.address === a.address)?.name ?? a.symbol };
-      if (i < 5) toaster.show(note);
+      if (i < 5) toaster.show({ ...note, onTap: () => openTokenChart(token, a.icon) });
       // Every alert goes to the bell; a burst rings once, for the biggest move.
       notify({ ...note, token }, { quiet: i > 0 });
     });
@@ -265,7 +269,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   let orderPools = new Map<string, string>();
 
   /** A notification from the system (outside the page), for when the person is looking at another tab or window. Asked for when the first order is set. */
-  function systemNotify(title: string, body: string, icon: string | null): void {
+  function systemNotify(title: string, body: string, icon: string | null, open?: () => void): void {
     try {
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       if (!document.hidden && document.hasFocus()) return;
@@ -273,6 +277,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       n.onclick = () => {
         window.focus();
         n.close();
+        open?.();
       };
     } catch {
       // Not allowed here: the bell and the pop-up still have it.
@@ -285,9 +290,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     hits.forEach(({ order, price }, i) => {
       orders.markHit(order.id, price);
       const note = { title: `${order.symbol} reached ${formatPrice(order.targetUsd)}`, detail: `Your ${order.side} price. Now ${formatPrice(price)}. Open it to swap.`, tone: 'info', icon: order.icon } as const;
-      if (i < 5) toaster.show(note);
-      notify({ ...note, token: { chain: order.chain, address: order.address, symbol: order.symbol, name: order.name } }, { quiet: i > 0 });
-      if (i < 3) systemNotify(note.title, note.detail, order.icon);
+      const token = { chain: order.chain, address: order.address, symbol: order.symbol, name: order.name };
+      if (i < 5) toaster.show({ ...note, onTap: () => openTokenChart(token, order.icon) });
+      notify({ ...note, token }, { quiet: i > 0 });
+      if (i < 3) systemNotify(note.title, note.detail, order.icon, () => openTokenChart(token, order.icon));
     });
     if (hits.length > 0) {
       pushOrders();

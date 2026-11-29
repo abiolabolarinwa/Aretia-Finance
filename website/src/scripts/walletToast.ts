@@ -4,6 +4,8 @@
  * alerts so nothing is lost once a pop-up has gone.
  */
 export const TOAST_MS = 2000;
+/** A pop-up that opens something stays a little longer, so there is time to tap it. */
+export const TAP_TOAST_MS = 4000;
 
 export interface Toast {
   title: string;
@@ -11,6 +13,8 @@ export interface Toast {
   /** Colours the edge: up (green), down (red) or plain. The title also carries an arrow, so colour is never the only signal. */
   tone?: 'up' | 'down' | 'info';
   icon?: string | null;
+  /** Tapping the pop-up does this (opens the token's chart); it then closes. */
+  onTap?: () => void;
 }
 
 export function createToaster(doc: Document = document, ms: number = TOAST_MS) {
@@ -57,11 +61,32 @@ export function createToaster(doc: Document = document, ms: number = TOAST_MS) {
       text.append(d);
     }
     box.append(text);
-    ensureHost().replaceChildren(box);
-    setTimeout(() => {
+    let done = false;
+    const finish = (): void => {
+      if (done) return;
+      done = true;
       box.remove();
       next();
-    }, ms);
+    };
+    if (t.onTap) {
+      const tap = t.onTap;
+      box.classList.add('is-link');
+      box.setAttribute('role', 'button');
+      box.tabIndex = 0;
+      const go = (): void => {
+        finish();
+        tap();
+      };
+      box.addEventListener('click', go);
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          go();
+        }
+      });
+    }
+    ensureHost().replaceChildren(box);
+    setTimeout(finish, t.onTap ? Math.max(ms, TAP_TOAST_MS) : ms);
   }
 
   return {

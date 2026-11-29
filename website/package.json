@@ -32,6 +32,7 @@
     "@capacitor/clipboard": "^7.0.4",
     "@capacitor/core": "^7.6.10",
     "@capacitor/ios": "^7.6.10",
+    "@capacitor/local-notifications": "^7.0.7",
     "@capacitor/push-notifications": "^7.0.7",
     "@capacitor/share": "^7.0.4",
     "@fontsource-variable/geist": "^5.3.0",

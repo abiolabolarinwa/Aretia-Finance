@@ -25,7 +25,7 @@ export function backStep(s: BackState): BackStep {
 }
 
 /** Anything drawn over the page that Escape closes. */
-const OVERLAYS = ['html.is-searching', '.wsb.is-open', '[data-wapp][data-more-open]', 'dialog[open]', '[data-swap-dialog]:not([hidden])', '.wapp-ssh:not([hidden])', '.wapp-pk:not([hidden])'];
+const OVERLAYS = ['.wapp-peek', 'html.is-searching', '.wsb.is-open', '[data-wapp][data-more-open]', 'dialog[open]', '[data-swap-dialog]:not([hidden])', '.wapp-ssh:not([hidden])', '.wapp-pk:not([hidden])'];
 
 interface AppPlugin {
   addListener(event: 'backButton', fn: (e: { canGoBack: boolean }) => void): Promise<unknown> | unknown;

@@ -2800,7 +2800,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       }
       if (rows !== null && lowHidden > 0 && m.kind !== 'favourites') {
         const limit = `$${Number(f.liquidity).toLocaleString('en-US')}`;
-        const note = el('p', { class: 'wapp__fine', text: `${lowHidden} ${lowHidden === 1 ? 'token' : 'tokens'} with under ${limit} of liquidity (or none known) ${lowHidden === 1 ? 'is' : 'are'} hidden. ` });
+        const note = el('p', { class: 'wapp__fine wapp-mt__lownote', text: `${lowHidden} ${lowHidden === 1 ? 'token' : 'tokens'} with under ${limit} of liquidity (or none known) ${lowHidden === 1 ? 'is' : 'are'} hidden. ` });
         const show = el('button', { class: 'wapp__chip wapp__chip--btn', text: 'Show low-liquidity tokens', attrs: { type: 'button' } });
         show.addEventListener('click', () => {
           f.liquidity = '0';

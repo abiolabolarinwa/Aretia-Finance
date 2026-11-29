@@ -1,11 +1,14 @@
 /**
- * Phones, Markets: the bottom bar and the round search button slide away while the list is scrolled down (swiping up), so the
- * tokens get the whole screen, and come back as soon as it is scrolled up a little, or reaches the top. The list scrolls inside its
+ * Phones, Markets (every network or one): while the list is scrolled down (swiping up) the bottom bar, the round search button, the
+ * site bar (balance and Deposit), the network logos and the island slide away so the tokens get the whole screen; all of it comes
+ * back the moment the list is scrolled up (swiping down), or reaches the top. The list scrolls inside its
  * own box, so scrolling anywhere on the page is followed. Other pages keep the bar in place.
  */
 
-/** Pixels of scrolling in one direction before the bar moves, so a small wobble does not make it flicker. */
+/** Pixels scrolled down before the bars hide, so a small wobble does not make them flicker. */
 export const HIDE_AFTER = 24;
+/** Pixels scrolled up before they come back: at once. */
+export const SHOW_AFTER = 4;
 
 /**
  * The bar's next state after scrolling from `from` to `to` (scroll positions), given how far the scroll has gone in its current
@@ -18,7 +21,7 @@ export function nextBar(hidden: boolean, from: number, to: number, run: number):
   const sameWay = (d > 0 && run >= 0) || (d < 0 && run <= 0);
   const r = sameWay ? run + d : d;
   if (r > HIDE_AFTER) return { hidden: true, run: r };
-  if (r < -HIDE_AFTER) return { hidden: false, run: r };
+  if (r < -SHOW_AFTER) return { hidden: false, run: r };
   return { hidden, run: r };
 }
 

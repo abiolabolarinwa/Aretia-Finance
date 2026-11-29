@@ -93,12 +93,16 @@ export function sidebarGroups(): [string, Item[]][] {
 }
 
 function avatar(address: string | null, cls: string): HTMLElement {
-  const a = el('span', cls);
+  // A smiling face: on the wallet's own colours once one is connected (the same wallet always gets the same colours), on a plain
+  // circle before that.
+  const a = el('span', `${cls} is-emoji`);
+  a.setAttribute('aria-hidden', 'true');
   if (address) {
     const [h1, h2] = avatarHues(address);
     a.style.background = `linear-gradient(135deg, hsl(${h1} 75% 55%), hsl(${h2} 70% 45%))`;
     a.classList.add('is-wallet');
-  } else a.append(svg(ICONS.person, 18));
+  }
+  a.append(el('span', 'wsb-emoji', '\u{1F60A}'));
   return a;
 }
 

@@ -10,11 +10,11 @@ describe('the bottom bar while Markets is scrolled', () => {
     expect(s.hidden).toBe(true);
   });
 
-  it('comes back after scrolling up a little', () => {
+  it('comes back the moment the list is scrolled up', () => {
     let s = { hidden: true, run: 40 };
-    s = nextBar(s.hidden, 400, 390, s.run);
+    s = nextBar(s.hidden, 400, 398, s.run);
     expect(s.hidden).toBe(true);
-    s = nextBar(s.hidden, 390, 360, s.run);
+    s = nextBar(s.hidden, 398, 392, s.run);
     expect(s.hidden).toBe(false);
   });
 

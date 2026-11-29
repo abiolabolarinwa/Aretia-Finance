@@ -116,6 +116,17 @@ export function preloadChartingLibrary(): void {
   else setTimeout(start, 1_500);
 }
 
+/** The backup chart's address in the page's mode: GeckoTerminal draws a light chart with light_chart=1 and a dark one with 0. Pure. */
+export function themedFallback(url: string, theme: Theme): string {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('light_chart', theme === 'light' ? '1' : '0');
+    return u.toString();
+  } catch {
+    return url;
+  }
+}
+
 /** The chart's own colours for the page's light or dark mode: the library's theme plus the pane background, and the notes drawn over the chart. */
 const PALETTE: Record<Theme, { bg: string; text: string; note: string; veil: string; link: string }> = {
   light: { bg: '#ffffff', text: '#334155', note: '#64748b', veil: 'rgba(255,255,255,.96)', link: 'rgba(255,255,255,.8)' },
@@ -203,12 +214,15 @@ export function mountTvChart(
     // Not needed for the chart to work.
   }
 
+  /** The backup chart (GeckoTerminal) shown when ours cannot be drawn, in the page's light or dark mode. */
+  let fallbackFrame: HTMLIFrameElement | null = null;
   const unavailable = (): void => {
     if (disposed || !o.fallbackUrl) return;
     host.classList.remove('wapp-tv');
     const frame = document.createElement('iframe');
     frame.title = o.title ?? 'Price chart';
-    frame.src = o.fallbackUrl;
+    frame.src = themedFallback(o.fallbackUrl, currentTheme());
+    fallbackFrame = frame;
     frame.referrerPolicy = 'no-referrer';
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups');
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
@@ -389,6 +403,7 @@ export function mountTvChart(
     if (t === shownTheme) return;
     shownTheme = t;
     paintPalette();
+    if (fallbackFrame && o.fallbackUrl) fallbackFrame.src = themedFallback(o.fallbackUrl, t);
     const w = widget;
     if (!w || !chartReady) return;
     const paint = (): void => {

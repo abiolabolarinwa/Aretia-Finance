@@ -3420,4 +3420,15 @@ const sendTips = [
     html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
   }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .nav--wallet, .wapp[data-view='swings'], .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { transition: none; } }
+  /* Phones: the avatar is the smiling face itself, as large as its circle. */
+  @media (max-width: 720px) {
+    .wsb-face.is-emoji, .wsb-face.is-emoji.is-wallet { background: none !important; border: 0; box-shadow: none; }
+    .wsb-face.is-emoji .wsb-emoji { font-size: 34px; }
+    .wsb-face--big.is-emoji .wsb-emoji { font-size: 50px; }
+  }
+  /* Phones, Markets: the seven list icons slide away with the rest while the list is scrolled down (walletBarHide.ts). */
+  @media (max-width: 720px) {
+    .wapp[data-view='swings'] .wapp-mt__bar { max-height: 120px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__bar { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+  }
 </style>

@@ -6,6 +6,7 @@
  */
 import { openPromote } from './walletPromote';
 import { openSettings } from './walletSettings';
+import { moodFace } from './walletBalanceMood';
 
 interface Item {
   title: string;
@@ -104,7 +105,8 @@ function avatar(address: string | null, cls: string): HTMLElement {
     a.style.background = `linear-gradient(135deg, hsl(${h1} 75% 55%), hsl(${h2} 70% 45%))`;
     a.classList.add('is-wallet');
   }
-  a.append(el('span', 'wsb-emoji', '\u{1F60A}'));
+  // The face follows the wallet's value: a grin when it has risen, a frown when it has fallen (walletBalanceMood.ts).
+  a.append(el('span', 'wsb-emoji', moodFace()));
   return a;
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ago, KEEP_MS, KEEP_ROWS, KEEP_VIEWS, listKey, readList, retryDelayMs, saveList } from './walletListCache.js';
+import { ago, KEEP_MS, KEEP_ROWS, KEEP_VIEWS, listKey, readList, retryDelayMs, savedToken, saveList } from './walletListCache.js';
 import type { MarketRow } from '../swings/market/types.js';
 
 const mem = () => {
@@ -17,7 +17,7 @@ describe('the last good Markets list', () => {
     saveList(s, key(2), [], 1000);
     expect(readList(s, key(2), 2000)).toBeNull();
   });
-  it('is not offered once it is more than a day old', () => {
+  it('is not offered once it is more than a week old', () => {
     const s = mem();
     saveList(s, key(), [row(1)], 0);
     expect(readList(s, key(), KEEP_MS)).not.toBeNull();
@@ -25,7 +25,7 @@ describe('the last good Markets list', () => {
   });
   it('keeps a bounded number of rows and views, the newest', () => {
     const s = mem();
-    saveList(s, key(), Array.from({ length: 100 }, (_, i) => row(i)), 1);
+    saveList(s, key(), Array.from({ length: KEEP_ROWS + 20 }, (_, i) => row(i)), 1);
     expect(readList(s, key(), 2)?.rows).toHaveLength(KEEP_ROWS);
     for (let i = 2; i < KEEP_VIEWS + 5; i++) saveList(s, key(i), [row(i)], i);
     expect(readList(s, key(1), 100)).toBeNull();
@@ -33,10 +33,18 @@ describe('the last good Markets list', () => {
   });
   it('survives damaged or missing storage', () => {
     const s = mem();
-    s.setItem('aretia-market-lists-v1', '{nope');
+    s.setItem('aretia-market-lists-v2', '{nope');
     expect(readList(s, key(), 1)).toBeNull();
     expect(readList(null, key(), 1)).toBeNull();
     expect(() => saveList(null, key(), [row(1)], 1)).not.toThrow();
+  });
+  it('stores each token once however many lists it is in, and keeps the newest copy', () => {
+    const s = mem();
+    saveList(s, key(1), [row(1), row(2)], 1);
+    saveList(s, key(2), [{ ...row(1), symbol: 'NEW' } as MarketRow], 2);
+    expect(readList(s, key(1), 3)?.rows.map((r) => r.symbol)).toEqual(['NEW', 'T2']);
+    expect(savedToken(s, 'solana', 'A1')?.symbol).toBe('NEW');
+    expect(savedToken(s, 'solana', 'nope')).toBeNull();
   });
   it('says how old it is and spaces its retries out', () => {
     expect(ago(0, 20_000)).toBe('just now');

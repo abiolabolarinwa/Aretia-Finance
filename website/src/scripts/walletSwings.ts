@@ -3175,9 +3175,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function renderActivity(): void {
     activityPanel.replaceChildren();
     const card = activityPanel;
-    card.append(el('h2', { class: 'wapp__h2', text: 'Your swaps and moves' }));
+    card.append(el('h2', { class: 'wapp__h2', text: 'Made in Aretia' }));
     card.append(accountBar());
-    card.append(el('p', { class: 'wapp__fine', text: 'Swaps and USDC transfers made through Aretia Swings in this browser. This list is stored only on this device and is not sent to Aretia.' }));
+    card.append(el('p', { class: 'wapp__fine', text: 'Swaps and USDC moves made here, on every network. Kept on this device only.' }));
     void chainRuntime.orchestrator.active().then((moves) => {
       if (moves.length === 0) return;
       const box = el('div', { class: 'wapp__stack' }, [el('span', { class: 'wapp__eyebrow', text: 'USDC transfers in progress' })]);

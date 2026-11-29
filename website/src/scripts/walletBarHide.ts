@@ -25,6 +25,19 @@ export function nextBar(hidden: boolean, from: number, to: number, run: number):
   return { hidden, run: r };
 }
 
+/**
+ * The parts that fold away. Each is given its real height (--fold-h) just before it folds, so the fold runs over exactly that
+ * height: with a generous fixed cap instead, most of the animation was spent shrinking space that was never there, which felt like
+ * a lag before anything moved.
+ */
+export const FOLDS = [
+  ".wapp[data-view='swings'] > .wapp__rail",
+  ".wapp[data-view='swings'] > .wapp-island",
+  ".wapp[data-view='swings'] .wapp-mt__bar",
+  ".wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main)",
+  ".wapp[data-view='swings'] .wapp-bd__head",
+].join(', ');
+
 export function initBarHide(): void {
   if (!window.matchMedia('(max-width: 720px)').matches) return;
   const root = document.querySelector<HTMLElement>('[data-wapp]');
@@ -33,9 +46,27 @@ export function initBarHide(): void {
   const last = new WeakMap<object, number>();
   let hidden = false;
   let run = 0;
+  let release = 0;
   const set = (h: boolean): void => {
     if (h === hidden) return;
     hidden = h;
+    window.clearTimeout(release);
+    if (h) {
+      // Read every height first, then write, so the page is laid out once.
+      const parts = [...document.querySelectorAll<HTMLElement>(FOLDS)];
+      const heights = parts.map((p) => p.offsetHeight);
+      // Setting the height must not itself animate (from the old cap down to the real height), or the fold would still start
+      // with a stretch where nothing moves: it is set with animation off, taken by the page, and animation is turned back on.
+      parts.forEach((p, i) => {
+        p.style.transition = 'none';
+        p.style.setProperty('--fold-h', `${heights[i]}px`);
+      });
+      void document.body.offsetHeight;
+      parts.forEach((p) => (p.style.transition = ''));
+    } else {
+      // Once open again the cap is lifted, so a part that grows (a new note) is never cut off.
+      release = window.setTimeout(() => document.querySelectorAll<HTMLElement>(FOLDS).forEach((p) => p.style.removeProperty('--fold-h')), 320);
+    }
     html.classList.toggle('is-bar-hidden', h);
   };
   const onMarkets = (): boolean => root.dataset.view === 'swings' && !root.querySelector('.wapp-tp:not([hidden])') && !root.hasAttribute('data-more-open');

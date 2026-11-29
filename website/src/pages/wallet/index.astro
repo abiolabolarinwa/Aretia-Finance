@@ -3439,4 +3439,22 @@ const sendTips = [
     html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd__head { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; }
     html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
   }
+  /* Phones, Markets: one smooth fold. Every part folds over its own measured height (--fold-h, set by walletBarHide.ts) with one
+     curve and one duration, and fades a little faster than it folds, so nothing waits and nothing moves out of step. */
+  @media (max-width: 720px) {
+    :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) {
+      max-height: var(--fold-h, 160px);
+      transition: max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 260ms cubic-bezier(0.2, 0.8, 0.2, 1), padding 260ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms linear;
+    }
+    html.is-bar-hidden :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { max-height: 0; }
+    .nav--wallet, .wapp[data-view='swings'] { transition-duration: 260ms; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+    :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { transition: none; }
+  }
+  /* Phones, Markets: the seven list icons always come first in the card. Before, anything without its own place (the loading
+     rows, a note) came ahead of them, so the icons sat halfway down the page while the list loaded and then jumped up. */
+  @media (max-width: 720px) {
+    .wapp-mt__card > .wapp-mt__bar { order: -1; }
+  }
 </style>

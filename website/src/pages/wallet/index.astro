@@ -3400,4 +3400,24 @@ const sendTips = [
   .wapp-toast.wapp-toast--up { border-left-color: #2fbf71; }
   .wapp-toast.wapp-toast--down { border-left-color: #ef5b50; }
   .wapp-bell-pop { color: #e8e8ea; background: #0b0b0d; border-color: rgba(255, 255, 255, 0.12); }
+  /* Phones: the Promote line under the Markets list is left out (Promote is in the logo's sheet and the sidebar); the avatar is a smiling face. */
+  @media (max-width: 720px) {
+    .wapp-mt__promote { display: none; }
+    .wsb-face.is-emoji { overflow: hidden; }
+    .wsb-emoji { font-size: 21px; line-height: 1; }
+    .wsb-face--big .wsb-emoji { font-size: 30px; }
+  }
+
+  /* Phones, Markets: while the list is scrolled down the site bar, the network logos and the island slide away too
+     (walletBarHide.ts), and the list takes the room; all of it returns the moment the list is scrolled up. */
+  @media (max-width: 720px) {
+    .nav--wallet { transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    html.is-bar-hidden .nav.nav--wallet { transform: translateY(-100%) !important; }
+    .wapp[data-view='swings'] { transition: padding-top 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+    html.is-bar-hidden .wapp[data-view='swings'] { padding-top: env(safe-area-inset-top, 0px); }
+    .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { max-height: 90px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
+    html.is-bar-hidden .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; }
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .nav--wallet, .wapp[data-view='swings'], .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { transition: none; } }
 </style>

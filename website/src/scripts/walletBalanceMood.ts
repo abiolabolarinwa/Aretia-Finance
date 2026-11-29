@@ -92,6 +92,13 @@ function write(s: Store): void {
 }
 
 let mood: Mood = 'flat';
+/** The last change in percent, which sets how big the face's moves are. */
+let lastPct = 0;
+
+/** How big the face's moves are for a change of `pct` percent: 0.7 for none, up to 1.8 for a 10% move or more. Pure. */
+export function moveSize(pct: number): number {
+  return Math.round((0.7 + Math.min(Math.abs(pct), 10) * 0.11) * 100) / 100;
+}
 /** The face for the wallet's current mood (the sidebar's avatar uses it). */
 export const moodFace = (): string => FACES[mood];
 export const currentMood = (): Mood => mood;
@@ -161,6 +168,7 @@ export function initBalanceMood(): void {
       write(store);
     }
     const t = trendOf(samples, now);
+    lastPct = t.changePct ?? 0;
     setFace(t.mood);
     if (t.points.length < 2 || usd === null) {
       trendEl.hidden = true;
@@ -180,5 +188,25 @@ export function initBalanceMood(): void {
 
   new MutationObserver(update).observe(total, { childList: true, characterData: true, subtree: true });
   new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ['data-connected'] });
+
+  // Each move to another page, the face moves too, in its mood: a jump and a spin when the value is up, a shake of the head when it
+  // is down, a wiggle when it is level; the bigger the change, the bigger the move.
+  let navTimer = 0;
+  const playNav = (): void => {
+    window.clearTimeout(navTimer);
+    for (const e of document.querySelectorAll<HTMLElement>('.wsb-avatar .wsb-emoji')) {
+      e.style.setProperty('--mag', String(moveSize(lastPct)));
+      e.classList.remove('is-nav');
+      void e.offsetWidth;
+      e.classList.add('is-nav');
+    }
+    navTimer = window.setTimeout(() => document.querySelectorAll('.wsb-emoji.is-nav').forEach((e) => e.classList.remove('is-nav')), 950);
+  };
+  let lastView = root.dataset.view;
+  new MutationObserver(() => {
+    if (root.dataset.view === lastView) return;
+    lastView = root.dataset.view;
+    playNav();
+  }).observe(root, { attributes: true, attributeFilter: ['data-view'] });
   update();
 }

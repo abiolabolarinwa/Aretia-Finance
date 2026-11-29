@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addSample, FACES, KEEP_MS, linePoints, parseUsd, SAMPLE_EVERY_MS, trendOf, WINDOW_MS } from './walletBalanceMood';
+import { addSample, FACES, KEEP_MS, linePoints, moveSize, parseUsd, SAMPLE_EVERY_MS, trendOf, WINDOW_MS } from './walletBalanceMood';
 
 const HOUR = 3_600_000;
 
@@ -43,5 +43,12 @@ describe('the wallet value the face follows', () => {
     expect(pts[0]).toBe('0.0,20.0');
     expect(pts[1]).toBe('64.0,2.0');
     expect(linePoints([{ at: 0, usd: 1 }], 64, 22)).toBe('');
+  });
+
+  it('moves more for a bigger change, up or down, within limits', () => {
+    expect(moveSize(0)).toBe(0.7);
+    expect(moveSize(-5)).toBe(moveSize(5));
+    expect(moveSize(5)).toBeGreaterThan(moveSize(1));
+    expect(moveSize(50)).toBe(moveSize(10));
   });
 });

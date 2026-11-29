@@ -9,6 +9,7 @@ import { compactUsd, formatAge, formatChange, formatPrice, type MarketRow } from
 import { marketLogo, tableRowKey } from './walletMarketTable.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { knownCap } from './walletMarketCap.js';
+import { addLongPress } from './walletPeek.js';
 
 export type FourthChain = 'base' | 'robinhood';
 export interface BoardColumn {
@@ -87,7 +88,8 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     active = true;
   });
   c.addEventListener('pointermove', (e) => {
-    if (!active) return;
+    // Once the quick look is open, the finger no longer drags the card.
+    if (!active || document.querySelector('.wapp-peek')) return;
     const mx = e.clientX - startX;
     // A mostly vertical move is a scroll: let it go.
     if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(e.clientY - startY)) return;
@@ -245,6 +247,8 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   pic.append(marketLogo(r), badge);
   c.append(pic, mid, right);
   addSwipe(c, r, o);
+  // Press and hold: a quick look at the token over the list (walletPeek.ts).
+  addLongPress(c, r, { open: o.onOpen, ...(o.onTrade ? { trade: o.onTrade } : {}), ...(o.favourites ? { favourites: o.favourites } : {}) });
   if (o.favourites) {
     const fav = o.favourites;
     const star = el('button', `wapp-bd__star${fav.has(r) ? ' is-on' : ''}`, fav.has(r) ? '★' : '☆');

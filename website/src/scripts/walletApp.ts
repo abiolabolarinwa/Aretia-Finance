@@ -26,6 +26,7 @@ import { initPaySend } from './walletPaySend';
 import { initSystemBars } from './walletSystemBars';
 import { initAppPushTaps } from './walletAppPush';
 import { initBackButton } from './walletBack';
+import { initShadeTaps } from './walletShade';
 import { initBarHide } from './walletBarHide';
 import { initSidebar as initPhoneSidebar } from './walletSidebar';
 import { initBalanceMood } from './walletBalanceMood';
@@ -1414,6 +1415,7 @@ export function initWalletApp(): void {
   initBalanceMood();
   initAppPushTaps();
   initBackButton();
+  initShadeTaps();
   initBarHide();
   // Nothing about the phone's bars may stop the wallet from starting.
   try {

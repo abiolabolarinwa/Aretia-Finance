@@ -6,6 +6,7 @@
 import { browserStorage } from '../swings/history.js';
 import { NotificationStore, type NewNotification } from '../swings/account/notifications.js';
 import { createRinger, loadStyle, saveStyle, type SoundStyle } from './walletSound.js';
+import { toShade } from './walletShade.js';
 
 /** Fired when a notification about a token is clicked; the Markets page listens and opens that token's chart and details. */
 export const SHOW_MARKET_EVENT = 'aretia:show-market';
@@ -24,6 +25,8 @@ const getRinger = (): ReturnType<typeof createRinger> => (ringer ??= createRinge
 export function notify(n: NewNotification, o: { quiet?: boolean } = {}): void {
   getStore().add(n);
   refresh();
+  // In the app, every alert also goes to the phone's notification shade, so it is there after the app is put away.
+  toShade({ title: n.title, ...(n.detail ? { body: n.detail } : {}), ...(n.token ? { token: n.token } : {}) });
   if (!o.quiet && getStore().soundOn()) void getRinger().play(n.tone ?? 'info', loadStyle(browserStorage()));
 }
 

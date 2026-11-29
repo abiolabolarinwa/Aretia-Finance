@@ -3873,4 +3873,48 @@ const sendTips = [
     .wapp-ln__form[data-ln-step] .lh-check__t { margin-top: 8px; font-size: 13px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; }
     .wapp-ln__form[data-ln-step] .lh-check__cost > div { border-color: var(--color-border); }
   }
+  /* Phones: the low-liquidity note under Markets is left out (the website keeps it). */
+  @media (max-width: 720px) { .wapp-mt__lownote { display: none; } }
+
+  /* Press and hold a token: the quick look (walletPeek.ts). The list stays behind, blurred and dimmed; the card and its menu rise
+     from the row that was pressed, on iOS's spring-like curve; the pressed row sinks a little while the finger rests on it. */
+  .wapp-bd__card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .wapp-bd__card.is-pressing { transform: scale(0.97); transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .wapp-peek { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); background: rgba(0, 0, 0, 0); -webkit-backdrop-filter: blur(0px); backdrop-filter: blur(0px); transition: background-color 260ms ease, backdrop-filter 260ms ease, -webkit-backdrop-filter 260ms ease; }
+  .wapp-peek.is-open { background: rgba(0, 0, 0, 0.35); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+  .wapp-peek__stack { display: grid; gap: 10px; width: min(100%, 380px); transform: translateY(var(--from-y, 0px)) scale(0.86); opacity: 0; transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms ease; }
+  .wapp-peek.is-open .wapp-peek__stack { transform: none; opacity: 1; }
+  .wapp-peek.is-closing .wapp-peek__stack { transform: scale(0.94); opacity: 0; transition-duration: 200ms; }
+  .wapp-peek__card { display: grid; gap: 14px; padding: 18px; color: var(--color-strong); background: var(--color-surface, #1c1c1e); border-radius: 22px; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.6); }
+  html:not([data-theme='dark']) .wapp-peek__card { background: #fff; }
+  .wapp-peek__head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .wapp-peek__logo { flex: none; width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover; }
+  .wapp-peek__who { display: grid; gap: 2px; min-width: 0; }
+  .wapp-peek__who strong { overflow: hidden; font-size: 18px; font-weight: 700; letter-spacing: -0.022em; text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-peek__who span { font-size: 13px; color: var(--color-muted); }
+  .wapp-peek__price { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .wapp-peek__price strong { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .wapp-peek__chg { padding: 4px 9px; font-size: 14px; font-weight: 600; color: #fff; border-radius: 8px; font-variant-numeric: tabular-nums; }
+  .wapp-peek__chg.is-up { background: var(--ap-green, #30d158); }
+  .wapp-peek__chg.is-down { background: var(--ap-red, #ff453a); }
+  .wapp-peek__moves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .wapp-peek__move { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border-radius: 10px; }
+  .wapp-peek__move small { font-size: 11px; font-weight: 600; color: var(--color-muted); }
+  .wapp-peek__move span { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wapp-peek__move.is-up span { color: var(--ap-green, #30d158); }
+  .wapp-peek__move.is-down span { color: var(--ap-red, #ff453a); }
+  .wapp-peek__stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; margin: 0; }
+  .wapp-peek__stats > div { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-top: 0.5px solid var(--color-border); }
+  .wapp-peek__stats dt { font-size: 13px; color: var(--color-muted); }
+  .wapp-peek__stats dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wapp-peek__menu { display: grid; overflow: hidden; background: var(--ap-material, rgba(30, 30, 32, 0.86)); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); border-radius: 14px; box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.6); }
+  .wapp-peek__item { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 16px; font: inherit; font-size: 16px; letter-spacing: -0.016em; color: var(--color-strong); text-align: left; background: none; border: 0; cursor: pointer; }
+  .wapp-peek__item + .wapp-peek__item { border-top: 0.5px solid var(--color-border); }
+  .wapp-peek__item:active { background: var(--ap-fill, rgba(118, 118, 128, 0.2)); }
+  .wapp-peek__item svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .wapp-peek__item.is-fav svg { fill: #ffcc00; stroke: #ffcc00; }
+  @media (prefers-reduced-motion: reduce) {
+    .wapp-peek__stack { transform: none !important; transition: opacity 150ms ease; }
+    .wapp-bd__card.is-pressing { transform: none; }
+  }
 </style>

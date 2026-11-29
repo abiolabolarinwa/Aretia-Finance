@@ -14,4 +14,13 @@ describe('the phone sidebar', () => {
     expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(['Home', 'Pay', 'Markets', 'Favourites', 'Launch Box', 'Launch a token', 'Promote your token', 'Shield', 'Radar', 'Activity', 'Referrals', 'Settings']));
     for (const i of items) expect(i.sub.length).toBeGreaterThan(10);
   });
+
+  it('leaves Radar and Shield out of the phone app, and keeps the rest', () => {
+    const groups = sidebarGroups(true);
+    const titles = groups.flatMap(([, list]) => list.map((i) => i.title));
+    expect(titles).not.toContain('Radar');
+    expect(titles).not.toContain('Shield');
+    expect(titles).toEqual(expect.arrayContaining(['Home', 'Markets', 'Activity', 'Referrals', 'Settings']));
+    expect(groups.map(([t]) => t)).toContain('History');
+  });
 });

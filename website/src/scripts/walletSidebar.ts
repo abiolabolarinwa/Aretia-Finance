@@ -7,6 +7,7 @@
 import { openPromote } from './walletPromote';
 import { openSettings } from './walletSettings';
 import { moodFace } from './walletBalanceMood';
+import { isNativeApp } from '../lib/nativeApp';
 
 interface Item {
   title: string;
@@ -67,9 +68,12 @@ export const PROMOTE_ICON = ICONS.promote;
 
 const nav = (view: string) => (): void => document.querySelector<HTMLElement>(`.wapp__nav [data-nav="${view}"]`)?.click();
 
-/** Everything the app does, grouped, with plain titles and what each is for. */
-export function sidebarGroups(): [string, Item[]][] {
-  return [
+/** Pages the phone app leaves out for now (the website keeps them). */
+export const APP_HIDDEN_VIEWS = ['radar', 'shield'];
+
+/** Everything the app does, grouped, with plain titles and what each is for. In the app, Radar and Shield are left out for now. */
+export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
+  const groups: [string, Item[]][] = [
     ['Money', [
       { title: 'Home', sub: 'Your balance and the tokens you hold', icon: ICONS.home, go: nav('dashboard'), view: 'dashboard' },
       { title: 'Pay', sub: 'Send, receive, cash out or top up', icon: ICONS.pay, go: nav('send'), view: 'send' },
@@ -93,6 +97,9 @@ export function sidebarGroups(): [string, Item[]][] {
       { title: 'Settings', sub: 'Appearance, sound, alerts and this device', icon: ICONS.settings, go: () => openSettings() },
     ]],
   ];
+  if (!inApp) return groups;
+  // Without Shield and Radar, what is left of "Safety and history" is history.
+  return groups.map(([t, items]): [string, Item[]] => [t === 'Safety and history' ? 'History' : t, items.filter((i) => !(i.view && APP_HIDDEN_VIEWS.includes(i.view)))]).filter(([, items]) => items.length > 0);
 }
 
 function avatar(address: string | null, cls: string): HTMLElement {

@@ -3782,4 +3782,6 @@ const sendTips = [
     .wapp-pay .wapp-pay__to .wapp__input { min-height: 44px; border-radius: 11px; }
     .wapp-pay .wps { gap: 10px; }
   }
+  /* The phone app leaves Radar and Shield out for now (the website keeps them): every button that opens them is hidden in the app. */
+  html.is-app :is(button, a)[data-nav='radar'], html.is-app :is(button, a)[data-nav='shield'], html.is-app li:has(> [data-nav='radar']), html.is-app li:has(> [data-nav='shield']) { display: none !important; }
 </style>

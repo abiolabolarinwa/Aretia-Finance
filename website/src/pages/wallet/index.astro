@@ -3675,7 +3675,7 @@ const sendTips = [
 
     /* Markets list, the way Stocks draws one: 44pt round icons, a semibold name over a grey line, the price over a filled pill,
        rows parted by a hairline that starts where the text starts. */
-    .wapp-bd__card { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; padding: 11px 0; contain-intrinsic-size: auto 66px; border-bottom: 0 !important;
+    .wapp-bd__card { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; padding: 11px 0; contain-intrinsic-size: auto 48px; border-bottom: 0 !important;
       background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px !important; border-radius: 0; transition: background-color 120ms ease; }
     .wapp-bd__card:active { background-color: var(--ap-fill) !important; }
     .wapp-bd__card .wapp-mt__logo { width: 44px; height: 44px; border-radius: 50%; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
@@ -3698,9 +3698,13 @@ const sendTips = [
     .wapp-mt__bar .wapp__chip--btn, .wapp-mt__bar button { background: var(--ap-fill); color: var(--color-strong); border-color: transparent; }
     .wapp-mt__bar :is(.wapp__chip--btn, button)[aria-pressed='true'], .wapp-mt__bar :is(.wapp__chip--btn, button)[aria-selected='true'] { background: var(--color-brand); color: #fff; }
 
-    /* Buttons: 50pt tall, 14pt corners, semibold 17pt; they give way under the finger at once. */
-    .wapp .wapp__btn { min-height: 50px; padding: 0 20px; font-size: 16px; font-weight: 600; letter-spacing: -0.016em; border-radius: 14px; transition: transform 120ms ease, opacity 120ms ease, background-color 150ms ease; }
+    /* Buttons: the main ones 50pt tall with 14pt corners, all semibold; they give way under the finger at once. */
+    .wapp .wapp__btn { font-weight: 600; letter-spacing: -0.012em; border-radius: 12px; transition: transform 120ms ease, opacity 120ms ease, background-color 150ms ease; }
+    .wapp .wapp__btn--primary { min-height: 50px; padding: 0 20px; font-size: 16px; letter-spacing: -0.016em; border-radius: 14px; }
     .wapp .wapp__btn--ghost { background: var(--ap-fill); border-color: transparent; color: var(--color-brand-bright); }
+    /* Icon buttons stay round: the token page's back arrow (bare, like a navigation bar's), its star and share (filled circles). */
+    .wapp .wapp-tp__back { min-height: 40px; width: 40px; padding: 0; color: var(--color-brand-bright); background: none; border-radius: 50%; }
+    .wapp .wapp-tp__acts .wapp__btn { min-height: 38px; width: 38px; height: 38px; padding: 0; color: var(--color-brand-bright); background: var(--ap-fill); border: 0; border-radius: 50%; }
     :is(.wapp__btn, .wapp__chip--btn, .wapp-tp__tab, .wapp-tp__tfbtn, .wsb__item, .wst__row, .wapp-af__main, .nav-balance__btn, .wapp__nav button, .wapp-search-fab, .wapp-tp__sell, .wapp-tp__buy, .wapp-af__chip):active { transform: scale(0.97); opacity: 0.85; transition-duration: 60ms; }
 
     /* Cards: grouped surfaces with continuous-looking 16pt corners and no outline in dark; a hairline in light. */

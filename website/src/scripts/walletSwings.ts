@@ -887,7 +887,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       // Protected sending only exists on Aretia's own Solana routes. Other providers' routes would go the normal way,
       // so while it is on they are not offered at all: it must never look protected when it is not.
       const protectedOnly = s.protect && chain === 'solana' && runtime.protectedSubmit;
-      const routes = protectedOnly ? search.routes.filter((r) => r.providerId === 'aretia-sol') : search.routes;
+      // Aretia Router is used whenever it has a route; Jupiter and 0x only as a backup.
+      const routes = AretiaRouter.preferOwn(protectedOnly ? search.routes.filter((r) => r.providerId === 'aretia-sol') : search.routes);
       const best = routes[0];
       if (!best) {
         if (silent && s.quote) return;
@@ -959,6 +960,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     } catch (e) {
       if (mySeq !== s.seq) return;
       if (silent && s.prepared) return;
+      // The route could not be built: the next one is tried at once when it pays no less, so the person never has to pick a
+      // backup by hand. A route that pays less is still only offered, never used automatically.
+      const next = alternatives[0];
+      if (!silent && next && AretiaRouter.degradationBps(quote, next) === 0) {
+        s.quote = next;
+        s.alternatives = alternatives.slice(1);
+        return prepareQuote(mySeq, next, false, alternatives.slice(1));
+      }
       s.phase = 'quoted';
       s.error = e instanceof SwingsError ? e.message : 'The swap could not be prepared. Nothing was sent.';
     }

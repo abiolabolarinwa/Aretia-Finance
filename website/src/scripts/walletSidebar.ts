@@ -58,6 +58,8 @@ const ICONS = {
   referrals: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M2.5 20a6.5 6.5 0 0 1 13 0|M16 4.5a3.5 3.5 0 0 1 0 6.5|M18 14a6.5 6.5 0 0 1 3.5 6',
   settings: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4.5 20a7.5 7.5 0 0 1 15 0',
+  copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z|M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
 } as const;
 
 export const PROMOTE_ICON = ICONS.promote;
@@ -148,19 +150,37 @@ export function initSidebar(): void {
     const a = address();
     head.append(avatar(a, 'wsb-face wsb-face--big'));
     const who = el('div', 'wsb__who');
-    who.append(el('strong', '', a ? 'Your wallet' : 'Not connected'), el('small', '', a ? `${a.slice(0, 4)}…${a.slice(-4)}` : 'Connect a wallet to trade, pay and launch'));
-    head.append(who);
-    const act = el('button', 'wsb__act', a ? 'Copy address' : 'Connect');
-    act.type = 'button';
-    act.addEventListener('click', () => {
-      if (!a) {
+    if (a) {
+      // The balance is the one the page already shows (Home's total); the address copies with the icon beside it.
+      const total = document.querySelector('[data-total]')?.textContent?.trim() ?? '';
+      const addr = el('span', 'wsb__addr');
+      const copy = el('button', 'wsb__copy');
+      copy.type = 'button';
+      copy.setAttribute('aria-label', 'Copy your wallet address');
+      copy.append(svg(ICONS.copy, 15));
+      copy.addEventListener('click', () => {
+        void Promise.resolve(navigator.clipboard?.writeText(a)).then(
+          () => {
+            copy.replaceChildren(svg(ICONS.check, 15));
+            copy.classList.add('is-done');
+            copy.setAttribute('aria-label', 'Copied');
+          },
+          () => undefined,
+        );
+      });
+      addr.append(el('small', '', `${a.slice(0, 4)}…${a.slice(-4)}`), copy);
+      who.append(el('strong', 'wsb__bal', total && total !== '—' ? total : 'Your wallet'), addr);
+      head.append(who);
+    } else {
+      who.append(el('strong', '', 'Not connected'), el('small', '', 'Connect to trade, pay and launch'));
+      const act = el('button', 'wsb__act', 'Connect');
+      act.type = 'button';
+      act.addEventListener('click', () => {
         close();
         document.querySelector<HTMLElement>('[data-connect]')?.click();
-        return;
-      }
-      void navigator.clipboard?.writeText(a).then(() => (act.textContent = 'Copied'), () => undefined);
-    });
-    head.append(act);
+      });
+      head.append(who, act);
+    }
     panel.append(head);
     const view = root.dataset.view;
     for (const [title, items] of sidebarGroups()) {
@@ -170,10 +190,12 @@ export function initSidebar(): void {
         const b = el('button', 'wsb__item');
         b.type = 'button';
         if (it.view && it.view === view) b.setAttribute('aria-current', 'page');
+        // Compact: the title only; what it is for is kept as the button's hint.
+        b.title = it.sub;
         const text = el('span', 'wsb__text');
-        text.append(el('strong', '', it.title), el('small', '', it.sub));
+        text.append(el('strong', '', it.title));
         b.append(el('span', 'wsb__icon'), text);
-        b.firstElementChild!.append(svg(it.icon));
+        b.firstElementChild!.append(svg(it.icon, 18));
         b.addEventListener('click', () => {
           close();
           window.setTimeout(it.go, 60);

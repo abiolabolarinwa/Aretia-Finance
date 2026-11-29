@@ -55,10 +55,14 @@ export function initBarHide(): void {
       // Read every height first, then write, so the page is laid out once.
       const parts = [...document.querySelectorAll<HTMLElement>(FOLDS)];
       const heights = parts.map((p) => p.offsetHeight);
-      parts.forEach((p, i) => p.style.setProperty('--fold-h', `${heights[i]}px`));
-      // The page must take those heights before the fold starts, or it starts from the old cap and the first part of it moves nothing.
-      if (parts[0]) void getComputedStyle(parts[0]).maxHeight;
+      // Setting the height must not itself animate (from the old cap down to the real height), or the fold would still start
+      // with a stretch where nothing moves: it is set with animation off, taken by the page, and animation is turned back on.
+      parts.forEach((p, i) => {
+        p.style.transition = 'none';
+        p.style.setProperty('--fold-h', `${heights[i]}px`);
+      });
       void document.body.offsetHeight;
+      parts.forEach((p) => (p.style.transition = ''));
     } else {
       // Once open again the cap is lifted, so a part that grows (a new note) is never cut off.
       release = window.setTimeout(() => document.querySelectorAll<HTMLElement>(FOLDS).forEach((p) => p.style.removeProperty('--fold-h')), 320);

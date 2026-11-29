@@ -135,7 +135,24 @@ const PALETTE: Record<Theme, { bg: string; text: string; note: string; veil: str
 const paneOverrides = (t: Theme): Record<string, unknown> => ({ 'paneProperties.background': PALETTE[t].bg, 'paneProperties.backgroundType': 'solid' });
 
 /** What is turned off: the datafeed carries one pool, so there is nothing to search or compare, and nothing is saved to a server. */
-const DISABLED = ['header_symbol_search', 'symbol_search_hot_key', 'header_compare', 'header_saveload', 'header_screenshot', 'display_market_status', 'popup_hints'];
+// 'use_localstorage_for_settings': the library must not keep its own copy of the chart's look. It did, and a light background or
+// theme saved while the app was light came back over the dark theme the page asks for (a white chart in dark mode).
+const DISABLED = ['header_symbol_search', 'symbol_search_hot_key', 'header_compare', 'header_saveload', 'header_screenshot', 'display_market_status', 'popup_hints', 'use_localstorage_for_settings'];
+
+/** The chart library's own saved look (its theme and chart colours), left from before it was told not to keep one. */
+export const SAVED_CHART_LOOK = ['tradingview.current_theme.name', 'tradingview.chartproperties', 'tradingview.chartproperties.mainSeriesProperties'];
+
+/** Clears the library's saved look, so the page's light or dark choice always decides the chart's colours. */
+export function forgetSavedChartLook(storage: Pick<Storage, 'removeItem'> | null): void {
+  for (const k of SAVED_CHART_LOOK) {
+    try {
+      storage?.removeItem(k);
+    } catch {
+      // blocked storage: nothing was saved there either
+    }
+  }
+}
+let lookForgotten = false;
 
 /** Which unit prices are shown in: US dollars, or the other token of the pool. The choice lasts for the visit, so it carries from token to token. */
 let lastCurrency: 'usd' | 'token' = 'usd';
@@ -426,6 +443,14 @@ export function mountTvChart(
     zoomOffered = false;
     overlay = null;
     const feed = makeFeed(currency, `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol}`, scheduleRestart, isClosed, (s) => showStatus(widget, s));
+    if (!lookForgotten) {
+      lookForgotten = true;
+      try {
+        forgetSavedChartLook(window.localStorage);
+      } catch {
+        // no storage: nothing to clear
+      }
+    }
     try {
         const w = new TradingView.widget({
           container: host,

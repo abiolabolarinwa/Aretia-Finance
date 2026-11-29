@@ -3839,7 +3839,9 @@ const sendTips = [
     /* Links: one grouped list, an icon at the start of each row, hairlines that start after the icon. */
     .wapp-ln__form[data-ln-step] .lh-det__links { display: grid; grid-template-columns: 1fr; gap: 0; }
     .wapp-ln__form[data-ln-step] .lh-det__links > .wapp__eyebrow { margin-bottom: 6px; }
-    .wapp-ln__form[data-ln-step] .lh-det__link { flex-wrap: wrap; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
+    /* A link row is icon then field on one line (not the stacked layout of the other fields); it only wraps to show a problem. */
+    .wapp-ln__form[data-ln-step] .wapp-ln__field.lh-det__link { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
+    .wapp-ln__form[data-ln-step] .wapp-ln__field.lh-det__link:has(> .wapp-ln__problem) { flex-wrap: wrap; }
     .wapp-ln__form[data-ln-step] .lh-det__links > .lh-det__link:nth-child(2) { border-radius: 12px 12px 0 0; }
     .wapp-ln__form[data-ln-step] .lh-det__links > .lh-det__link:last-child { border-radius: 0 0 12px 12px; }
     .wapp-ln__form[data-ln-step] .lh-det__link + .lh-det__link::before { content: ''; position: absolute; top: 0; left: 44px; right: 0; height: 0.5px; background: var(--color-border); }
@@ -3861,4 +3863,14 @@ const sendTips = [
   .wapp-bd__star.is-on, .wapp-bd__star[aria-pressed='true'], .wapp-mt__star[aria-pressed='true'] { color: #ffcc00; }
   /* While the page routes to the page it was opened on, Home stays out of sight (see the wapp-booting script in the head). */
   html.wapp-booting [data-wapp] [data-pane='dashboard'] { display: none !important; }
+  /* Phones, Launch steps 3 and 4: Advanced options and the "Before you sign" card as filled, grouped sections like the rest,
+     with plain grey section titles instead of capitals. */
+  @media (max-width: 720px) {
+    .wapp-ln__form[data-ln-step] details { background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border: 0; border-radius: 12px; }
+    .wapp-ln__form[data-ln-step] details > summary { min-height: 48px; padding: 0 14px; display: flex; align-items: center; font-size: 16px; font-weight: 500; letter-spacing: -0.016em; }
+    .wapp-ln__form[data-ln-step] .lh-check { gap: 10px; padding: 16px 14px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border: 0; border-radius: 14px; }
+    .wapp-ln__form[data-ln-step] .lh-check__h { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; }
+    .wapp-ln__form[data-ln-step] .lh-check__t { margin-top: 8px; font-size: 13px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; }
+    .wapp-ln__form[data-ln-step] .lh-check__cost > div { border-color: var(--color-border); }
+  }
 </style>

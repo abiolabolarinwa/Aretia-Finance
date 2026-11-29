@@ -29,8 +29,8 @@ describe('the list seen last time stands in while the full list is gathered', ()
     expect(src).toContain('if (rows === null && previewable()) {');
     expect(src).toContain('saveList(browserStorage(), previewKey(), rows, Date.now())');
   });
-  it('says plainly that it is the older list, and does not redraw the table as tokens arrive', () => {
-    expect(src).toContain('while the latest loads.');
+  it('shows the kept list without a note (the owner found it noise), and does not redraw the table as tokens arrive', () => {
+    expect(src).not.toContain('Showing the list as it was');
     expect(src).toContain('gathering && previewAt === null && !page &&');
   });
   it('never saves an old copy as if it were new', () => {

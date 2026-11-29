@@ -2,6 +2,7 @@
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "node scripts/vercel-api-only.mjs",
+  "ignoreCommand": "node scripts/vercel-ignore-preview.mjs",
   "outputDirectory": "dist",
   "functions": { "api/swings-discover.ts": { "maxDuration": 60 }, "api/swings-data.ts": { "maxDuration": 60 } },
   "crons": [{ "path": "/api/launchbox-run", "schedule": "0 4 * * *" }],

@@ -1,11 +1,11 @@
 name: swings-discover
 
-# Asks the site to look for new tokens every 10 minutes (Vercel's free plan has no frequent cron).
+# Asks the site to look for new tokens every 30 minutes (each run is twelve Vercel function calls of up to 60 s; every 10 minutes cost too much) (Vercel's free plan has no frequent cron).
 # It does nothing until a repository secret named CRON_SECRET exists, and that secret must match the CRON_SECRET
 # set in Vercel. Nothing here deploys or changes code. GitHub may delay a scheduled run by several minutes.
 on:
   schedule:
-    - cron: '*/10 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 
 permissions: {}

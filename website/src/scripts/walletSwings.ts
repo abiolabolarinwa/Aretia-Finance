@@ -2796,7 +2796,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       /** On a wide screen the list, its pager and its notes scroll inside this region while the side panel stays put. */
       let inMain: HTMLElement | null = null;
       if (staleAt !== null && rows !== null && !error) card.append(banner('info', `The market service is busy, so this is the list from ${ago(staleAt, Date.now())}. Aretia keeps trying and will refresh it by itself.`));
-      if (previewAt !== null && rows !== null && !error) card.append(banner('info', `Showing the list as it was ${ago(previewAt, Date.now())} while the latest loads.`));
+      // The kept list is shown as it is while the latest loads, without a note (the owner found it noise); the prices update in place.
       if (fromIndex && rows !== null && !error) card.append(banner('info', 'The outside market service is busy, so this list is read from Aretia’s own market index. It is shorter, and Aretia will switch back by itself.'));
       if (error) {
         card.append(banner('warn', error));

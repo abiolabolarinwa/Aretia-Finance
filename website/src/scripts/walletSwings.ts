@@ -1464,7 +1464,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     return dl;
   }
 
-  let ticker: ReturnType<typeof setInterval> | undefined;
 
   function renderSwap(): void {
     const info = CHAINS[s.chain];
@@ -1917,7 +1916,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // itself after any change (a token, a percentage, the wallet connecting), with nothing to press.
     if (s.phase === 'idle' && !s.error && s.from && s.to && s.from.mint !== s.to.mint && rawAmount() !== null && accountFor(s.chain) && autoTimer === undefined) scheduleAuto();
     syncSheet();
-    clearInterval(ticker);
     // The checked price on screen is locked (LOCK_MS): it is not read again in the background.
   }
 

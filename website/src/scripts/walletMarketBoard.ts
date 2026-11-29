@@ -112,7 +112,10 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     else if (act === 'favourite' && o.favourites) {
       o.favourites.toggle(r);
       const star = c.querySelector<HTMLElement>('.wapp-bd__star');
-      if (star) star.textContent = o.favourites.has(r) ? '★' : '☆';
+      if (star) {
+        star.textContent = o.favourites.has(r) ? '★' : '☆';
+        star.classList.toggle('is-on', o.favourites.has(r));
+      }
     }
   };
   c.addEventListener('pointerup', end);
@@ -244,7 +247,7 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   addSwipe(c, r, o);
   if (o.favourites) {
     const fav = o.favourites;
-    const star = el('button', 'wapp-bd__star', fav.has(r) ? '★' : '☆');
+    const star = el('button', `wapp-bd__star${fav.has(r) ? ' is-on' : ''}`, fav.has(r) ? '★' : '☆');
     star.type = 'button';
     star.setAttribute('aria-label', fav.has(r) ? `Remove ${r.symbol} from favourites` : `Add ${r.symbol} to favourites`);
     star.addEventListener('click', () => fav.toggle(r));

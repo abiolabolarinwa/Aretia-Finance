@@ -1466,6 +1466,7 @@ export function initWalletApp(): void {
   const resume = isNativeApp() ? null : viewToResume(browserStorage(), location.pathname, location.hash);
   if (resume) history.replaceState(null, '', `/wallet#/${resume}`);
   onRoute();
+  document.documentElement.classList.remove('wapp-booting');
   // Once the page is drawn and idle, fetch the rest so it is ready by the time a tab is opened.
   const startLazy = () => lazyStarters.forEach((f) => f());
   if ('requestIdleCallback' in window) window.requestIdleCallback(startLazy, { timeout: 2000 });

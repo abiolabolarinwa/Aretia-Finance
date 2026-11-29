@@ -2441,9 +2441,9 @@ const sendTips = [
     .wapp-tp__top > .wapp-tp__stats > * { flex: 0 0 auto; }
     .wapp-tp__price { font-size: 28px; }
     /* With a token open, the network row, the ticker and the search box step aside so the token starts at the top */
-    .wapp:has(.wapp-tp:not([hidden]) > .wapp-tp__dock) :is(.wapp__rail, .wapp-island, .wapp-search) { display: none; }
+    .wapp:is([data-view='swings'], [data-view='favourites']):has(.wapp-tp:not([hidden]) > .wapp-tp__dock) :is(.wapp__rail, .wapp-island, .wapp-search) { display: none; }
     .wapp-tp__frame { height: calc(380px + var(--dex-footer-crop)); }
-    .wapp:has(.wapp-tp:not([hidden]) > .wapp-tp__dock) .wapp__side { display: none; }
+    .wapp:is([data-view='swings'], [data-view='favourites']):has(.wapp-tp:not([hidden]) > .wapp-tp__dock) .wapp__side { display: none; }
     .wapp-tp__dock { display: block; position: fixed; inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px; z-index: 81; }
     .wapp-tp__dock .wapp__btn { width: 100%; min-height: 52px; font-size: 15px; border-radius: 999px; box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.4); }
   }
@@ -2740,7 +2740,7 @@ const sendTips = [
     .wapp-search-fab { display: grid; place-items: center; position: fixed; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 81; width: 62px; height: 62px; padding: 0; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 50%; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28); cursor: pointer; }
     .wapp__side { right: 84px; }
     body:has(.wapp[data-view='dashboard'][data-connected='false']) .wapp-search-fab,
-    body:has(.wapp-tp:not([hidden]) > .wapp-tp__dock) .wapp-search-fab,
+    body:has(.wapp:is([data-view='swings'], [data-view='favourites']) .wapp-tp:not([hidden]) > .wapp-tp__dock) .wapp-search-fab,
     body:has(.wapp[data-more-open]) .wapp-search-fab { display: none; }
     body:has(.wapp[data-view='dashboard'][data-connected='false']) .wapp__side { right: 12px; }
   }

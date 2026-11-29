@@ -14,6 +14,7 @@ import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletR
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { initCrossChain } from './walletCrossChain.js';
 import { initRamp } from './walletRamp.js';
+import { mountOnramp } from './walletOnramp.js';
 import { initPlan } from './walletPlan.js';
 import { initCrossTrade } from './walletCrossTrade.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
@@ -460,6 +461,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   const tradePanel = document.querySelector<HTMLElement>('[data-transfer-pane="trade"]');
   const crossTrade = tradePanel ? initCrossTrade(tradePanel, chainRuntime, router) : null;
   const ramp = initRamp(rampPanel, evm, () => host.getAddress(), (c) => isChainEnabled(c));
+  // Worldwide buy and sell through the Onramper aggregator, above the MoonPay screen; shown only when the server has it set up.
+  mountOnramp(rampPanel, { solana: () => host.getAddress(), evm: () => evm.account });
   const s = {
     chain: 'solana' as ChainId,
     from: null as TokenInfo | null,

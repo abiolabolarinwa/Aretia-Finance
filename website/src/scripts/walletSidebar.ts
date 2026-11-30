@@ -8,6 +8,7 @@ import { openPromote } from './walletPromote';
 import { openSettings } from './walletSettings';
 import { moodFace } from './walletBalanceMood';
 import { isNativeApp } from '../lib/nativeApp';
+import { perpsListed } from './walletPerpsFlag';
 
 interface Item {
   title: string;
@@ -60,6 +61,7 @@ const ICONS = {
   referrals: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M2.5 20a6.5 6.5 0 0 1 13 0|M16 4.5a3.5 3.5 0 0 1 0 6.5|M18 14a6.5 6.5 0 0 1 3.5 6',
   settings: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4.5 20a7.5 7.5 0 0 1 15 0',
+  perps: 'M4 17l5-5 4 4 7-8|M15 8h5v5',
   copy: 'M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z|M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
   check: 'M5 12.5l4.5 4.5L19 7.5',
 } as const;
@@ -82,6 +84,8 @@ export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
       { title: 'Markets', sub: 'Find tokens on every network and trade them', icon: ICONS.markets, go: nav('swings'), view: 'swings' },
       { title: 'Favourites', sub: 'Tokens you starred, with price alerts', icon: ICONS.favourites, go: nav('favourites'), view: 'favourites' },
       { title: 'Launch Box', sub: 'Every token launched with Aretia', icon: ICONS.launchbox, go: nav('launchbox'), view: 'launchbox' },
+      // Perps shows once it is switched on (Settings > Labs while it is a preview).
+      ...(perpsListed() ? [{ title: 'Perps', sub: 'Long or short with leverage, on Hyperliquid', icon: ICONS.perps, go: () => (location.hash = '#/perps'), view: 'perps' }] : []),
     ]],
     ['Create', [
       { title: 'Launch a token', sub: 'Make your own token and give it a market', icon: ICONS.launch, go: nav('launch'), view: 'launch' },

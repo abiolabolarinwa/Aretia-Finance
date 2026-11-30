@@ -374,9 +374,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search' };
+type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search' | 'perps';
+const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search', 'perps'];
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perps' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -1328,6 +1328,14 @@ export function initWalletApp(): void {
   window.matchMedia('(min-width: 1081px)').addEventListener('change', placeChips);
   placeChips();
 
+  // ---- Perps (Hyperliquid), loaded on first open
+  let perpsLoaded: Promise<import('./walletPerps').PerpsPage | null> | null = null;
+  const perpsPage = (): Promise<import('./walletPerps').PerpsPage | null> =>
+    (perpsLoaded ??= import('./walletPerps').then((m) => {
+      const host = document.querySelector<HTMLElement>('[data-perps-root]');
+      return host ? m.initPerps(host) : null;
+    }));
+
   // ---- wiring
   function onRoute(): void {
     // A hash chosen from a clean token path ("/wallet/<chain>/<address>#/send") goes back to the plain wallet address.
@@ -1346,6 +1354,9 @@ export function initWalletApp(): void {
     if (view === 'launchbox') launchTools.onShowLaunchBox();
     if (view === 'shield') shield.onShow(routeHash(location.pathname, location.hash));
     if (view === 'launch') launchTools.onShowLaunch();
+    // Perps (Hyperliquid) is loaded the first time it is opened, and stops its live reads when left.
+    if (view === 'perps') void perpsPage().then((p) => p?.show(location.hash));
+    else if (perpsLoaded) void perpsLoaded.then((p) => p?.hide());
     if (view === 'send') {
       void loadWeb3();
       swings.onPayShow();

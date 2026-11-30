@@ -75,6 +75,37 @@
     return address.slice(0, chars) + "…" + address.slice(-chars);
   }
 
+  // The Solana library (@solana/web3.js, 443 KB) is no longer loaded with the page: it is fetched the first time something here
+  // needs it (a balance read, a signature to decode), and the wallet page warms it up once its first screen is drawn. Same file,
+  // same integrity check as before.
+  var WEB3_SRC = "/assets/vendor/solana-web3-1.95.3.iife.min.js";
+  var WEB3_SRI = "sha384-xo1g+ODR6i1cxIVZeALc/apXFHeaJHO1j1whMO3dhtdBChWeaihnDs7UnXs9ch78";
+  var web3Promise = null;
+  function ensureWeb3() {
+    if (window.solanaWeb3 && window.solanaWeb3.PublicKey) return Promise.resolve(window.solanaWeb3);
+    if (web3Promise) return web3Promise;
+    web3Promise = new Promise(function (resolve, reject) {
+      var s = document.querySelector('script[data-solana-web3]') || document.querySelector('script[src="' + WEB3_SRC + '"]');
+      if (!s) {
+        s = document.createElement("script");
+        s.src = WEB3_SRC;
+        s.integrity = WEB3_SRI;
+        s.crossOrigin = "anonymous";
+        s.async = true;
+        s.setAttribute("data-solana-web3", "");
+        document.head.appendChild(s);
+      }
+      var done = function () {
+        if (window.solanaWeb3 && window.solanaWeb3.PublicKey) resolve(window.solanaWeb3);
+        else { web3Promise = null; reject(new Error("rpc unavailable")); }
+      };
+      if (window.solanaWeb3) return done();
+      s.addEventListener("load", done, { once: true });
+      s.addEventListener("error", function () { web3Promise = null; reject(new Error("rpc unavailable")); }, { once: true });
+    });
+    return web3Promise;
+  }
+
   function isValidBase58Pubkey(address) {
     if (!address || typeof address !== "string") return false;
     if (!window.solanaWeb3 || !window.solanaWeb3.PublicKey) return false;
@@ -404,7 +435,9 @@
     return withTimeout(feature.signTransaction(input), SIGN_TIMEOUT_MS, "Your wallet did not answer. Open its icon in the browser toolbar to see whether a request is waiting, or reconnect and try again.")
       .then(function (outputs) {
         var signed = outputs[0].signedTransaction;
-        return isVersioned(tx) ? window.solanaWeb3.VersionedTransaction.deserialize(signed) : window.solanaWeb3.Transaction.from(signed);
+        return ensureWeb3().then(function (w3) {
+          return isVersioned(tx) ? w3.VersionedTransaction.deserialize(signed) : w3.Transaction.from(signed);
+        });
       });
   }
 
@@ -476,14 +509,18 @@
 
   function getConnection() {
     if (cachedConnection) return Promise.resolve(cachedConnection);
-    if (!window.solanaWeb3) return Promise.reject(new Error("rpc unavailable"));
-    cachedConnection = new window.solanaWeb3.Connection(RPC_ENDPOINTS[0], "confirmed");
-    return Promise.resolve(cachedConnection);
+    return ensureWeb3().then(function (w3) {
+      cachedConnection = cachedConnection || new w3.Connection(RPC_ENDPOINTS[0], "confirmed");
+      return cachedConnection;
+    });
   }
 
   // Runs one read against the first endpoint and, if it fails or is slow, once against the next. There is no
   // separate "is it alive" call first: that cost a full round trip before every first balance.
   function withRpc(read) {
+    return ensureWeb3().then(function () { return withRpcLoaded(read); });
+  }
+  function withRpcLoaded(read) {
     var i = 0;
     function tryNext() {
       if (!window.solanaWeb3 || i >= RPC_ENDPOINTS.length) return Promise.reject(new Error("rpc unavailable"));
@@ -1324,8 +1361,18 @@
   // more than once; only the first mount element found is used.
   // ------------------------------------------------------------------
   function init() {
-    mintIsValid = isValidBase58Pubkey(ACT_MINT_ADDRESS);
-    if (window.AretiaWallet) window.AretiaWallet.config.mintIsValid = mintIsValid;
+    // The ACT mint is a fixed constant; it is checked once the Solana library is in (until then it is taken as valid). The library is
+    // fetched when the page is idle after its first screen, unless a balance read or a signature needs it sooner.
+    var warm = function () {
+      ensureWeb3().then(function () {
+        mintIsValid = isValidBase58Pubkey(ACT_MINT_ADDRESS);
+        if (window.AretiaWallet) window.AretiaWallet.config.mintIsValid = mintIsValid;
+        // The swap widget's view of the wallet gains its public key now that it can be built.
+        syncJupiterPassthrough();
+      }, function () { /* not reachable now: the next read tries again */ });
+    };
+    if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 3000 });
+    else setTimeout(warm, 1500);
     var mount = document.querySelector("[data-aretia-wallet-mount]");
     if (!mount || els.mount) return;
     buildDom(mount);
@@ -1406,6 +1453,7 @@
       getActBalance: getActBalance,
       getTokenBalances: getTokenBalances,
       getConnection: getConnection,
+      ensureWeb3: ensureWeb3,
     },
     config: { ACT_MINT_ADDRESS: ACT_MINT_ADDRESS, mintIsValid: mintIsValid, network: "mainnet-beta" },
   };

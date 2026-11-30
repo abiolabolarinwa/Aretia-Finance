@@ -396,6 +396,9 @@ const sendTips = [
         </div>
       </div>
 
+      <div data-pane="perps" class="wapp__pane" hidden>
+        <div class="wapp__card wpp-card" data-perps-root aria-live="polite"></div>
+      </div>
       <div data-pane="launchbox" class="wapp__pane" hidden>
         <div class="wapp__card wapp-mt__card wapp-lb" data-lb-root aria-live="polite"></div>
       </div>
@@ -3968,5 +3971,78 @@ const sendTips = [
     :is(.wapp__nav, .wsb, .wapp-af, .wapp-peek, .wapp-tp__acts, .wapp-tp__top, .lh-det, .wapp-mt__bar, .wps, .wst, .wapp-lb__tools, .nav-balance) svg :is(path, circle, line, polyline, polygon, rect) { stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
     :is(.wapp__nav, .wsb, .wapp-af, .wapp-peek, .wapp-tp__acts, .wapp-tp__top, .lh-det, .wapp-mt__bar) svg { shape-rendering: geometricPrecision; }
     .wapp__nav button[aria-current='page'] svg :is(path, circle, line, polyline, polygon, rect) { stroke-width: 2.2; }
+  }
+  /* Perps (walletPerps.ts): Hyperliquid markets drawn like Markets. The list: a filled search field, sort chips, rows with a 44pt round coin
+     picture, the market and its leverage, one grey line of volume, open interest and funding, the price over a filled change pill. The
+     market page: the price large, the chart, the figures in a grouped card, the order book with depth bars, Long and Short at the foot. */
+  .wpp-card { padding: 16px; }
+  .wpp-card[data-perps-view='list'] .wpp-detail, .wpp-card[data-perps-view='detail'] .wpp { display: none; }
+  .wpp { display: grid; gap: 12px; }
+  .wpp__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .wpp__title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.028em; color: var(--color-strong); }
+  .wpp__sub { margin: 2px 0 0; font-size: 13px; color: var(--color-muted); }
+  .wpp__badge { flex: none; margin-top: 8px; padding: 3px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border-radius: 999px; }
+  .wpp__search { min-height: 44px; font-size: 16px; background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 12px; }
+  .wpp__chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .wpp__chips::-webkit-scrollbar { display: none; }
+  .wpp__chip { flex: none; padding: 7px 14px; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 999px; cursor: pointer; }
+  .wpp__chip[aria-selected='true'] { color: #fff; background: var(--color-brand); }
+  .wpp__list { display: grid; }
+  .wpp__empty { margin: 24px 4px; color: var(--color-muted); }
+  .wpp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border: 0; cursor: pointer; transition: background-color 120ms ease; }
+  .wpp-row:active { background-color: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-pic { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border-radius: 50%; }
+  .wpp-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .wpp-pic.has-img .wpp-pic__letters { visibility: hidden; }
+  .wpp-pic__letters { font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
+  .wpp-row__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+  .wpp-row__line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .wpp-row__line strong { overflow: hidden; font-size: 16px; font-weight: 600; letter-spacing: -0.018em; color: var(--color-strong); text-overflow: ellipsis; white-space: nowrap; }
+  .wpp-row__lev { flex: none; padding: 1px 6px; font-size: 11px; font-weight: 700; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); border-radius: 5px; }
+  .wpp-row__sub { overflow: hidden; font-size: 12.5px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wpp-row__side { display: grid; justify-items: end; gap: 4px; flex: none; }
+  .wpp-row__price { font-size: 16px; font-weight: 600; letter-spacing: -0.018em; font-variant-numeric: tabular-nums; color: var(--color-strong); }
+  .wpp-row__chg { min-width: 70px; padding: 4px 8px; box-sizing: border-box; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: #fff; background: var(--ap-fill-2, rgba(118, 118, 128, 0.32)); border-radius: 7px; }
+  .wpp-row__chg.is-up { background: var(--ap-green, #30d158); }
+  .wpp-row__chg.is-down { background: var(--ap-red, #ff453a); }
+
+  .wpp-detail { display: grid; gap: 14px; }
+  .wpp-detail__top { display: flex; align-items: center; gap: 10px; }
+  .wpp-detail__back { width: 36px; height: 40px; padding: 0; font: inherit; font-size: 34px; line-height: 1; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }
+  .wpp-detail__who { display: grid; gap: 1px; }
+  .wpp-detail__price { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .wpp-detail__price > strong { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--color-strong); }
+  .wpp-detail__tfs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 2px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 9px; }
+  .wpp-detail__tf { min-height: 30px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: none; border: 0; border-radius: 7px; opacity: 0.75; cursor: pointer; }
+  .wpp-detail__tf[aria-pressed='true'] { opacity: 1; background: var(--color-surface-3, var(--color-bg)); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
+  html:not([data-theme='dark']) .wpp-detail__tf[aria-pressed='true'] { background: #fff; }
+  .wpp-detail__chart { height: 340px; overflow: hidden; border-radius: 14px; }
+  .wpp-detail__chart iframe { width: 100%; height: 100%; border: 0; }
+  .wpp-detail__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin: 0; padding: 4px 14px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  .wpp-detail__stats > div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 0.5px solid var(--color-border); }
+  .wpp-detail__stats > div:nth-child(-n + 2) { border-top: 0; }
+  .wpp-detail__stats dt { font-size: 13px; color: var(--color-muted); }
+  .wpp-detail__stats dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--color-strong); text-align: right; }
+  .wpp-book { display: grid; gap: 6px; }
+  .wpp-book__title { margin: 0 4px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
+  .wpp-book__body { display: grid; padding: 6px 10px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  .wpp-book__row { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 3px 4px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .wpp-book__row::before { content: ''; position: absolute; inset: 1px 0; right: auto; width: var(--depth, 0%); border-radius: 4px; opacity: 0.16; }
+  .wpp-book__row.is-ask::before { background: var(--ap-red, #ff453a); }
+  .wpp-book__row.is-bid::before { background: var(--ap-green, #30d158); }
+  .wpp-book__row.is-ask .wpp-book__px { color: var(--ap-red, #ff453a); }
+  .wpp-book__row.is-bid .wpp-book__px { color: var(--ap-green, #30d158); }
+  .wpp-book__px, .wpp-book__sz, .wpp-book__usd { position: relative; }
+  .wpp-book__sz, .wpp-book__usd { text-align: right; color: var(--color-strong); }
+  .wpp-book__spread { padding: 6px 4px; font-size: 12px; text-align: center; color: var(--color-muted); }
+  .wpp-detail__trade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wpp-detail__long, .wpp-detail__short { min-height: 50px; font: inherit; font-size: 17px; font-weight: 600; color: #fff; border: 0; border-radius: 14px; cursor: pointer; }
+  .wpp-detail__long { background: var(--ap-green, #30d158); }
+  .wpp-detail__short { background: var(--ap-red, #ff453a); }
+  .wpp-detail__long:disabled, .wpp-detail__short:disabled { opacity: 0.4; cursor: not-allowed; }
+  .wpp-detail__note { grid-column: 1 / -1; margin: 0; font-size: 12.5px; text-align: center; color: var(--color-muted); }
+  @media (max-width: 720px) {
+    .wpp-card { padding: 4px 2px 16px; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+    .wpp-detail__chart { height: 300px; }
   }
 </style>

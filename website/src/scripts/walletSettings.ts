@@ -8,6 +8,7 @@ import { clearRecent, loadRecent } from './walletRecentTokens';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
 import { notifySound } from './walletNotifications';
+import { PERPS_LAB_KEY } from './walletPerpsFlag';
 import { openAlerts } from './walletAlerts';
 import { isNativeApp } from '../lib/nativeApp';
 import type { SoundStyle } from './walletSound';
@@ -182,6 +183,25 @@ export function settingsPage(): HTMLElement {
     a.append(text, el('span', 'wst__chev', '›'));
     return a;
   };
+  // Labs: features still in preview, off until switched on here. Kept on this device.
+  const perpsOn = ((): boolean => {
+    try {
+      return localStorage.getItem(PERPS_LAB_KEY) === '1';
+    } catch {
+      return false;
+    }
+  })();
+  page.append(
+    section('Labs', [
+      row('Perps preview', 'Hyperliquid perpetual markets, read only for now. Shows Perps in the menu.', toggle(perpsOn, 'Perps preview', () => {
+        try {
+          localStorage.setItem(PERPS_LAB_KEY, localStorage.getItem(PERPS_LAB_KEY) === '1' ? '0' : '1');
+        } catch {
+          // storage blocked: the switch cannot be kept
+        }
+      })),
+    ]),
+  );
   page.append(
     section('Help and about', [
       link('Contact support', 'Ask a question or report a problem', '/contact'),

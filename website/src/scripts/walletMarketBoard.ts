@@ -69,9 +69,27 @@ export interface BoardOptions {
 /** How far a finger must travel sideways before a swipe counts. */
 export const SWIPE_AT = 72;
 
-/** What a sideways swipe of `dx` pixels does: left trades, right favourites, a short move nothing. */
-export function swipeAction(dx: number): 'trade' | 'favourite' | null {
-  return dx <= -SWIPE_AT ? 'trade' : dx >= SWIPE_AT ? 'favourite' : null;
+/** A flick this fast (pixels per millisecond) counts even before SWIPE_AT, as long as it has moved FLICK_MIN. */
+export const FLICK_SPEED = 0.6;
+export const FLICK_MIN = 28;
+
+/**
+ * What a sideways swipe of `dx` pixels does: left trades, right favourites, a short move nothing. With the finger's speed at the end
+ * (`v`, pixels per millisecond, signed), a quick flick the same way counts sooner, the way a flick works on iOS.
+ */
+export function swipeAction(dx: number, v = 0): 'trade' | 'favourite' | null {
+  const flick = Math.abs(v) >= FLICK_SPEED && Math.abs(dx) >= FLICK_MIN && Math.sign(v) === Math.sign(dx);
+  if (dx <= -SWIPE_AT || (flick && dx < 0)) return 'trade';
+  if (dx >= SWIPE_AT || (flick && dx > 0)) return 'favourite';
+  return null;
+}
+
+/** How far the card follows a finger `mx` pixels sideways: one to one, then with growing resistance past 110px (a rubber band). Pure. */
+export function rubberBand(mx: number, free = 110, give = 0.55, dim = 320): number {
+  const a = Math.abs(mx);
+  if (a <= free) return mx;
+  const over = a - free;
+  return Math.sign(mx) * (free + (over * dim * give) / (dim + give * over));
 }
 
 /** Touch only: a card follows the finger sideways; let go past SWIPE_AT to trade (left) or add to favourites (right). Scrolling up and down is untouched. */
@@ -82,12 +100,18 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
   let dx = 0;
   let active = false;
   let swallowClick = false;
+  let ready = false;
+  // The last few positions and times, for the finger's speed when it lets go.
+  let trail: [number, number][] = [];
   c.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     startX = e.clientX;
     startY = e.clientY;
     dx = 0;
+    ready = false;
+    trail = [[e.clientX, e.timeStamp]];
     active = true;
+    c.style.transition = 'none';
   });
   c.addEventListener('pointermove', (e) => {
     // Once the quick look is open, the finger no longer drags the card.
@@ -95,18 +119,36 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     const mx = e.clientX - startX;
     // A mostly vertical move is a scroll: let it go.
     if (Math.abs(mx) < 8 || Math.abs(mx) < Math.abs(e.clientY - startY)) return;
-    dx = Math.max(-140, Math.min(140, mx));
-    c.style.transform = `translateX(${dx}px)`;
+    dx = rubberBand(mx);
+    trail.push([e.clientX, e.timeStamp]);
+    if (trail.length > 5) trail.shift();
+    c.style.transform = `translate3d(${dx}px, 0, 0)`;
     // How much space the card has uncovered: the Trade or Favourite label is drawn there, not over the card (wallet/index.astro).
     c.style.setProperty('--swipe-gap', `${Math.abs(dx)}px`);
     const act = swipeAction(dx);
     c.dataset.swipe = dx < 0 ? 'trade' : 'favourite';
     c.classList.toggle('is-swipe-ready', act !== null);
+    // A light tick the moment the swipe would count, as iOS does at a threshold.
+    if ((act !== null) !== ready) {
+      ready = act !== null;
+      if (ready) {
+        try {
+          navigator.vibrate?.(8);
+        } catch {
+          // no vibration here
+        }
+      }
+    }
   });
   const end = (): void => {
     if (!active) return;
     active = false;
-    const act = swipeAction(dx);
+    const first = trail[0];
+    const last = trail[trail.length - 1];
+    const v = first && last && last[1] > first[1] ? (last[0] - first[0]) / (last[1] - first[1]) : 0;
+    const act = swipeAction(dx, v);
+    // The card springs back on iOS's curve instead of jumping.
+    c.style.transition = 'transform 360ms cubic-bezier(0.32, 0.72, 0, 1)';
     c.style.transform = '';
     c.style.removeProperty('--swipe-gap');
     c.classList.remove('is-swipe-ready');

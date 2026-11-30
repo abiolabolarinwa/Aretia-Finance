@@ -67,6 +67,10 @@ const sendTips = [
 >
   <link slot="head" rel="stylesheet" href="/assets/wallet/wallet.css" />
   <!-- The chart and its table read from these two hosts; opening the connections early saves the handshake on the first read. -->
+  <!-- Connections the first screen needs, opened while the page is still loading: Aretia's data and pictures, and the Solana node. -->
+  <link slot="head" rel="preconnect" href="https://data.aretiafinance.org" crossorigin />
+  <link slot="head" rel="preconnect" href="https://assets.aretiafinance.org" crossorigin />
+  <link slot="head" rel="preconnect" href="https://solana-rpc.publicnode.com" crossorigin />
   <link slot="head" rel="preconnect" href="https://api.geckoterminal.com" crossorigin />
   <link slot="head" rel="preconnect" href="https://api.dexscreener.com" crossorigin />
   <script slot="head" is:inline>document.documentElement.dataset.wappSidebar = 'collapsed';</script>
@@ -78,7 +82,7 @@ const sendTips = [
   <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; document.documentElement.classList.add('is-app'); const m = document.querySelector('meta[name="viewport"]'); if (m && !/viewport-fit/.test(m.content)) m.content += ', viewport-fit=cover'; } catch { /* not the app */ } })();</script>
   <!-- The Android and iPhone apps open on a short indigo celebration: swirling smoke, rising bubbles, the logo bursting in. Shown only
        inside the app (the website never sees it), once per launch, and not after a pull-to-refresh. -->
-  <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; if (sessionStorage.getItem('aretia.intro')) return; sessionStorage.setItem('aretia.intro', '1'); const h = document.documentElement; h.classList.add('app-intro'); const start = Date.now(); let done = false; const out = function () { if (done) return; done = true; const wait = Math.max(0, 2300 - (Date.now() - start)); setTimeout(function () { h.classList.add('app-intro--out'); }, wait); setTimeout(function () { h.classList.remove('app-intro', 'app-intro--out'); }, wait + 600); }; if (document.readyState !== 'loading') out(); else document.addEventListener('DOMContentLoaded', out, { once: true }); setTimeout(out, 6000); } catch { /* storage blocked: no opening */ } })();</script>
+  <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; if (sessionStorage.getItem('aretia.intro')) return; sessionStorage.setItem('aretia.intro', '1'); const h = document.documentElement; h.classList.add('app-intro'); const start = Date.now(); let done = false; const out = function () { if (done) return; done = true; const wait = Math.max(0, 900 - (Date.now() - start)); setTimeout(function () { h.classList.add('app-intro--out'); }, wait); setTimeout(function () { h.classList.remove('app-intro', 'app-intro--out'); }, wait + 600); }; if (document.readyState !== 'loading') out(); else document.addEventListener('DOMContentLoaded', out, { once: true }); setTimeout(out, 6000); } catch { /* storage blocked: no opening */ } })();</script>
   <!-- The opening's indigo is in the page itself, so it shows the moment the page starts to draw, before the main styles arrive
        (otherwise the screen went white in between). The bubbles and smoke start once the main styles are in. -->
   <style slot="head" is:inline>html.app-intro, html.app-intro body { background: #3730a3; } html.app-intro .app-opening { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 45%, #4f46e5 0%, #3730a3 45%, #1e1b6b 100%); } html.is-app { background: #0b0b0d; } html.is-app[data-theme='light'] { background: #ffffff; }</style>
@@ -3956,4 +3960,11 @@ const sendTips = [
   }
   /* The phone app's Launch Box leaves out the three totals (tokens launched, volume, liquidity): the list starts straight away. */
   html.is-app .wapp-lb__stats { display: none !important; }
+  /* Phones: every line icon in the app at one weight (Apple keeps a symbol set at one weight across an app), with round ends and
+     corners, drawn precisely. Filled shapes and logos are untouched (they have no stroke). */
+  @media (max-width: 720px) {
+    :is(.wapp__nav, .wsb, .wapp-af, .wapp-peek, .wapp-tp__acts, .wapp-tp__top, .lh-det, .wapp-mt__bar, .wps, .wst, .wapp-lb__tools, .nav-balance) svg :is(path, circle, line, polyline, polygon, rect) { stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    :is(.wapp__nav, .wsb, .wapp-af, .wapp-peek, .wapp-tp__acts, .wapp-tp__top, .lh-det, .wapp-mt__bar) svg { shape-rendering: geometricPrecision; }
+    .wapp__nav button[aria-current='page'] svg :is(path, circle, line, polyline, polygon, rect) { stroke-width: 2.2; }
+  }
 </style>

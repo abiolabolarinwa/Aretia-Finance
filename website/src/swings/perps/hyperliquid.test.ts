@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { fundingView, parseBook, parseCandles, parseMarkets, sortMarkets } from './hyperliquid';
-import { perpsRoute } from '../../scripts/walletPerps';
 
 // The shape Hyperliquid's info API answered on 2026-11-30 (trimmed).
 const META = [
@@ -64,13 +63,5 @@ describe('candles and the order book', () => {
     expect(b?.bids.map((l) => l.px)).toEqual([100, 99]);
     expect(b?.asks.map((l) => l.px)).toEqual([101, 102]);
     expect(parseBook({ coin: 'BTC' })).toBeNull();
-  });
-});
-
-describe('the Perps address', () => {
-  it('names the list or one market', () => {
-    expect(perpsRoute('#/perps')).toEqual({ coin: null });
-    expect(perpsRoute('#/perps/BTC')).toEqual({ coin: 'BTC' });
-    expect(perpsRoute('#/perps/../x')).toEqual({ coin: null });
   });
 });

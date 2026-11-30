@@ -39,7 +39,7 @@ describe('Transak links', () => {
     expect(out.status).toBe(200);
     expect(JSON.parse(out.body).url).toBe('https://global.transak.com?apiKey=key&sessionId=s1');
     const session = t.calls.find((c) => c.url.endsWith('/auth/session'))!;
-    expect(session.url.startsWith('https://api-gateway.transak.com')).toBe(true);
+    expect(new URL(session.url).origin).toBe('https://api-gateway.transak.com');
     expect(session.headers['x-user-ip']).toBe('9.9.9.9');
     expect(session.headers['access-token']).toBe('t1');
     const p = session.body.widgetParams as Record<string, unknown>;
@@ -65,6 +65,6 @@ describe('Transak links', () => {
     expect((await handleTransak(input({ op: 'config' }, t.f, { origin: 'https://evil.example' }))).status).toBe(403);
     const stg = fakeTransak();
     await handleTransak(input({ op: 'url', mode: 'buy', solana: SOL }, stg.f, { env: { ...env, TRANSAK_ENV: 'staging' } }));
-    expect(stg.calls[0]!.url.startsWith('https://api-stg.transak.com')).toBe(true);
+    expect(new URL(stg.calls[0]!.url).origin).toBe('https://api-stg.transak.com');
   });
 });

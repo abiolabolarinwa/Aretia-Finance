@@ -46,6 +46,15 @@ const RETURN_URL = 'https://aretiafinance.org/wallet#/send';
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const json = (status: number, data: unknown, headers: Record<string, string>): TransakOutput => ({ status, body: JSON.stringify(data), headers: { ...headers, 'content-type': 'application/json' } });
 
+/** The scheme and host of a link, or null when it is not a link. */
+const originOf = (u: string): string | null => {
+  try {
+    return new URL(u).origin;
+  } catch {
+    return null;
+  }
+};
+
 let token: { value: string; expiresAt: number } | null = null;
 export function resetTransakState(): void {
   token = null;
@@ -91,7 +100,7 @@ async function createSession(s: NonNullable<ReturnType<typeof setup>>, f: typeof
     // A token refused (another server instance refreshed it, or it ended) is refreshed once and the request tried again.
     if ((res.status === 401 || res.status === 403) && !fresh) continue;
     const url = obj(obj(await res.json().catch(() => null)).data).widgetUrl;
-    if (!res.ok || typeof url !== 'string' || !url.startsWith(`${s.hosts.widget}`)) throw new Error(`session ${res.status}`);
+    if (!res.ok || typeof url !== 'string' || originOf(url) !== s.hosts.widget) throw new Error(`session ${res.status}`);
     return url;
   }
   throw new Error('session refused');

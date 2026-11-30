@@ -10,7 +10,7 @@ interface Provider {
   hosts: readonly string[];
 }
 const PROVIDERS: readonly Provider[] = [
-  { api: '/api/swings-onramp', hosts: ['https://buy.onramper.com/'] },
+  { api: '/api/swings-onramp', hosts: ['https://buy.onramper.com'] },
   { api: '/api/swings-transak', hosts: ['https://global.transak.com', 'https://global-stg.transak.com'] },
 ];
 
@@ -71,7 +71,13 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
     note.textContent = 'Opening the provider…';
     void call(p.api, { op: 'url', mode, solana, evm })
       .then(({ ok, data }) => {
-        const url = typeof data.url === 'string' && p.hosts.some((h) => (data.url as string).startsWith(h)) ? data.url : null;
+        let origin: string | null = null;
+        try {
+          origin = typeof data.url === 'string' ? new URL(data.url).origin : null;
+        } catch {
+          origin = null;
+        }
+        const url = origin && p.hosts.includes(origin) ? (data.url as string) : null;
         if (!ok || !url) throw new Error(typeof data.message === 'string' ? data.message : 'The provider could not be opened. Try again later.');
         if (win) {
           win.opener = null;

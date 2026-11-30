@@ -25,18 +25,30 @@ export function nextBar(hidden: boolean, from: number, to: number, run: number):
   return { hidden, run: r };
 }
 
+/** The list on Markets (one board on phones). */
+const LIST = ".wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list";
+/** How far below the top of the screen (under the status bar) the list's top sits while the bars are away. */
+export const HIDDEN_TOP_GAP = 6;
+/** How long the slide takes, in milliseconds (wallet/index.astro uses the same). */
+export const SLIDE_MS = 320;
+
 /**
- * The parts that fold away. Each is given its real height (--fold-h) just before it folds, so the fold runs over exactly that
- * height: with a generous fixed cap instead, most of the animation was spent shrinking space that was never there, which felt like
- * a lag before anything moved.
+ * How far everything above the list slides up so the list's top lands just under the status bar: from where the list's top is now
+ * (`listTop`) to `safeTop` plus a small gap. Never negative. Pure.
  */
-export const FOLDS = [
-  ".wapp[data-view='swings'] > .wapp__rail",
-  ".wapp[data-view='swings'] > .wapp-island",
-  ".wapp[data-view='swings'] .wapp-mt__bar",
-  ".wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main)",
-  ".wapp[data-view='swings'] .wapp-bd__head",
-].join(', ');
+export function foldShift(listTop: number, safeTop: number): number {
+  return Math.max(0, Math.round(listTop - safeTop - HIDDEN_TOP_GAP));
+}
+
+/** The height of the phone's status bar area, read once from the page (env(safe-area-inset-top)). */
+function safeTop(): number {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top, 0px)';
+  document.body.append(probe);
+  const v = parseFloat(getComputedStyle(probe).paddingTop) || 0;
+  probe.remove();
+  return v;
+}
 
 export function initBarHide(): void {
   if (!window.matchMedia('(max-width: 720px)').matches) return;
@@ -46,28 +58,29 @@ export function initBarHide(): void {
   const last = new WeakMap<object, number>();
   let hidden = false;
   let run = 0;
-  let release = 0;
+  let settle = 0;
+  let top: number | null = null;
   const set = (h: boolean): void => {
     if (h === hidden) return;
     hidden = h;
-    window.clearTimeout(release);
+    window.clearTimeout(settle);
     if (h) {
-      // Read every height first, then write, so the page is laid out once.
-      const parts = [...document.querySelectorAll<HTMLElement>(FOLDS)];
-      const heights = parts.map((p) => p.offsetHeight);
-      // Setting the height must not itself animate (from the old cap down to the real height), or the fold would still start
-      // with a stretch where nothing moves: it is set with animation off, taken by the page, and animation is turned back on.
-      parts.forEach((p, i) => {
-        p.style.transition = 'none';
-        p.style.setProperty('--fold-h', `${heights[i]}px`);
-      });
-      void document.body.offsetHeight;
-      parts.forEach((p) => (p.style.transition = ''));
-    } else {
-      // Once open again the cap is lifted, so a part that grows (a new note) is never cut off.
-      release = window.setTimeout(() => document.querySelectorAll<HTMLElement>(FOLDS).forEach((p) => p.style.removeProperty('--fold-h')), 320);
+      // Everything is measured and written before the slide starts, so nothing is laid out while it moves. The list is made tall
+      // enough to reach the bottom of the screen once it has moved up (is-bar-tall); that change is below the screen and cannot be seen.
+      const list = document.querySelector<HTMLElement>(LIST);
+      if (list) {
+        top ??= safeTop();
+        html.style.setProperty('--fold-shift', `${foldShift(list.getBoundingClientRect().top, top)}px`);
+      }
+      html.classList.add('is-bar-tall');
     }
+    html.classList.add('is-bar-moving');
     html.classList.toggle('is-bar-hidden', h);
+    settle = window.setTimeout(() => {
+      html.classList.remove('is-bar-moving');
+      // Back in place: the list returns to its own height only now, so its bottom never shows a gap while it slides back down.
+      if (!hidden) html.classList.remove('is-bar-tall');
+    }, SLIDE_MS + 40);
   };
   const onMarkets = (): boolean => root.dataset.view === 'swings' && !root.querySelector('.wapp-tp:not([hidden])') && !root.hasAttribute('data-more-open');
   document.addEventListener(

@@ -3414,49 +3414,11 @@ const sendTips = [
     .wsb-face--big .wsb-emoji { font-size: 30px; }
   }
 
-  /* Phones, Markets: while the list is scrolled down the site bar, the network logos and the island slide away too
-     (walletBarHide.ts), and the list takes the room; all of it returns the moment the list is scrolled up. */
-  @media (max-width: 720px) {
-    .nav--wallet { transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-    html.is-bar-hidden .nav.nav--wallet { transform: translateY(-100%) !important; }
-    .wapp[data-view='swings'] { transition: padding-top 240ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-    html.is-bar-hidden .wapp[data-view='swings'] { padding-top: env(safe-area-inset-top, 0px); }
-    .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { max-height: 90px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
-    html.is-bar-hidden .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; }
-    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 150px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
-  }
-  @media (max-width: 720px) and (prefers-reduced-motion: reduce) { .nav--wallet, .wapp[data-view='swings'], .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island) { transition: none; } }
   /* Phones: the avatar is the smiling face itself, as large as its circle. */
   @media (max-width: 720px) {
     .wsb-face.is-emoji, .wsb-face.is-emoji.is-wallet { background: none !important; border: 0; box-shadow: none; }
     .wsb-face.is-emoji .wsb-emoji { font-size: 34px; }
     .wsb-face--big.is-emoji .wsb-emoji { font-size: 50px; }
-  }
-  /* Phones, Markets: the seven list icons slide away with the rest while the list is scrolled down (walletBarHide.ts). */
-  @media (max-width: 720px) {
-    .wapp[data-view='swings'] .wapp-mt__bar { max-height: 120px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
-    html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__bar { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; pointer-events: none; }
-  }
-  /* Phones, Markets: while the list is scrolled down only the tokens stay: the list icons, the Market mood / Rising or falling
-     chips, the notes and the network's name collapse with the bars (walletBarHide.ts), and the list fills the screen. */
-  @media (max-width: 720px) {
-    .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head { max-height: 160px; transition: max-height 240ms ease, opacity 200ms ease, margin 240ms ease, padding 240ms ease; }
-    html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main),
-    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd__head { max-height: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; }
-    html.is-bar-hidden .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
-  }
-  /* Phones, Markets: one smooth fold. Every part folds over its own measured height (--fold-h, set by walletBarHide.ts) with one
-     curve and one duration, and fades a little faster than it folds, so nothing waits and nothing moves out of step. */
-  @media (max-width: 720px) {
-    :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) {
-      max-height: var(--fold-h, 160px);
-      transition: max-height 260ms cubic-bezier(0.2, 0.8, 0.2, 1), margin 260ms cubic-bezier(0.2, 0.8, 0.2, 1), padding 260ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 160ms linear;
-    }
-    html.is-bar-hidden :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { max-height: 0; }
-    .nav--wallet, .wapp[data-view='swings'] { transition-duration: 260ms; }
-  }
-  @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
-    :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { transition: none; }
   }
   /* Phones, Markets: the seven list icons always come first in the card. Before, anything without its own place (the loading
      rows, a note) came ahead of them, so the icons sat halfway down the page while the list loaded and then jumped up. */
@@ -3919,4 +3881,28 @@ const sendTips = [
   }
   /* The quick look's text is not selectable: the long press that opens it must not start a selection. */
   .wapp-peek, .wapp-peek * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* Phones, Markets: swiping up the list, everything above the tokens (the balance bar, the network logos, the island, the list
+     icons and notes, the list's heading) slides up as one piece and fades; swiping down brings it straight back. Only transform and
+     opacity move, so the phone's graphics chip does the work and nothing is laid out again while it moves. The list is made taller
+     once, beforehand and below the screen, so it fills the space the moment it is uncovered (walletBarHide.ts sets --fold-shift). */
+  @media (max-width: 720px) {
+    .nav--wallet { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+    html.is-bar-hidden .nav.nav--wallet { transform: translateY(-100%) !important; }
+    .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island, .wapp__main) { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+    html.is-bar-hidden .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island, .wapp__main) { transform: translate3d(0, calc(-1 * var(--fold-shift, 0px)), 0); }
+    :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { transition: opacity 220ms ease; }
+    html.is-bar-hidden :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { opacity: 0; pointer-events: none; }
+    html.is-bar-tall .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - env(safe-area-inset-top, 0px) - 6px); }
+    /* While the bars move, they drop their blur (redrawing a blur over moving content every frame is the costly part). */
+    html.is-bar-moving :is(.nav.nav--wallet, .wapp__side, .wapp-search-fab) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--color-bg) !important; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+    .nav--wallet, .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island, .wapp__main) { transition: none; }
+  }
+  /* Phones, Markets: the list on screen (Trending, Rising, New...) is named at the right of the heading, over the prices. */
+  .wapp-bd__kind { display: none; }
+  @media (max-width: 720px) {
+    .wapp-bd--single .wapp-bd__head { display: flex; align-items: center; }
+    .wapp-bd--single .wapp-bd__kind { display: block; margin-left: auto; font-size: 15px; font-weight: 600; letter-spacing: -0.016em; color: var(--color-brand-bright, var(--color-brand)); }
+  }
 </style>

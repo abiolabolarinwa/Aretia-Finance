@@ -163,6 +163,8 @@ function icon(path: string, size = 18): SVGElement {
 const banner = (kind: 'warn' | 'info' | 'ok', text: string): HTMLElement => el('p', { class: `wapp__banner wapp__banner--${kind}`, text });
 const isEvm = (c: ChainId): boolean => CHAINS[c].kind === 'evm';
 /** Says plainly which engine produced a quote: Aretia's own routing, or a non-core aggregator. */
+/** The name of each Markets list, written at the right of the list's heading on phones (opposite the network's name). */
+const LIST_LABEL: Readonly<Record<string, string>> = { liquidity: 'All', trending: 'Trending', rising: 'Rising', top: 'Top', gainers: 'Gainers', new: 'New' };
 const providerLabel = (id: string): string => (id === 'aretia' || id === 'aretia-sol' ? 'Aretia Router (direct from the venues)' : id === 'jupiter' ? 'Jupiter (outside aggregator)' : id === '0x' ? '0x (outside aggregator)' : id);
 
 type Phase = 'idle' | 'quoting' | 'quoted' | 'preparing' | 'review' | 'signing' | 'tracking' | 'done';
@@ -2850,7 +2852,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Favourites is a board too on a phone, under its own heading (a table on wider screens, as before).
         const boardMode = phoneBoard || (m.kind !== 'favourites' && m.chain === '');
         const body = boardMode
-          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' ? { singleTitle: 'Favourites' } : {}) } : {}), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
+          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' ? { singleTitle: 'Favourites' } : { listLabel: LIST_LABEL[m.kind] ?? '' }) } : {}), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
           : tableEl;
         stopBoardWatch?.();
         stopBoardWatch = null;

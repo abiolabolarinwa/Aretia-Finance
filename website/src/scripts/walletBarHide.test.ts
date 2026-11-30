@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HIDE_AFTER, nextBar } from './walletBarHide';
+import { foldShift, HIDDEN_TOP_GAP, HIDE_AFTER, nextBar } from './walletBarHide';
 
 describe('the bottom bar while Markets is scrolled', () => {
   it('hides after scrolling down a little, not at the first pixel', () => {
@@ -20,5 +20,12 @@ describe('the bottom bar while Markets is scrolled', () => {
 
   it('always shows at the top of the list', () => {
     expect(nextBar(true, 50, 4, 100).hidden).toBe(false);
+  });
+});
+
+describe('how far the top section slides away', () => {
+  it('moves the list top to just under the status bar, never downwards', () => {
+    expect(foldShift(260, 24)).toBe(260 - 24 - HIDDEN_TOP_GAP);
+    expect(foldShift(10, 24)).toBe(0);
   });
 });

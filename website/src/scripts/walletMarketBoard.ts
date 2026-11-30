@@ -60,6 +60,8 @@ export interface BoardOptions {
   single?: ChainId | 'all';
   /** The single board's heading, when it is not the network's name (for example "Favourites"). */
   singleTitle?: string;
+  /** The list on screen (Trending, Rising, New and so on), written at the right of the single board's heading, over the prices. */
+  listLabel?: string;
   /** Swiping a card left (touch only) opens a trade for it; without this, a left swipe does nothing. */
   onTrade?(row: MarketRow): void;
 }
@@ -271,6 +273,7 @@ function column(title: string, chain: ChainId | 'all', rows: readonly MarketRow[
   logo.height = 22;
   head.append(logo, el('h3', 'wapp-bd__title', title), el('span', 'wapp-bd__count', String(rows.length)));
   head.append(el('span', 'wapp-bd__legend', 'PRICE · CHANGE'));
+  if (o.single && o.listLabel) head.append(el('span', 'wapp-bd__kind', o.listLabel));
   if (switcher) head.append(switcher);
   col.append(head);
   const list = el('div', 'wapp-bd__list');

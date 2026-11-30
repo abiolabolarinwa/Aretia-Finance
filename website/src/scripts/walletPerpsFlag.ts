@@ -12,3 +12,44 @@ export function perpsListed(): boolean {
     return false;
   }
 }
+
+/** Labs: Perps on Hyperliquid's test network, with trading (play money). Kept on this device. */
+export const PERPS_TESTNET_KEY = 'aretia-labs-perps-testnet';
+
+export function perpsTestnet(): boolean {
+  try {
+    return localStorage.getItem(PERPS_TESTNET_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Aretia's builder settings for real-money trading (phase 4), from the build. Null until the owner has set them. */
+export function builderConfig(): { address: `0x${string}`; feePct: number } | null {
+  const a = String(import.meta.env.PUBLIC_PERPS_BUILDER ?? '').trim();
+  const pct = Number(import.meta.env.PUBLIC_PERPS_BUILDER_FEE_PCT ?? '0.08');
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a) || !(pct > 0) || pct > 0.1) return null;
+  return { address: a.toLowerCase() as `0x${string}`, feePct: pct };
+}
+
+/**
+ * Where an order may go: 'testnet' while the Labs test-network switch is on; 'mainnet' only on a build made with PUBLIC_PERPS_MAINNET=1
+ * and Aretia's builder address set, and, while PUBLIC_PERPS_ALLOWLIST lists addresses, only for those; otherwise 'off' (prices and the
+ * account still show, nothing can be signed).
+ */
+export function tradingMode(account: string | null): 'testnet' | 'mainnet' | 'off' {
+  if (perpsTestnet()) return 'testnet';
+  if (import.meta.env.PUBLIC_PERPS_MAINNET !== '1' || !builderConfig()) return 'off';
+  const allow = String(import.meta.env.PUBLIC_PERPS_ALLOWLIST ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (allow.length > 0 && (!account || !allow.includes(account.toLowerCase()))) return 'off';
+  return 'mainnet';
+}
+
+/** Margin per order allowed during early access on mainnet (phase 4), in dollars; null = no cap. */
+export function mainnetCapUsd(): number | null {
+  const v = Number(import.meta.env.PUBLIC_PERPS_CAP_USD ?? '100');
+  return v > 0 ? v : null;
+}

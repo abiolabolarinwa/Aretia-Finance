@@ -8,7 +8,7 @@ import { clearRecent, loadRecent } from './walletRecentTokens';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
 import { notifySound } from './walletNotifications';
-import { PERPS_LAB_KEY } from './walletPerpsFlag';
+import { PERPS_LAB_KEY, PERPS_TESTNET_KEY } from './walletPerpsFlag';
 import { openAlerts } from './walletAlerts';
 import { isNativeApp } from '../lib/nativeApp';
 import type { SoundStyle } from './walletSound';
@@ -184,22 +184,25 @@ export function settingsPage(): HTMLElement {
     return a;
   };
   // Labs: features still in preview, off until switched on here. Kept on this device.
-  const perpsOn = ((): boolean => {
+  const labOn = (key: string): boolean => {
     try {
-      return localStorage.getItem(PERPS_LAB_KEY) === '1';
+      return localStorage.getItem(key) === '1';
     } catch {
       return false;
     }
-  })();
+  };
+  const flipLab = (key: string): void => {
+    try {
+      localStorage.setItem(key, localStorage.getItem(key) === '1' ? '0' : '1');
+    } catch {
+      // storage blocked: the switch cannot be kept
+    }
+  };
+  const perpsOn = labOn(PERPS_LAB_KEY);
   page.append(
     section('Labs', [
-      row('Perps preview', 'Hyperliquid perpetual markets, read only for now. Shows Perps in the menu.', toggle(perpsOn, 'Perps preview', () => {
-        try {
-          localStorage.setItem(PERPS_LAB_KEY, localStorage.getItem(PERPS_LAB_KEY) === '1' ? '0' : '1');
-        } catch {
-          // storage blocked: the switch cannot be kept
-        }
-      })),
+      row('Perps preview', 'Hyperliquid perpetual markets. Shows Perps in the menu.', toggle(perpsOn, 'Perps preview', () => flipLab(PERPS_LAB_KEY))),
+      row('Perps on the test network', 'Trade Hyperliquid perps with play money, to try it out. Reopen Perps after switching.', toggle(labOn(PERPS_TESTNET_KEY), 'Perps on the test network', () => flipLab(PERPS_TESTNET_KEY))),
     ]),
   );
   page.append(

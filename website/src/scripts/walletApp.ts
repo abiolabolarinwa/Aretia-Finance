@@ -223,6 +223,11 @@ async function discoverTokensOnChain(address: string): Promise<RawBalance[]> {
 }
 
 /** Everything the connected address holds, with names, icons and a price where one exists. */
+/** How often the balance is read again while the page is on screen, quietly (Solana holdings and prices). */
+export const LIVE_MS = 30_000;
+/** How often the other networks' holdings are read again (a heavier read). */
+export const LIVE_EVM_MS = 120_000;
+
 export async function loadHoldings(address: string, onBalances?: (rows: Holding[]) => void): Promise<Holding[]> {
   const jupiterRead = fetchJupiterBalances(address);
   const onChainRead = discoverTokensOnChain(address);
@@ -1356,6 +1361,40 @@ export function initWalletApp(): void {
     navButton?.click();
   });
   $('[data-refresh]')?.addEventListener('click', () => void refresh());
+
+  // The balance keeps itself current: while the page is on screen the holdings and their prices are read again quietly (Solana every
+  // LIVE_MS, the other networks every LIVE_EVM_MS), and at once when the app comes back to the front. Nothing is cleared while that
+  // happens, so the figures simply change in place; the face and the trend line follow the new value (walletBalanceMood.ts).
+  let quietBusy = false;
+  let lastQuiet = Date.now();
+  let lastEvmQuiet = Date.now();
+  const quietRefresh = async (): Promise<void> => {
+    if (!address || quietBusy || holdings === null || document.hidden) return;
+    quietBusy = true;
+    lastQuiet = Date.now();
+    const mine = loadToken;
+    const a = address;
+    try {
+      const rows = await loadHoldings(a);
+      if (mine !== loadToken || a !== address) return;
+      holdings = rows;
+      holdingsFailed = false;
+      renderDashboard();
+      renderSendAssets();
+      if (evmAccount && Date.now() - lastEvmQuiet >= LIVE_EVM_MS) {
+        lastEvmQuiet = Date.now();
+        void loadEvm(evmAccount);
+      }
+    } catch {
+      // A failed quiet read keeps the figures on screen; the next one tries again.
+    } finally {
+      quietBusy = false;
+    }
+  };
+  window.setInterval(() => void quietRefresh(), LIVE_MS);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - lastQuiet > 10_000) void quietRefresh();
+  });
   $('[data-hide]')?.addEventListener('click', (e) => {
     amountsHidden = !amountsHidden;
     (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(amountsHidden));

@@ -7,6 +7,7 @@ import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient, type HlStream, type MarketSort, type PerpBook, type PerpMarket } from '../swings/perps/hyperliquid.js';
 import { createPerpDatafeed } from '../swings/perps/datafeed.js';
 import { listSkeleton } from '../lib/loader';
+import { accountView, positionRow } from './walletPerpsAccount';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
@@ -58,7 +59,7 @@ export interface PerpsPage {
   hide(): void;
 }
 
-export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream } = {}): PerpsPage {
+export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
   const client = o.client ?? createHlClient();
   const stream = o.stream ?? createHlStream();
   let markets: PerpMarket[] | null = null;
@@ -70,6 +71,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let stopMids: (() => void) | null = null;
   let detail: { coin: string; dispose(): void } | null = null;
   const priceCells = new Map<string, HTMLElement>();
+  // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.
+  const acct = accountView({ evmAccount: o.evmAccount ?? (() => null), openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`) });
 
   const load = async (): Promise<void> => {
     try {
@@ -94,7 +97,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const titles = el('div', 'wpp__titles');
     titles.append(el('h2', 'wpp__title', 'Perps'), el('p', 'wpp__sub', 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
     head.append(titles, el('span', 'wpp__badge', 'Preview'));
-    listView.append(head);
+    listView.append(head, acct.el);
 
     const search = el('input', 'wapp__input wpp__search');
     search.type = 'search';
@@ -283,13 +286,33 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     short.disabled = true;
     trade.append(long, short, el('p', 'wpp-detail__note', 'Trading opens soon. These are live Hyperliquid prices; nothing here places an order yet.'));
 
+    // The person's own position in this market, kept live.
+    const mine = el('section', 'wpp-mine');
+    let markNow: number | null = m?.midPx ?? m?.markPx ?? null;
+    const drawMine = (): void => {
+      const p = acct.positionFor(coin);
+      mine.replaceChildren();
+      mine.hidden = !p;
+      if (p) mine.append(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
+    };
+    drawMine();
+    acct.onChange(() => detail?.coin === coin && drawMine());
+    stops.push(
+      stream.onMids((mids) => {
+        if (mids[coin] === undefined) return;
+        markNow = mids[coin]!;
+        if (!mine.hidden) drawMine();
+      }),
+    );
+
     if (!m) detailView.append(top, el('p', 'wpp__empty', markets === null ? 'Loading the market…' : `${coin} is not a Hyperliquid perp market.`));
-    else detailView.append(top, head, tfs, chartHost, stats, bookBox, trade);
+    else detailView.append(top, head, mine, tfs, chartHost, stats, bookBox, trade);
   }
 
   const startLive = (): void => {
     if (!refreshTimer) refreshTimer = setInterval(() => void load(), 15_000);
     stopMids ??= stream.onMids((mids) => {
+      acct.setMids(mids);
       for (const [coin, cell] of priceCells) {
         const p = mids[coin];
         if (p !== undefined) cell.textContent = formatPrice(p);
@@ -306,6 +329,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   return {
     show(hash) {
       visible = true;
+      acct.setActive(true);
       const { coin } = perpsRoute(hash);
       root.dataset.perpsView = coin ? 'detail' : 'list';
       startLive();
@@ -319,6 +343,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     },
     hide() {
       visible = false;
+      acct.setActive(false);
       detail?.dispose();
       stopLive();
     },

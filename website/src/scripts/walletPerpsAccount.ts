@@ -1,0 +1,270 @@
+/**
+ * Perps phase 2: the person's own Hyperliquid account, read only. Its value, the margin free to use, open positions with their profit or
+ * loss kept live from the market's price, open orders and recent trades. The account is the connected Ethereum-style wallet's address,
+ * or an address the person pastes (kept on this device): Hyperliquid accounts are public, so reading one signs nothing.
+ */
+import { compactUsd, formatPrice } from '../swings/market/types.js';
+import { createHlAccountClient, isHlAddress, pnlAt, type HlAccountClient, type PerpAccount, type PerpFill, type PerpOrder, type PerpPosition } from '../swings/perps/hyperliquid.js';
+import { listSkeleton } from '../lib/loader';
+
+export const SAVED_ADDRESS_KEY = 'aretia-perps-address';
+/** How often the account is read again while it is on screen. */
+export const ACCOUNT_REFRESH_MS = 10_000;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const usd = (n: number): string => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const signed = (n: number): string => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const short = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
+const when = (t: number): string => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+/** The total profit or loss of the positions at the live prices (`mids`), each falling back to Hyperliquid's own figure. Pure. */
+export function livePnl(positions: readonly PerpPosition[], mids: Readonly<Record<string, number>>): number {
+  return positions.reduce((s, p) => s + (mids[p.coin] !== undefined ? pnlAt(p, mids[p.coin]!) : p.unrealizedPnl), 0);
+}
+
+function savedAddress(): string | null {
+  try {
+    const v = localStorage.getItem(SAVED_ADDRESS_KEY);
+    return v && isHlAddress(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface AccountView {
+  el: HTMLElement;
+  /** Starts or stops the live reads (the page calls it when it shows or hides). */
+  setActive(on: boolean): void;
+  /** Live prices from the market stream, for profit and loss. */
+  setMids(mids: Record<string, number>): void;
+  /** The open position in one market, if any (the market page shows it). */
+  positionFor(coin: string): PerpPosition | null;
+  /** Called when the account's figures change, so a market page can redraw its position. */
+  onChange(fn: () => void): void;
+}
+
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient }): AccountView {
+  const client = o.client ?? createHlAccountClient();
+  const box = el('section', 'wpp-acct');
+  let account: PerpAccount | null = null;
+  let orders: PerpOrder[] = [];
+  let fills: PerpFill[] = [];
+  let failed = false;
+  let tab: 'positions' | 'orders' | 'history' = 'positions';
+  let mids: Record<string, number> = {};
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let loadedFor = '';
+  let editing = false;
+  const listeners = new Set<() => void>();
+
+  const address = (): string | null => {
+    const evm = o.evmAccount();
+    return evm && isHlAddress(evm) ? evm : savedAddress();
+  };
+
+  const load = async (): Promise<void> => {
+    const a = address();
+    if (!a) return draw();
+    if (a !== loadedFor) {
+      account = null;
+      orders = [];
+      fills = [];
+      loadedFor = a;
+      draw();
+    }
+    try {
+      const [acc, oo, ff] = await Promise.all([client.account(a), client.openOrders(a), client.fills(a)]);
+      if (a !== loadedFor) return;
+      account = acc;
+      orders = oo;
+      fills = ff;
+      failed = false;
+    } catch {
+      failed = account === null;
+    }
+    draw();
+    listeners.forEach((fn) => fn());
+  };
+
+  const follow = (): HTMLElement => {
+    const card = el('div', 'wpp-acct__follow');
+    card.append(
+      el('strong', '', 'Your Hyperliquid account'),
+      el('p', '', 'Connect an Ethereum-style wallet such as MetaMask or Rabby, or paste the address you trade with on Hyperliquid, to follow your positions here. Read only: nothing is signed.'),
+    );
+    const form = el('form', 'wpp-acct__form');
+    const input = el('input', 'wapp__input wapp-mono');
+    input.placeholder = '0x… your Hyperliquid address';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.value = savedAddress() ?? '';
+    input.setAttribute('aria-label', 'Your Hyperliquid address');
+    const go = el('button', 'wapp__btn wapp__btn--primary', 'Follow');
+    go.type = 'submit';
+    const err = el('p', 'wpp-acct__err');
+    form.append(input, go);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!isHlAddress(v)) {
+        err.textContent = 'That is not a Hyperliquid address. It starts with 0x and has 40 more letters and numbers.';
+        return;
+      }
+      try {
+        localStorage.setItem(SAVED_ADDRESS_KEY, v);
+      } catch {
+        // not kept on this device, but followed for now
+      }
+      editing = false;
+      void load();
+    });
+    card.append(form, err);
+    return card;
+  };
+
+  function draw(): void {
+    box.replaceChildren();
+    const a = address();
+    if (!a || editing) {
+      box.append(follow());
+      return;
+    }
+    const head = el('div', 'wpp-acct__head');
+    head.append(el('strong', '', 'Your account'), el('span', 'wpp-acct__addr', short(a)));
+    if (!o.evmAccount()) {
+      const change = el('button', 'wpp-acct__change', 'Change');
+      change.type = 'button';
+      change.addEventListener('click', () => {
+        editing = true;
+        draw();
+      });
+      head.append(change);
+    }
+    box.append(head);
+    if (!account) {
+      box.append(failed ? el('p', 'wpp__empty', 'Hyperliquid did not answer. Trying again shortly.') : listSkeleton(3, 'Reading your account'));
+      return;
+    }
+    const pnl = livePnl(account.positions, mids);
+    const sum = el('dl', 'wpp-acct__sum');
+    const cell = (k: string, v: string, cls = ''): void => {
+      const d = el('div', cls);
+      d.append(el('dt', '', k), el('dd', '', v));
+      sum.append(d);
+    };
+    cell('Account value', usd(account.accountValue));
+    cell('Available', usd(account.withdrawable));
+    cell('Margin used', usd(account.marginUsed));
+    cell('Unrealised PnL', signed(pnl), pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');
+    box.append(sum);
+
+    const tabs = el('div', 'wpp-acct__tabs');
+    tabs.setAttribute('role', 'tablist');
+    for (const [id, label] of [
+      ['positions', `Positions${account.positions.length ? ` ${account.positions.length}` : ''}`],
+      ['orders', `Orders${orders.length ? ` ${orders.length}` : ''}`],
+      ['history', 'History'],
+    ] as const) {
+      const b = el('button', 'wpp-acct__tab', label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(tab === id));
+      b.addEventListener('click', () => {
+        tab = id;
+        draw();
+      });
+      tabs.append(b);
+    }
+    box.append(tabs);
+    const list = el('div', 'wpp-acct__list');
+    if (tab === 'positions') {
+      if (account.positions.length === 0) list.append(el('p', 'wpp__empty', 'No open positions.'));
+      for (const p of account.positions) list.append(positionRow(p, mids[p.coin] ?? null, () => o.openMarket(p.coin)));
+    } else if (tab === 'orders') {
+      if (orders.length === 0) list.append(el('p', 'wpp__empty', 'No open orders.'));
+      for (const r of orders) {
+        const row = el('div', 'wpp-acct__row');
+        const left = el('div', 'wpp-acct__l');
+        const kind = r.trigger ? `${r.type} at ${formatPrice(r.trigger.px)}` : `${r.side === 'buy' ? 'Buy' : 'Sell'} ${r.type.toLowerCase()}`;
+        left.append(el('strong', '', r.coin), el('small', '', `${kind}${r.reduceOnly ? ' · reduce only' : ''}`));
+        const right = el('div', 'wpp-acct__r');
+        right.append(el('strong', r.side === 'buy' ? 'is-up' : 'is-down', `${r.size} @ ${formatPrice(r.limitPx)}`), el('small', '', when(r.time)));
+        row.append(left, right);
+        list.append(row);
+      }
+    } else {
+      if (fills.length === 0) list.append(el('p', 'wpp__empty', 'No trades yet.'));
+      for (const f of fills.slice(0, 50)) {
+        const row = el('div', 'wpp-acct__row');
+        const left = el('div', 'wpp-acct__l');
+        left.append(el('strong', '', `${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${f.coin}`), el('small', '', `${f.size} @ ${formatPrice(f.px)} · fee ${usd(f.fee)}`));
+        const right = el('div', 'wpp-acct__r');
+        right.append(el('strong', f.closedPnl > 0 ? 'is-up' : f.closedPnl < 0 ? 'is-down' : '', f.closedPnl === 0 ? '' : signed(f.closedPnl)), el('small', '', when(f.time)));
+        row.append(left, right);
+        list.append(row);
+      }
+    }
+    box.append(list);
+  }
+
+  return {
+    el: box,
+    setActive(on) {
+      clearInterval(timer);
+      timer = undefined;
+      if (!on) return;
+      void load();
+      timer = setInterval(() => void load(), ACCOUNT_REFRESH_MS);
+    },
+    setMids(m) {
+      mids = { ...mids, ...m };
+      // Only the figures that follow the price are redrawn, not the whole account.
+      const pnlCell = box.querySelector('.wpp-acct__sum > div:last-child dd');
+      if (account && pnlCell) {
+        const pnl = livePnl(account.positions, mids);
+        pnlCell.textContent = signed(pnl);
+        pnlCell.parentElement!.className = pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '';
+      }
+      if (tab === 'positions' && account) {
+        box.querySelectorAll<HTMLElement>('[data-pos-coin]').forEach((r) => {
+          const p = account!.positions.find((x) => x.coin === r.dataset.posCoin);
+          if (p) r.replaceWith(positionRow(p, mids[p.coin] ?? null, () => o.openMarket(p.coin)));
+        });
+      }
+    },
+    positionFor: (coin) => account?.positions.find((p) => p.coin === coin) ?? null,
+    onChange: (fn) => void listeners.add(fn),
+  };
+}
+
+/** One open position: market, side and leverage, size; the live profit or loss and its return; entry, mark and liquidation prices. */
+export function positionRow(p: PerpPosition, mark: number | null, open?: () => void): HTMLElement {
+  const row = el(open ? 'button' : 'div', 'wpp-acct__row wpp-pos');
+  row.dataset.posCoin = p.coin;
+  if (row instanceof HTMLButtonElement) {
+    row.type = 'button';
+    row.addEventListener('click', open!);
+  }
+  const pnl = mark !== null ? pnlAt(p, mark) : p.unrealizedPnl;
+  const roe = p.marginUsed > 0 ? (pnl / p.marginUsed) * 100 : p.roePct;
+  const left = el('div', 'wpp-acct__l');
+  const line = el('span', 'wpp-row__line');
+  line.append(el('strong', '', p.coin), el('span', `wpp-pos__side is-${p.side}`, `${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.value}x`));
+  left.append(line, el('small', '', `${Math.abs(p.size)} ${p.coin} · ${compactUsd(Math.abs(p.size) * (mark ?? p.entryPx))}`));
+  const right = el('div', 'wpp-acct__r');
+  right.append(el('strong', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '', signed(pnl)), el('small', '', roe === null ? '' : `${roe >= 0 ? '+' : ''}${roe.toFixed(2)}%`));
+  const prices = el('div', 'wpp-pos__prices');
+  prices.append(
+    el('span', '', `Entry ${formatPrice(p.entryPx)}`),
+    el('span', '', `Mark ${mark === null ? '–' : formatPrice(mark)}`),
+    el('span', p.liquidationPx !== null ? 'is-liq' : '', `Liq. ${p.liquidationPx === null ? '–' : formatPrice(p.liquidationPx)}`),
+  );
+  row.append(left, right, prices);
+  return row;
+}

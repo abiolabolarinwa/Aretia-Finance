@@ -1333,7 +1333,7 @@ export function initWalletApp(): void {
   const perpsPage = (): Promise<import('./walletPerps').PerpsPage | null> =>
     (perpsLoaded ??= import('./walletPerps').then((m) => {
       const host = document.querySelector<HTMLElement>('[data-perps-root]');
-      return host ? m.initPerps(host) : null;
+      return host ? m.initPerps(host, { evmAccount: () => evmAccount }) : null;
     }));
 
   // ---- wiring

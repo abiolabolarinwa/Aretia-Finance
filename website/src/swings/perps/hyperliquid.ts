@@ -320,3 +320,169 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
     },
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------- phase 2: an account
+
+export interface PerpPosition {
+  coin: string;
+  /** Signed size in the coin: positive long, negative short. */
+  size: number;
+  side: 'long' | 'short';
+  entryPx: number;
+  positionValue: number;
+  unrealizedPnl: number;
+  /** Return on the margin used, in percent. */
+  roePct: number | null;
+  liquidationPx: number | null;
+  leverage: { type: 'cross' | 'isolated'; value: number };
+  marginUsed: number;
+  fundingSinceOpen: number | null;
+}
+
+export interface PerpAccount {
+  accountValue: number;
+  withdrawable: number;
+  marginUsed: number;
+  positions: PerpPosition[];
+  time: number;
+}
+
+export interface PerpOrder {
+  coin: string;
+  side: 'buy' | 'sell';
+  limitPx: number;
+  size: number;
+  origSize: number;
+  type: string;
+  reduceOnly: boolean;
+  trigger: { px: number; condition: string } | null;
+  oid: number;
+  time: number;
+}
+
+export interface PerpFill {
+  coin: string;
+  px: number;
+  size: number;
+  side: 'buy' | 'sell';
+  /** Hyperliquid's own words for it: "Open Long", "Close Short" and so on. */
+  dir: string;
+  closedPnl: number;
+  fee: number;
+  time: number;
+  hash: string;
+}
+
+/** A Hyperliquid account address: 0x and 40 hex characters. Pure. */
+export const isHlAddress = (a: string): boolean => /^0x[0-9a-fA-F]{40}$/.test(a.trim());
+
+/** Reads `clearinghouseState` into the account's value, free margin and open positions. Pure. */
+export function parseAccount(body: unknown): PerpAccount | null {
+  const b = body as { marginSummary?: Record<string, unknown>; withdrawable?: unknown; assetPositions?: unknown; time?: unknown } | null;
+  if (!b || !b.marginSummary) return null;
+  const accountValue = num(b.marginSummary.accountValue);
+  if (accountValue === null) return null;
+  const positions: PerpPosition[] = [];
+  for (const ap of Array.isArray(b.assetPositions) ? b.assetPositions : []) {
+    const p = (ap as { position?: Record<string, unknown> } | null)?.position;
+    if (!p || typeof p.coin !== 'string') continue;
+    const size = num(p.szi);
+    const entryPx = pos(p.entryPx);
+    if (size === null || size === 0 || entryPx === null) continue;
+    const lev = p.leverage as { type?: unknown; value?: unknown } | undefined;
+    const levValue = num(lev?.value);
+    const roe = num(p.returnOnEquity);
+    const funding = (p.cumFunding as { sinceOpen?: unknown } | undefined)?.sinceOpen;
+    positions.push({
+      coin: p.coin,
+      size,
+      side: size > 0 ? 'long' : 'short',
+      entryPx,
+      positionValue: num(p.positionValue) ?? Math.abs(size) * entryPx,
+      unrealizedPnl: num(p.unrealizedPnl) ?? 0,
+      roePct: roe === null ? null : roe * 100,
+      liquidationPx: pos(p.liquidationPx),
+      leverage: { type: lev?.type === 'isolated' ? 'isolated' : 'cross', value: levValue ?? 1 },
+      marginUsed: num(p.marginUsed) ?? 0,
+      // Hyperliquid counts funding the account paid as positive; shown as money received, so its sign is turned round.
+      fundingSinceOpen: (() => {
+        const f = num(funding);
+        return f === null ? null : -f;
+      })(),
+    });
+  }
+  return { accountValue, withdrawable: num(b.withdrawable) ?? 0, marginUsed: num(b.marginSummary.totalMarginUsed) ?? 0, positions, time: num(b.time) ?? Date.now() };
+}
+
+/** Reads `frontendOpenOrders`, newest first. Pure. */
+export function parseOpenOrders(body: unknown): PerpOrder[] {
+  if (!Array.isArray(body)) return [];
+  const out: PerpOrder[] = [];
+  for (const o of body) {
+    const r = o as Record<string, unknown> | null;
+    if (!r || typeof r.coin !== 'string') continue;
+    const limitPx = num(r.limitPx);
+    const size = num(r.sz);
+    const oid = num(r.oid);
+    if (limitPx === null || size === null || oid === null) continue;
+    const triggerPx = pos(r.triggerPx);
+    out.push({
+      coin: r.coin,
+      side: r.side === 'B' ? 'buy' : 'sell',
+      limitPx,
+      size,
+      origSize: num(r.origSz) ?? size,
+      type: typeof r.orderType === 'string' ? r.orderType : 'Limit',
+      reduceOnly: r.reduceOnly === true,
+      trigger: r.isTrigger === true && triggerPx !== null ? { px: triggerPx, condition: typeof r.triggerCondition === 'string' ? r.triggerCondition : '' } : null,
+      oid,
+      time: num(r.timestamp) ?? 0,
+    });
+  }
+  return out.sort((a, b) => b.time - a.time);
+}
+
+/** Reads `userFills`, newest first, at most `limit`. Pure. */
+export function parseFills(body: unknown, limit = 100): PerpFill[] {
+  if (!Array.isArray(body)) return [];
+  const out: PerpFill[] = [];
+  for (const f of body) {
+    const r = f as Record<string, unknown> | null;
+    if (!r || typeof r.coin !== 'string') continue;
+    const px = pos(r.px);
+    const size = pos(r.sz);
+    const time = num(r.time);
+    if (px === null || size === null || time === null) continue;
+    out.push({ coin: r.coin, px, size, side: r.side === 'B' ? 'buy' : 'sell', dir: typeof r.dir === 'string' ? r.dir : '', closedPnl: num(r.closedPnl) ?? 0, fee: num(r.fee) ?? 0, time, hash: typeof r.hash === 'string' ? r.hash : '' });
+  }
+  return out.sort((a, b) => b.time - a.time).slice(0, limit);
+}
+
+/** Unrealised profit or loss of a position at price `px`: size x (price - entry). Pure. */
+export const pnlAt = (p: Pick<PerpPosition, 'size' | 'entryPx'>, px: number): number => p.size * (px - p.entryPx);
+
+export interface HlAccountClient {
+  account(user: string, signal?: AbortSignal): Promise<PerpAccount | null>;
+  openOrders(user: string, signal?: AbortSignal): Promise<PerpOrder[]>;
+  fills(user: string, signal?: AbortSignal): Promise<PerpFill[]>;
+}
+
+/** Reads of one account through the same info API (all public). */
+export function createHlAccountClient(o: { fetchImpl?: typeof fetch; testnet?: boolean } = {}): HlAccountClient {
+  const f = o.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const url = o.testnet ? HL_TESTNET_INFO_URL : HL_INFO_URL;
+  const post = async (body: unknown, signal?: AbortSignal): Promise<unknown> => {
+    const res = await f(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), ...(signal ? { signal } : {}) });
+    if (!res.ok) throw new Error(`Hyperliquid answered ${res.status}`);
+    return res.json();
+  };
+  const user = (u: string): string => {
+    if (!isHlAddress(u)) throw new Error('Not a Hyperliquid address');
+    return u.trim().toLowerCase();
+  };
+  return {
+    account: async (u, s) => parseAccount(await post({ type: 'clearinghouseState', user: user(u) }, s)),
+    openOrders: async (u, s) => parseOpenOrders(await post({ type: 'frontendOpenOrders', user: user(u) }, s)),
+    fills: async (u, s) => parseFills(await post({ type: 'userFills', user: user(u) }, s)),
+  };
+}

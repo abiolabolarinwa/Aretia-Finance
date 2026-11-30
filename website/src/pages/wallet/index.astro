@@ -4048,4 +4048,50 @@ const sendTips = [
     .wpp-card { padding: 4px 2px 16px; background: transparent !important; border: 0 !important; box-shadow: none !important; }
     .wpp-detail__chart { height: 300px; }
   }
+  /* Perps phase 2 (walletPerpsAccount.ts): the person's own account as a grouped card above the markets. Four figures, a segmented
+     Positions / Orders / History control, and rows: market and a Long or Short badge with its leverage, the live profit or loss in green
+     or red with its return, and entry, mark and liquidation prices on one quiet line. */
+  .wpp-acct { display: grid; gap: 12px; padding: 14px; background: var(--color-surface, var(--color-bg-alt)); border-radius: 16px; }
+  html:not([data-theme='dark']) .wpp-acct { background: #fff; border: 0.5px solid var(--color-border); }
+  .wpp-acct__follow { display: grid; gap: 8px; }
+  .wpp-acct__follow strong { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--color-strong); }
+  .wpp-acct__follow p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--color-muted); }
+  .wpp-acct__form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .wpp-acct__form .wapp__input { min-height: 44px; font-size: 14px; background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 12px; }
+  .wpp-acct__form .wapp__btn { min-height: 44px; border-radius: 12px; }
+  .wpp-acct__err { margin: 0; font-size: 12.5px; color: var(--ap-red, #ff453a); }
+  .wpp-acct__err:empty { display: none; }
+  .wpp-acct__head { display: flex; align-items: baseline; gap: 8px; }
+  .wpp-acct__head strong { font-size: 17px; font-weight: 600; letter-spacing: -0.02em; color: var(--color-strong); }
+  .wpp-acct__addr { font-size: 13px; color: var(--color-muted); font-family: var(--font-mono); }
+  .wpp-acct__change { margin-left: auto; padding: 0; font: inherit; font-size: 14px; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }
+  .wpp-acct__sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+  .wpp-acct__sum dt { font-size: 12px; color: var(--color-muted); }
+  .wpp-acct__sum dd { margin: 2px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--color-strong); }
+  .wpp-acct__sum .is-up dd, .wpp-acct .is-up { color: var(--ap-green, #30d158); }
+  .wpp-acct__sum .is-down dd, .wpp-acct .is-down { color: var(--ap-red, #ff453a); }
+  .wpp-acct__tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 2px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 9px; }
+  .wpp-acct__tab { min-height: 30px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: none; border: 0; border-radius: 7px; opacity: 0.75; cursor: pointer; }
+  .wpp-acct__tab[aria-selected='true'] { opacity: 1; background: var(--color-surface-3, var(--color-bg)); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
+  html:not([data-theme='dark']) .wpp-acct__tab[aria-selected='true'] { background: #fff; }
+  .wpp-acct__list { display: grid; }
+  .wpp-acct__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: 100%; padding: 10px 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-top: 0.5px solid var(--color-border); }
+  .wpp-acct__list > .wpp-acct__row:first-child { border-top: 0; }
+  button.wpp-acct__row { cursor: pointer; }
+  button.wpp-acct__row:active { background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-acct__l, .wpp-acct__r { display: grid; gap: 2px; min-width: 0; }
+  .wpp-acct__r { justify-items: end; text-align: right; }
+  .wpp-acct__l strong, .wpp-acct__r strong { font-size: 15px; font-weight: 600; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; color: var(--color-strong); }
+  .wpp-acct__r strong.is-up { color: var(--ap-green, #30d158); }
+  .wpp-acct__r strong.is-down { color: var(--ap-red, #ff453a); }
+  .wpp-acct__l small, .wpp-acct__r small { overflow: hidden; font-size: 12.5px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wpp-pos__side { flex: none; padding: 1px 6px; font-size: 11px; font-weight: 700; color: #fff; border-radius: 5px; }
+  .wpp-pos__side.is-long { background: var(--ap-green, #30d158); }
+  .wpp-pos__side.is-short { background: var(--ap-red, #ff453a); }
+  .wpp-pos__prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-pos__prices .is-liq { color: #ff9f0a; }
+  .wpp-mine { display: grid; gap: 6px; padding: 4px 14px 8px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  .wpp-mine[hidden] { display: none; }
+  .wpp-mine .wpp-book__title { margin: 8px 0 0; }
+  .wpp-mine .wpp-acct__row { border-top: 0; }
 </style>

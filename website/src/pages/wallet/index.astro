@@ -970,7 +970,10 @@ const sendTips = [
   @media (prefers-reduced-motion: reduce) { .lh-chip, .lh-step, .lh__step { transition: none; } .lh-step.is-done .lh-step__mark { animation: none; } }
   .wapp[data-connected='false'][data-view='carbon'] .wapp__gate,
   .wapp[data-connected='false'][data-view='launch'] .wapp__gate,
-  .wapp[data-connected='false'][data-view='launchbox'] .wapp__gate { display: none; }
+  .wapp[data-connected='false'][data-view='launchbox'] .wapp__gate,
+  .wapp[data-connected='false'][data-view='perps'] .wapp__gate { display: none; }
+  /* Perps draws its own title and has nothing to refresh by hand (it is live). */
+  .wapp[data-view='perps'] :is([data-title], [data-refresh]) { display: none; }
   .wapp[data-view='launchbox'] [data-refresh] { display: none; }
   .wapp[data-view='carbon'] [data-refresh], .wapp[data-view='launch'] [data-refresh] { display: none; }
   .wapp__state { display: inline-block; padding: 3px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-pill); }

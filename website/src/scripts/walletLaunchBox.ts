@@ -229,7 +229,8 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     if (imitates) line.append(imitates);
     names.append(line, el('small', 'wapp-mt__fullname', `${name || 'No name given'} · ${CHAINS[r.chain].name}`));
     // Phones: one quiet line under the name, the market cap and the age (the other figures are left out there).
-    names.append(el('small', 'wapp-lb__psub', [r.capUsd !== null ? `${compactUsd(r.capUsd)} MC` : r.curve ? 'On a curve' : 'No market yet', r.createdAt === null ? '' : formatAge(h.now - r.createdAt)].filter(Boolean).join(' · ')));
+    // "No market yet" is said once, in the price's place; this line then only carries the age.
+    names.append(el('small', 'wapp-lb__psub', [r.capUsd !== null ? `${compactUsd(r.capUsd)} MC` : r.curve ? 'On a curve' : '', r.createdAt === null ? '' : formatAge(h.now - r.createdAt)].filter(Boolean).join(' · ')));
     const meta = h.meta?.(r);
     if (meta?.description) names.append(el('small', 'wapp-mt__fullname wapp-lb__desc', meta.description.replace(/\s+/g, ' ')));
     const links = meta ? ([['Website', meta.website], ['X', meta.x], ['Telegram', meta.telegram]] as const).filter(([, u]) => u) : [];

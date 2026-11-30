@@ -3905,4 +3905,53 @@ const sendTips = [
     .wapp-bd--single .wapp-bd__head { display: flex; align-items: center; }
     .wapp-bd--single .wapp-bd__kind { display: block; margin-left: auto; font-size: 15px; font-weight: 600; letter-spacing: -0.016em; color: var(--color-brand-bright, var(--color-brand)); }
   }
+  /* Phones: Launch Box in the same hand as Markets. The totals as one grouped card; the four lists as an iOS segmented control; the
+     networks as round logos with an indigo ring on the chosen one (as Markets' network row); a filled search field; notices as a soft
+     amber note; and each token drawn like a Markets row: a 44pt round picture, a semibold name over one grey line, the price over a
+     filled green or red pill, hairlines that start where the text starts. */
+  @media (max-width: 720px) {
+    .wapp .wapp-lb__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; padding: 12px 4px; background: var(--color-surface); border: 0; border-radius: 14px; }
+    html:not([data-theme='dark']) .wapp .wapp-lb__stats { background: #fff; }
+    .wapp .wapp-lb__stat { gap: 2px; padding: 0 12px; border: 0; border-left: 0.5px solid var(--color-border); }
+    .wapp .wapp-lb__stat:first-child { border-left: 0; }
+    .wapp .wapp-lb__stat small { font-size: 12px; font-weight: 500; letter-spacing: -0.004em; text-transform: none; color: var(--color-muted); }
+    .wapp .wapp-lb__stat strong { font-size: 20px; font-weight: 700; letter-spacing: -0.024em; }
+
+    .wapp .wapp-lb__tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 2px; background: var(--ap-fill, rgba(118, 118, 128, 0.2)); border: 0; border-radius: 9px; }
+    .wapp .wapp-lb__tab { min-height: 32px; padding: 0 4px; font-size: 13px; font-weight: 600; letter-spacing: -0.006em; color: var(--color-strong); border-radius: 7px; opacity: 0.75; }
+    .wapp .wapp-lb__tab[aria-pressed='true'] { opacity: 1; color: var(--color-strong); background: var(--color-surface-3); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04); }
+    html:not([data-theme='dark']) .wapp .wapp-lb__tab[aria-pressed='true'] { background: #fff; }
+
+    .wapp .wapp-lb__chains { gap: 10px; padding: 3px 2px; }
+    .wapp .wapp-lb__chains > .wapp__chip[data-net='all'] { min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, rgba(118, 118, 128, 0.2)); border: 0; border-radius: 999px; }
+    .wapp .wapp-lb__chains > .wapp__chip[data-net='all'][aria-pressed='true'] { color: #fff; background: var(--color-brand); }
+    .wapp .wapp-lb__chains > .wapp-lb__chainchip, .wapp .wapp-lb__chains > .wapp-lb__chainchip[aria-pressed='true'] { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; background: var(--ap-fill, rgba(118, 118, 128, 0.2)); border: 0; border-radius: 50%; box-shadow: none; transition: box-shadow 200ms ease, transform 120ms ease; }
+    .wapp .wapp-lb__chains > .wapp-lb__chainchip[aria-pressed='true'] { box-shadow: 0 0 0 2.5px var(--color-brand); }
+    .wapp .wapp-lb__chains > .wapp-lb__chainchip .wapp-lb__chainlogo, .wapp .wapp-lb__chains > .wapp-lb__chainchip[aria-pressed='true'] .wapp-lb__chainlogo { width: 32px; height: 32px; box-shadow: none; }
+    .wapp .wapp-lb__chains > .wapp-lb__chainchip .wapp-lb__chainname { display: none; }
+    .wapp .wapp-lb__chains > :active { transform: scale(0.94); }
+
+    .wapp .wapp-lb__tools .wapp-lb__search { min-height: 44px; font-size: 16px; color: var(--color-strong); background-color: var(--ap-fill, rgba(118, 118, 128, 0.2)); border: 0; border-radius: 12px; }
+    .wapp .wapp-lb__tools .wapp-lb__sort { background-color: var(--ap-fill, rgba(118, 118, 128, 0.2)); border: 0; border-radius: 50%; }
+
+    .wapp .wapp-lb__note { padding: 10px 12px; font-size: 13px; line-height: 1.4; color: #b07a00; background: rgba(255, 204, 0, 0.12); border: 0; border-radius: 12px; }
+    html[data-theme='dark'] .wapp .wapp-lb__note { color: #ffd60a; }
+    .wapp .wapp-lb__note p::before { content: none; }
+
+    .wapp .wapp-lb__row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'tok price' 'tok chg'; align-items: center; gap: 4px 12px; padding: 11px 0; border: 0;
+      background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border-radius: 0; }
+    .wapp .wapp-lb__row:active { background-color: var(--ap-fill, rgba(118, 118, 128, 0.2)); }
+    .wapp .wapp-lb__row .wapp-mt__cell { gap: 12px; }
+    .wapp .wapp-lb__row .wapp-lb__pic .wapp-mt__logo { width: 44px; height: 44px; font-size: 13px; font-weight: 600; }
+    .wapp .wapp-lb__row .wapp-lb__pic .wapp-mt__chain { right: -3px; bottom: -3px; width: 17px; height: 17px; }
+    .wapp .wapp-lb__row .wapp-mt__line strong { font-size: 16px; font-weight: 600; letter-spacing: -0.018em; }
+    .wapp .wapp-lb__row .wapp-lb__psub { font-size: 13px; letter-spacing: -0.004em; }
+    .wapp .wapp-lb__row > td:nth-child(5) { font-size: 16px; font-weight: 600; letter-spacing: -0.018em; }
+    .wapp .wapp-lb__row > td:nth-child(5).wapp-lb__muted { font-size: 13px; font-weight: 500; color: var(--color-muted); }
+    .wapp .wapp-lb__row > td:nth-child(6) { justify-self: end; min-width: 70px; padding: 4px 8px; box-sizing: border-box; text-align: center; font-size: 13px; font-weight: 600; color: #fff; background: var(--ap-fill-2, rgba(118, 118, 128, 0.32)); border-radius: 7px; }
+    .wapp .wapp-lb__row > td:nth-child(6).is-up { background: var(--ap-green, #30d158); }
+    .wapp .wapp-lb__row > td:nth-child(6).is-down { background: var(--ap-red, #ff453a); }
+    .wapp .wapp-lb__row > td:nth-child(6).wapp-lb__muted { visibility: hidden; }
+    .wapp .wapp-lb__foot { margin-top: 6px; font-size: 12px; }
+  }
 </style>

@@ -71,7 +71,7 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
     note.textContent = 'Opening the provider…';
     void call(p.api, { op: 'url', mode, solana, evm })
       .then(({ ok, data }) => {
-        let origin: string | null = null;
+        let origin: string | null;
         try {
           origin = typeof data.url === 'string' ? new URL(data.url).origin : null;
         } catch {

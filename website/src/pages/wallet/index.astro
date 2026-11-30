@@ -3954,4 +3954,6 @@ const sendTips = [
     .wapp .wapp-lb__row > td:nth-child(6).wapp-lb__muted { visibility: hidden; }
     .wapp .wapp-lb__foot { margin-top: 6px; font-size: 12px; }
   }
+  /* The phone app's Launch Box leaves out the three totals (tokens launched, volume, liquidity): the list starts straight away. */
+  html.is-app .wapp-lb__stats { display: none !important; }
 </style>

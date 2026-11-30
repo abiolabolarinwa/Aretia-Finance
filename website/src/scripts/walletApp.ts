@@ -1,4 +1,4 @@
-import { EVM_ACCOUNT_EVENT } from './walletEvmEvent';
+import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
 import { routeHash } from './walletRoute';
 import type { initSwings } from './walletSwings';
 import type { LaunchCluster } from './walletLaunchCluster';
@@ -943,7 +943,16 @@ export function initWalletApp(): void {
     renderSendAssets();
     if (!address) return;
     const a = address;
-    void (evmAccount ? loadEvm(evmAccount) : evmSession.resume(walletName).then(loadEvm).catch(() => undefined));
+    void (evmAccount
+      ? loadEvm(evmAccount)
+      : evmSession
+          .resume(walletName)
+          .then((acc) => {
+            // A wallet resumed here is the one Perps signs with, until another part of the page connects one.
+            if (acc && evmSession.provider) setEvmProvider(evmSession.provider as Eip1193Like);
+            return loadEvm(acc);
+          })
+          .catch(() => undefined));
     const [h, act] = await Promise.allSettled([
       loadHoldings(a, (rows) => {
         // Balances first, so the list is usable while prices are still being fetched.

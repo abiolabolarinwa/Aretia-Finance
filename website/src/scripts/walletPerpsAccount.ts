@@ -47,9 +47,15 @@ export interface AccountView {
   positionFor(coin: string): PerpPosition | null;
   /** Called when the account's figures change, so a market page can redraw its position. */
   onChange(fn: () => void): void;
+  /** Margin free to use, or null while unknown. */
+  available(): number | null;
+  /** The address being followed, if any. */
+  address(): string | null;
+  /** Reads the account again now (after an order). */
+  refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -196,6 +202,22 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
         const right = el('div', 'wpp-acct__r');
         right.append(el('strong', r.side === 'buy' ? 'is-up' : 'is-down', `${r.size} @ ${formatPrice(r.limitPx)}`), el('small', '', when(r.time)));
         row.append(left, right);
+        // Where trading is on for this account, an open order can be cancelled from here.
+        if (o.cancel && o.evmAccount()?.toLowerCase() === a.toLowerCase()) {
+          const x = el('button', 'wpp-acct__cancel', 'Cancel');
+          x.type = 'button';
+          x.addEventListener('click', () => {
+            const p = o.cancel?.(r.coin, r.oid);
+            if (!p) return;
+            x.disabled = true;
+            x.textContent = 'Cancelling…';
+            void p.then(() => load()).catch((e: unknown) => {
+              x.disabled = false;
+              x.textContent = e instanceof Error ? 'Not cancelled' : 'Cancel';
+            });
+          });
+          row.append(x);
+        }
         list.append(row);
       }
     } else {
@@ -240,6 +262,9 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     },
     positionFor: (coin) => account?.positions.find((p) => p.coin === coin) ?? null,
     onChange: (fn) => void listeners.add(fn),
+    available: () => account?.withdrawable ?? null,
+    address: () => address(),
+    refresh: () => void load(),
   };
 }
 

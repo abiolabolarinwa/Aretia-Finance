@@ -4094,4 +4094,40 @@ const sendTips = [
   .wpp-mine[hidden] { display: none; }
   .wpp-mine .wpp-book__title { margin: 8px 0 0; }
   .wpp-mine .wpp-acct__row { border-top: 0; }
+  /* Perps order ticket (walletPerpsTrade.ts), in the bottom sheet: segmented choices, filled fields, a leverage slider, the order's
+     meaning in a grouped list, and one big button in the side's colour. */
+  .wpp-tk { display: grid; gap: 12px; padding-bottom: 8px; }
+  .wpp-tk__net { margin: 0; padding: 8px 12px; font-size: 13px; color: #b07a00; background: rgba(255, 204, 0, 0.12); border-radius: 10px; }
+  html[data-theme='dark'] .wpp-tk__net { color: #ffd60a; }
+  .wpp-tk__seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 9px; }
+  .wpp-tk__seg button { min-height: 34px; font: inherit; font-size: 14px; font-weight: 600; color: var(--color-strong); background: none; border: 0; border-radius: 7px; opacity: 0.75; cursor: pointer; }
+  .wpp-tk__seg button[aria-pressed='true'] { opacity: 1; background: var(--color-surface-3, var(--color-bg)); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
+  html:not([data-theme='dark']) .wpp-tk__seg button[aria-pressed='true'] { background: #fff; }
+  .wpp-tk__seg.is-side button[aria-pressed='true']:first-child { color: #fff; background: var(--ap-green, #30d158); }
+  .wpp-tk__seg.is-side button[aria-pressed='true']:last-child { color: #fff; background: var(--ap-red, #ff453a); }
+  .wpp-tk__seg.is-small button { min-height: 30px; font-size: 13px; }
+  .wpp-tk__field { display: grid; gap: 6px; }
+  .wpp-tk__field[hidden] { display: none; }
+  .wpp-tk__field span { margin: 0 4px; font-size: 13px; color: var(--color-muted); }
+  .wpp-tk__field .wapp__input { min-height: 48px; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 12px; }
+  .wpp-tk__lev { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; }
+  .wpp-tk__lev span { font-size: 13px; color: var(--color-muted); }
+  .wpp-tk__lev strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wpp-tk__lev input { grid-column: 1 / -1; width: 100%; accent-color: var(--color-brand); }
+  .wpp-tk__exits summary { padding: 4px; font-size: 14px; font-weight: 500; color: var(--color-brand-bright, var(--color-brand)); cursor: pointer; }
+  .wpp-tk__exits[open] { display: grid; gap: 10px; }
+  .wpp-tk__sum { display: grid; margin: 0; padding: 4px 14px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 12px; }
+  .wpp-tk__sum > div { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 0.5px solid var(--color-border); }
+  .wpp-tk__sum > div:first-child { border-top: 0; }
+  .wpp-tk__sum dt { font-size: 13px; color: var(--color-muted); }
+  .wpp-tk__sum dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wpp-tk__problem { margin: 0; font-size: 13px; color: var(--ap-red, #ff453a); }
+  .wpp-tk__problem:empty, .wpp-tk__status:empty { display: none; }
+  .wpp-tk__go { min-height: 52px; font: inherit; font-size: 17px; font-weight: 600; color: #fff; background: var(--color-brand); border: 0; border-radius: 14px; cursor: pointer; }
+  .wpp-tk__go.is-long { background: var(--ap-green, #30d158); }
+  .wpp-tk__go.is-short { background: var(--ap-red, #ff453a); }
+  .wpp-tk__go:disabled { opacity: 0.45; cursor: not-allowed; }
+  .wpp-tk__status { margin: 0; font-size: 13px; text-align: center; color: var(--color-muted); }
+  .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
+  .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }
 </style>

@@ -100,7 +100,7 @@ import { imitationChip } from '../lib/imitationChip';
 
 /** Fired on the window when the Ethereum-style account connected in the swap changes; `detail` is the address or null. */
 export { EVM_ACCOUNT_EVENT } from './walletEvmEvent';
-import { EVM_ACCOUNT_EVENT } from './walletEvmEvent';
+import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
 
 export interface SwingsHolding {
   mint: string;
@@ -199,6 +199,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   // account (or for a wallet that has locked) is dropped; unlocking prices the swap again.
   /** Tells the dashboard which Ethereum-style account is connected (or null), so it can show that account's holdings. */
   const announceEvm = (): void => {
+    setEvmProvider(evm.account ? (evm.provider as Eip1193Like | null) : null);
     window.dispatchEvent(new CustomEvent(EVM_ACCOUNT_EVENT, { detail: evm.account }));
   };
   evm.onChange = ({ accountChanged }) => {

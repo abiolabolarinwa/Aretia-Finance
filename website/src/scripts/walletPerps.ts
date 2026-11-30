@@ -8,6 +8,9 @@ import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient
 import { createPerpDatafeed } from '../swings/perps/datafeed.js';
 import { listSkeleton } from '../lib/loader';
 import { accountView, positionRow } from './walletPerpsAccount';
+import { perpsTestnet, tradingMode } from './walletPerpsFlag';
+import { evmProvider } from './walletEvmEvent';
+import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
@@ -60,8 +63,11 @@ export interface PerpsPage {
 }
 
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
-  const client = o.client ?? createHlClient();
-  const stream = o.stream ?? createHlStream();
+  // Phase 3: with the Labs test-network switch on, the whole page reads Hyperliquid's test network, so a market's number in an order is
+  // the test network's own.
+  const testnet = perpsTestnet();
+  const client = o.client ?? createHlClient({ testnet });
+  const stream = o.stream ?? createHlStream({ testnet });
   let markets: PerpMarket[] | null = null;
   let failed = false;
   let sort: MarketSort = 'volume';
@@ -72,7 +78,19 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let detail: { coin: string; dispose(): void } | null = null;
   const priceCells = new Map<string, HTMLElement>();
   // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.
-  const acct = accountView({ evmAccount: o.evmAccount ?? (() => null), openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`) });
+  const acct = accountView({
+    evmAccount: o.evmAccount ?? (() => null),
+    openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
+    client: createHlAccountClient({ testnet }),
+    cancel: (coin, oid) => {
+      const a = o.evmAccount?.() ?? null;
+      const mode = tradingMode(a);
+      const provider = evmProvider();
+      const asset = markets?.find((x) => x.coin === coin)?.asset;
+      if (mode === 'off' || !a || !provider || asset === undefined) return null;
+      return import('./walletPerpsTrade').then((t) => t.cancelOrder({ asset, oid, mode, account: a, provider }));
+    },
+  });
 
   const load = async (): Promise<void> => {
     try {
@@ -95,8 +113,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     listView.replaceChildren();
     const head = el('header', 'wpp__head');
     const titles = el('div', 'wpp__titles');
-    titles.append(el('h2', 'wpp__title', 'Perps'), el('p', 'wpp__sub', 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
-    head.append(titles, el('span', 'wpp__badge', 'Preview'));
+    titles.append(el('h2', 'wpp__title', 'Perps'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money, for trying trading out.' : 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
+    head.append(titles, el('span', 'wpp__badge', testnet ? 'Testnet' : 'Preview'));
     listView.append(head, acct.el);
 
     const search = el('input', 'wapp__input wpp__search');
@@ -282,9 +300,31 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const short = el('button', 'wpp-detail__short', 'Short');
     long.type = 'button';
     short.type = 'button';
-    long.disabled = true;
-    short.disabled = true;
-    trade.append(long, short, el('p', 'wpp-detail__note', 'Trading opens soon. These are live Hyperliquid prices; nothing here places an order yet.'));
+    // Phase 3/4: the buttons open the order ticket where trading is allowed (tradingMode) and a wallet is connected; otherwise they say why not.
+    const note = el('p', 'wpp-detail__note');
+    const account = (): string | null => o.evmAccount?.() ?? null;
+    const mode = tradingMode(account());
+    if (mode === 'off') {
+      long.disabled = true;
+      short.disabled = true;
+      note.textContent = 'Trading opens soon. These are live Hyperliquid prices; nothing here places an order yet.';
+    } else {
+      note.textContent = mode === 'testnet' ? 'Test network: play money.' : 'Orders go to Hyperliquid from your own wallet. Aretia never holds your funds.';
+      const openSide = (isLong: boolean): void => {
+        const a = account();
+        const provider = evmProvider();
+        if (!a || !provider || !m) {
+          note.textContent = 'Connect an Ethereum-style wallet first (MetaMask, Rabby or WalletConnect, from Swap on an Ethereum network). Its address is your Hyperliquid account.';
+          return;
+        }
+        void import('./walletPerpsTrade').then((t) =>
+          t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), onDone: () => acct.refresh() }),
+        );
+      };
+      long.addEventListener('click', () => openSide(true));
+      short.addEventListener('click', () => openSide(false));
+    }
+    trade.append(long, short, note);
 
     // The person's own position in this market, kept live.
     const mine = el('section', 'wpp-mine');
@@ -293,7 +333,27 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const p = acct.positionFor(coin);
       mine.replaceChildren();
       mine.hidden = !p;
-      if (p) mine.append(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
+      if (!p) return;
+      mine.append(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
+      const a = account();
+      const provider = evmProvider();
+      if (m && mode !== 'off' && a && provider && a.toLowerCase() === acct.address()?.toLowerCase()) {
+        const close = el('button', 'wpp-mine__close', 'Close position');
+        close.type = 'button';
+        const said = el('p', 'wpp-detail__note');
+        close.addEventListener('click', () => {
+          close.disabled = true;
+          void import('./walletPerpsTrade')
+            .then((t) => t.closePosition({ market: m, size: p.size, mid: markNow ?? m.markPx, mode, account: a, provider }))
+            .then((msg) => {
+              if (msg) said.textContent = msg;
+              acct.refresh();
+            })
+            .catch((e: unknown) => (said.textContent = e instanceof Error ? `Not closed: ${e.message.slice(0, 160)}` : 'Not closed.'))
+            .finally(() => (close.disabled = false));
+        });
+        mine.append(close, said);
+      }
     };
     drawMine();
     acct.onChange(() => detail?.coin === coin && drawMine());

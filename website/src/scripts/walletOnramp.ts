@@ -1,10 +1,18 @@
 /**
- * Buy or sell crypto with cash, worldwide, through Onramper (api/_onramp.ts): one button each. Onramper picks the provider that
- * works for the person's country and payment method (card, bank transfer, Apple Pay, local options). The crypto goes to the
- * person's own connected wallet, written into a link the server signs; Aretia never sees a card or a document and holds nothing.
- * Drawn at the top of Pay > Cash out or top up only when the server has Onramper set up; otherwise nothing changes.
+ * Buy or sell crypto with cash: one button each, at the top of Pay > Cash out or top up. The first provider the server has set
+ * up is used: Onramper (an aggregator of many providers, api/_onramp.ts) if Aretia subscribes to it, otherwise Transak
+ * (api/_transak.ts). The crypto goes to the person's own connected wallet, which the server writes into the provider's link;
+ * Aretia never sees a card or a document and holds nothing. With no provider set up, nothing is drawn.
  */
-const API = '/api/swings-onramp';
+interface Provider {
+  api: string;
+  /** The only addresses the returned link may start with. */
+  hosts: readonly string[];
+}
+const PROVIDERS: readonly Provider[] = [
+  { api: '/api/swings-onramp', hosts: ['https://buy.onramper.com'] },
+  { api: '/api/swings-transak', hosts: ['https://global.transak.com', 'https://global-stg.transak.com'] },
+];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -13,8 +21,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: 
   return n;
 }
 
-async function call(payload: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
-  const res = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+async function call(api: string, payload: Record<string, unknown>): Promise<{ ok: boolean; data: Record<string, unknown> }> {
+  const res = await fetch(api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
   const data = ((await res.json().catch(() => ({}))) ?? {}) as Record<string, unknown>;
   return { ok: res.ok, data };
 }
@@ -33,7 +41,7 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
   card.append(
     el(
       'p',
-      'Pay by card, bank transfer or a local method in your country, or sell to your bank. Aretia compares several providers and shows the ones that work where you are. The provider checks your identity and takes the payment on its own page; the crypto arrives in your connected wallet.',
+      'Pay by card, bank transfer or a local method in your country, or sell to your bank. You see the options that work where you are. The provider checks your identity and takes the payment on its own page; the crypto arrives in your connected wallet.',
       'wapp__fine',
     ),
   );
@@ -48,7 +56,10 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
   card.append(row, note);
   card.append(el('p', 'Fees and availability depend on the provider and your country, and are shown before you pay. Aretia does not hold your money.', 'wapp__fine'));
 
+  let provider: Provider | null = null;
   const open = (mode: 'buy' | 'sell'): void => {
+    if (!provider) return;
+    const p = provider;
     const solana = wallets.solana();
     const evm = wallets.evm();
     if (!solana && !evm) {
@@ -58,9 +69,15 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
     // Opened now, while the tap still counts as the person's own action (a window opened after waiting is blocked), and pointed at the link when it is ready.
     const win = window.open('about:blank', '_blank');
     note.textContent = 'Opening the provider…';
-    void call({ op: 'url', mode, solana, evm })
+    void call(p.api, { op: 'url', mode, solana, evm })
       .then(({ ok, data }) => {
-        const url = typeof data.url === 'string' && data.url.startsWith('https://buy.onramper.com/') ? data.url : null;
+        let origin: string | null;
+        try {
+          origin = typeof data.url === 'string' ? new URL(data.url).origin : null;
+        } catch {
+          origin = null;
+        }
+        const url = origin && p.hosts.includes(origin) ? (data.url as string) : null;
         if (!ok || !url) throw new Error(typeof data.message === 'string' ? data.message : 'The provider could not be opened. Try again later.');
         if (win) {
           win.opener = null;
@@ -76,9 +93,15 @@ export function mountOnramp(panel: HTMLElement, wallets: OnrampWallets): void {
   buy.addEventListener('click', () => open('buy'));
   sell.addEventListener('click', () => open('sell'));
 
-  void call({ op: 'config' })
-    .then(({ data }) => {
-      card.hidden = data.enabled !== true;
-    })
-    .catch(() => undefined);
+  // The first provider that answers "set up" is used; the card stays hidden when none is.
+  void (async () => {
+    for (const p of PROVIDERS) {
+      const on = await call(p.api, { op: 'config' }).then(({ data }) => data.enabled === true).catch(() => false);
+      if (on) {
+        provider = p;
+        card.hidden = false;
+        return;
+      }
+    }
+  })();
 }

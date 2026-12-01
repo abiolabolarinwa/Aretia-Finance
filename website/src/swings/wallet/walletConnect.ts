@@ -96,13 +96,30 @@ export async function connectWalletConnect(evm: EvmSession, projectId: string, l
     throw new SwingsError('provider-failed', 'WalletConnect could not be loaded. Check your connection and try again.');
   }
   evm.wallets = [...evm.wallets.filter((w) => w.info.uuid !== WALLETCONNECT_UUID), { info: { uuid: WALLETCONNECT_UUID, name: 'WalletConnect', icon: null, rdns: 'com.walletconnect' }, provider: wc }];
-  return evm.connect(WALLETCONNECT_UUID);
+  const account = await evm.connect(WALLETCONNECT_UUID);
+  markSession(true);
+  return account;
+}
+
+/** Aretia's own note that a WalletConnect session was made here. WalletConnect itself now keeps its sessions in IndexedDB, not in
+ * localStorage, so without this note a reload (or a pull-to-refresh in the app) never tried to restore it. */
+export const WC_SESSION_KEY = 'aretia-wc-session';
+export function markSession(on: boolean, storage: Pick<Storage, 'setItem' | 'removeItem'> | null = typeof window === 'undefined' ? null : window.localStorage): void {
+  try {
+    if (on) storage?.setItem(WC_SESSION_KEY, '1');
+    else storage?.removeItem(WC_SESSION_KEY);
+  } catch {
+    // storage blocked: the next visit asks again
+  }
 }
 
 /** True if the browser holds a saved WalletConnect session worth restoring (checked without loading the library). */
 export function hasSavedSession(storage: Pick<Storage, 'length' | 'key'> = window.localStorage): boolean {
   try {
-    for (let i = 0; i < storage.length; i++) if (storage.key(i)?.startsWith('wc@2:')) return true;
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (k === WC_SESSION_KEY || k?.startsWith('wc@2:')) return true;
+    }
   } catch {
     // storage blocked: nothing to restore
   }
@@ -118,7 +135,10 @@ export async function restoreWalletConnect(evm: EvmSession, projectId: string, l
   } catch {
     return null;
   }
-  if (!wc.session) return null;
+  if (!wc.session) {
+    markSession(false);
+    return null;
+  }
   evm.wallets = [...evm.wallets.filter((w) => w.info.uuid !== WALLETCONNECT_UUID), { info: { uuid: WALLETCONNECT_UUID, name: 'WalletConnect', icon: null, rdns: 'com.walletconnect' }, provider: wc }];
   try {
     return await evm.connect(WALLETCONNECT_UUID);

@@ -7,7 +7,7 @@
  */
 import type { EvmSession } from '../swings/chains/evmSession.js';
 import { SwingsError } from '../swings/core/types.js';
-import { connectWalletConnect, hasSavedSession, isProjectId, pairingLoader, restoreWalletConnect } from '../swings/wallet/walletConnect.js';
+import { connectWalletConnect, hasSavedSession, isProjectId, markSession, pairingLoader, restoreWalletConnect } from '../swings/wallet/walletConnect.js';
 
 export const CONNECT_EVM_EVENT = 'aretia:connect-evm';
 export const DISCONNECT_EVM_EVENT = 'aretia:disconnect-evm';
@@ -139,6 +139,7 @@ export function initEvmConnect(o: { session: EvmSession; projectId: string; onAc
 
   window.addEventListener(DISCONNECT_EVM_EVENT, () => {
     void o.session.disconnect().catch(() => undefined);
+    markSession(false);
     try {
       storage()?.removeItem(SAVED_KEY);
     } catch {

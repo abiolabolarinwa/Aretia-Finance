@@ -12,6 +12,8 @@ import { connectWalletConnect, hasSavedSession, isProjectId, pairingLoader, rest
 export const CONNECT_EVM_EVENT = 'aretia:connect-evm';
 export const DISCONNECT_EVM_EVENT = 'aretia:disconnect-evm';
 const SAVED_KEY = 'aretia-evm-wallet';
+/** How long the MetaMask app link may take to be ready (WalletConnect reaching its relay) before the person is told. */
+export const PAIRING_TIMEOUT_MS = 20_000;
 
 /** The link that opens the MetaMask app on a phone with a WalletConnect pairing (MetaMask's own universal link). Pure. */
 export const metamaskWcLink = (uri: string): string => `https://metamask.app.link/wc?uri=${encodeURIComponent(uri)}`;
@@ -90,7 +92,22 @@ export function initEvmConnect(o: { session: EvmSession; projectId: string; onAc
       try {
         if (req.via) {
           if (!isProjectId(o.projectId)) throw new SwingsError('config-missing', 'Phone wallets cannot be connected here yet (WalletConnect is not set up).');
-          const account = await connectWalletConnect(o.session, o.projectId, req.via === 'metamask' ? pairingLoader((uri) => open(metamaskWcLink(uri))) : undefined);
+          // WalletConnect that cannot reach its relay never shows a pairing: after a while the person is told, instead of a wait without end.
+          let paired = false;
+          const stall = setTimeout(() => {
+            if (!paired) panel({ name, address: null, busy: false, error: 'WalletConnect could not be reached. Check your connection and try again.' });
+          }, PAIRING_TIMEOUT_MS);
+          const account = await connectWalletConnect(
+            o.session,
+            o.projectId,
+            req.via === 'metamask'
+              ? pairingLoader((uri) => {
+                  paired = true;
+                  clearTimeout(stall);
+                  open(metamaskWcLink(uri));
+                })
+              : undefined,
+          ).finally(() => clearTimeout(stall));
           done(account, req.via === 'metamask' ? 'MetaMask' : (o.session.walletName ?? 'WalletConnect'), 'walletconnect');
           return;
         }

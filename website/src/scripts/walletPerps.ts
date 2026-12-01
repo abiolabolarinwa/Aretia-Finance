@@ -311,8 +311,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       stat('Oracle price', formatPrice(m.oraclePx));
       stat('24h volume', compactUsd(m.volume24hUsd));
       stat('Open interest', compactUsd(m.openInterestUsd));
-      stat('Funding / hour', f ? `${f.hourlyPct >= 0 ? '+' : ''}${f.hourlyPct.toFixed(4)}%` : '–');
-      stat('Funding / year', f ? pct(f.yearlyPct, 1) : '–');
+      // Short labels so each fits on one line beside its number on a phone ("Funding / hour" wrapped).
+      stat('Funding 1h', f ? `${f.hourlyPct >= 0 ? '+' : ''}${f.hourlyPct.toFixed(4)}%` : '–');
+      stat('Funding 1y', f ? pct(f.yearlyPct, 1) : '–');
       stat('Max leverage', `${m.maxLeverage}x${m.onlyIsolated ? ' (isolated only)' : ''}`);
     }
 

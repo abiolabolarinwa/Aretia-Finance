@@ -66,13 +66,19 @@ export function closePeek(): void {
   current?.close();
 }
 
+export interface QuickLookItem {
+  text: string;
+  /** An icon path, from the ICONS of this file or another 24x24 outline. */
+  glyph: string;
+  run(): void;
+  cls?: string;
+}
+
+/** Icons other lists use in their quick looks. */
+export const PEEK_ICONS = ICONS;
+
 /** Opens the quick look for `row`, rising from the row on screen (`from`). */
 export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): void {
-  closePeek();
-  const layer = el('div', 'wapp-peek');
-  layer.setAttribute('role', 'dialog');
-  layer.setAttribute('aria-modal', 'true');
-  layer.setAttribute('aria-label', `${row.symbol} at a glance`);
   const card = el('div', 'wapp-peek__card');
   const head = el('div', 'wapp-peek__head');
   const pic = marketLogo(row);
@@ -98,29 +104,42 @@ export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): voi
   }
   card.append(head, priceRow, moves, stats);
 
-  const menu = el('div', 'wapp-peek__menu');
-  menu.setAttribute('role', 'menu');
-  const item = (text: string, glyph: string, run: () => void, cls = ''): void => {
-    const b = el('button', `wapp-peek__item ${cls}`.trim());
-    b.type = 'button';
-    b.setAttribute('role', 'menuitem');
-    b.append(el('span', '', text), icon(glyph));
-    b.addEventListener('click', () => {
-      close();
-      run();
-    });
-    menu.append(b);
-  };
-  item('Open chart', ICONS.chart, () => a.open(row));
-  if (a.trade) item(`Buy ${row.symbol}`, ICONS.buy, () => a.trade!(row));
+  const items: QuickLookItem[] = [{ text: 'Open chart', glyph: ICONS.chart, run: () => a.open(row) }];
+  if (a.trade) items.push({ text: `Buy ${row.symbol}`, glyph: ICONS.buy, run: () => a.trade!(row) });
   if (a.favourites) {
     const fav = a.favourites;
-    item(fav.has(row) ? 'Remove from favourites' : 'Add to favourites', ICONS.star, () => fav.toggle(row), fav.has(row) ? 'is-fav' : '');
+    items.push({ text: fav.has(row) ? 'Remove from favourites' : 'Add to favourites', glyph: ICONS.star, run: () => fav.toggle(row), cls: fav.has(row) ? 'is-fav' : '' });
   }
-  item('Copy address', ICONS.copy, () => void navigator.clipboard?.writeText(row.address).catch(() => undefined));
+  items.push({ text: 'Copy address', glyph: ICONS.copy, run: () => void navigator.clipboard?.writeText(row.address).catch(() => undefined) });
+  openQuickLook({ label: `${row.symbol} at a glance`, card, items }, from);
+}
+
+/**
+ * The quick look itself, for any list: `card` (built with the wapp-peek__ classes) over a short menu, rising from `from`, the list behind
+ * blurred. A tap outside, Escape, a menu choice or a change of page closes it.
+ */
+export function openQuickLook(o: { label: string; card: HTMLElement; items: readonly QuickLookItem[] }, from: HTMLElement): void {
+  closePeek();
+  const layer = el('div', 'wapp-peek');
+  layer.setAttribute('role', 'dialog');
+  layer.setAttribute('aria-modal', 'true');
+  layer.setAttribute('aria-label', o.label);
+  const menu = el('div', 'wapp-peek__menu');
+  menu.setAttribute('role', 'menu');
+  for (const it of o.items) {
+    const b = el('button', `wapp-peek__item ${it.cls ?? ''}`.trim());
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.append(el('span', '', it.text), icon(it.glyph));
+    b.addEventListener('click', () => {
+      close();
+      it.run();
+    });
+    menu.append(b);
+  }
 
   const stack = el('div', 'wapp-peek__stack');
-  stack.append(card, menu);
+  stack.append(o.card, menu);
   layer.append(stack);
   // The card grows out of the row that was pressed.
   const r = from.getBoundingClientRect();
@@ -159,6 +178,11 @@ export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): voi
 
 /** Press and hold on `target` opens the quick look; a move, a lift or a scroll before then cancels it, and the tap after it is swallowed. */
 export function addLongPress(target: HTMLElement, row: MarketRow, a: PeekActions): void {
+  addHold(target, () => openPeek(row, target, a));
+}
+
+/** Press and hold on `target` runs `open`; a move, a lift or a scroll before then cancels it, and the tap after it is swallowed. */
+export function addHold(target: HTMLElement, open: () => void): void {
   let timer = 0;
   let x = 0;
   let y = 0;
@@ -179,7 +203,7 @@ export function addLongPress(target: HTMLElement, row: MarketRow, a: PeekActions
       timer = 0;
       fired = true;
       target.classList.remove('is-pressing');
-      openPeek(row, target, a);
+      open();
     }, PEEK_MS);
   });
   target.addEventListener('pointermove', (e) => {

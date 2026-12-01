@@ -11,6 +11,8 @@ import { accountView, positionRow } from './walletPerpsAccount';
 import { perpsTestnet, tradingMode } from './walletPerpsFlag';
 import { evmProvider } from './walletEvmEvent';
 import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
+import { coinPic } from './walletPerpsPic';
+import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
@@ -37,29 +39,22 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 
 const pct = (n: number | null, digits = 2): string => (n === null ? '–' : `${n > 0 ? '+' : ''}${n.toFixed(digits)}%`);
 
-/** The market's picture from Hyperliquid's own coin icons, with its letters underneath if the picture does not load. */
-function coinPic(coin: string, size: number): HTMLElement {
-  const wrap = el('span', 'wpp-pic');
-  wrap.style.width = `${size}px`;
-  wrap.style.height = `${size}px`;
-  const letters = el('span', 'wpp-pic__letters', coin.replace(/^k/, '').slice(0, 3));
-  wrap.append(letters);
-  const img = el('img');
-  img.alt = '';
-  img.width = size;
-  img.height = size;
-  img.loading = 'lazy';
-  img.referrerPolicy = 'no-referrer';
-  img.src = `https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin)}.svg`;
-  img.addEventListener('load', () => wrap.classList.add('has-img'), { once: true });
-  img.addEventListener('error', () => img.remove(), { once: true });
-  wrap.append(img);
-  return wrap;
-}
 
 export interface PerpsPage {
   show(hash: string): void;
   hide(): void;
+}
+
+/** The numbers a market's quick look shows, as label and value, leaving out the ones not known. Pure. */
+export function perpPeekStats(m: PerpMarket): [string, string][] {
+  const out: [string, string][] = [];
+  const f = fundingView(m.fundingHourly);
+  if (f) out.push(['Funding 1h', `${f.hourlyPct >= 0 ? '+' : ''}${f.hourlyPct.toFixed(4)}%`], ['Funding yearly', `${f.yearlyPct >= 0 ? '+' : ''}${f.yearlyPct.toFixed(1)}%`]);
+  if (m.openInterestUsd !== null) out.push(['Open interest', compactUsd(m.openInterestUsd)]);
+  if (m.volume24hUsd !== null) out.push(['Volume 24h', compactUsd(m.volume24hUsd)]);
+  out.push(['Max leverage', `${m.maxLeverage}x${m.onlyIsolated ? ' isolated' : ''}`]);
+  if (m.oraclePx !== null) out.push(['Oracle', formatPrice(m.oraclePx)]);
+  return out.slice(0, 6);
 }
 
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
@@ -71,6 +66,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let markets: PerpMarket[] | null = null;
   let failed = false;
   let sort: MarketSort = 'volume';
+  /** Long or short chosen from a market's quick look: the order ticket opens as soon as that market's page is drawn. */
+  let pendingSide: boolean | null = null;
   let query = '';
   let visible = false;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
@@ -177,8 +174,45 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       row.addEventListener('click', () => {
         location.hash = `#/perps/${encodeURIComponent(m.coin)}`;
       });
+      // Press and hold: a quick look at the market over the list, with Long and Short where trading is open (walletPeek.ts).
+      addHold(row, () => peekMarket(m, row));
       list.append(row);
     }
+  }
+
+  function peekMarket(m: PerpMarket, from: HTMLElement): void {
+    const card = el('div', 'wapp-peek__card');
+    const head = el('div', 'wapp-peek__head');
+    const pic = coinPic(m.coin, 44);
+    pic.classList.add('wapp-peek__logo');
+    const who = el('div', 'wapp-peek__who');
+    who.append(el('strong', '', `${m.coin} perp`), el('span', '', `Hyperliquid${testnet ? ' test network' : ''} · up to ${m.maxLeverage}x`));
+    head.append(pic, who);
+    const priceRow = el('div', 'wapp-peek__price');
+    priceRow.append(el('strong', '', formatPrice(m.midPx ?? m.markPx)));
+    if (m.change24h !== null) priceRow.append(el('span', `wapp-peek__chg ${m.change24h >= 0 ? 'is-up' : 'is-down'}`, pct(m.change24h)));
+    const stats = el('dl', 'wapp-peek__stats');
+    for (const [k, v] of perpPeekStats(m)) {
+      const d = el('div');
+      d.append(el('dt', '', k), el('dd', '', v));
+      stats.append(d);
+    }
+    card.append(head, priceRow, stats);
+    const p = acct.positionFor(m.coin);
+    if (p) {
+      const mine = el('p', `wpp-peek__pos ${p.unrealizedPnl >= 0 ? 'is-up' : 'is-down'}`);
+      mine.textContent = `Your ${p.side}: ${Math.abs(p.size)} ${m.coin} at ${p.leverage.value}x · ${p.unrealizedPnl >= 0 ? '+' : '−'}$${Math.abs(p.unrealizedPnl).toFixed(2)}`;
+      card.append(mine);
+    }
+    const go = (side: boolean | null): void => {
+      pendingSide = side;
+      location.hash = `#/perps/${encodeURIComponent(m.coin)}`;
+    };
+    const items: QuickLookItem[] = [{ text: 'Open chart', glyph: PEEK_ICONS.chart, run: () => go(null) }];
+    if (tradingMode(o.evmAccount?.() ?? null) !== 'off') {
+      items.push({ text: `Long ${m.coin}`, glyph: 'M6 15l6-6 6 6', run: () => go(true), cls: 'is-long' }, { text: `Short ${m.coin}`, glyph: 'M6 9l6 6 6-6', run: () => go(false), cls: 'is-short' });
+    }
+    openQuickLook({ label: `${m.coin} perp at a glance`, card, items }, from);
   }
 
   function openDetail(coin: string): void {
@@ -324,7 +358,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       };
       long.addEventListener('click', () => openSide(true));
       short.addEventListener('click', () => openSide(false));
+      if (pendingSide !== null) openSide(pendingSide);
     }
+    pendingSide = null;
     trade.append(long, short, note);
 
     // The person's own position in this market, kept live.

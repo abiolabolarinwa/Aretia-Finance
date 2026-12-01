@@ -4339,9 +4339,9 @@ const sendTips = [
   .wpp-tk__amount { display: grid; justify-items: center; gap: 4px; padding: 6px 0 2px; --amt: var(--color-strong); }
   .wpp-tk__amount.is-long { --amt: var(--tk-up); }
   .wpp-tk__amount.is-short { --amt: var(--tk-down); }
-  .wpp-tk__amountrow { display: flex; align-items: baseline; justify-content: center; gap: 4px; max-width: 100%; cursor: text; }
+  .wpp-tk__amountrow { display: flex; align-items: baseline; justify-content: center; gap: 1px; max-width: 100%; cursor: text; }
   .wpp-tk__cur { font-size: 30px; font-weight: 700; color: var(--amt); opacity: 0.7; }
-  .wpp-tk__amountrow .wapp__input { width: 9ch; min-width: 2ch; max-width: 100%; padding: 0; font-size: 52px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; text-align: center; color: var(--amt); background: none; border: 0; outline: none; box-shadow: none; caret-color: var(--amt); field-sizing: content; }
+  .wpp-tk__amountrow .wapp__input { width: auto; min-width: 1ch; max-width: 100%; padding: 0; font-size: 52px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; text-align: left; color: var(--amt); background: none; border: 0; outline: none; box-shadow: none; caret-color: var(--amt); field-sizing: content; }
   .wpp-tk__amountrow .wapp__input::placeholder { color: var(--amt); opacity: 0.35; }
   .wpp-tk__amountnote { margin: 0; font-size: 12.5px; text-align: center; color: var(--color-muted); font-variant-numeric: tabular-nums; }
   .wpp-tk__amount .wpp-tk__problem { text-align: center; }
@@ -4379,7 +4379,25 @@ const sendTips = [
   .wpp-tk__fee::after { content: ' ▾'; }
   .wpp-tk__more[open] > .wpp-tk__fee::after { content: ' ▴'; }
   .wpp-tk__go.is-funds { color: var(--color-strong); background: color-mix(in srgb, var(--color-brand) 22%, var(--ap-fill, var(--color-bg-alt))); }
-  @media (max-height: 700px) { .wpp-tk__key { min-height: 44px; font-size: 21px; } .wpp-tk__amountrow .wapp__input { font-size: 44px; } }
+  /* One screen, no scrolling: the order sheet opens almost to the top, and everything in it is sized to the screen's height (keys,
+     amount and gaps shrink on shorter phones), with no empty space under the button. */
+  .wapp-ins-sheet:has(.wpp-tk.is-pad) { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 8px); }
+  .wapp-ins-sheet:has(.wpp-tk.is-pad) .wapp-ins-sheet__head { padding: 14px 16px 2px; }
+  .wapp-ins-sheet:has(.wpp-tk.is-pad) .wapp-ins-sheet__body { padding-bottom: 0; }
+  .wpp-tk.is-pad { gap: clamp(6px, 1.2dvh, 12px); padding-bottom: 0; }
+  .wpp-tk.is-pad .wpp-tk__seg.is-side button { min-height: clamp(34px, 4.6dvh, 42px); font-size: 15px; }
+  .wpp-tk.is-pad .wpp-tk__amount { padding: 0; gap: 2px; }
+  .wpp-tk.is-pad .wpp-tk__amountrow .wapp__input { font-size: clamp(36px, 6dvh, 52px); }
+  .wpp-tk.is-pad .wpp-tk__cur { font-size: clamp(24px, 3.6dvh, 30px); }
+  .wpp-tk.is-pad .wpp-tk__levtrack { height: 30px; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider { gap: 2px; }
+  .wpp-tk.is-pad .wpp-tk__info { padding: 7px 12px; }
+  .wpp-tk.is-pad .wpp-tk__chip { min-height: 30px; }
+  .wpp-tk.is-pad .wpp-tk__pad { gap: 6px; }
+  .wpp-tk.is-pad .wpp-tk__key { min-height: clamp(38px, 5.6dvh, 52px); font-size: clamp(19px, 2.8dvh, 24px); border-radius: 14px; }
+  .wpp-tk.is-pad .wpp-tk__more:not([open]) { margin-top: -2px; }
+  .wpp-tk.is-pad .wpp-tk__foot { padding: 4px 4px calc(8px + env(safe-area-inset-bottom)); gap: 4px; }
+  .wpp-tk.is-pad .wpp-tk__go { min-height: 50px; }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

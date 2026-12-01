@@ -485,8 +485,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     row('Size', size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin}` : '–');
     row('Position value', notional > 0 ? usd(notional) : '–');
     row('Entry price', px > 0 ? formatPrice(px) : '–');
-    row('Hyperliquid fee', notional > 0 ? usd(f.hyperliquid) : '–');
-    if (builderPct > 0) row(`Aretia fee (${builderPct}%)`, notional > 0 ? usd(f.aretia) : '–');
+    // One fee, as the person pays it (Hyperliquid's and Aretia's together).
+    row('Fee', notional > 0 ? usd(f.total) : '–');
     paintOutlook({ margin, px, size, liq, openFee: f.total, feeRate: TAKER_FEE + builderPct / 100 });
     const rel = leverage / m.maxLeverage;
     const risk = leverage <= 3 ? ['Low risk', 'is-low'] : rel <= 0.35 && leverage <= 10 ? ['Medium risk', 'is-mid'] : rel <= 0.7 ? ['High risk', 'is-high'] : ['Extreme risk', 'is-extreme'];
@@ -696,7 +696,9 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     liqVal.textContent = has && p.liq ? formatPrice(p.liq) : has ? 'None in range' : '–';
     liqGap.textContent = has && dist !== null ? `${dist.toFixed(dist < 10 ? 1 : 0)}% away` : '';
     liqGap.className = `wpp-tk__gap ${dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low'}`;
-    feeLine.textContent = p.notional > 0 ? `≈ ${usd(p.fee)} fee · details` : 'Fee and details';
+    feeLine.textContent = p.notional > 0 ? `Fee ≈ ${usd(p.fee)} · details` : 'Fee and details';
+    // The amount box is as wide as what is typed, so the $ sits right against the number.
+    marginIn.size = Math.max(1, (marginIn.value || marginIn.placeholder).length);
     const lacking = session.ready && o.available !== null && p.margin > 0 && p.margin > o.available;
     if (lacking) {
       go.dataset.funds = '1';

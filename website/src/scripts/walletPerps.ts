@@ -12,6 +12,7 @@ import { perpsTestnet, tradingMode } from './walletPerpsFlag';
 import { evmProvider } from './walletEvmEvent';
 import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
 import { coinPic } from './walletPerpsPic';
+import { assetSwitch } from './walletMarketKinds';
 import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
@@ -111,9 +112,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     listView.replaceChildren();
     const head = el('header', 'wpp__head');
     const titles = el('div', 'wpp__titles');
-    titles.append(el('h2', 'wpp__title', 'Perps'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money, for trying trading out.' : 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
+    titles.append(el('h2', 'wpp__title', 'Perpetual Market'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money, for trying trading out.' : 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
     head.append(titles, el('span', 'wpp__badge', testnet ? 'Testnet' : 'Preview'));
-    listView.append(head, acct.el);
+    // Tokens · Perps · Stocks, as on Markets: Tokens and Stocks go back to Markets with that list.
+    listView.append(assetSwitch('perps'), head, acct.el);
 
     const search = el('input', 'wapp__input wpp__search');
     search.type = 'search';

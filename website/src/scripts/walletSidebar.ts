@@ -82,10 +82,11 @@ export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
     ]],
     ['Trade', [
       { title: 'Markets', sub: 'Find tokens on every network and trade them', icon: ICONS.markets, go: nav('swings'), view: 'swings' },
+      // Perpetual Market (Hyperliquid) sits under Markets on the web; in the app it is reached from the Tokens · Perps · Stocks switch on
+      // Markets, or listed here too once switched on in Settings > Labs.
+      ...(!inApp || perpsListed() ? [{ title: 'Perpetual Market', sub: 'Long or short with leverage, on Hyperliquid', icon: ICONS.perps, go: () => (location.hash = '#/perps'), view: 'perps' }] : []),
       { title: 'Favourites', sub: 'Tokens you starred, with price alerts', icon: ICONS.favourites, go: nav('favourites'), view: 'favourites' },
       { title: 'Launch Box', sub: 'Every token launched with Aretia', icon: ICONS.launchbox, go: nav('launchbox'), view: 'launchbox' },
-      // Perps shows once it is switched on (Settings > Labs while it is a preview).
-      ...(perpsListed() ? [{ title: 'Perps', sub: 'Long or short with leverage, on Hyperliquid', icon: ICONS.perps, go: () => (location.hash = '#/perps'), view: 'perps' }] : []),
     ]],
     ['Create', [
       { title: 'Launch a token', sub: 'Make your own token and give it a market', icon: ICONS.launch, go: nav('launch'), view: 'launch' },

@@ -4324,6 +4324,62 @@ const sendTips = [
   .wpp-tk__foot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; margin: 0 -4px; padding: 10px 4px calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--color-surface-2, var(--color-bg)) 75%, transparent); }
   .wpp-tk__go { display: grid; place-items: center; gap: 1px; }
   .wpp-tk__goline { font-size: 12px; font-weight: 500; opacity: 0.9; font-variant-numeric: tabular-nums; }
+  /* The order ticket with Aretia's keypad: head, the amount large in the middle, the leverage track, liquidation and exits on one line,
+     quick amounts, keypad tiles, the fee that opens the details, and one big button. */
+  .wpp-tk.is-pad { gap: 14px; }
+  .wpp-tk__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .wpp-tk__who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .wpp-tk__whotext { display: grid; gap: 1px; min-width: 0; }
+  .wpp-tk__name { display: flex; align-items: center; gap: 6px; }
+  .wpp-tk__name strong { font-size: 17px; font-weight: 700; }
+  .wpp-tk__maxlev { padding: 1px 7px; font-size: 11px; font-weight: 700; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border-radius: 999px; }
+  .wpp-tk__pricenow { font-size: 12.5px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-tk__pills { display: flex; gap: 6px; flex: none; }
+  .wpp-tk__pill { min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 1px solid var(--color-border); border-radius: 999px; cursor: pointer; }
+  .wpp-tk__amount { display: grid; justify-items: center; gap: 4px; padding: 6px 0 2px; --amt: var(--color-strong); }
+  .wpp-tk__amount.is-long { --amt: var(--tk-up); }
+  .wpp-tk__amount.is-short { --amt: var(--tk-down); }
+  .wpp-tk__amountrow { display: flex; align-items: baseline; justify-content: center; gap: 4px; max-width: 100%; cursor: text; }
+  .wpp-tk__cur { font-size: 30px; font-weight: 700; color: var(--amt); opacity: 0.7; }
+  .wpp-tk__amountrow .wapp__input { width: 9ch; min-width: 2ch; max-width: 100%; padding: 0; font-size: 52px; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; text-align: center; color: var(--amt); background: none; border: 0; outline: none; box-shadow: none; caret-color: var(--amt); field-sizing: content; }
+  .wpp-tk__amountrow .wapp__input::placeholder { color: var(--amt); opacity: 0.35; }
+  .wpp-tk__amountnote { margin: 0; font-size: 12.5px; text-align: center; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-tk__amount .wpp-tk__problem { text-align: center; }
+  .wpp-tk__limit.is-market { display: none; }
+  .wpp-tk__field.is-target .wapp__input { box-shadow: 0 0 0 2px var(--color-brand); }
+  .wpp-tk__lev.is-slider { gap: 6px; }
+  .wpp-tk__levtrack { position: relative; height: 34px; --lev: 0%; }
+  .wpp-tk__levtrack input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
+  .wpp-tk__levtrack::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 8px; margin-top: -4px; border-radius: 4px; background: linear-gradient(90deg, var(--tk-up), #ffcc00 40%, var(--tk-warn) 70%, var(--tk-down)); }
+  /* The part of the track past the chosen leverage is greyed over, so the colour shows how far into the risk the choice goes. */
+  .wpp-tk__levtrack::after { content: ''; position: absolute; left: var(--lev); right: 0; top: 50%; height: 8px; margin-top: -4px; border-radius: 0 4px 4px 0; background: var(--ap-fill-strong, rgba(120, 120, 128, 0.32)); }
+  .wpp-tk__levbubble { position: absolute; top: 50%; left: clamp(22px, var(--lev), calc(100% - 22px)); z-index: 1; min-width: 44px; padding: 5px 8px; font-size: 13px; font-weight: 800; text-align: center; color: var(--color-strong); background: var(--color-bg); border: 2px solid var(--color-brand); border-radius: 999px; transform: translate(-50%, -50%); box-shadow: 0 3px 10px rgb(0 0 0 / 0.18); pointer-events: none; font-variant-numeric: tabular-nums; }
+  .wpp-tk__levends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--color-muted); }
+  .wpp-tk__info { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  .wpp-tk__liq { display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 0 8px; min-width: 0; }
+  .wpp-tk__k { grid-column: 1 / -1; font-size: 11.5px; color: var(--color-muted); }
+  .wpp-tk__liq strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .wpp-tk__gap { padding: 1px 7px; font-size: 11px; font-weight: 700; border-radius: 999px; }
+  .wpp-tk__gap:empty { display: none; }
+  .wpp-tk__gap.is-low { color: var(--tk-up); background: color-mix(in srgb, var(--tk-up) 14%, transparent); }
+  .wpp-tk__gap.is-mid { color: #b07a00; background: rgba(255, 204, 0, 0.16); }
+  .wpp-tk__gap.is-high { color: var(--tk-warn); background: color-mix(in srgb, var(--tk-warn) 16%, transparent); }
+  .wpp-tk__gap.is-extreme { color: var(--tk-down); background: color-mix(in srgb, var(--tk-down) 16%, transparent); }
+  .wpp-tk__exitbtn { flex: none; min-height: 34px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; cursor: pointer; }
+  .wpp-tk.is-pad .wpp-tk__exits:not([open]) { display: none; }
+  .wpp-tk__pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; user-select: none; -webkit-user-select: none; }
+  .wpp-tk__key { display: grid; place-items: center; min-height: 52px; font: inherit; font-size: 24px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 16px; cursor: pointer; touch-action: manipulation; transition: transform 90ms ease, background-color 90ms ease; }
+  .wpp-tk__key:active { transform: scale(0.95); background: color-mix(in srgb, var(--color-brand) 16%, var(--ap-fill, var(--color-bg-alt))); }
+  .wpp-tk__key.is-back { color: var(--color-muted); }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk__key { transition: none; } .wpp-tk__key:active { transform: none; } }
+  .wpp-tk__more { display: grid; gap: 10px; }
+  .wpp-tk__more[open] { gap: 12px; }
+  .wpp-tk__fee { justify-self: end; padding: 2px 4px; font-size: 13px; font-weight: 600; color: var(--color-muted); cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
+  .wpp-tk__fee::-webkit-details-marker { display: none; }
+  .wpp-tk__fee::after { content: ' ▾'; }
+  .wpp-tk__more[open] > .wpp-tk__fee::after { content: ' ▴'; }
+  .wpp-tk__go.is-funds { color: var(--color-strong); background: color-mix(in srgb, var(--color-brand) 22%, var(--ap-fill, var(--color-bg-alt))); }
+  @media (max-height: 700px) { .wpp-tk__key { min-height: 44px; font-size: 21px; } .wpp-tk__amountrow .wapp__input { font-size: 44px; } }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

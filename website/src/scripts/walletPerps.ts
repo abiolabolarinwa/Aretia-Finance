@@ -58,6 +58,25 @@ export function perpPeekStats(m: PerpMarket): [string, string][] {
   return out.slice(0, 6);
 }
 
+/** Rows shown on each side of the order book. */
+export const BOOK_LEVELS = 15;
+
+/** The order book as drawn: bids and asks side by side by rank, each level's depth as a share of the biggest shown (by size), and the
+ * buyers' share of the size shown. Pure. */
+export function bookView(b: PerpBook, levels = BOOK_LEVELS): { buyPct: number; rows: { bid: { px: number; sz: number; depth: number } | null; ask: { px: number; sz: number; depth: number } | null }[] } {
+  const bids = b.bids.slice(0, levels);
+  const asks = b.asks.slice(0, levels);
+  const max = Math.max(...bids.map((l) => l.sz), ...asks.map((l) => l.sz), 0);
+  const d = (sz: number): number => (max > 0 ? Math.round((sz / max) * 100) : 0);
+  const buy = bids.reduce((t, l) => t + l.sz, 0);
+  const sell = asks.reduce((t, l) => t + l.sz, 0);
+  const rows = Array.from({ length: Math.max(bids.length, asks.length) }, (_, i) => ({
+    bid: bids[i] ? { px: bids[i]!.px, sz: bids[i]!.sz, depth: d(bids[i]!.sz) } : null,
+    ask: asks[i] ? { px: asks[i]!.px, sz: asks[i]!.sz, depth: d(asks[i]!.sz) } : null,
+  }));
+  return { buyPct: buy + sell > 0 ? Math.round((buy / (buy + sell)) * 100) : 50, rows };
+}
+
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
   // Phase 3: with the Labs test-network switch on, the whole page reads Hyperliquid's test network, so a market's number in an order is
   // the test network's own.
@@ -297,27 +316,41 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       stat('Max leverage', `${m.maxLeverage}x${m.onlyIsolated ? ' (isolated only)' : ''}`);
     }
 
+    let bestBid: number | null = null;
+    let bestAsk: number | null = null;
     const bookBox = el('section', 'wpp-book');
     bookBox.append(el('h3', 'wpp-book__title', 'Order book'));
     const bookBody = el('div', 'wpp-book__body');
     bookBox.append(bookBody);
+    const qty = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(3)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(2)}K` : n.toLocaleString('en-US', { maximumFractionDigits: 4 }));
+    // Buyers on the left and sellers on the right, best prices in the top row, each side's depth growing out from the middle.
     const drawBook = (b: PerpBook): void => {
-      const asks = b.asks.slice(0, 8).reverse();
-      const bids = b.bids.slice(0, 8);
-      const max = Math.max(...asks.map((l) => l.sz * l.px), ...bids.map((l) => l.sz * l.px), 1);
+      const v = bookView(b, BOOK_LEVELS);
       bookBody.replaceChildren();
-      const row = (l: { px: number; sz: number }, side: 'ask' | 'bid'): HTMLElement => {
-        const r = el('div', `wpp-book__row is-${side}`);
-        r.style.setProperty('--depth', `${Math.round(((l.sz * l.px) / max) * 100)}%`);
-        r.append(el('span', 'wpp-book__px', formatPrice(l.px)), el('span', 'wpp-book__sz', l.sz.toLocaleString('en-US', { maximumFractionDigits: 4 })), el('span', 'wpp-book__usd', compactUsd(l.sz * l.px)));
-        return r;
-      };
-      asks.forEach((l) => bookBody.append(row(l, 'ask')));
-      const bestAsk = b.asks[0]?.px;
-      const bestBid = b.bids[0]?.px;
-      const spread = bestAsk && bestBid ? ((bestAsk - bestBid) / ((bestAsk + bestBid) / 2)) * 100 : null;
-      bookBody.append(el('div', 'wpp-book__spread', spread === null ? 'Spread –' : `Spread ${spread.toFixed(3)}%`));
-      bids.forEach((l) => bookBody.append(row(l, 'bid')));
+      const ratio = el('div', 'wpp-book__ratio');
+      ratio.style.setProperty('--buy', `${v.buyPct}%`);
+      ratio.append(el('span', 'wpp-book__ratio-b', `B ${v.buyPct}%`), el('span', 'wpp-book__ratio-s', `${100 - v.buyPct}% S`));
+      const heads = el('div', 'wpp-book__heads');
+      heads.append(el('span', '', `Qty (${coin})`), el('span', '', 'Buy'), el('span', '', 'Sell'), el('span', '', `Qty (${coin})`));
+      bookBody.append(ratio, heads);
+      for (const r of v.rows) {
+        const line = el('div', 'wpp-book__line');
+        const bid = el('div', 'wpp-book__half is-bid');
+        const ask = el('div', 'wpp-book__half is-ask');
+        if (r.bid) {
+          bid.style.setProperty('--depth', `${r.bid.depth}%`);
+          bid.append(el('span', 'wpp-book__sz', qty(r.bid.sz)), el('span', 'wpp-book__px', formatPrice(r.bid.px)));
+        }
+        if (r.ask) {
+          ask.style.setProperty('--depth', `${r.ask.depth}%`);
+          ask.append(el('span', 'wpp-book__px', formatPrice(r.ask.px)), el('span', 'wpp-book__sz', qty(r.ask.sz)));
+        }
+        line.append(bid, ask);
+        bookBody.append(line);
+      }
+      bestBid = b.bids[0]?.px ?? bestBid;
+      bestAsk = b.asks[0]?.px ?? bestAsk;
+      drawPrices();
     };
     bookBody.append(listSkeleton(6, 'Loading the order book'));
     void client.book(coin, ctl.signal).then((b) => b && drawBook(b), () => undefined);
@@ -332,9 +365,18 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }),
     );
 
+    // Long and Short float over the page above the bottom bar, each with the price it would fill at (best ask, best bid).
     const trade = el('div', 'wpp-detail__trade');
-    const long = el('button', 'wpp-detail__long', 'Long');
-    const short = el('button', 'wpp-detail__short', 'Short');
+    const long = el('button', 'wpp-detail__long');
+    const short = el('button', 'wpp-detail__short');
+    const longPx = el('strong', '', '–');
+    const shortPx = el('strong', '', '–');
+    long.append(el('span', '', 'Long'), longPx);
+    short.append(el('span', '', 'Short'), shortPx);
+    const drawPrices = (): void => {
+      longPx.textContent = bestAsk === null ? '–' : formatPrice(bestAsk);
+      shortPx.textContent = bestBid === null ? '–' : formatPrice(bestBid);
+    };
     long.type = 'button';
     short.type = 'button';
     // Phase 3/4: the buttons open the order ticket where trading is allowed (tradingMode) and a wallet is connected; otherwise they say why not.
@@ -363,7 +405,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       if (pendingSide !== null) openSide(pendingSide);
     }
     pendingSide = null;
-    trade.append(long, short, note);
+    const bar = el('div', 'wpp-detail__bar');
+    bar.append(long, short);
+    trade.append(bar, note);
 
     // The person's own position in this market, kept live.
     const mine = el('section', 'wpp-mine');

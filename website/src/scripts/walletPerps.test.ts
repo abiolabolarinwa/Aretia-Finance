@@ -20,3 +20,14 @@ describe('a market at a glance', () => {
     expect(Object.keys(s)).toHaveLength(5);
   });
 });
+
+describe('order book view', () => {
+  it('pairs bids and asks by rank, scales depth to the biggest level, and gives the buyers share', async () => {
+    const { bookView } = await import('./walletPerps');
+    const v = bookView({ coin: 'X', bids: [{ px: 10, sz: 30, n: 1 }, { px: 9, sz: 10, n: 1 }], asks: [{ px: 11, sz: 60, n: 1 }], time: 0 } as never, 15);
+    expect(v.buyPct).toBe(40);
+    expect(v.rows).toHaveLength(2);
+    expect(v.rows[0]).toEqual({ bid: { px: 10, sz: 30, depth: 50 }, ask: { px: 11, sz: 60, depth: 100 } });
+    expect(v.rows[1]!.ask).toBeNull();
+  });
+});

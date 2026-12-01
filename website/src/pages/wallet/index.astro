@@ -4085,17 +4085,32 @@ const sendTips = [
   .wpp-book { display: grid; gap: 6px; }
   .wpp-book__title { margin: 0 4px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
   .wpp-book__body { display: grid; padding: 6px 10px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
-  .wpp-book__row { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 3px 4px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .wpp-book__row::before { content: ''; position: absolute; inset: 1px 0; right: auto; width: var(--depth, 0%); border-radius: 4px; opacity: 0.16; }
-  .wpp-book__row.is-ask::before { background: var(--ap-red, #ff453a); }
-  .wpp-book__row.is-bid::before { background: var(--ap-green, #30d158); }
-  .wpp-book__row.is-ask .wpp-book__px { color: var(--ap-red, #ff453a); }
-  .wpp-book__row.is-bid .wpp-book__px { color: var(--ap-green, #30d158); }
-  .wpp-book__px, .wpp-book__sz, .wpp-book__usd { position: relative; }
-  .wpp-book__sz, .wpp-book__usd { text-align: right; color: var(--color-strong); }
-  .wpp-book__spread { padding: 6px 4px; font-size: 12px; text-align: center; color: var(--color-muted); }
-  .wpp-detail__trade { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .wpp-detail__long, .wpp-detail__short { min-height: 50px; font: inherit; font-size: 17px; font-weight: 600; color: #fff; border: 0; border-radius: 14px; cursor: pointer; }
+  /* Order book: buyers left, sellers right, best prices on the top row, depth growing out from the middle (like an exchange app). */
+  .wpp-book__ratio { position: relative; display: flex; justify-content: space-between; height: 26px; margin-bottom: 8px; font-size: 13px; font-weight: 600; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ap-red, #ff453a) 14%, transparent); }
+  .wpp-book__ratio::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--buy, 50%); background: color-mix(in srgb, var(--ap-green, #30d158) 16%, transparent); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+  .wpp-book__ratio span { position: relative; display: grid; place-items: center; padding: 0 8px; }
+  .wpp-book__ratio-b { color: var(--ap-green, #30d158); }
+  .wpp-book__ratio-s { color: var(--ap-red, #ff453a); }
+  .wpp-book__heads { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; padding: 0 2px 6px; font-size: 11.5px; color: var(--color-muted); }
+  .wpp-book__heads span:nth-child(2) { text-align: right; }
+  .wpp-book__heads span:nth-child(4) { text-align: right; }
+  .wpp-book__line { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .wpp-book__half { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-height: 26px; align-items: center; padding: 0 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .wpp-book__half::before { content: ''; position: absolute; top: 1px; bottom: 1px; width: var(--depth, 0%); }
+  .wpp-book__half.is-bid::before { right: 0; background: color-mix(in srgb, var(--ap-green, #30d158) 15%, transparent); }
+  .wpp-book__half.is-ask::before { left: 0; background: color-mix(in srgb, var(--ap-red, #ff453a) 15%, transparent); }
+  .wpp-book__px, .wpp-book__sz { position: relative; }
+  .wpp-book__sz { color: var(--color-strong); }
+  .wpp-book__half.is-bid .wpp-book__px { text-align: right; color: var(--ap-green, #30d158); }
+  .wpp-book__half.is-ask .wpp-book__px { color: var(--ap-red, #ff453a); }
+  .wpp-book__half.is-ask .wpp-book__sz { text-align: right; }
+  /* Long and Short float above the bottom bar while the page scrolls. */
+  .wpp-detail__trade { display: contents; }
+  .wpp-detail__bar { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--color-bg, #fff) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgb(0 0 0 / 0.16); }
+  @media (max-width: 720px) { .wpp-detail__bar { bottom: calc(92px + env(safe-area-inset-bottom)); } }
+  .wpp-detail__long, .wpp-detail__short { display: grid; place-items: center; gap: 0; min-height: 54px; font: inherit; color: #fff; border: 0; border-radius: 18px; cursor: pointer; }
+  .wpp-detail__long span, .wpp-detail__short span { font-size: 14px; font-weight: 500; opacity: 0.92; }
+  .wpp-detail__long strong, .wpp-detail__short strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .wpp-detail__long { background: var(--ap-green, #30d158); }
   .wpp-detail__short { background: var(--ap-red, #ff453a); }
   .wpp-detail__long:disabled, .wpp-detail__short:disabled { opacity: 0.4; cursor: not-allowed; }

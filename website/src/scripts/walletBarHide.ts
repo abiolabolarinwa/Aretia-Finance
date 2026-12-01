@@ -104,7 +104,14 @@ export function initBarHide(): void {
     run = 0;
     set(false);
   });
+  // Opening a token changes the address without a hashchange and keeps data-view, so the token page showing (its `hidden` going away)
+  // is watched too. Left hidden, the page stayed slid up under the status bar and its Sell/Buy bar sat mid-screen, placed against the
+  // moved list instead of the screen.
   new MutationObserver(() => {
     if (!onMarkets()) set(false);
-  }).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-more-open'] });
+  }).observe(root, { attributes: true, subtree: true, attributeFilter: ['data-view', 'data-more-open', 'hidden'] });
+  window.addEventListener('popstate', () => {
+    run = 0;
+    set(false);
+  });
 }

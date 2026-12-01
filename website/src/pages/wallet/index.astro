@@ -3916,7 +3916,9 @@ const sendTips = [
     .nav--wallet { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
     html.is-bar-hidden .nav.nav--wallet { transform: translateY(-100%) !important; }
     .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island, .wapp__main) { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
-    html.is-bar-hidden .wapp[data-view='swings'] > :is(.wapp__rail, .wapp-island, .wapp__main) { transform: translate3d(0, calc(-1 * var(--fold-shift, 0px)), 0); }
+    html.is-bar-hidden .wapp[data-view='swings']:not(:has(.wapp-tp:not([hidden]))) > :is(.wapp__rail, .wapp-island, .wapp__main) { transform: translate3d(0, calc(-1 * var(--fold-shift, 0px)), 0); }
+    /* A token page never sits under a hidden bar (a moved parent would also pin its Sell/Buy bar mid-screen). */
+    html.is-bar-hidden:has(.wapp[data-view='swings'] .wapp-tp:not([hidden])) .nav.nav--wallet { transform: none !important; }
     :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { transition: opacity 220ms ease; }
     html.is-bar-hidden :is(.wapp[data-view='swings'] > .wapp__rail, .wapp[data-view='swings'] > .wapp-island, .wapp[data-view='swings'] .wapp-mt__bar, .wapp[data-view='swings'] .wapp-mt__card > :not(.wapp-mt__main), .wapp[data-view='swings'] .wapp-bd__head) { opacity: 0; pointer-events: none; }
     html.is-bar-tall .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: calc(100dvh - env(safe-area-inset-top, 0px) - 6px); }

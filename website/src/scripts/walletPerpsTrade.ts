@@ -13,7 +13,7 @@ import { formatPrice } from '../swings/market/types.js';
 import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';
-import { closeInsight, openInsight } from './walletInsights';
+import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
 
 type Mode = Exclude<ReturnType<typeof tradingMode>, 'off'>;
 
@@ -172,8 +172,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.append(
     seg(
       [
-        ['↗ Long', long, () => (long = true)],
-        ['↘ Short', !long, () => (long = false)],
+        ['↗ Long', long, () => ((long = true), setInsightTitle(`Long ${m.coin}`))],
+        ['↘ Short', !long, () => ((long = false), setInsightTitle(`Short ${m.coin}`))],
       ],
       'is-side',
     ),

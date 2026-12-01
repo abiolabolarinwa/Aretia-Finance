@@ -996,7 +996,8 @@
   // ------------------------------------------------------------------
   var evm = { name: null, address: null, busy: false, error: null, injected: null, asked: false, picked: null };
   var evmBox = null;
-  var METAMASK_ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#F6851B"/><path d="M9.5 29V12l10.5 9 10.5-9v17" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
+  // MetaMask's own fox, from MetaMask's extension repository (app/images/logo/metamask-fox.svg), on a white tile.
+  var METAMASK_ICON = "/assets/wallet/metamask.svg";
 
   function discoverEvm() {
     if (evm.injected) return;

@@ -19,6 +19,8 @@ const jsonLd = guideJsonLd({ id: guide.id, title: guide.data.title, description:
   <script slot="head" type="application/ld+json" is:inline set:html={jsonLd} />
   <article>
     <header class="gh">
+    <!-- Satoshi, served by Fontshare (its licence lets a site load it from Fontshare; the font files are not kept in this public repository). -->
+    <link rel="preconnect" href="https://api.fontshare.com" crossorigin /><link rel="preconnect" href="https://cdn.fontshare.com" crossorigin /><link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" />
       <div class="container gh__inner">
         <a href="/learn" class="gh__crumb">Learn</a>
         <h1 class="gh__title">{guide.data.title}</h1>

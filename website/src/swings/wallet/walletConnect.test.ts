@@ -102,6 +102,8 @@ describe('WalletConnect', () => {
     const store = (keys: string[]) => ({ length: keys.length, key: (i: number) => keys[i] ?? null });
     expect(hasSavedSession(store(['theme', 'wc@2:client:0.3//session']))).toBe(true);
     expect(hasSavedSession(store(['theme']))).toBe(false);
+    // WalletConnect now keeps its session in IndexedDB; Aretia's own note is enough to try a restore after a reload.
+    expect(hasSavedSession(store(['theme', 'aretia-wc-session']))).toBe(true);
   });
 
   it('is listed honestly as available or not', () => {

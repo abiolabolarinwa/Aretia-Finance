@@ -23,6 +23,7 @@ import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
 import { stockRows } from '../swings/market/stocks.js';
 import { assetSwitch, takeRequestedAsset } from './walletMarketKinds.js';
+import { perpsBoard } from './walletPerpsInline.js';
 
 /** Where the page is now, as its router reads it (the hash, or a clean token path). */
 const hashNow = (): string => routeHash(location.pathname, location.hash);
@@ -1975,7 +1976,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const isRanked = (k: Kind): k is 'trending' | 'top' | 'gainers' | 'rising' => k === 'trending' || k === 'top' || k === 'gainers' || k === 'rising';
     // The list opens on Gainers, the biggest price rises (each row is a real token with a real number; the tabs beside it show every other view).
     // asset: Tokens (the lists below) or Stocks (tokenised shares, a fixed checked list: market/stocks.ts). Perps is a page of its own.
-    const m = { kind: 'liquidity' as Kind, window: 'h24' as MarketWindow, chain: '' as '' | ChainId, asset: 'tokens' as 'tokens' | 'stocks' };
+    const m = { kind: 'liquidity' as Kind, window: 'h24' as MarketWindow, chain: '' as '' | ChainId, asset: 'tokens' as 'tokens' | 'perps' | 'stocks' };
+    /** Stocks: every one, or only those up (or down) over 24 hours. */
+    let stockFilter: 'all' | 'gainers' | 'losers' = 'all';
+    /** The perps list (walletPerpsInline.ts), kept while Perps stays chosen so a redraw does not reload it. */
+    let perpsEl: HTMLElement | null = null;
     const f = { age: '0', liquidity: loadMinLiquidity(browserStorage()), risk: '', hideRisky: true, bullish: false };
     /** The age limit was set by opening New, not chosen by the person, so leaving New takes it off again. */
     let autoAge = false;
@@ -2292,8 +2297,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       rows = rateRows([...base, ...fill]);
       if (!page) draw();
     }
-    function setAsset(a: 'tokens' | 'stocks'): void {
+    function setAsset(a: 'tokens' | 'perps' | 'stocks'): void {
       m.asset = a;
+      perpsEl = null;
+      stockFilter = 'all';
       if (favPage) {
         favPage = false;
         m.kind = 'liquidity';
@@ -2324,6 +2331,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           }
         }
         draw();
+      }
+      if (m.asset === 'perps') {
+        // Perps load inside their own list (walletPerpsInline.ts).
+        gathering = false;
+        loading = false;
+        error = null;
+        rows = [];
+        previewAt = null;
+        if (!silent) draw();
+        return;
       }
       if (m.asset === 'stocks') {
         gathering = false;
@@ -2566,7 +2583,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     function visible(): MarketRow[] {
       if (m.asset === 'stocks') {
         lowHidden = 0;
-        return [...(rows ?? [])];
+        const all = rows ?? [];
+        if (stockFilter === 'gainers') return all.filter((r) => (r.change.h24 ?? 0) > 0).sort((a, b) => (b.change.h24 ?? 0) - (a.change.h24 ?? 0));
+        if (stockFilter === 'losers') return all.filter((r) => (r.change.h24 ?? 0) < 0).sort((a, b) => (a.change.h24 ?? 0) - (b.change.h24 ?? 0));
+        return [...all];
       }
       const pass = (r: MarketRow, withAge: boolean, withLiquidity = true): boolean => {
         // A token whose price has gone to nothing is never listed, on any network (a star on Favourites keeps it there).
@@ -2786,6 +2806,29 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         kindBox.append(kindChip);
       }
       if (m.asset === 'tokens') bar.append(kindBox);
+      if (m.asset === 'perps') {
+        // Perps show in place, with their own filters (Volume, Gainers, Losers, Funding, Open interest) instead of the token lists.
+        stopBoardWatch?.();
+        stopBoardWatch = null;
+        stopPricePoll?.();
+        stopPricePoll = null;
+        boardEl = null;
+        tableEl = null;
+        perpsEl ??= perpsBoard({ assets: assetSwitch('perps', setAsset) });
+        card.append(bar, perpsEl);
+        target.append(card);
+        return;
+      }
+      if (m.asset === 'stocks') {
+        const sb = el('div', { class: 'wapp__seg wapp-perps__filters', attrs: { role: 'group', 'aria-label': 'Stocks filter' } });
+        for (const [k, label] of [['all', 'All'], ['gainers', 'Gainers'], ['losers', 'Losers']] as const) {
+          sb.append(chip(label, stockFilter === k, () => {
+            stockFilter = k;
+            draw();
+          }));
+        }
+        bar.append(sb);
+      }
       if (m.asset === 'tokens' && (m.kind === 'trending' || m.kind === 'gainers' || m.kind === 'rising')) {
         // Phones leave the time window out (wallet/index.astro): the list keeps the window last chosen, 24 hours by default.
         const win = el('div', { class: 'wapp__seg wapp-mt__win', attrs: { role: 'group', 'aria-label': 'Time window' } });

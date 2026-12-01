@@ -16,7 +16,20 @@ const SAVED_KEY = 'aretia-evm-wallet';
 export const PAIRING_TIMEOUT_MS = 20_000;
 
 /** The link that opens the MetaMask app on a phone with a WalletConnect pairing (MetaMask's own universal link). Pure. */
-export const metamaskWcLink = (uri: string): string => `https://metamask.app.link/wc?uri=${encodeURIComponent(uri)}`;
+export const metamaskWcLink = (uri: string, nativeApp = false): string =>
+  // Inside the Aretia app the web link (metamask.app.link) is a redirect page that Android hands to Chrome, so MetaMask never gets the
+  // pairing; MetaMask's own scheme goes straight to the MetaMask app.
+  nativeApp ? `metamask://wc?uri=${encodeURIComponent(uri)}` : `https://metamask.app.link/wc?uri=${encodeURIComponent(uri)}`;
+
+/** Whether this page runs inside the Aretia app (Capacitor), not a phone browser. */
+export function isNativeShell(): boolean {
+  const cap = (globalThis as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  try {
+    return typeof cap?.isNativePlatform === 'function' && cap.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 /** What the picker asks for: an installed wallet (by its EIP-6963 uuid or rdns), the MetaMask app, or WalletConnect's list. */
 export interface EvmConnectRequest {
@@ -104,7 +117,7 @@ export function initEvmConnect(o: { session: EvmSession; projectId: string; onAc
               ? pairingLoader((uri) => {
                   paired = true;
                   clearTimeout(stall);
-                  open(metamaskWcLink(uri));
+                  open(metamaskWcLink(uri, isNativeShell()));
                 })
               : undefined,
           ).finally(() => clearTimeout(stall));

@@ -4050,6 +4050,8 @@ const sendTips = [
   .wapp-perps__filters::-webkit-scrollbar { display: none; }
   .wapp-perps__filters .wapp__chip { flex: none; white-space: nowrap; }
   .wapp-perps > .wapp-perps__filters { margin: 0 0 10px; }
+  /* The fold on Markets (walletBarHide.ts) never fades the perps list out: it is the content, not something above the list. */
+  html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__card > .wapp-perps { opacity: 1 !important; pointer-events: auto !important; }
   .wapp-bd__lev { margin-left: 6px; padding: 1px 6px; font-size: 0.72em; font-weight: 600; border-radius: 6px; background: var(--color-brand-soft); color: var(--color-brand-bright, var(--color-brand)); }
   .wpp-pic__letters { font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
   .wpp-row__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }

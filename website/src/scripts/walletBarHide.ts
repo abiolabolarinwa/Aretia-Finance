@@ -82,10 +82,8 @@ export function initBarHide(): void {
       if (!hidden) html.classList.remove('is-bar-tall');
     }, SLIDE_MS + 40);
   };
-  // Perps shown in place on Markets are not the token list: hiding the bars would fade them out with everything above the list (a white
-  // page in the light theme), so the bars stay while Perps is chosen.
-  const onMarkets = (): boolean =>
-    root.dataset.view === 'swings' && !root.querySelector('.wapp-tp:not([hidden])') && !root.querySelector('.wapp-perps') && !root.hasAttribute('data-more-open');
+  // Perps shown in place on Markets sit in the same list region as the tokens (wapp-mt__main), so they hide the bars the same way.
+  const onMarkets = (): boolean => root.dataset.view === 'swings' && !root.querySelector('.wapp-tp:not([hidden])') && !root.hasAttribute('data-more-open');
   document.addEventListener(
     'scroll',
     (e) => {

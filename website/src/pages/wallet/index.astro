@@ -4059,7 +4059,14 @@ const sendTips = [
   .wapp-perps__filters .wapp__chip { flex: none; white-space: nowrap; }
   .wapp-perps > .wapp-perps__filters { margin: 0 0 10px; }
   /* The fold on Markets (walletBarHide.ts) never fades the perps list out: it is the content, not something above the list. */
-  html.is-bar-hidden .wapp[data-view='swings'] .wapp-mt__card > .wapp-perps { opacity: 1 !important; pointer-events: auto !important; }
+  /* Perps scroll like the tokens: the list stays and its filter row fades with the rest of what is above it. */
+  @media (max-width: 720px) {
+    html.is-bar-hidden .wapp[data-view='swings'] .wapp-perps > .wapp-perps__filters { opacity: 0; pointer-events: none; }
+  }
+  /* Tokens, Perps and Stocks: the new list fades in instead of jumping into place. */
+  .wapp-mt__card.is-asset-enter .wapp-mt__main { animation: wapp-asset-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @keyframes wapp-asset-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
+  @media (prefers-reduced-motion: reduce) { .wapp-mt__card.is-asset-enter .wapp-mt__main { animation: none; } }
   .wapp-bd__lev { margin-left: 6px; padding: 1px 6px; font-size: 0.72em; font-weight: 600; border-radius: 6px; background: var(--color-brand-soft); color: var(--color-brand-bright, var(--color-brand)); }
   .wpp-pic__letters { font-size: 12px; font-weight: 700; letter-spacing: -0.01em; }
   .wpp-row__text { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }

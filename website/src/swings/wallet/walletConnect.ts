@@ -45,6 +45,20 @@ const defaultLoader: WcLoader = async (config) => {
 };
 
 /**
+ * WalletConnect without the QR code, for a wallet on the same phone (MetaMask in the Aretia app): the pairing address goes to `onUri`, which
+ * opens the wallet's own app with it; the wallet asks the person to connect, and the session comes back as with any WalletConnect wallet.
+ */
+export function pairingLoader(onUri: (uri: string) => void): WcLoader {
+  return async (config) => {
+    const { EthereumProvider } = await import('@walletconnect/ethereum-provider');
+    const optional = config.chains.filter((id) => id !== 1);
+    const p = await EthereumProvider.init({ projectId: config.projectId, chains: [1], optionalChains: optional as [number, ...number[]], showQrModal: false, metadata: config.metadata });
+    p.on('display_uri', (uri: string) => onUri(uri));
+    return p as unknown as WcProvider;
+  };
+}
+
+/**
  * The provider handed to the rest of Swings: a request for accounts connects first (showing the QR code) when there is
  * no saved session, and uses the saved session without any prompt when there is one. Everything else passes through.
  */

@@ -1,4 +1,5 @@
 import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
+import { initEvmConnect } from './walletEvmConnect';
 import { routeHash } from './walletRoute';
 import type { initSwings } from './walletSwings';
 import type { LaunchCluster } from './walletLaunchCluster';
@@ -466,6 +467,10 @@ export function initWalletApp(): void {
   let showSuspects = false;
   let evmToken = 0;
   const evmSession = new EvmSession();
+  /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), when one is; see walletEvmConnect.ts. */
+  let evmWalletName: string | null = null;
+  /** The Ethereum-style holdings have been read once for the current account (so an empty list means empty, not loading). */
+  let evmLoaded = false;
   let activity: ActivityItem[] | null = null;
   /** What the wallet bought and sold in those transactions, read from the chain; null while it is being read. */
   let trades: TradeRow[] | null = null;
@@ -501,7 +506,7 @@ export function initWalletApp(): void {
   // The swap engine and the launch tools are large. They are downloaded right after the first screen is drawn (or sooner,
   // if a page needs them), so connecting and the balances never wait for them. Calls made before they arrive are queued.
   const swingsLoad = lazyApi<ReturnType<typeof initSwings>>(async () => {
-    const api = (await import('./walletSwings')).initSwings({ getAddress: () => address, getWalletName: () => walletName, getHoldings: () => holdings, refresh: () => refresh() });
+    const api = (await import('./walletSwings')).initSwings({ getAddress: () => address, getWalletName: () => walletName, getEvmWalletName: () => evmWalletName, getHoldings: () => holdings, refresh: () => refresh() });
     if (address) api.onWalletChange();
     return api;
   });
@@ -570,7 +575,8 @@ export function initWalletApp(): void {
   function renderChrome(): void {
     const view = currentView();
     rememberView(browserStorage(), view);
-    root!.dataset.connected = address ? 'true' : 'false';
+    // A Solana wallet or an Ethereum-style one (MetaMask) connected from the picker: either opens the wallet.
+    root!.dataset.connected = address || evmAccount ? 'true' : 'false';
     // Favourites is the Markets list filtered to the person's favourites, so it takes the Markets layout.
     root!.dataset.view = view === 'favourites' ? 'swings' : view;
     root!.dataset.page = view;
@@ -594,7 +600,8 @@ export function initWalletApp(): void {
           chip.append(logo);
         }
         chip.append(el('div', {}, [el('strong', { text: walletName ?? 'Wallet' }), el('span', { class: 'wapp-mono', text: shorten(address) })]));
-      } else chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
+      } else if (evmAccount) chip.append(el('div', {}, [el('strong', { text: evmWalletName ?? 'Wallet' }), el('span', { class: 'wapp-mono', text: shorten(evmAccount) })]));
+      else chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
     }
     const refresh = $<HTMLElement>('[data-refresh]');
     if (refresh) refresh.hidden = !(address && (view === 'dashboard' || view === 'activity'));
@@ -606,7 +613,9 @@ export function initWalletApp(): void {
 
   /** Solana holdings plus the Ethereum-style account's, best value first, for the dashboard only. */
   function dashboardHoldings(): Holding[] | null {
-    if (holdings === null) return null;
+    // With only an Ethereum-style wallet connected there are no Solana holdings: its own list stands alone once read.
+    const solana = holdings ?? (!address && evmAccount && evmLoaded ? [] : null);
+    if (solana === null) return null;
     const evmRows = evmHoldings.map((e): Holding => {
       const row: Holding = { mint: e.mint, symbol: e.symbol, name: e.name, icon: null, amount: e.amount, raw: null, decimals: e.decimals, price: e.price, priceSource: e.price === null ? null : 'DexScreener', value: e.value, thin: e.thin };
       if (isEvmNativeMint(e.mint)) return row;
@@ -628,8 +637,8 @@ export function initWalletApp(): void {
       }
       return row;
     });
-    if (evmRows.length === 0) return holdings;
-    return [...holdings, ...evmRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.amount - a.amount);
+    if (evmRows.length === 0) return solana;
+    return [...solana, ...evmRows].sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.amount - a.amount);
   }
   const isNativeMint = (mint: string): boolean => mint === SOL_MINT || isEvmNativeMint(mint);
 
@@ -637,6 +646,7 @@ export function initWalletApp(): void {
   async function loadEvm(account: string | null): Promise<void> {
     const mine = ++evmToken;
     evmAccount = account;
+    evmLoaded = false;
     if (!account) {
       evmHoldings = [];
       renderSendAssets();
@@ -656,6 +666,7 @@ export function initWalletApp(): void {
         const rows = await loadEvmHoldings(account, evmChains, { extra: more });
         if (mine !== evmToken) return false;
         evmHoldings = rows;
+        evmLoaded = true;
         drawn = true;
         renderDashboard();
         renderSendAssets();
@@ -673,6 +684,7 @@ export function initWalletApp(): void {
       if (mine !== evmToken) return;
       // A failed second step keeps what the first one found; a failed first step shows no Ethereum-style tokens rather than another account's.
       if (!drawn) evmHoldings = [];
+      evmLoaded = true;
     }
     renderDashboard();
     renderSendAssets();
@@ -684,6 +696,7 @@ export function initWalletApp(): void {
   window.addEventListener(EVM_ACCOUNT_EVENT, (e) => {
     const account = (e as CustomEvent<string | null>).detail;
     if (account !== evmAccount) void loadEvm(account);
+    renderChrome();
     if (currentView() === 'referrals') referrals.onShow();
   });
 
@@ -816,7 +829,7 @@ export function initWalletApp(): void {
     if (!total || !sub || !body) return;
     body.textContent = '';
     renderAllocation(null, 0);
-    if (!address) return;
+    if (!address && !evmAccount) return;
     if (error) {
       total.textContent = '—';
       sub.textContent = '';
@@ -1480,6 +1493,20 @@ export function initWalletApp(): void {
   initWalletConnectSolana();
   // Inside the Aretia app only: Phantom and Solflare connect and sign through their own app links (no effect on the website).
   initWalletDeeplinks();
+  // MetaMask and other Ethereum-style wallets connect from the main Connect picker too (walletEvmConnect.ts), and come back on the next visit.
+  const evmConnect = initEvmConnect({
+    session: evmSession,
+    projectId: String(import.meta.env.PUBLIC_WALLETCONNECT_PROJECT_ID ?? ''),
+    onAccount: (account, name) => {
+      evmWalletName = name;
+      setEvmProvider(account && evmSession.provider ? (evmSession.provider as Eip1193Like) : null);
+      void loadEvm(account);
+      renderChrome();
+      // The swap uses the same wallet without asking again.
+      swingsLoad.get()?.adoptEvm(name);
+    },
+  });
+  void evmConnect.resume();
   initMoreSheet();
   initLaunchSteps();
   initInsights();

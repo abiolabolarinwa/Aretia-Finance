@@ -986,6 +986,132 @@
     return li;
   }
 
+  // ------------------------------------------------------------------
+  // Ethereum-style wallets (MetaMask, Rabby, Coinbase Wallet...). The
+  // wallet page (src/scripts/walletEvmConnect.ts) does the connecting:
+  // this list asks it through the "aretia:connect-evm" event and is told
+  // how it went through AretiaWallet.setEvm. In a computer browser the
+  // installed wallets are found by EIP-6963; on a phone and in the Aretia
+  // app, MetaMask opens the MetaMask app (WalletConnect underneath).
+  // ------------------------------------------------------------------
+  var evm = { name: null, address: null, busy: false, error: null, injected: null, asked: false };
+  var evmBox = null;
+  var METAMASK_ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#F6851B"/><path d="M9.5 29V12l10.5 9 10.5-9v17" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
+
+  function discoverEvm() {
+    if (evm.injected) return;
+    evm.injected = [];
+    window.addEventListener("eip6963:announceProvider", function (e) {
+      var d = e.detail;
+      if (!d || !d.info || typeof d.info.uuid !== "string") return;
+      if (evm.injected.some(function (w) { return w.uuid === d.info.uuid; })) return;
+      evm.injected.push({
+        uuid: d.info.uuid,
+        rdns: String(d.info.rdns || ""),
+        name: String(d.info.name || "Wallet").slice(0, 40),
+        icon: safeWalletIcon({ icon: d.info.icon }),
+      });
+      repaintEvm();
+    });
+    window.dispatchEvent(new Event("eip6963:requestProvider"));
+  }
+
+  function repaintEvm() {
+    if (evmBox && evmBox.isConnected) fillEvm(evmBox);
+  }
+
+  function evmItem(list, icon, name, stateText, onClick) {
+    var li = document.createElement("li");
+    var item = document.createElement("button");
+    item.type = "button";
+    item.className = "aw-item";
+    item.innerHTML =
+      (icon ? '<img class="aw-item-icon" src="' + icon + '" alt="" />' : '<span class="aw-item-icon aw-item-icon--evm" aria-hidden="true">Ξ</span>') +
+      '<span class="aw-item-name">' + escapeHtml(name) + "</span>" +
+      '<span class="aw-item-state">' + escapeHtml(stateText || "") + "</span>" +
+      (onClick ? '<span class="aw-item-chevron" aria-hidden="true">›</span>' : "");
+    if (onClick) item.addEventListener("click", onClick);
+    else item.disabled = true;
+    if (evm.busy && onClick) item.disabled = true;
+    li.appendChild(item);
+    list.appendChild(li);
+  }
+
+  function requestEvm(detail) {
+    evm.busy = true;
+    evm.error = null;
+    evm.asked = true;
+    repaintEvm();
+    window.dispatchEvent(new CustomEvent("aretia:connect-evm", { detail: detail }));
+  }
+
+  function fillEvm(box) {
+    box.innerHTML = "";
+    var label = document.createElement("div");
+    label.className = "aw-grid-label";
+    label.textContent = "Ethereum wallets";
+    box.appendChild(label);
+    var list = document.createElement("ul");
+    list.className = "aw-list";
+    box.appendChild(list);
+    if (evm.address) {
+      evmItem(list, null, (evm.name || "Wallet") + " · " + shortenAddress(evm.address), "Connected", null);
+      var off = document.createElement("button");
+      off.type = "button";
+      off.className = "aw-more-toggle";
+      off.textContent = "Disconnect " + (evm.name || "this wallet");
+      off.addEventListener("click", function () {
+        window.dispatchEvent(new Event("aretia:disconnect-evm"));
+      });
+      box.appendChild(off);
+      return;
+    }
+    var phone = isPhone();
+    var found = evm.injected || [];
+    found.forEach(function (w) {
+      evmItem(list, w.icon, w.name, evm.busy ? "Connecting…" : "", function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
+    });
+    var hasMetaMask = found.some(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); });
+    if (!hasMetaMask) {
+      evmItem(list, METAMASK_ICON, "MetaMask", evm.busy && phone ? "Opening MetaMask…" : phone ? "" : "Not installed", phone
+        ? function () { requestEvm({ via: "metamask" }); }
+        : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
+    }
+    if (phone || found.length === 0) {
+      evmItem(list, null, "Other Ethereum wallet", "WalletConnect", function () { requestEvm({ via: "walletconnect" }); });
+    }
+    if (evm.error) {
+      var err = document.createElement("div");
+      err.className = "aw-error";
+      err.textContent = evm.error;
+      box.appendChild(err);
+    }
+  }
+
+  function buildEvmSection() {
+    discoverEvm();
+    evmBox = document.createElement("div");
+    evmBox.className = "aw-evm";
+    fillEvm(evmBox);
+    return evmBox;
+  }
+
+  // Called by the wallet page with how the Ethereum-style connection stands.
+  function setEvm(s) {
+    s = s || {};
+    evm.name = typeof s.name === "string" ? s.name : null;
+    evm.address = typeof s.address === "string" ? s.address : null;
+    evm.busy = !!s.busy;
+    evm.error = typeof s.error === "string" ? s.error : null;
+    repaintEvm();
+    updateButton();
+    // A wallet the person just picked closes the picker; one resumed on its own leaves it alone.
+    if (evm.address && !evm.busy && evm.asked && els.overlay && els.overlay.dataset.open === "true" && els.overlay.dataset.mode === "select") {
+      evm.asked = false;
+      closeModal();
+    }
+  }
+
   function renderWalletList() {
     var wallets = getDisplayWallets();
     var body = els.sheetBody;
@@ -995,13 +1121,6 @@
     sub.className = "aw-sheet-sub";
     sub.textContent = "Choose a wallet to continue.";
     body.appendChild(sub);
-
-    // This list is for Solana wallets. MetaMask and the other Ethereum-style wallets connect on the Swap page.
-    var evmNote = document.createElement("p");
-    evmNote.className = "aw-sheet-sub";
-    evmNote.style.marginTop = "-10px";
-    evmNote.textContent = "Using MetaMask or another Ethereum wallet? Open Markets, choose an Ethereum-style network such as Ethereum, BNB Chain or Base, and press Connect on the swap.";
-    body.appendChild(evmNote);
 
     var errorBox = document.createElement("div");
     errorBox.className = "aw-error";
@@ -1091,6 +1210,9 @@
     paint("");
     body.appendChild(emptyMsg);
     body.appendChild(moreToggle);
+
+    // MetaMask and the other Ethereum-style wallets, right here (see buildEvmSection).
+    body.appendChild(buildEvmSection());
 
     var knownGrid = getKnownWalletsGrid();
     if (knownGrid.length > 0) {
@@ -1340,6 +1462,10 @@
       els.btn.dataset.connected = "true";
       els.label.textContent = shortenAddress(state.account.address);
       els.btn.setAttribute("aria-label", "Wallet connected: " + state.account.address + ". Open account panel.");
+    } else if (evm.address) {
+      els.btn.dataset.connected = "true";
+      els.label.textContent = shortenAddress(evm.address);
+      els.btn.setAttribute("aria-label", (evm.name || "Wallet") + " connected: " + evm.address + ". Open the wallet list.");
     } else {
       els.btn.dataset.connected = "false";
       els.label.textContent = "Connect Wallet";
@@ -1440,6 +1566,8 @@
     disconnect: disconnectWallet,
     // The wallet page tells the panel everything the wallet holds, on every network it reads (see paintTokens).
     setHoldings: setHoldings,
+    // The wallet page tells the picker how the Ethereum-style wallet (MetaMask...) stands: { name, address, busy, error }.
+    setEvm: setEvm,
     // For Jupiter Terminal's enableWalletPassthrough / passthroughWalletContextState
     // (see index.html) -- kept up to date automatically on every connect/
     // disconnect/account-change via the listeners array, but exposed here

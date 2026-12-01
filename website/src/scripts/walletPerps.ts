@@ -324,45 +324,81 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     bookBox.append(bookBody);
     const qty = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(3)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(2)}K` : n.toLocaleString('en-US', { maximumFractionDigits: 4 }));
     // Buyers on the left and sellers on the right, best prices in the top row, each side's depth growing out from the middle.
+    // Built once; each update only rewrites the text and depth that changed, so it can run on every frame.
+    const ratio = el('div', 'wpp-book__ratio');
+    const ratioB = el('span', 'wpp-book__ratio-b');
+    const ratioS = el('span', 'wpp-book__ratio-s');
+    ratio.append(ratioB, ratioS);
+    const heads = el('div', 'wpp-book__heads');
+    heads.append(el('span', '', `Qty (${coin})`), el('span', '', 'Buy'), el('span', '', 'Sell'), el('span', '', `Qty (${coin})`));
+    type Half = { box: HTMLElement; a: HTMLElement; b: HTMLElement };
+    const half = (side: 'bid' | 'ask'): Half => {
+      const box = el('div', `wpp-book__half is-${side}`);
+      // Bid: size then price; ask: price then size.
+      const a = el('span', side === 'bid' ? 'wpp-book__sz' : 'wpp-book__px');
+      const b2 = el('span', side === 'bid' ? 'wpp-book__px' : 'wpp-book__sz');
+      box.append(a, b2);
+      return { box, a, b: b2 };
+    };
+    const lines = Array.from({ length: BOOK_LEVELS }, () => {
+      const line = el('div', 'wpp-book__line');
+      const bid = half('bid');
+      const ask = half('ask');
+      line.append(bid.box, ask.box);
+      return { line, bid, ask };
+    });
+    const set = (e: HTMLElement, t: string): void => {
+      if (e.textContent !== t) e.textContent = t;
+    };
+    const depth = (e: HTMLElement, d: number | null): void => {
+      const v = `${d ?? 0}%`;
+      if (e.style.getPropertyValue('--depth') !== v) e.style.setProperty('--depth', v);
+    };
+    let built = false;
     const drawBook = (b: PerpBook): void => {
       const v = bookView(b, BOOK_LEVELS);
-      bookBody.replaceChildren();
-      const ratio = el('div', 'wpp-book__ratio');
-      ratio.style.setProperty('--buy', `${v.buyPct}%`);
-      ratio.append(el('span', 'wpp-book__ratio-b', `B ${v.buyPct}%`), el('span', 'wpp-book__ratio-s', `${100 - v.buyPct}% S`));
-      const heads = el('div', 'wpp-book__heads');
-      heads.append(el('span', '', `Qty (${coin})`), el('span', '', 'Buy'), el('span', '', 'Sell'), el('span', '', `Qty (${coin})`));
-      bookBody.append(ratio, heads);
-      for (const r of v.rows) {
-        const line = el('div', 'wpp-book__line');
-        const bid = el('div', 'wpp-book__half is-bid');
-        const ask = el('div', 'wpp-book__half is-ask');
-        if (r.bid) {
-          bid.style.setProperty('--depth', `${r.bid.depth}%`);
-          bid.append(el('span', 'wpp-book__sz', qty(r.bid.sz)), el('span', 'wpp-book__px', formatPrice(r.bid.px)));
-        }
-        if (r.ask) {
-          ask.style.setProperty('--depth', `${r.ask.depth}%`);
-          ask.append(el('span', 'wpp-book__px', formatPrice(r.ask.px)), el('span', 'wpp-book__sz', qty(r.ask.sz)));
-        }
-        line.append(bid, ask);
-        bookBody.append(line);
+      if (!built) {
+        bookBody.replaceChildren(ratio, heads, ...lines.map((l) => l.line));
+        built = true;
       }
+      ratio.style.setProperty('--buy', `${v.buyPct}%`);
+      set(ratioB, `B ${v.buyPct}%`);
+      set(ratioS, `${100 - v.buyPct}% S`);
+      lines.forEach((l, i) => {
+        const r = v.rows[i];
+        l.line.hidden = !r;
+        set(l.bid.a, r?.bid ? qty(r.bid.sz) : '');
+        set(l.bid.b, r?.bid ? formatPrice(r.bid.px) : '');
+        depth(l.bid.box, r?.bid?.depth ?? null);
+        set(l.ask.a, r?.ask ? formatPrice(r.ask.px) : '');
+        set(l.ask.b, r?.ask ? qty(r.ask.sz) : '');
+        depth(l.ask.box, r?.ask?.depth ?? null);
+      });
       bestBid = b.bids[0]?.px ?? bestBid;
       bestAsk = b.asks[0]?.px ?? bestAsk;
       drawPrices();
     };
     bookBody.append(listSkeleton(6, 'Loading the order book'));
-    void client.book(coin, ctl.signal).then((b) => b && drawBook(b), () => undefined);
-    let lastBook = 0;
+    void client.book(coin, ctl.signal).then((b) => b && !built && drawBook(b), () => undefined);
+    // Every update from Hyperliquid is shown: the newest book is drawn on the next screen frame (several arriving within one frame are
+    // drawn once, as the last). Nothing is dropped, so the book never sits on an old picture after a burst.
+    let pendingBook: PerpBook | null = null;
+    let frame = 0;
     stops.push(
       stream.onBook(coin, (b) => {
-        // At most four redraws a second: the book changes many times a second and the eye cannot follow more.
-        const now = Date.now();
-        if (now - lastBook < 250) return;
-        lastBook = now;
-        drawBook(b);
+        pendingBook = b;
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const next = pendingBook;
+          pendingBook = null;
+          if (next) drawBook(next);
+        });
       }),
+      () => {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0;
+      },
     );
 
     // Long and Short float over the page above the bottom bar, each with the price it would fill at (best ask, best bid).

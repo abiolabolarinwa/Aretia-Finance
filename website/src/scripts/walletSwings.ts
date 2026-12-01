@@ -1981,6 +1981,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let stockFilter: 'all' | 'gainers' | 'losers' = 'all';
     /** The perps list (walletPerpsInline.ts), kept while Perps stays chosen so a redraw does not reload it. */
     let perpsEl: HTMLElement | null = null;
+    /** Stocks read ahead, per network ('' is every network). */
+    const stockCache = new Map<'' | ChainId, MarketRow[]>();
+    /** The list shown at the last draw, so a change of Tokens / Perps / Stocks fades the new list in (and a plain refresh does not). */
+    let drawnAsset: string | null = null;
+    const enterAsset = (): boolean => {
+      const changed = drawnAsset !== null && drawnAsset !== m.asset;
+      drawnAsset = m.asset;
+      return changed;
+    };
     const f = { age: '0', liquidity: loadMinLiquidity(browserStorage()), risk: '', hideRisky: true, bullish: false };
     /** The age limit was set by opening New, not chosen by the person, so leaving New takes it off again. */
     let autoAge = false;
@@ -2313,8 +2322,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     async function load(silent = false): Promise<void> {
       const mine = ++seq;
-      // Perps are read alongside the token lists, so choosing Perps shows them at once instead of a loading state.
-      if (!silent) void preloadPerps().catch(() => undefined);
+      // Perps and Stocks are read alongside the token lists, so choosing either shows them at once instead of a loading state.
+      if (!silent) {
+        void preloadPerps().catch(() => undefined);
+        const sc = m.chain;
+        if (m.asset !== 'stocks' && !stockCache.has(sc)) void stockRows(sc).then((r) => stockCache.set(sc, r), () => undefined);
+      }
       clearTimeout(retryTimer);
       if (m.kind === 'new' || m.kind === 'favourites') staleAt = null;
       if (!silent) {
@@ -2346,8 +2359,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       }
       if (m.asset === 'stocks') {
         gathering = false;
+        // Stocks read earlier (with the token lists) are on screen at once; the fresh read replaces them.
+        const early = stockCache.get(m.chain);
+        if (rows === null && early) {
+          rows = rateRows(early);
+          loading = false;
+          draw();
+        }
         try {
           const got = await stockRows(m.chain);
+          stockCache.set(m.chain, got);
           if (mine !== seq) return;
           rows = rateRows(got);
           error = null;
@@ -2823,7 +2844,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         boardEl = null;
         tableEl = null;
         perpsEl ??= perpsBoard({ assets: assetSwitch('perps', setAsset) });
-        card.append(bar, perpsEl);
+        // In the same list region as the tokens, so the bars hide on scroll exactly as they do for tokens (walletBarHide.ts).
+        card.append(bar, el('div', { class: 'wapp-mt__main' }, [perpsEl]));
+        if (enterAsset()) card.classList.add('is-asset-enter');
         target.append(card);
         return;
       }
@@ -3047,6 +3070,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           stopPricePoll = () => clearInterval(tick);
         }
         const main = el('div', { class: 'wapp-mt__main' }, featured ? [featured, body] : [body]);
+        if (enterAsset()) card.classList.add('is-asset-enter');
         inMain = main;
         card.append(main);
         const pages = m.kind === 'favourites' ? 1 : Math.max(1, Math.ceil(shownRows.length / pageSize));

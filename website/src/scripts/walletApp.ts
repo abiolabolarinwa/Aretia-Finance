@@ -6,6 +6,7 @@ import type { LaunchCluster } from './walletLaunchCluster';
 import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } from './walletEvmHoldings';
 import { mountAddressBook } from './walletAddressBook';
 import { browserStorage, SwapHistory } from '../swings/history.js';
+import { keepBalances, keptBalances } from './walletBalanceCache';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
 import { requestSwap, swapRequestFor } from './walletHoldingActions';
@@ -274,6 +275,11 @@ export async function loadHoldings(address: string, onBalances?: (rows: Holding[
   );
 
   const meta = new Map<string, JupToken>();
+  // Jupiter's token data (names, icons, a price) and DexScreener's prices are asked at the same time; DexScreener's answer is used only for
+  // what Jupiter does not price, as before. One round trip instead of two before the total can be shown.
+  const dexRead = Promise.allSettled(
+    inBatches(mints, 30).map(async (batch) => ({ batch, pairs: await getJson<DexPricePair[]>(`https://api.dexscreener.com/tokens/v1/solana/${batch.join(',')}`) })),
+  );
   try {
     for (const t of await getJson<JupToken[]>(`https://lite-api.jup.ag/tokens/v2/search?query=${mints.join(',')}`)) meta.set(t.id, t);
   } catch {
@@ -288,14 +294,12 @@ export async function loadHoldings(address: string, onBalances?: (rows: Holding[
   }
   // Both fallbacks take at most 30 mints per request. A wallet can hold more unpriced mints than that (and unpriced
   // tokens are hidden by default), so every batch is asked, not just the first.
-  const unpriced = mints.filter((m) => !prices.has(m));
-  await Promise.allSettled(
-    inBatches(unpriced, 30).map(async (batch) => {
-      const pairs = await getJson<DexPricePair[]>(`https://api.dexscreener.com/tokens/v1/solana/${batch.join(',')}`);
-      // Pools against SOL or a main stablecoin first, then depth: a pool against a made-up token cannot set the price.
-      for (const [mint, p] of dexScreenerPrices(pairs, majorsOf('solana'))) if (batch.includes(mint)) prices.set(mint, { ...p, source: 'DexScreener' });
-    }),
-  );
+  for (const r of await dexRead) {
+    if (r.status !== 'fulfilled') continue;
+    const { batch, pairs } = r.value;
+    // Pools against SOL or a main stablecoin first, then depth: a pool against a made-up token cannot set the price.
+    for (const [mint, p] of dexScreenerPrices(pairs, majorsOf('solana'))) if (batch.includes(mint) && !prices.has(mint)) prices.set(mint, { ...p, source: 'DexScreener' });
+  }
   // A token neither Jupiter nor DexScreener prices (DexScreener can lag on a new pool) may still be priced by
   // GeckoTerminal, which reads the pool from the chain. A failed batch leaves those rows at "—" rather than a guess.
   const stillUnpriced = mints.filter((m) => !prices.has(m));
@@ -645,14 +649,27 @@ export function initWalletApp(): void {
   /** Reads the Ethereum-style account's holdings. The account comes from the swap's connection, or from a wallet already allowed on this page. */
   async function loadEvm(account: string | null): Promise<void> {
     const mine = ++evmToken;
+    const same = !!account && account.toLowerCase() === evmAccount?.toLowerCase() && evmLoaded && evmHoldings.length > 0;
     evmAccount = account;
-    evmLoaded = false;
     if (!account) {
+      evmLoaded = false;
       evmHoldings = [];
       renderSendAssets();
       return renderDashboard();
     }
-    let drawn = false;
+    // What is already on screen for this account (a quiet re-read), or the list kept on this device from last time, is shown at once;
+    // the fresh list then replaces it in one go, so the total does not dip while the searches run.
+    const kept = same ? { rows: evmHoldings } : keptBalances<EvmHolding>(browserStorage(), 'evm', account);
+    if (kept && kept.rows.length > 0) {
+      evmHoldings = kept.rows;
+      evmLoaded = true;
+      if (!same) {
+        renderDashboard();
+        renderSendAssets();
+      }
+    } else evmLoaded = false;
+    const steady = !!kept && kept.rows.length > 0;
+    let drawn = steady;
     try {
       // The tokens this wallet has swapped through Aretia are looked for too, so one just bought shows here.
       const extra: ExtraToken[] = swapTokens(new SwapHistory(browserStorage()).list(account));
@@ -666,12 +683,20 @@ export function initWalletApp(): void {
         const rows = await loadEvmHoldings(account, evmChains, { extra: more });
         if (mine !== evmToken) return false;
         evmHoldings = rows;
+        keepBalances(browserStorage(), 'evm', account, rows);
         evmLoaded = true;
         drawn = true;
         renderDashboard();
         renderSendAssets();
         return true;
       };
+      if (steady) {
+        // A list is already on screen: everything is gathered first and drawn once.
+        const [owned, found] = await Promise.all([own, outside]);
+        const all = new Map([...extra, ...owned, ...found].map((t) => [`${t.chain}:${t.address.toLowerCase()}`, t] as const));
+        await draw([...all.values()]);
+        return;
+      }
       // What is already known is drawn at once; each search then fills in what it finds.
       if (!(await draw(extra))) return;
       const owned = await own;
@@ -967,29 +992,46 @@ export function initWalletApp(): void {
             return loadEvm(acc);
           })
           .catch(() => undefined));
-    const [h, act] = await Promise.allSettled([
-      loadHoldings(a, (rows) => {
-        // Balances first, so the list is usable while prices are still being fetched.
-        if (mine !== loadToken) return;
-        // The first list may be the SOL balance alone; the full one replaces it.
-        if (holdings && rows.length < holdings.length) return;
-        holdings = rows;
-        pricing = true;
-        renderDashboard();
-        renderSendAssets();
-      }),
-      loadActivity(a),
-    ]);
+    // The list seen last time on this device is on screen at once, total included, while the fresh one is read; it is replaced as a whole
+    // when the fresh list is priced, so the total does not drop and climb back on the way.
+    const kept = keptBalances<Holding>(browserStorage(), 'sol', a);
+    if (kept && kept.rows.length > 0) {
+      holdings = kept.rows;
+      pricing = true;
+      renderDashboard();
+      renderSendAssets();
+    }
+    // The balance does not wait for the activity list: each is drawn as soon as it is in.
+    const actRead = loadActivity(a);
+    const h = await loadHoldings(a, (rows) => {
+      // Balances first, so the list is usable while prices are still being fetched.
+      if (mine !== loadToken || kept) return;
+      // The first list may be the SOL balance alone; the full one replaces it.
+      if (holdings && rows.length < holdings.length) return;
+      holdings = rows;
+      pricing = true;
+      renderDashboard();
+      renderSendAssets();
+    }).then(
+      (v) => ({ status: 'fulfilled' as const, value: v }),
+      (e: unknown) => ({ status: 'rejected' as const, reason: e }),
+    );
     if (mine !== loadToken) return; // the wallet changed while this was loading
     pricing = false;
     if (h.status === 'fulfilled') {
       holdings = h.value;
+      keepBalances(browserStorage(), 'sol', a, h.value);
+      renderDashboard();
+    } else if (kept) {
+      // The fresh read failed: the kept list stays, as it is.
       renderDashboard();
     } else {
       holdingsFailed = true;
       renderDashboard(h.reason instanceof Error ? h.reason.message : 'unknown error');
     }
     renderSendAssets();
+    const [act] = await Promise.allSettled([actRead]);
+    if (mine !== loadToken) return;
     if (act.status === 'fulfilled') {
       activity = act.value;
       renderActivity();
@@ -1427,6 +1469,7 @@ export function initWalletApp(): void {
       if (mine !== loadToken || a !== address) return;
       holdings = rows;
       holdingsFailed = false;
+      keepBalances(browserStorage(), 'sol', a, rows);
       renderDashboard();
       renderSendAssets();
       if (evmAccount && Date.now() - lastEvmQuiet >= LIVE_EVM_MS) {

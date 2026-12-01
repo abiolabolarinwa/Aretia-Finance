@@ -10,7 +10,7 @@
 import { ExchangeClient, HttpTransport, InfoClient } from '@nktkas/hyperliquid';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { formatPrice } from '../swings/market/types.js';
-import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, roundSize } from '../swings/perps/trade.js';
+import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';
 import { closeInsight, openInsight } from './walletInsights';
@@ -172,8 +172,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.append(
     seg(
       [
-        ['Long', long, () => (long = true)],
-        ['Short', !long, () => (long = false)],
+        ['↗ Long', long, () => (long = true)],
+        ['↘ Short', !long, () => (long = false)],
       ],
       'is-side',
     ),
@@ -198,10 +198,26 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const [marginWrap, marginIn] = field('Margin (USDC)', '0.00');
   const [priceWrap, priceIn] = field('Limit price', formatPrice(o.mid()).replace('$', ''));
   priceWrap.hidden = true;
-  box.append(marginWrap, priceWrap);
+  // Quick amounts: a share of the margin available on Hyperliquid.
+  const quick = el('div', 'wpp-tk__chips');
+  if (o.available !== null && o.available > 0) {
+    const avail = o.available;
+    for (const [label, share] of [['25%', 0.25], ['50%', 0.5], ['75%', 0.75], ['Max', 1]] as const) {
+      const b = el('button', 'wpp-tk__chip', label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        marginIn.value = (Math.floor(avail * share * 100) / 100).toFixed(2);
+        update();
+      });
+      quick.append(b);
+    }
+    marginWrap.append(el('small', 'wpp-tk__avail', `Available ${usd(avail)}`));
+  }
+  box.append(marginWrap, ...(quick.childElementCount ? [quick] : []), priceWrap);
 
   const levRow = el('div', 'wpp-tk__lev');
   const levLabel = el('strong', '', `${leverage}x`);
+  const levRisk = el('span', 'wpp-tk__risk');
   const lev = el('input');
   lev.type = 'range';
   lev.min = '1';
@@ -209,12 +225,24 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   lev.step = '1';
   lev.value = String(leverage);
   lev.setAttribute('aria-label', 'Leverage');
-  lev.addEventListener('input', () => {
-    leverage = Number(lev.value);
+  const setLev = (v: number): void => {
+    leverage = Math.max(1, Math.min(m.maxLeverage, Math.round(v)));
+    lev.value = String(leverage);
     levLabel.textContent = `${leverage}x`;
     update();
-  });
-  levRow.append(el('span', '', 'Leverage'), levLabel, lev);
+  };
+  lev.addEventListener('input', () => setLev(Number(lev.value)));
+  const levChips = el('div', 'wpp-tk__chips');
+  for (const v of [...new Set([2, 5, 10, 20, m.maxLeverage])].filter((v) => v <= m.maxLeverage)) {
+    const b = el('button', 'wpp-tk__chip', `${v}x`);
+    b.type = 'button';
+    b.dataset.lev = String(v);
+    b.addEventListener('click', () => setLev(v));
+    levChips.append(b);
+  }
+  const levHead = el('div', 'wpp-tk__levhead');
+  levHead.append(el('span', '', 'Leverage'), levRisk, levLabel);
+  levRow.append(levHead, lev, levChips);
   box.append(levRow);
   if (!m.onlyIsolated)
     box.append(
@@ -231,7 +259,32 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const [tpWrap, tpIn] = field('Take profit at', 'optional');
   const [slWrap, slIn] = field('Stop loss at', 'optional');
   exits.append(tpWrap, slWrap);
-  box.append(exits);
+
+  // The outlook: where the position would be liquidated, what a move in the price would make or lose, and the most that can be lost.
+  const out = el('section', 'wpp-tk__out');
+  out.setAttribute('aria-label', 'What this position could make or lose');
+  const outHead = el('div', 'wpp-tk__outhead');
+  const runway = el('div', 'wpp-tk__runway');
+  runway.setAttribute('aria-hidden', 'true');
+  const whatIf = el('div', 'wpp-tk__whatif');
+  const wiLabel = el('span', 'wpp-tk__wilabel');
+  const wiResult = el('strong', 'wpp-tk__wiresult');
+  const wiRange = el('input');
+  wiRange.type = 'range';
+  wiRange.step = '0.1';
+  wiRange.setAttribute('aria-label', 'Try a price move');
+  let movePct = 0;
+  let moveTouched = false;
+  wiRange.addEventListener('input', () => {
+    movePct = Number(wiRange.value);
+    moveTouched = true;
+    update();
+  });
+  whatIf.append(wiLabel, wiResult, wiRange);
+  const scen = el('div', 'wpp-tk__scen');
+  const worst = el('p', 'wpp-tk__worst');
+  out.append(outHead, runway, whatIf, scen, worst);
+  box.append(out, exits);
 
   const sum = el('dl', 'wpp-tk__sum');
   const problem = el('p', 'wpp-tk__problem');
@@ -246,6 +299,104 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     return i.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
   };
   let busy = false;
+  const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${usd(Math.abs(n))}`;
+  const pct = (n: number, d = 1): string => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(d)}%`;
+  const tone = (n: number, liquidated = false): string => (liquidated ? 'is-liq' : n >= 0 ? 'is-up' : 'is-down');
+
+  /** The outlook card: the liquidation headline, the price runway, the "what if" slider, round-number scenarios and the worst case. */
+  function paintOutlook(p: { margin: number; px: number; size: number; liq: number | null; openFee: number; feeRate: number }): void {
+    const ready = p.margin > 0 && p.px > 0 && p.size > 0;
+    out.classList.toggle('is-empty', !ready);
+    if (!ready) {
+      outHead.replaceChildren(el('strong', '', 'See your profit, loss and liquidation'), el('span', '', 'Enter an amount to see what this position could make or lose.'));
+      runway.replaceChildren();
+      whatIf.hidden = true;
+      scen.replaceChildren();
+      worst.textContent = '';
+      return;
+    }
+    whatIf.hidden = false;
+    const at = (price: number) => outcomeAt({ entry: p.px, size: p.size, margin: p.margin, long, liq: p.liq, openFee: p.openFee, feeRate: p.feeRate }, price);
+    const dist = moveToLiquidationPct(p.px, p.liq);
+    const moves = scenarioMoves(dist);
+    const span = Math.max(...moves.map(Math.abs));
+
+    // Headline: how far the price may go against the position.
+    const danger = dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low';
+    outHead.className = `wpp-tk__outhead ${danger}`;
+    outHead.replaceChildren(
+      el('span', '', cross ? 'Liquidation (estimate)' : 'Liquidation price'),
+      el('strong', '', p.liq ? formatPrice(p.liq) : 'None in range'),
+      el('span', '', dist === null ? 'The price would have to go to zero.' : `A ${dist.toFixed(dist < 1 ? 2 : 1)}% move ${long ? 'down' : 'up'} closes the position and takes the margin.`),
+    );
+
+    // The "what if" slider, from a move that liquidates to the same move the other way.
+    wiRange.min = String(-span);
+    wiRange.max = String(span);
+    if (!moveTouched) movePct = moves[4] ?? span / 2;
+    movePct = Math.max(-span, Math.min(span, movePct));
+    wiRange.value = String(movePct);
+    const wiPrice = p.px * (1 + movePct / 100);
+    const wi = at(wiPrice);
+    wiLabel.textContent = `If ${m.coin} goes ${movePct >= 0 ? 'up' : 'down'} ${Math.abs(movePct).toFixed(1)}% to ${formatPrice(wiPrice)}`;
+    wiResult.className = `wpp-tk__wiresult ${tone(wi.pnl, wi.liquidated)}`;
+    wiResult.textContent = wi.liquidated ? `Liquidated · −${usd(p.margin)}` : `${signed(wi.pnl)} · ${pct(wi.roePct, 0)}`;
+
+    // The runway: liquidation, stop loss, entry, take profit and the tried price on one line.
+    const tp = num(tpIn);
+    const sl = num(slIn);
+    const marks: [string, number, string][] = [
+      ['Now', p.px, 'is-entry'],
+      ...(p.liq ? [['Liq.', p.liq, 'is-liq'] as [string, number, string]] : []),
+      ...(sl ? [['SL', sl, 'is-sl'] as [string, number, string]] : []),
+      ...(tp ? [['TP', tp, 'is-tp'] as [string, number, string]] : []),
+    ];
+    const prices = [...marks.map((x) => x[1]), wiPrice, p.px * (1 + span / 100), p.px * (1 - span / 100)];
+    const lo = Math.min(...prices);
+    const hi = Math.max(...prices);
+    const posOf = (price: number): number => (hi > lo ? ((price - lo) / (hi - lo)) * 92 + 4 : 50);
+    const track = el('div', `wpp-tk__track ${long ? 'is-long' : 'is-short'}`);
+    track.style.setProperty('--entry', `${posOf(p.px)}%`);
+    runway.replaceChildren(track);
+    marks.forEach(([label, price, cls], i) => {
+      const mk = el('span', `wpp-tk__mark ${cls} ${i % 2 ? 'is-below' : ''}`);
+      mk.style.left = `${posOf(price)}%`;
+      mk.append(el('b', '', label), el('i', '', formatPrice(price)));
+      runway.append(mk);
+    });
+    const dot = el('span', `wpp-tk__dot ${tone(wi.pnl, wi.liquidated)}`);
+    dot.style.left = `${posOf(wiPrice)}%`;
+    runway.append(dot);
+
+    // Round-number scenarios; tapping one moves the slider there.
+    scen.replaceChildren();
+    for (const mv of moves) {
+      const r = at(p.px * (1 + mv / 100));
+      const b = el('button', `wpp-tk__sc ${tone(r.pnl, r.liquidated)}`);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(Math.abs(mv - movePct) < 1e-9));
+      b.append(el('span', '', `${mv > 0 ? '+' : '−'}${Math.abs(mv)}%`), el('strong', '', r.liquidated ? 'Liquidated' : signed(r.pnl)));
+      b.addEventListener('click', () => {
+        movePct = mv;
+        moveTouched = true;
+        update();
+      });
+      scen.append(b);
+    }
+
+    // The worst case, and what the take-profit and stop-loss would bring.
+    const lines = [cross ? `Cross margin can use the rest of your Hyperliquid balance before liquidation, so you could lose more than ${usd(p.margin)}.` : `The most you can lose is your margin: ${usd(p.margin)}.`];
+    if (tp) {
+      const r = at(tp);
+      lines.push(`Take profit at ${formatPrice(tp)}: ${signed(r.pnl)} (${pct(r.roePct, 0)}).`);
+    }
+    if (sl) {
+      const r = at(sl);
+      lines.push(r.liquidated ? `Stop loss at ${formatPrice(sl)} is past liquidation: it would never fill.` : `Stop loss at ${formatPrice(sl)}: ${signed(r.pnl)} (${pct(r.roePct, 0)}).`);
+    }
+    worst.replaceChildren(...lines.map((t) => el('span', '', t)));
+  }
+
   function update(): void {
     const margin = num(marginIn) ?? 0;
     const px = kind === 'limit' ? num(priceIn) ?? o.mid() : o.mid();
@@ -261,9 +412,15 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     };
     row('Size', size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin}` : '–');
     row('Position value', notional > 0 ? usd(notional) : '–');
-    row(cross ? 'Liquidation (estimate, isolated)' : 'Liquidation price', liq ? formatPrice(liq) : '–');
+    row('Entry price', px > 0 ? formatPrice(px) : '–');
     row('Hyperliquid fee', notional > 0 ? usd(f.hyperliquid) : '–');
     if (builderPct > 0) row(`Aretia fee (${builderPct}%)`, notional > 0 ? usd(f.aretia) : '–');
+    paintOutlook({ margin, px, size, liq, openFee: f.total, feeRate: TAKER_FEE + builderPct / 100 });
+    const rel = leverage / m.maxLeverage;
+    const risk = leverage <= 3 ? ['Low risk', 'is-low'] : rel <= 0.35 && leverage <= 10 ? ['Medium risk', 'is-mid'] : rel <= 0.7 ? ['High risk', 'is-high'] : ['Extreme risk', 'is-extreme'];
+    levRisk.textContent = risk[0]!;
+    levRisk.className = `wpp-tk__risk ${risk[1]}`;
+    levChips.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.lev) === leverage)));
     const check = checkTicket({ notional, margin, available: o.available, leverage, maxLeverage: m.maxLeverage, size, szDecimals: m.szDecimals, capUsd: cap });
     problem.textContent = margin > 0 ? check.problem ?? '' : '';
     go.className = `wpp-tk__go ${long ? 'is-long' : 'is-short'}`;

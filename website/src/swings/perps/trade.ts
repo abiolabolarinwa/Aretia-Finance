@@ -115,6 +115,61 @@ export function fees(notional: number, builderPct: number, maker = false): { hyp
   return { hyperliquid, aretia, total: hyperliquid + aretia };
 }
 
+export interface Outcome {
+  /** The exit price. */
+  price: number;
+  /** Profit (positive) or loss (negative) in dollars, after opening and closing fees. */
+  pnl: number;
+  /** The same as a share of the margin, in percent (the return on what was put in). */
+  roePct: number;
+  /** The position would be liquidated before reaching this price: the whole margin is lost. */
+  liquidated: boolean;
+}
+
+/**
+ * What closing a position at `price` would make or lose, after the fees to open (`openFee`) and to close (`feeRate` of the exit value).
+ * Past the liquidation price the margin is gone and no more (an isolated position; a cross one draws on the rest of the account first,
+ * which is why the ticket says "estimate" there). Pure.
+ */
+export function outcomeAt(o: { entry: number; size: number; margin: number; long: boolean; liq: number | null; openFee: number; feeRate: number }, price: number): Outcome {
+  const side = o.long ? 1 : -1;
+  const liquidated = o.liq !== null && (o.long ? price <= o.liq : price >= o.liq);
+  const raw = side * (price - o.entry) * o.size - o.openFee - price * o.size * o.feeRate;
+  const pnl = liquidated ? -o.margin : Math.max(raw, -o.margin);
+  return { price, pnl, roePct: o.margin > 0 ? (pnl / o.margin) * 100 : 0, liquidated };
+}
+
+/** How far the price can move against the position before liquidation, in percent of the entry. Pure. */
+export const moveToLiquidationPct = (entry: number, liq: number | null): number | null => (liq === null || entry <= 0 ? null : (Math.abs(liq - entry) / entry) * 100);
+
+/** The largest "round" step (1, 2, 2.5 or 5 times a power of ten) not above `x`. Pure. */
+export function niceStep(x: number): number {
+  if (!(x > 0)) return 0;
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const k of [5, 2.5, 2, 1]) if (k * p <= x) return k * p;
+  return p;
+}
+
+/**
+ * The price moves, in percent, worth showing for a position: round numbers chosen from how far away liquidation is, so a 2x and a 40x
+ * position each get moves that matter to them (a small one, a larger one, both ways, and one big enough to hit liquidation). Pure.
+ */
+export function scenarioMoves(liqDistPct: number | null): number[] {
+  const a = niceStep((liqDistPct ?? 20) * 0.8) || 1;
+  const b = niceStep(a / 2) || a;
+  // The worst case is the smallest round move that reaches liquidation.
+  const worst = liqDistPct ? ceilStep(liqDistPct) : a * 2;
+  return [-worst, -a, -b, b, a, a * 2];
+}
+
+/** The smallest "round" step (1, 2, 2.5 or 5 times a power of ten) not below `x`. Pure. */
+export function ceilStep(x: number): number {
+  if (!(x > 0)) return 0;
+  const p = 10 ** Math.floor(Math.log10(x));
+  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= x - 1e-12) return k * p;
+  return 10 * p;
+}
+
 /** A builder fee in percent as Hyperliquid wants it on an order (tenths of a basis point: 0.08% is 80). Pure. */
 export const builderFeeTenths = (pct: number): number => Math.round(pct * 1000);
 

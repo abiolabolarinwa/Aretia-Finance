@@ -1,5 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, marketLimitPrice, roundPrice, roundSize } from './trade';
+import { buildOrders, builderFeeTenths, ceilStep, checkTicket, fees, liquidationPrice, marketLimitPrice, moveToLiquidationPct, niceStep, outcomeAt, roundPrice, roundSize, scenarioMoves } from './trade';
+
+describe('what a position could make or lose', () => {
+  // $100 margin at 10x long from $100: 10 coins, $1,000 position.
+  const base = { entry: 100, size: 10, margin: 100, long: true, liq: 90.5, openFee: 0, feeRate: 0 };
+
+  it('makes and loses with the price, times the leverage', () => {
+    expect(outcomeAt(base, 105).pnl).toBeCloseTo(50);
+    expect(outcomeAt(base, 105).roePct).toBeCloseTo(50);
+    expect(outcomeAt(base, 95).pnl).toBeCloseTo(-50);
+    expect(outcomeAt({ ...base, long: false, liq: 109.5 }, 95).pnl).toBeCloseTo(50);
+  });
+
+  it('takes both fees off', () => {
+    expect(outcomeAt({ ...base, openFee: 0.45, feeRate: 0.00045 }, 100).pnl).toBeCloseTo(-0.9);
+  });
+
+  it('never loses more than the margin, and says so past liquidation', () => {
+    const o = outcomeAt(base, 80);
+    expect(o.liquidated).toBe(true);
+    expect(o.pnl).toBe(-100);
+    expect(o.roePct).toBe(-100);
+    expect(outcomeAt({ ...base, long: false, liq: 109.5 }, 120).liquidated).toBe(true);
+  });
+
+  it('measures the distance to liquidation', () => {
+    expect(moveToLiquidationPct(100, 90.5)).toBeCloseTo(9.5);
+    expect(moveToLiquidationPct(100, null)).toBeNull();
+  });
+
+  it('picks round moves that suit the leverage, the worst reaching liquidation', () => {
+    expect(niceStep(7.6)).toBe(5);
+    expect(ceilStep(9.5)).toBe(10);
+    expect(ceilStep(2.3)).toBe(2.5);
+    expect(scenarioMoves(9.5)).toEqual([-10, -5, -2.5, 2.5, 5, 10]);
+    const high = scenarioMoves(2.2);
+    expect(Math.abs(high[0]!)).toBeGreaterThanOrEqual(2.2);
+    expect(high[4]).toBe(1);
+  });
+});
 
 describe('Hyperliquid order rules', () => {
   it('cuts sizes down to the market decimals, never up', () => {

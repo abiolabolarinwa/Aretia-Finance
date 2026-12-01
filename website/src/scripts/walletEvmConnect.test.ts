@@ -55,4 +55,8 @@ describe('MetaMask from the Connect picker', () => {
   it('opens the MetaMask app with the pairing', () => {
     expect(metamaskWcLink('wc:abc@2?relay-protocol=irn&symKey=1')).toBe('https://metamask.app.link/wc?uri=wc%3Aabc%402%3Frelay-protocol%3Dirn%26symKey%3D1');
   });
+
+  it('uses MetaMask\'s own scheme inside the Aretia app, where the web link would open Chrome', () => {
+    expect(metamaskWcLink('wc:abc@2', true)).toBe('metamask://wc?uri=wc%3Aabc%402');
+  });
 });

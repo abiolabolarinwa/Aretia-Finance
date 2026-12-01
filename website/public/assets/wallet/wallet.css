@@ -263,3 +263,7 @@
 .aw-evm { margin-top: 4px; }
 .aw-item-icon--evm { display: grid; place-items: center; font-size: 17px; font-weight: 700; color: #1b1b1f; }
 .aw-evm .aw-error { margin-top: 8px; }
+.aw-evm .aw-icon-btn[data-connecting="true"] { animation: aw-evm-pulse 1.1s ease-in-out infinite; }
+.aw-evm .aw-icon-btn:disabled:not([data-connecting="true"]) { opacity: .45; }
+@keyframes aw-evm-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .aw-evm .aw-icon-btn[data-connecting="true"] { animation: none; opacity: .6; } }

@@ -1037,6 +1037,25 @@
     list.appendChild(li);
   }
 
+  var WALLETCONNECT_ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#3B99FC"/><path d="M11.5 16.2c4.7-4.6 12.3-4.6 17 0l.6.5-2 2-.8-.7c-3.3-3.2-8.6-3.2-11.9 0l-.8.8-2-2zm21 4l1.8 1.8-8 7.8-5.6-5.4-5.6 5.4-8-7.8 1.8-1.8 6.2 6 5.6-5.4 5.6 5.4z" fill="#fff"/></svg>');
+
+  // One wallet logo in the Ethereum grid; the one being connected is dimmed and pulses.
+  function evmTile(list, icon, name, picked, onClick) {
+    var li = document.createElement("li");
+    var item = document.createElement("button");
+    item.type = "button";
+    item.className = "aw-icon-btn";
+    item.title = name;
+    var connecting = evm.busy && picked;
+    item.setAttribute("aria-label", connecting ? name + ", connecting" : name);
+    item.innerHTML = icon ? '<img src="' + icon + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">Ξ</span>';
+    if (connecting) item.dataset.connecting = "true";
+    item.disabled = evm.busy;
+    item.addEventListener("click", onClick);
+    li.appendChild(item);
+    list.appendChild(li);
+  }
+
   function requestEvm(detail) {
     evm.picked = detail.via || detail.uuid || null;
     evm.busy = true;
@@ -1067,19 +1086,21 @@
       box.appendChild(off);
       return;
     }
+    // Logos only, like Popular wallets: the name is in the tooltip and for screen readers.
+    list.className = "aw-icon-grid";
     var phone = isPhone();
     var found = evm.injected || [];
     found.forEach(function (w) {
-      evmItem(list, w.icon, w.name, evm.busy && evm.picked === w.uuid ? "Connecting…" : "", function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
+      evmTile(list, w.icon, w.name, evm.picked === w.uuid, function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
     });
     var hasMetaMask = found.some(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); });
     if (!hasMetaMask) {
-      evmItem(list, METAMASK_ICON, "MetaMask", evm.busy && phone && evm.picked === "metamask" ? "Opening MetaMask…" : phone ? "" : "Not installed", phone
+      evmTile(list, METAMASK_ICON, phone ? "MetaMask" : "MetaMask (not installed)", evm.picked === "metamask", phone
         ? function () { requestEvm({ via: "metamask" }); }
         : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
     }
     if (phone || found.length === 0) {
-      evmItem(list, null, "Other Ethereum wallet", evm.busy && evm.picked === "walletconnect" ? "Connecting…" : "WalletConnect", function () { requestEvm({ via: "walletconnect" }); });
+      evmTile(list, WALLETCONNECT_ICON, "Other Ethereum wallet (WalletConnect)", evm.picked === "walletconnect", function () { requestEvm({ via: "walletconnect" }); });
     }
     if (evm.error) {
       var err = document.createElement("div");

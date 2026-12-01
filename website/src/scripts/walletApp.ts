@@ -1369,7 +1369,12 @@ export function initWalletApp(): void {
     if (view === 'radar') radarLoad.warm();
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
-    if (view === 'activity') swings.onActivityShow();
+    if (view === 'activity') {
+      swings.onActivityShow();
+      // Perps orders on Hyperliquid, under the wallet's own activity, while Perps is listed and an account is followed.
+      const perpsHost = document.querySelector<HTMLElement>('[data-perps-activity]');
+      if (perpsHost && perpsListed()) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
+    }
     if (view === 'launchbox') launchTools.onShowLaunchBox();
     if (view === 'shield') shield.onShow(routeHash(location.pathname, location.hash));
     if (view === 'launch') launchTools.onShowLaunch();

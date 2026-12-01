@@ -89,7 +89,7 @@ export function perpAlerts(
     const shown = fresh.length > MAX_FILL_ALERTS ? fresh.slice(-(MAX_FILL_ALERTS - 1)) : fresh;
     if (shown.length < fresh.length) alerts.push({ title: `${fresh.length - shown.length} more orders filled`, detail: 'See History on the Perps page.', tone: 'info', coin: '' });
     for (const g of shown) {
-      const closing = /close|liquidat/i.test(g.dir);
+      const closing = /close|liquidat|>/i.test(g.dir);
       const pnl = closing ? ` · ${g.pnl >= 0 ? 'profit +' : 'loss −'}${money(g.pnl)}` : '';
       alerts.push({
         title: `${g.coin}: ${g.dir || 'Order'} filled`,

@@ -543,6 +543,7 @@ const sendTips = [
           <div data-activity></div>
         </div>
         <div class="wapp__card wapp-af-mine" data-swings-activity></div>
+        <div class="wapp__card wpp-act" data-perps-activity hidden></div>
       </div>
     </section>
   </div>
@@ -669,7 +670,8 @@ const sendTips = [
   .wapp__gate h2 { margin: 0; font-size: 1.05rem; color: var(--color-strong); }
   .wapp__gate p { margin: 0; line-height: 1.6; color: var(--color-muted); }
   .wapp[data-connected='false'] .wapp__gate { display: grid; }
-  .wapp[data-connected='false'][data-view='activity'] [data-pane='activity'] { display: none; }
+  /* Without a Solana wallet, Activity shows only its Perps card (a Hyperliquid account is followed apart from Solana). */
+  .wapp[data-connected='false'][data-view='activity'] [data-pane='activity'] > :not([data-perps-activity]) { display: none; }
   .wapp[data-connected='true'] .wapp__gate { display: none; }
   .wapp[data-connected='false'] [data-refresh] { display: none; }
   
@@ -3887,6 +3889,14 @@ const sendTips = [
   .wapp-peek__item:active { background: var(--ap-fill, rgba(118, 118, 128, 0.2)); }
   .wapp-peek__item svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .wapp-peek__item.is-fav svg { fill: #ffcc00; stroke: #ffcc00; }
+  /* Perps quick look: Long in green, Short in red, and the person's own position under the numbers. */
+  .wapp-peek__item.is-long { color: var(--ap-green, #30d158); }
+  .wapp-peek__item.is-short { color: var(--ap-red, #ff453a); }
+  .wpp-peek__pos { margin: 0; padding: 10px 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border-radius: 12px; }
+  .wpp-peek__pos.is-up { color: var(--ap-green, #30d158); }
+  .wpp-peek__pos.is-down { color: var(--ap-red, #ff453a); }
+  .wpp-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .wpp-row.is-pressing { transform: scale(0.98); transition: transform 300ms cubic-bezier(0.2, 0, 0, 1); }
   @media (prefers-reduced-motion: reduce) {
     .wapp-peek__stack { transform: none !important; transition: opacity 150ms ease; }
     .wapp-bd__card.is-pressing { transform: none; }
@@ -3992,6 +4002,25 @@ const sendTips = [
   .wpp__chip[aria-selected='true'] { color: #fff; background: var(--color-brand); }
   .wpp__list { display: grid; }
   .wpp__empty { margin: 24px 4px; color: var(--color-muted); }
+  /* Perps in Activity: one row per order, by day, the total made or lost after fees at the top. */
+  .wpp-act__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .wpp-act__head .wapp__h2 { margin: 0; }
+  .wpp-act__sub { margin: 2px 0 0; font-size: 13px; color: var(--color-muted); }
+  .wpp-act__total { display: grid; justify-items: end; gap: 1px; text-align: right; }
+  .wpp-act__total strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .wpp-act__total small { font-size: 12px; color: var(--color-muted); }
+  .wpp-act__total.is-up strong { color: var(--ap-green, #30d158); }
+  .wpp-act__total.is-down strong { color: var(--ap-red, #ff453a); }
+  .wpp-act__day { margin: 18px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.01em; color: var(--color-muted); }
+  .wpp-act__row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 48px 100% / calc(100% - 48px) 0.5px; border: 0; cursor: pointer; }
+  .wpp-act__row:active { opacity: 0.6; }
+  .wpp-act__text { display: grid; flex: 1; gap: 2px; min-width: 0; }
+  .wpp-act__text strong { overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .wpp-act__text small { overflow: hidden; font-size: 12px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wpp-act__side { flex: none; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .wpp-act__side .is-up { color: var(--ap-green, #30d158); }
+  .wpp-act__side .is-down { color: var(--ap-red, #ff453a); }
+  .wpp-act__tag { padding: 3px 8px; font-size: 12px; font-weight: 600; border-radius: 7px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
   .wpp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border: 0; cursor: pointer; transition: background-color 120ms ease; }
   .wpp-row:active { background-color: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-pic { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border-radius: 50%; }

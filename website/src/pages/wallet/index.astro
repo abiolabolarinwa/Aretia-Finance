@@ -670,7 +670,8 @@ const sendTips = [
   .wapp__gate h2 { margin: 0; font-size: 1.05rem; color: var(--color-strong); }
   .wapp__gate p { margin: 0; line-height: 1.6; color: var(--color-muted); }
   .wapp[data-connected='false'] .wapp__gate { display: grid; }
-  .wapp[data-connected='false'][data-view='activity'] [data-pane='activity'] { display: none; }
+  /* Without a Solana wallet, Activity shows only its Perps card (a Hyperliquid account is followed apart from Solana). */
+  .wapp[data-connected='false'][data-view='activity'] [data-pane='activity'] > :not([data-perps-activity]) { display: none; }
   .wapp[data-connected='true'] .wapp__gate { display: none; }
   .wapp[data-connected='false'] [data-refresh] { display: none; }
   

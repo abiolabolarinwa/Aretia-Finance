@@ -19,7 +19,8 @@ export interface PerpActivityRow {
   hash: string;
 }
 
-export const isClosing = (dir: string): boolean => /close|liquidat/i.test(dir);
+/** Whether an order closed a position (in full, by liquidation, or by flipping it: "Short > Long"), so it has a profit or loss. */
+export const isClosing = (dir: string): boolean => /close|liquidat|>/i.test(dir);
 
 /** Fills summed per order (hash, coin and direction), newest first, at most `limit` rows. Pure. */
 export function perpActivity(fills: readonly PerpFill[], limit = 60): PerpActivityRow[] {

@@ -12,6 +12,10 @@ describe('perps in Activity', () => {
     expect(rows[1]).toMatchObject({ dir: 'Open Long', size: 0.1, px: 60100, fee: 2, pnl: null, time: 1001 });
   });
 
+  it('counts a flip from short to long as a close of the short', () => {
+    expect(perpActivity([fill({ dir: 'Short > Long', closedPnl: -66, fee: 3 })])[0]!.pnl).toBe(-69);
+  });
+
   it('keeps fills with no hash apart', () => {
     expect(perpActivity([fill({ hash: '0x0000' }), fill({ hash: '0x0000' })])).toHaveLength(2);
   });

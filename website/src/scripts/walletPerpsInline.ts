@@ -7,10 +7,13 @@ import { createHlClient, fundingView, type HlClient, type PerpMarket } from '../
 import { compactUsd, formatChange, formatPrice } from '../swings/market/types.js';
 import { coinPic } from './walletPerpsPic.js';
 import { perpsTestnet } from './walletPerpsFlag.js';
+import { addCardSwipe } from './walletMarketBoard.js';
+import { listSkeleton } from '../lib/loader.js';
 
-export type PerpFilter = 'volume' | 'gainers' | 'losers' | 'fundingHigh' | 'fundingLow' | 'oi';
+export type PerpFilter = 'favourites' | 'volume' | 'gainers' | 'losers' | 'fundingHigh' | 'fundingLow' | 'oi';
 
 export const PERP_FILTERS: readonly { id: PerpFilter; label: string; tip: string }[] = [
+  { id: 'favourites', label: '★', tip: 'Perps you have starred' },
   { id: 'volume', label: 'Volume', tip: 'Most traded in 24 hours' },
   { id: 'gainers', label: 'Gainers', tip: 'Biggest price rises in 24 hours' },
   { id: 'losers', label: 'Losers', tip: 'Biggest price falls in 24 hours' },
@@ -20,16 +23,46 @@ export const PERP_FILTERS: readonly { id: PerpFilter; label: string; tip: string
 ];
 
 /** Orders the markets for a filter. Gainers and Losers keep only markets that moved that way; markets missing the number go last. Pure. */
-export function filterPerps(rows: readonly PerpMarket[], by: PerpFilter): PerpMarket[] {
+export function filterPerps(rows: readonly PerpMarket[], by: PerpFilter, favs: ReadonlySet<string> = new Set()): PerpMarket[] {
   const hi = (n: number | null): number => (n === null || !Number.isFinite(n) ? -Infinity : n);
   const lo = (n: number | null): number => (n === null || !Number.isFinite(n) ? Infinity : n);
   const out = [...rows];
+  if (by === 'favourites') return out.filter((m) => favs.has(m.coin)).sort((a, b) => hi(b.volume24hUsd) - hi(a.volume24hUsd));
   if (by === 'volume') return out.sort((a, b) => hi(b.volume24hUsd) - hi(a.volume24hUsd));
   if (by === 'oi') return out.sort((a, b) => hi(b.openInterestUsd) - hi(a.openInterestUsd));
   if (by === 'gainers') return out.filter((m) => (m.change24h ?? 0) > 0).sort((a, b) => hi(b.change24h) - hi(a.change24h));
   if (by === 'losers') return out.filter((m) => (m.change24h ?? 0) < 0).sort((a, b) => lo(a.change24h) - lo(b.change24h));
   if (by === 'fundingHigh') return out.sort((a, b) => hi(b.fundingHourly) - hi(a.fundingHourly));
   return out.sort((a, b) => lo(a.fundingHourly) - lo(b.fundingHourly));
+}
+
+const FAV_KEY = 'aretia-perp-favourites';
+/** Starred perps, kept on this device by coin name. */
+export function perpFavourites(store: Pick<Storage, 'getItem' | 'setItem'> | null = (() => { try { return window.localStorage; } catch { return null; } })()): { has(coin: string): boolean; toggle(coin: string): boolean; all(): Set<string> } {
+  const read = (): Set<string> => {
+    try {
+      const v = JSON.parse(store?.getItem(FAV_KEY) ?? '[]') as unknown;
+      return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 200) : []);
+    } catch {
+      return new Set();
+    }
+  };
+  return {
+    has: (coin) => read().has(coin),
+    all: read,
+    toggle(coin) {
+      const s2 = read();
+      const on = !s2.has(coin);
+      if (on) s2.add(coin);
+      else s2.delete(coin);
+      try {
+        store?.setItem(FAV_KEY, JSON.stringify([...s2]));
+      } catch {
+        // not kept
+      }
+      return on;
+    },
+  };
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -53,14 +86,17 @@ export function perpSubLine(m: PerpMarket, by: PerpFilter): string {
 const tone = (n: number | null): 'up' | 'down' | 'flat' => (n === null || !Number.isFinite(n) || n === 0 ? 'flat' : n > 0 ? 'up' : 'down');
 const pill = (n: number | null): string => (n === null || n === 0 ? formatChange(n) : n > 0 ? `▲ ${formatChange(n)}` : `▼ ${formatChange(n).replace('-', '')}`);
 
-function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void): HTMLElement {
+function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, favs: ReturnType<typeof perpFavourites>, onFavChange: () => void): HTMLElement {
   const t = tone(m.change24h);
   const c = el('div', `wapp-bd__card is-${t}`);
   c.setAttribute('role', 'button');
   c.tabIndex = 0;
   c.dataset.k = `perp:${m.coin}`;
   c.setAttribute('aria-label', `${m.coin} perpetual, price ${formatPrice(m.midPx ?? m.markPx)}, 24H ${formatChange(m.change24h)}`);
-  c.addEventListener('click', () => open(m.coin));
+  c.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.wapp-bd__star')) return;
+    open(m.coin);
+  });
   c.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -82,6 +118,28 @@ function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void): 
   const pic = el('span', 'wapp-bd__pic');
   pic.append(coinPic(m.coin, 44));
   c.append(pic, mid, right);
+  // The same star and swipes as a token card: left to trade (opens the market), right to star it.
+  const star = el('button', `wapp-bd__star${favs.has(m.coin) ? ' is-on' : ''}`, favs.has(m.coin) ? '★' : '☆');
+  star.type = 'button';
+  star.setAttribute('aria-label', favs.has(m.coin) ? `Remove ${m.coin} from favourites` : `Add ${m.coin} to favourites`);
+  star.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const on = favs.toggle(m.coin);
+    star.textContent = on ? '★' : '☆';
+    star.classList.toggle('is-on', on);
+    onFavChange();
+  });
+  c.append(star);
+  addCardSwipe(c, {
+    trade: () => open(m.coin),
+    favourite: {
+      toggle: () => {
+        favs.toggle(m.coin);
+        onFavChange();
+      },
+      has: () => favs.has(m.coin),
+    },
+  });
   return c;
 }
 
@@ -93,13 +151,31 @@ export interface PerpsBoardOptions {
   open?: (coin: string) => void;
 }
 
-let kept: { filter: PerpFilter; markets: PerpMarket[] | null } = { filter: 'volume', markets: null };
+let kept: { filter: PerpFilter; markets: PerpMarket[] | null; at: number } = { filter: 'volume', markets: null, at: 0 };
+let loading: Promise<void> | null = null;
+/** Markets read less than this long ago are shown as they are; older ones are shown at once and read again. */
+const FRESH_MS = 30_000;
+
+/** Reads Hyperliquid's markets into the kept list (once at a time). Markets calls it with the token lists, so Perps opens already filled. */
+export function preloadPerps(client: HlClient = createHlClient({ testnet: perpsTestnet() })): Promise<void> {
+  if (loading) return loading;
+  if (kept.markets && Date.now() - kept.at < FRESH_MS) return Promise.resolve();
+  loading = client
+    .markets()
+    .then((got) => {
+      kept.markets = got;
+      kept.at = Date.now();
+    })
+    .finally(() => (loading = null));
+  return loading;
+}
 
 /** The perps list for Markets: filters, then one column of cards. Loads Hyperliquid's markets and redraws itself; the last list is kept for the next visit. */
 export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
   const client = o.client ?? createHlClient({ testnet: perpsTestnet() });
   const open = o.open ?? ((coin: string) => (location.hash = `#/perps/${encodeURIComponent(coin)}`));
   const root = el('div', 'wapp-perps');
+  const favs = perpFavourites();
   const bar = el('div', 'wapp__seg wapp-perps__filters');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', 'Perps filter');
@@ -141,21 +217,21 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
     list.replaceChildren();
     if (kept.markets === null) {
       count.textContent = '';
-      list.append(el('p', 'wapp-bd__empty', failed ? 'Hyperliquid did not answer. Trying again in a few seconds.' : 'Loading perpetual markets…'));
+      // The same placeholder rows as the token list while Hyperliquid answers (usually already read with the tokens).
+      list.append(failed ? el('p', 'wapp-bd__empty', 'Hyperliquid did not answer. Trying again in a few seconds.') : listSkeleton(9, 'Loading perpetual markets'));
       return;
     }
-    const rows = filterPerps(kept.markets, kept.filter);
+    const rows = filterPerps(kept.markets, kept.filter, favs.all());
     count.textContent = String(rows.length);
     if (rows.length === 0) {
-      list.append(el('p', 'wapp-bd__empty', 'No market fits this filter right now.'));
+      list.append(el('p', 'wapp-bd__empty', kept.filter === 'favourites' ? 'No starred perps yet. Tap ☆ or swipe a market right to keep it here.' : 'No market fits this filter right now.'));
       return;
     }
-    for (const m of rows) list.append(perpCard(m, kept.filter, open));
+    for (const m of rows) list.append(perpCard(m, kept.filter, open, favs, () => kept.filter === 'favourites' && drawList()));
   };
   const load = async (): Promise<void> => {
     try {
-      const got = await client.markets();
-      kept.markets = got;
+      await preloadPerps(client);
       failed = false;
     } catch {
       failed = true;
@@ -166,10 +242,17 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
   drawBar();
   drawList();
   void load();
+  // Kept fresh while on screen: read again every 30 seconds, drawn in place without a loading state.
+  const tick = setInterval(() => {
+    if (!root.isConnected) return clearInterval(tick);
+    if (document.hidden) return;
+    void preloadPerps(client).then(drawList, () => undefined);
+  }, FRESH_MS);
   return root;
 }
 
 /** Forgets the kept list and filter (tests). */
 export function resetPerpsBoard(): void {
-  kept = { filter: 'volume', markets: null };
+  kept = { filter: 'volume', markets: null, at: 0 };
+  loading = null;
 }

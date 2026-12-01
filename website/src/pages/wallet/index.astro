@@ -4038,6 +4038,12 @@ const sendTips = [
   .wapp-bd__head .wapp-bd__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .wapp-asset--board { grid-column: 1 / -1; justify-self: start; }
   .wpp > .wapp-asset { margin-bottom: 12px; }
+  /* Bigger Tokens · Perps · Stocks: the switch takes the free space on the right of the list heading, with larger text. */
+  .wapp-asset__btn { min-height: 32px; padding: 0 12px; font-size: 14px; }
+  @media (max-width: 720px) {
+    .wapp-bd__head .wapp-asset { flex: 1 1 auto; justify-content: stretch; }
+    .wapp-bd__head .wapp-asset .wapp-asset__btn { flex: 1 1 0; min-height: 34px; padding: 0 8px; font-size: 15px; }
+  }
   /* In the app, Markets shows the lists only: the market overview chips (mood, rising or falling, venues, gainers, new, trending) are left out. */
   html.is-app .wapp-mt__card > :is(.wapp-ins, .wapp-ov) { display: none !important; }
   .wpp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border: 0; cursor: pointer; transition: background-color 120ms ease; }

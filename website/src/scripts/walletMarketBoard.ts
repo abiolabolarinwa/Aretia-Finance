@@ -97,6 +97,23 @@ export function rubberBand(mx: number, free = 110, give = 0.55, dim = 320): numb
 /** Touch only: a card follows the finger sideways; let go past SWIPE_AT to trade (left) or add to favourites (right). Scrolling up and down is untouched. */
 function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
   if (!o.onTrade && !o.favourites) return;
+  const fav = o.favourites;
+  addCardSwipe(c, {
+    ...(o.onTrade ? { trade: () => o.onTrade!(r) } : {}),
+    ...(fav ? { favourite: { toggle: () => fav.toggle(r), has: () => fav.has(r) } } : {}),
+  });
+}
+
+/** How many cards a finger is dragging right now: a list is not redrawn under a swipe (the card would be thrown away mid-drag). */
+let swiping = 0;
+export const swipeInProgress = (): boolean => swiping > 0;
+
+/**
+ * Swipe on a list card, as on the token board: left for Trade, right for Favourite, with the label drawn in the uncovered space, a tick at
+ * the threshold and a spring back. Used by the token board and the perps list (walletPerpsInline.ts).
+ */
+export function addCardSwipe(c: HTMLElement, o: { trade?: () => void; favourite?: { toggle: () => void; has: () => boolean } }): void {
+  if (!o.trade && !o.favourite) return;
   let startX = 0;
   let startY = 0;
   let dx = 0;
@@ -112,6 +129,7 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     dx = 0;
     ready = false;
     trail = [[e.clientX, e.timeStamp]];
+    if (!active) swiping++;
     active = true;
     c.style.transition = 'none';
   });
@@ -145,6 +163,7 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
   const end = (): void => {
     if (!active) return;
     active = false;
+    swiping = Math.max(0, swiping - 1);
     const first = trail[0];
     const last = trail[trail.length - 1];
     const v = first && last && last[1] > first[1] ? (last[0] - first[0]) / (last[1] - first[1]) : 0;
@@ -156,13 +175,13 @@ function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
     c.classList.remove('is-swipe-ready');
     delete c.dataset.swipe;
     if (Math.abs(dx) > 8) swallowClick = true;
-    if (act === 'trade' && o.onTrade) o.onTrade(r);
-    else if (act === 'favourite' && o.favourites) {
-      o.favourites.toggle(r);
+    if (act === 'trade' && o.trade) o.trade();
+    else if (act === 'favourite' && o.favourite) {
+      o.favourite.toggle();
       const star = c.querySelector<HTMLElement>('.wapp-bd__star');
       if (star) {
-        star.textContent = o.favourites.has(r) ? '★' : '☆';
-        star.classList.toggle('is-on', o.favourites.has(r));
+        star.textContent = o.favourite.has() ? '★' : '☆';
+        star.classList.toggle('is-on', o.favourite.has());
       }
     }
   };

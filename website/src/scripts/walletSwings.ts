@@ -23,11 +23,11 @@ import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
 import { stockRows } from '../swings/market/stocks.js';
 import { assetSwitch, takeRequestedAsset } from './walletMarketKinds.js';
-import { perpsBoard } from './walletPerpsInline.js';
+import { perpsBoard, preloadPerps } from './walletPerpsInline.js';
 
 /** Where the page is now, as its router reads it (the hash, or a clean token path). */
 const hashNow = (): string => routeHash(location.pathname, location.hash);
-import { BOARD_CHAINS, BOARD_FILL_TO, BOARD_PAGE_SIZE, hideBoardCards, marketBoard, observeBoard, observeMissingCaps, observeVisibleCards, poolKey, updateBoardCards, type FourthChain } from './walletMarketBoard.js';
+import { swipeInProgress, BOARD_CHAINS, BOARD_FILL_TO, BOARD_PAGE_SIZE, hideBoardCards, marketBoard, observeBoard, observeMissingCaps, observeVisibleCards, poolKey, updateBoardCards, type FourthChain } from './walletMarketBoard.js';
 import { fetchMissingCaps } from './walletMarketCap.js';
 import { fetchLivePrices } from './walletMarketPrices.js';
 import { overviewBand } from './walletMarketOverview.js';
@@ -2313,6 +2313,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     async function load(silent = false): Promise<void> {
       const mine = ++seq;
+      // Perps are read alongside the token lists, so choosing Perps shows them at once instead of a loading state.
+      if (!silent) void preloadPerps().catch(() => undefined);
       clearTimeout(retryTimer);
       if (m.kind === 'new' || m.kind === 'favourites') staleAt = null;
       if (!silent) {
@@ -2751,6 +2753,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (page) {
         // Taking a chart frame out of the page and putting it back reloads it, so an open token page is left exactly as it is.
         if (target.firstElementChild !== tokenPage.element || target.childElementCount !== 1) target.replaceChildren(tokenPage.element);
+        return;
+      }
+      // A finger is swiping a card: the list is redrawn once it lets go, so the card is not thrown away mid-drag (stocks refresh often).
+      if (swipeInProgress()) {
+        clearTimeout(drawTimer);
+        drawTimer = setTimeout(draw, 250);
         return;
       }
       // The board is large, so redraws that come one on top of another (the fill arriving, pictures found, a refresh) are joined into one a moment later.

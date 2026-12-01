@@ -372,6 +372,18 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const longPx = el('strong', '', '–');
     const shortPx = el('strong', '', '–');
     long.append(el('span', '', 'Long'), longPx);
+    // Quantity, between Long and Short: an amount of the coin, carried into the order ticket.
+    const qtyBox = el('label', 'wpp-detail__qty');
+    const qtyIn = el('input');
+    qtyIn.inputMode = 'decimal';
+    qtyIn.autocomplete = 'off';
+    qtyIn.placeholder = coin;
+    qtyIn.setAttribute('aria-label', `Quantity in ${coin}`);
+    qtyBox.append(el('span', '', 'Quantity'), qtyIn);
+    const quantity = (): number | null => {
+      const n = Number(qtyIn.value.replace(/[^0-9.]/g, ''));
+      return qtyIn.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
+    };
     short.append(el('span', '', 'Short'), shortPx);
     const drawPrices = (): void => {
       longPx.textContent = bestAsk === null ? '–' : formatPrice(bestAsk);
@@ -397,7 +409,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
           return;
         }
         void import('./walletPerpsTrade').then((t) =>
-          t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), onDone: () => acct.refresh() }),
+          t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: quantity(), onDone: () => acct.refresh() }),
         );
       };
       long.addEventListener('click', () => openSide(true));
@@ -406,7 +418,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     }
     pendingSide = null;
     const bar = el('div', 'wpp-detail__bar');
-    bar.append(long, short);
+    bar.append(long, qtyBox, short);
     trade.append(bar, note);
 
     // The person's own position in this market, kept live.

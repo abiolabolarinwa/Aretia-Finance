@@ -141,7 +141,7 @@ const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFracti
  * The order ticket, in the bottom sheet: Long or Short, Market or Limit, the margin in dollars and the leverage, an optional take-profit and
  * stop-loss, and everything the order means shown before it is confirmed: size, value, liquidation price and both fees.
  */
-export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void }): void {
+export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void; quantity?: number | null }): void {
   const m = o.market;
   const session = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
   const builder = builderConfig();
@@ -213,6 +213,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
     marginWrap.append(el('small', 'wpp-tk__avail', `Available ${usd(avail)}`));
   }
+  // A quantity typed beside Long and Short (in the coin) fills the margin it needs at the current price and leverage.
+  if (o.quantity && o.quantity > 0 && o.mid() > 0) marginIn.value = ((o.quantity * o.mid()) / leverage).toFixed(2);
   box.append(marginWrap, ...(quick.childElementCount ? [quick] : []), priceWrap);
 
   const levRow = el('div', 'wpp-tk__lev');

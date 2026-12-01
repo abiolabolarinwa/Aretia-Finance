@@ -4,7 +4,7 @@
  * order book. Nothing here signs or sends: trading arrives in a later phase behind its own switch. Drawn with DOM calls only.
  */
 import { compactUsd, formatPrice } from '../swings/market/types.js';
-import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient, type HlStream, type MarketSort, type PerpBook, type PerpMarket } from '../swings/perps/hyperliquid.js';
+import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient, type HlStream, type MarketSort, type PerpBook, type PerpMarket, type PerpTrade } from '../swings/perps/hyperliquid.js';
 import { createPerpDatafeed } from '../swings/perps/datafeed.js';
 import { listSkeleton } from '../lib/loader';
 import { accountView, positionRow } from './walletPerpsAccount';
@@ -319,9 +319,64 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     let bestBid: number | null = null;
     let bestAsk: number | null = null;
     const bookBox = el('section', 'wpp-book');
-    bookBox.append(el('h3', 'wpp-book__title', 'Order book'));
+    // Order book | Trades, as in an exchange app: both live from Hyperliquid's stream.
+    const bookTabs = el('div', 'wpp-book__tabs');
+    bookTabs.setAttribute('role', 'tablist');
     const bookBody = el('div', 'wpp-book__body');
-    bookBox.append(bookBody);
+    const tradesBody = el('div', 'wpp-book__body wpp-trades');
+    tradesBody.hidden = true;
+    const tabBtn = (label: string, on: boolean, show: () => void): HTMLButtonElement => {
+      const t = el('button', 'wpp-book__tab', label);
+      t.type = 'button';
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(on));
+      t.addEventListener('click', () => {
+        for (const x of bookTabs.children) x.setAttribute('aria-selected', String(x === t));
+        show();
+      });
+      return t;
+    };
+    bookTabs.append(
+      tabBtn('Order book', true, () => ((bookBody.hidden = false), (tradesBody.hidden = true))),
+      tabBtn('Trades', false, () => ((bookBody.hidden = true), (tradesBody.hidden = false))),
+    );
+    bookBox.append(bookTabs, bookBody, tradesBody);
+    // Trades: newest on top, the latest 40, each new one drawn on the next screen frame.
+    const tradeHeads = el('div', 'wpp-trades__row wpp-trades__heads');
+    tradeHeads.append(el('span', '', 'Time'), el('span', '', 'Price (USD)'), el('span', '', `Qty (${coin})`));
+    const tradeList = el('div', 'wpp-trades__list');
+    tradesBody.append(tradeHeads, tradeList);
+    tradeList.append(el('p', 'wpp__empty', 'Waiting for trades…'));
+    let tradesShown: PerpTrade[] = [];
+    let tradesPending: PerpTrade[] = [];
+    let tradesFrame = 0;
+    const clock = (t: number): string => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
+    const drawTrades = (): void => {
+      tradesFrame = 0;
+      const fresh = tradesPending;
+      tradesPending = [];
+      const seen = new Set(tradesShown.map((t) => t.id));
+      const add = fresh.filter((t) => !seen.has(t.id)).sort((a, b) => b.time - a.time);
+      if (add.length === 0) return;
+      tradesShown = [...add, ...tradesShown].sort((a, b) => b.time - a.time).slice(0, 40);
+      tradeList.replaceChildren(
+        ...tradesShown.map((t) => {
+          const r = el('div', `wpp-trades__row is-${t.side}${add.includes(t) && tradesShown.length > add.length ? ' is-new' : ''}`);
+          r.append(el('span', 'wpp-trades__time', clock(t.time)), el('span', 'wpp-trades__px', formatPrice(t.px)), el('span', 'wpp-trades__sz', qty(t.sz)));
+          return r;
+        }),
+      );
+    };
+    stops.push(
+      stream.onTrades(coin, (t) => {
+        tradesPending.push(...t);
+        if (!tradesFrame) tradesFrame = requestAnimationFrame(drawTrades);
+      }),
+      () => {
+        if (tradesFrame) cancelAnimationFrame(tradesFrame);
+        tradesFrame = 0;
+      },
+    );
     const qty = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(3)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(2)}K` : n.toLocaleString('en-US', { maximumFractionDigits: 4 }));
     // Buyers on the left and sellers on the right, best prices in the top row, each side's depth growing out from the middle.
     // Built once; each update only rewrites the text and depth that changed, so it can run on every frame.

@@ -994,7 +994,7 @@
   // installed wallets are found by EIP-6963; on a phone and in the Aretia
   // app, MetaMask opens the MetaMask app (WalletConnect underneath).
   // ------------------------------------------------------------------
-  var evm = { name: null, address: null, busy: false, error: null, injected: null, asked: false };
+  var evm = { name: null, address: null, busy: false, error: null, injected: null, asked: false, picked: null };
   var evmBox = null;
   var METAMASK_ICON = "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#F6851B"/><path d="M9.5 29V12l10.5 9 10.5-9v17" fill="none" stroke="#fff" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>');
 
@@ -1038,6 +1038,7 @@
   }
 
   function requestEvm(detail) {
+    evm.picked = detail.via || detail.uuid || null;
     evm.busy = true;
     evm.error = null;
     evm.asked = true;
@@ -1069,16 +1070,16 @@
     var phone = isPhone();
     var found = evm.injected || [];
     found.forEach(function (w) {
-      evmItem(list, w.icon, w.name, evm.busy ? "Connecting…" : "", function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
+      evmItem(list, w.icon, w.name, evm.busy && evm.picked === w.uuid ? "Connecting…" : "", function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
     });
     var hasMetaMask = found.some(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); });
     if (!hasMetaMask) {
-      evmItem(list, METAMASK_ICON, "MetaMask", evm.busy && phone ? "Opening MetaMask…" : phone ? "" : "Not installed", phone
+      evmItem(list, METAMASK_ICON, "MetaMask", evm.busy && phone && evm.picked === "metamask" ? "Opening MetaMask…" : phone ? "" : "Not installed", phone
         ? function () { requestEvm({ via: "metamask" }); }
         : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
     }
     if (phone || found.length === 0) {
-      evmItem(list, null, "Other Ethereum wallet", "WalletConnect", function () { requestEvm({ via: "walletconnect" }); });
+      evmItem(list, null, "Other Ethereum wallet", evm.busy && evm.picked === "walletconnect" ? "Connecting…" : "WalletConnect", function () { requestEvm({ via: "walletconnect" }); });
     }
     if (evm.error) {
       var err = document.createElement("div");

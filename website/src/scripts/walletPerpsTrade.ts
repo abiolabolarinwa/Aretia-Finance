@@ -14,6 +14,7 @@ import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, mov
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';
 import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
+import { coinPic } from './walletPerpsPic';
 
 type Mode = Exclude<ReturnType<typeof tradingMode>, 'off'>;
 
@@ -369,6 +370,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     return i.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
   };
   let busy = false;
+  let afterUpdate: ((p: { margin: number; px: number; size: number; liq: number | null; fee: number; notional: number }) => void) | null = null;
   const signed = (n: number): string => `${n >= 0 ? '+' : '−'}${usd(Math.abs(n))}`;
   const pct = (n: number, d = 1): string => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(d)}%`;
   const tone = (n: number, liquidated = false): string => (liquidated ? 'is-liq' : n >= 0 ? 'is-up' : 'is-down');
@@ -499,6 +501,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     if (goLine.textContent) go.append(goLine);
     if (kind === 'market') priceLabel.textContent = `Price · ≈ ${formatPrice(o.mid())}`;
     go.disabled = busy || (session.ready && !check.ok);
+    afterUpdate?.({ margin, px, size, liq, fee: f.total, notional });
   }
 
   go.addEventListener('click', () => {
@@ -532,6 +535,184 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
         update();
       });
   });
+
+  // ---- The layout: a compact head, the amount large in the middle, leverage, liquidation and exits on one line, quick amounts and
+  // Aretia's own keypad (no phone keyboard over the sheet), the fee that opens the details, and one big button. The pieces built
+  // above keep their logic; they are only placed here.
+  const sideSeg = box.querySelector<HTMLElement>('.wpp-tk__seg.is-side')!;
+  const crossSeg = settings.querySelectorAll<HTMLElement>('.wpp-tk__seg')[1] ?? null;
+  const pressOther = (segEl: HTMLElement | null): void => {
+    segEl?.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click();
+  };
+  const pill = (label: () => string, next: () => void, title: string): HTMLButtonElement => {
+    const b = el('button', 'wpp-tk__pill');
+    b.type = 'button';
+    b.title = title;
+    const paint = (): void => {
+      b.textContent = `${label()} ⇄`;
+    };
+    b.addEventListener('click', () => {
+      next();
+      paint();
+    });
+    paint();
+    return b;
+  };
+  const head = el('div', 'wpp-tk__head');
+  const who = el('div', 'wpp-tk__who');
+  const whoText = el('div', 'wpp-tk__whotext');
+  const priceNow = el('span', 'wpp-tk__pricenow', `Price ${formatPrice(o.mid())}`);
+  const nameLine = el('div', 'wpp-tk__name');
+  nameLine.append(el('strong', '', m.coin), el('span', 'wpp-tk__maxlev', `up to ${m.maxLeverage}x`));
+  whoText.append(nameLine, priceNow);
+  who.append(coinPic(m.coin, 40), whoText);
+  const pills = el('div', 'wpp-tk__pills');
+  if (crossSeg) pills.append(pill(() => (cross ? 'Cross' : 'Isolated'), () => pressOther(crossSeg), 'Margin mode: tap to switch between cross and isolated'));
+  pills.append(pill(() => (kind === 'market' ? 'Market' : 'Limit'), () => pressOther(kindSeg), 'Order type: tap to switch between market and limit'));
+  head.append(who, pills);
+
+  // The amount: the margin in dollars, large, coloured by the side; what it buys underneath, or what is wrong with it.
+  const amount = el('div', 'wpp-tk__amount');
+  marginIn.placeholder = '0';
+  marginIn.setAttribute('aria-label', 'Margin in US dollars');
+  const amountRow = el('label', 'wpp-tk__amountrow');
+  amountRow.append(el('span', 'wpp-tk__cur', '$'), marginIn);
+  const amountNote = el('p', 'wpp-tk__amountnote');
+  amount.append(amountRow, amountNote, problem);
+
+  // Which field the keypad writes into: the amount, or the limit price / take profit / stop loss once one is tapped.
+  let target: HTMLInputElement = marginIn;
+  const keyTargets = [marginIn, priceIn, tpIn, slIn];
+  const markTarget = (i: HTMLInputElement): void => {
+    target = i;
+    amount.classList.toggle('is-target', i === marginIn);
+    for (const x of keyTargets) if (x !== marginIn) x.closest('label')?.classList.toggle('is-target', x === i);
+  };
+  for (const i of keyTargets) {
+    // The keypad below is the keyboard on a phone; a computer keyboard still types into the fields.
+    i.inputMode = 'none';
+    i.addEventListener('focus', () => {
+      if (i === priceIn && kind === 'market') return;
+      markTarget(i);
+    });
+  }
+  const pad = el('div', 'wpp-tk__pad');
+  pad.setAttribute('role', 'group');
+  pad.setAttribute('aria-label', 'Keypad');
+  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del']) {
+    const b = el('button', `wpp-tk__key${k === 'del' ? ' is-back' : ''}`, k === 'del' ? '' : k);
+    b.type = 'button';
+    if (k === 'del') {
+      b.setAttribute('aria-label', 'Delete (hold to clear)');
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>';
+    }
+    b.addEventListener('click', () => {
+      const v = target.value === 'Market' ? '' : target.value;
+      let next: string;
+      if (k === 'del') next = v.slice(0, -1);
+      else if (k === '.') next = v.includes('.') ? v : `${v || '0'}.`;
+      else next = v === '0' ? k : v + k;
+      // Dollars keep two decimals at most; every field keeps to twelve digits.
+      if (target === marginIn && /\.\d{3,}$/.test(next)) return;
+      if (next.replace('.', '').length > 12) return;
+      target.value = next;
+      update();
+    });
+    pad.append(b);
+  }
+  // Holding delete clears the field.
+  const back = pad.querySelector<HTMLButtonElement>('.is-back')!;
+  let holdTimer = 0;
+  back.addEventListener('pointerdown', () => {
+    holdTimer = window.setTimeout(() => {
+      target.value = '';
+      update();
+    }, 500);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) back.addEventListener(ev, () => clearTimeout(holdTimer));
+
+  // Leverage: a track that warms from green to red as the risk grows, with the value riding on the thumb.
+  levRow.classList.add('is-slider');
+  const levBubble = el('span', 'wpp-tk__levbubble');
+  const levTrack = el('div', 'wpp-tk__levtrack');
+  levTrack.append(lev, levBubble);
+  const levEnds = el('div', 'wpp-tk__levends');
+  levEnds.append(el('span', '', '1x'), el('span', '', `${m.maxLeverage}x`));
+  levHead.replaceChildren(el('span', '', 'Leverage'), levRisk);
+  levRow.replaceChildren(levHead, levTrack, levEnds);
+
+  // Liquidation as a safety distance, and the exits, on one line.
+  const info = el('div', 'wpp-tk__info');
+  const liqBox = el('div', 'wpp-tk__liq');
+  const liqVal = el('strong', '', '–');
+  const liqGap = el('span', 'wpp-tk__gap');
+  liqBox.append(el('span', 'wpp-tk__k', 'Liquidation'), liqVal, liqGap);
+  const exitBtn = el('button', 'wpp-tk__exitbtn');
+  exitBtn.type = 'button';
+  const paintExitBtn = (): void => {
+    const on = num(tpIn) !== null || num(slIn) !== null;
+    exitBtn.textContent = exits.open ? 'Hide TP / SL' : on ? 'TP / SL set ✓' : 'Add TP / SL +';
+  };
+  exitBtn.addEventListener('click', () => {
+    exits.open = !exits.open;
+    if (!exits.open && target !== marginIn && target !== priceIn) markTarget(marginIn);
+    paintExitBtn();
+  });
+  exits.querySelector('summary')?.remove();
+  info.append(liqBox, exitBtn);
+
+  // The fee, which opens the details: the order summary and the profit and loss outlook.
+  const more = el('details', 'wpp-tk__more');
+  const feeLine = el('summary', 'wpp-tk__fee', 'Fee and details');
+  more.append(feeLine, sum, out);
+
+  // Not enough on Hyperliquid: the button offers to add funds there instead of failing.
+  const fundsUrl = o.mode === 'testnet' ? 'https://app.hyperliquid-testnet.xyz/portfolio' : 'https://app.hyperliquid.xyz/portfolio';
+  go.addEventListener(
+    'click',
+    (e) => {
+      if (!go.dataset.funds) return;
+      e.stopImmediatePropagation();
+      window.open(fundsUrl, '_blank', 'noopener');
+    },
+    { capture: true },
+  );
+
+  afterUpdate = (p) => {
+    priceNow.textContent = `Price ${formatPrice(o.mid())}`;
+    amount.classList.toggle('is-long', long);
+    amount.classList.toggle('is-short', !long);
+    amountNote.textContent =
+      p.size > 0
+        ? `≈ ${roundSize(p.size, m.szDecimals)} ${m.coin} position · ${usd(p.notional)} at ${leverage}x`
+        : o.available !== null
+          ? `Margin in USDC · ${usd(o.available)} available`
+          : 'Margin in USDC';
+    const pctLev = m.maxLeverage > 1 ? ((leverage - 1) / (m.maxLeverage - 1)) * 100 : 0;
+    levTrack.style.setProperty('--lev', `${pctLev}%`);
+    levBubble.textContent = `${leverage}x`;
+    const dist = moveToLiquidationPct(p.px, p.liq);
+    const has = p.margin > 0;
+    liqVal.textContent = has && p.liq ? formatPrice(p.liq) : has ? 'None in range' : '–';
+    liqGap.textContent = has && dist !== null ? `${dist.toFixed(dist < 10 ? 1 : 0)}% away` : '';
+    liqGap.className = `wpp-tk__gap ${dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low'}`;
+    feeLine.textContent = p.notional > 0 ? `≈ ${usd(p.fee)} fee · details` : 'Fee and details';
+    const lacking = session.ready && o.available !== null && p.margin > 0 && p.margin > o.available;
+    if (lacking) {
+      go.dataset.funds = '1';
+      go.disabled = false;
+      go.className = 'wpp-tk__go is-funds';
+      go.replaceChildren(document.createTextNode('Add funds on Hyperliquid ↗'));
+    } else delete go.dataset.funds;
+    paintExitBtn();
+  };
+
+  const net = box.querySelector('.wpp-tk__net');
+  priceWrap.classList.add('wpp-tk__limit');
+  box.replaceChildren(...(net ? [net] : []), head, sideSeg, amount, priceWrap, limitChips, levRow, info, exits, ...(quick.childElementCount ? [quick] : []), pad, more, foot);
+  box.classList.add('is-pad');
+  markTarget(marginIn);
+
   paintExitChips();
   setKind('market');
   openInsight({ label: `${long ? 'Long' : 'Short'} ${m.coin}`, el: box });

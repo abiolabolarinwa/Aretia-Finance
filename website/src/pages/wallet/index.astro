@@ -4043,9 +4043,17 @@ const sendTips = [
   /* Bigger Tokens · Perps · Stocks: the switch takes the free space on the right of the list heading, with larger text. */
   .wapp-asset__btn { min-height: 32px; padding: 0 12px; font-size: 14px; }
   @media (max-width: 720px) {
-    .wapp-bd__head .wapp-asset { flex: 1 1 auto; justify-content: stretch; }
-    .wapp-bd__head .wapp-asset .wapp-asset__btn { flex: 1 1 0; min-height: 34px; padding: 0 8px; font-size: 15px; }
+    .wapp-bd__head .wapp-asset { flex: 1 1 auto; min-width: 0; max-width: 260px; margin-left: auto; justify-content: stretch; }
+    .wapp-bd__head .wapp-asset .wapp-asset__btn { flex: 1 1 0; min-width: 0; min-height: 32px; padding: 0 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   }
+  /* Nothing in the Perps view may make it wider than the screen: the filter row scrolls sideways inside its own width, and the list,
+     its heading and its cards keep to the width they are given (the prices and changes on the right stay in view). */
+  .wapp-perps, .wapp-perps > .wapp-bd, .wapp-perps .wapp-bd__col, .wapp-perps .wapp-bd__head, .wapp-perps .wapp-bd__list, .wapp-perps .wapp-bd__card { min-width: 0; max-width: 100%; }
+  .wapp-perps { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+  .wapp-perps .wapp-bd__head .wapp-bd__title { flex: none; }
+  .wapp-perps .wapp-bd__mid { min-width: 0; overflow: hidden; }
+  .wapp-perps .wapp-bd__sub, .wapp-perps .wapp-bd__psub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-perps .wapp-bd__right { flex: none; }
   /* In the app, Markets shows the lists only: the market overview chips (mood, rising or falling, venues, gainers, new, trending) are left out. */
   html.is-app .wapp-mt__card > :is(.wapp-ins, .wapp-ov) { display: none !important; }
   .wpp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border: 0; cursor: pointer; transition: background-color 120ms ease; }

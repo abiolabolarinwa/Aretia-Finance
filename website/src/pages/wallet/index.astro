@@ -4021,6 +4021,18 @@ const sendTips = [
   .wpp-act__side .is-up { color: var(--ap-green, #30d158); }
   .wpp-act__side .is-down { color: var(--ap-red, #ff453a); }
   .wpp-act__tag { padding: 3px 8px; font-size: 12px; font-weight: 600; border-radius: 7px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
+  /* Tokens · Perps · Stocks (walletMarketKinds.ts): a small segmented control beside the network name on phones, above the columns on wide
+     screens, and at the top of Perpetual Market. */
+  .wapp-asset { display: inline-flex; flex: none; gap: 2px; padding: 2px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border-radius: 9px; }
+  .wapp-asset__btn { min-height: 26px; padding: 0 9px; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: -0.005em; color: var(--color-muted); background: none; border: 0; border-radius: 7px; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
+  .wapp-asset__btn[aria-pressed='true'] { color: var(--color-strong); background: var(--color-bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+  :root[data-theme='dark'] .wapp-asset__btn[aria-pressed='true'] { background: #636366; color: #fff; }
+  .wapp-bd__head .wapp-asset { margin-left: 4px; }
+  .wapp-bd__head .wapp-bd__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .wapp-asset--board { grid-column: 1 / -1; justify-self: start; }
+  .wpp > .wapp-asset { margin-bottom: 12px; }
+  /* In the app, Markets shows the lists only: the market overview chips (mood, rising or falling, venues, gainers, new, trending) are left out. */
+  html.is-app .wapp-mt__card > :is(.wapp-ins, .wapp-ov) { display: none !important; }
   .wpp-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 0; font: inherit; color: inherit; text-align: left; background: linear-gradient(var(--color-border), var(--color-border)) no-repeat 56px 100% / calc(100% - 56px) 0.5px; border: 0; cursor: pointer; transition: background-color 120ms ease; }
   .wpp-row:active { background-color: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-pic { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; color: var(--color-brand-bright, var(--color-brand)); background: var(--color-brand-soft); border-radius: 50%; }

@@ -21,6 +21,8 @@ import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
+import { stockRows } from '../swings/market/stocks.js';
+import { assetSwitch, takeRequestedAsset } from './walletMarketKinds.js';
 
 /** Where the page is now, as its router reads it (the hash, or a clean token path). */
 const hashNow = (): string => routeHash(location.pathname, location.hash);
@@ -1970,7 +1972,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** The tabs that rank the same live list by a rule of their own. Rising reads the Trending feed and ranks it by buyer growth. */
     const isRanked = (k: Kind): k is 'trending' | 'top' | 'gainers' | 'rising' => k === 'trending' || k === 'top' || k === 'gainers' || k === 'rising';
     // The list opens on Gainers, the biggest price rises (each row is a real token with a real number; the tabs beside it show every other view).
-    const m = { kind: 'liquidity' as Kind, window: 'h24' as MarketWindow, chain: '' as '' | ChainId };
+    // asset: Tokens (the lists below) or Stocks (tokenised shares, a fixed checked list: market/stocks.ts). Perps is a page of its own.
+    const m = { kind: 'liquidity' as Kind, window: 'h24' as MarketWindow, chain: '' as '' | ChainId, asset: 'tokens' as 'tokens' | 'stocks' };
     const f = { age: '0', liquidity: loadMinLiquidity(browserStorage()), risk: '', hideRisky: true, bullish: false };
     /** The age limit was set by opening New, not chosen by the person, so leaving New takes it off again. */
     let autoAge = false;
@@ -1998,7 +2001,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const previewKey = (): string => listKey({ kind: `fast-${m.kind}`, chain: m.chain, window: m.window, page: 0 });
     /** Every list but Favourites (read from the person's own list) is kept on the device, the all-networks board included, so a refresh
      *  or a new visit shows the last list at once while the fresh one is gathered. */
-    const previewable = (): boolean => m.kind !== 'favourites';
+    const previewable = (): boolean => m.asset === 'tokens' && m.kind !== 'favourites';
     /** When the list on screen was loaded, if it is the last saved one because the market service could not be reached. */
     let staleAt: number | null = null;
     /** The list on screen is Aretia's own market index, because the outside market service has nothing right now. */
@@ -2287,6 +2290,18 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       rows = rateRows([...base, ...fill]);
       if (!page) draw();
     }
+    function setAsset(a: 'tokens' | 'stocks'): void {
+      m.asset = a;
+      if (favPage) {
+        favPage = false;
+        m.kind = 'liquidity';
+        location.hash = '#/swings';
+      }
+      tsort = startSort();
+      pageNo = 1;
+      rows = null;
+      void load();
+    }
     async function load(silent = false): Promise<void> {
       const mine = ++seq;
       clearTimeout(retryTimer);
@@ -2294,7 +2309,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (!silent) {
         failures = 0;
         loading = true;
-        gathering = isRanked(m.kind);
+        gathering = m.asset === 'tokens' && isRanked(m.kind);
         gatherCount = 0;
         error = null;
         // The last list this person saw for this view is drawn at once, marked as such, while the full list is gathered.
@@ -2307,6 +2322,23 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           }
         }
         draw();
+      }
+      if (m.asset === 'stocks') {
+        gathering = false;
+        try {
+          const got = await stockRows(m.chain);
+          if (mine !== seq) return;
+          rows = rateRows(got);
+          error = null;
+        } catch (e) {
+          if (mine !== seq) return;
+          if (!silent || rows === null) error = e instanceof Error ? e.message : 'The stocks list is unavailable right now.';
+        }
+        loading = false;
+        previewAt = null;
+        if (silent && page) return;
+        draw();
+        return;
       }
       try {
         const wantsIndex = m.kind !== 'favourites' && m.kind !== 'rising' && indexCovers(m.chain);
@@ -2530,6 +2562,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** How many rows only the minimum liquidity keeps off the list (the rest of the filters let them through). */
     let lowHidden = 0;
     function visible(): MarketRow[] {
+      if (m.asset === 'stocks') {
+        lowHidden = 0;
+        return [...(rows ?? [])];
+      }
       const pass = (r: MarketRow, withAge: boolean, withLiquidity = true): boolean => {
         // A token whose price has gone to nothing is never listed, on any network (a star on Favourites keeps it there).
         if (m.kind !== 'favourites' && isDeadMarket(r)) return false;
@@ -2747,8 +2783,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         kindChip.dataset.kind = k;
         kindBox.append(kindChip);
       }
-      bar.append(kindBox);
-      if (m.kind === 'trending' || m.kind === 'gainers' || m.kind === 'rising') {
+      if (m.asset === 'tokens') bar.append(kindBox);
+      if (m.asset === 'tokens' && (m.kind === 'trending' || m.kind === 'gainers' || m.kind === 'rising')) {
         // Phones leave the time window out (wallet/index.astro): the list keeps the window last chosen, 24 hours by default.
         const win = el('div', { class: 'wapp__seg wapp-mt__win', attrs: { role: 'group', 'aria-label': 'Time window' } });
         for (const [w, label] of [['m5', '5M'], ['h1', '1H'], ['h6', '6H'], ['h24', '24H']] as [MarketWindow, string][]) {
@@ -2853,7 +2889,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Favourites is a board too on a phone, under its own heading (a table on wider screens, as before).
         const boardMode = phoneBoard || (m.kind !== 'favourites' && m.chain === '');
         const body = boardMode
-          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' ? { singleTitle: 'Favourites' } : { listLabel: LIST_LABEL[m.kind] ?? '' }) } : {}), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
+          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...(favPage ? {} : { assets: assetSwitch(m.asset, setAsset) }), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
           : tableEl;
         stopBoardWatch?.();
         stopBoardWatch = null;
@@ -3100,6 +3136,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         if (rows === null && !loading) void load();
       },
       /** The sidebar's Favourites page shows this list as its favourites; leaving it puts the list back to what is trending. */
+      /** Tokens · Stocks from the switch beside the network name, or asked for by the Perps page. */
+      takeAsset(): void {
+        const a = takeRequestedAsset();
+        if (a && a !== m.asset) setAsset(a);
+      },
       setFavouritesPage(on: boolean): void {
         if (on) {
           favPage = true;
@@ -3573,6 +3614,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       showTab(view === 'swap' ? 'swap' : 'markets');
       render();
       if (view !== 'swap') markets.setFavouritesPage(view === 'favourites');
+      if (view === 'swings') markets.takeAsset();
       markets.draw();
       renderActivity();
     },

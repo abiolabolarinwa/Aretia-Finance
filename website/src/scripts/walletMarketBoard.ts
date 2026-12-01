@@ -58,6 +58,8 @@ export interface BoardOptions {
   favourites?: { has(row: MarketRow): boolean; toggle(row: MarketRow): void };
   /** Phones: one board instead of the four columns. 'all' lists every network's tokens together (the rows' own order); a network lists only its own. */
   single?: ChainId | 'all';
+  /** Tokens · Perps · Stocks (walletMarketKinds.ts): beside the network name on a single board, above the columns otherwise. */
+  assets?: HTMLElement;
   /** The single board's heading, when it is not the network's name (for example "Favourites"). */
   singleTitle?: string;
   /** The list on screen (Trending, Rising, New and so on), written at the right of the single board's heading, over the prices. */
@@ -314,6 +316,7 @@ function column(title: string, chain: ChainId | 'all', rows: readonly MarketRow[
   logo.width = 22;
   logo.height = 22;
   head.append(logo, el('h3', 'wapp-bd__title', title), el('span', 'wapp-bd__count', String(rows.length)));
+  if (o.single && o.assets) head.append(o.assets);
   head.append(el('span', 'wapp-bd__legend', 'PRICE · CHANGE'));
   if (o.single && o.listLabel) head.append(el('span', 'wapp-bd__kind', o.listLabel));
   if (switcher) head.append(switcher);
@@ -372,6 +375,10 @@ export function marketBoard(o: BoardOptions): HTMLElement {
     const rows = o.single === 'all' ? withPriceFirst(o.rows) : columnRows(o.rows, o.single);
     board.append(column(title, o.single, rows, o));
     return board;
+  }
+  if (o.assets) {
+    o.assets.classList.add('wapp-asset--board');
+    board.append(o.assets);
   }
   for (const c of FIXED_COLUMNS) board.append(column(c.title, c.chain, columnRows(o.rows, c.chain), o));
   const fourth = pickFourth(o.rows, o.fourth);

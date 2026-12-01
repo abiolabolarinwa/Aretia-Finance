@@ -24,8 +24,8 @@ describe('a Markets list chosen by the person is shown whole', () => {
 });
 
 describe('the list seen last time stands in while the full list is gathered', () => {
-  it('is read only when nothing is on screen, for every list but Favourites, and is saved again when the full list is in', () => {
-    expect(src).toContain("const previewable = (): boolean => m.kind !== 'favourites';");
+  it('is read only when nothing is on screen, for every token list but Favourites (not Stocks), and is saved again when the full list is in', () => {
+    expect(src).toContain("const previewable = (): boolean => m.asset === 'tokens' && m.kind !== 'favourites';");
     expect(src).toContain('if (rows === null && previewable()) {');
     expect(src).toContain('saveList(browserStorage(), previewKey(), rows, Date.now())');
   });

@@ -377,7 +377,7 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search' | 'perps';
 const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search', 'perps'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perps' };
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one

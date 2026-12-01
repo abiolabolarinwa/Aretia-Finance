@@ -53,3 +53,18 @@ export function mainnetCapUsd(): number | null {
   const v = Number(import.meta.env.PUBLIC_PERPS_CAP_USD ?? '100');
   return v > 0 ? v : null;
 }
+
+/** Where a pasted Hyperliquid address to follow is kept on this device. */
+export const SAVED_ADDRESS_KEY = 'aretia-perps-address';
+
+/** The Hyperliquid account Perps follows: the connected Ethereum-style wallet, else an address pasted on the Perps page. */
+export function perpsAddress(evmAccount: string | null): string | null {
+  const ok = (a: string | null): a is string => !!a && /^0x[0-9a-fA-F]{40}$/.test(a.trim());
+  if (ok(evmAccount)) return evmAccount;
+  try {
+    const v = localStorage.getItem(SAVED_ADDRESS_KEY);
+    return ok(v) ? v : null;
+  } catch {
+    return null;
+  }
+}

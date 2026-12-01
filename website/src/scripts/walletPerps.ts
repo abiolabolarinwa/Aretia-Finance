@@ -82,6 +82,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     evmAccount: o.evmAccount ?? (() => null),
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     client: createHlAccountClient({ testnet }),
+    testnet,
     cancel: (coin, oid) => {
       const a = o.evmAccount?.() ?? null;
       const mode = tradingMode(a);

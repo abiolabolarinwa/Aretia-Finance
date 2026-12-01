@@ -6,8 +6,10 @@
 import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { createHlAccountClient, isHlAddress, pnlAt, type HlAccountClient, type PerpAccount, type PerpFill, type PerpOrder, type PerpPosition } from '../swings/perps/hyperliquid.js';
 import { listSkeleton } from '../lib/loader';
+import { deliverPerpAlerts } from './walletPerpsAlerts';
 
-export const SAVED_ADDRESS_KEY = 'aretia-perps-address';
+import { SAVED_ADDRESS_KEY } from './walletPerpsFlag';
+export { SAVED_ADDRESS_KEY };
 /** How often the account is read again while it is on screen. */
 export const ACCOUNT_REFRESH_MS = 10_000;
 
@@ -55,7 +57,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -91,6 +93,8 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       orders = oo;
       fills = ff;
       failed = false;
+      // Phase 5: fills, take-profit or stop-loss hits and liquidation risk are told about through the bell (and the phone's shade).
+      if (o.alerts !== false && acc) deliverPerpAlerts(a, o.testnet === true, acc, ff, mids);
     } catch {
       failed = account === null;
     }

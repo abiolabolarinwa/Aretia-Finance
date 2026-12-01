@@ -27,6 +27,7 @@ import { initSystemBars } from './walletSystemBars';
 import { initAppPushTaps } from './walletAppPush';
 import { initBackButton } from './walletBack';
 import { initShadeTaps } from './walletShade';
+import { perpsAddress, perpsListed, perpsTestnet } from './walletPerpsFlag';
 import { initBarHide } from './walletBarHide';
 import { initSidebar as initPhoneSidebar } from './walletSidebar';
 import { initBalanceMood } from './walletBalanceMood';
@@ -1344,6 +1345,15 @@ export function initWalletApp(): void {
       const host = document.querySelector<HTMLElement>('[data-perps-root]');
       return host ? m.initPerps(host, { evmAccount: () => evmAccount }) : null;
     }));
+
+  // Perps alerts (phase 5): while Perps is listed and an account is followed, it is read once a minute from anywhere in the wallet, so a
+  // fill, a take-profit or stop-loss hit or a liquidation risk is told about. The Perps page reads it itself while open.
+  if (perpsListed()) {
+    void Promise.all([import('./walletPerpsAlerts'), import('../swings/perps/hyperliquid')]).then(([alerts, hl]) => {
+      const testnet = perpsTestnet();
+      alerts.watchPerpsInBackground({ address: () => perpsAddress(evmAccount), testnet, client: hl.createHlAccountClient({ testnet }), paused: () => currentView() === 'perps' });
+    });
+  }
 
   // ---- wiring
   function onRoute(): void {

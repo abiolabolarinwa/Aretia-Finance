@@ -492,7 +492,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       short.disabled = true;
       note.textContent = 'Trading opens soon. These are live Hyperliquid prices; nothing here places an order yet.';
     } else {
-      note.textContent = mode === 'testnet' ? 'Test network: play money.' : 'Orders go to Hyperliquid from your own wallet. Aretia never holds your funds.';
+      note.textContent = mode === 'testnet' ? 'Test network: play money.' : '';
       const openSide = (isLong: boolean): void => {
         const a = account();
         const provider = evmProvider();

@@ -172,18 +172,18 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.append(
     seg(
       [
-        ['↗ Long', long, () => ((long = true), setInsightTitle(`Long ${m.coin}`))],
-        ['↘ Short', !long, () => ((long = false), setInsightTitle(`Short ${m.coin}`))],
+        ['↗ Long', long, () => ((long = true), setInsightTitle(`Long ${m.coin}`), paintLimitChips(), paintExitChips())],
+        ['↘ Short', !long, () => ((long = false), setInsightTitle(`Short ${m.coin}`), paintLimitChips(), paintExitChips())],
       ],
       'is-side',
     ),
-    seg(
-      [
-        ['Market', true, () => ((kind = 'market'), (priceWrap.hidden = true))],
-        ['Limit', false, () => ((kind = 'limit'), (priceWrap.hidden = false))],
-      ],
-      '',
-    ),
+  );
+  const kindSeg = seg(
+    [
+      ['Market', true, () => setKind('market')],
+      ['Limit', false, () => setKind('limit')],
+    ],
+    'is-small',
   );
   const field = (label: string, placeholder: string): [HTMLElement, HTMLInputElement] => {
     const w = el('label', 'wpp-tk__field');
@@ -196,8 +196,42 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     return [w, i];
   };
   const [marginWrap, marginIn] = field('Margin (USDC)', '0.00');
-  const [priceWrap, priceIn] = field('Limit price', formatPrice(o.mid()).replace('$', ''));
-  priceWrap.hidden = true;
+  const [priceWrap, priceIn] = field('Price', '');
+  const priceLabel = priceWrap.querySelector('span')!;
+  // Market or Limit is chosen from the price box too: in Market it reads "Market", and tapping it turns the order into a limit order at the mid.
+  const plain = (n: number): string => formatPrice(n).replace(/[$,]/g, '');
+  const limitChips = el('div', 'wpp-tk__chips wpp-tk__pxchips');
+  const setKind = (k: 'market' | 'limit'): void => {
+    kind = k;
+    kindSeg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String((i === 1) === (k === 'limit'))));
+    priceIn.readOnly = k === 'market';
+    priceWrap.classList.toggle('is-market', k === 'market');
+    priceLabel.textContent = k === 'market' ? `Price · ≈ ${formatPrice(o.mid())}` : 'Limit price';
+    if (k === 'market') priceIn.value = 'Market';
+    else if (!num(priceIn)) priceIn.value = plain(o.mid());
+    limitChips.hidden = k === 'market';
+    paintLimitChips();
+    update();
+  };
+  priceIn.addEventListener('click', () => {
+    if (kind === 'market') {
+      setKind('limit');
+      priceIn.select();
+    }
+  });
+  // Quick limit prices: the mid, or a little better than it (below for a long, above for a short).
+  function paintLimitChips(): void {
+    limitChips.replaceChildren();
+    for (const [label, off] of [['Mid', 0], [long ? '−0.5%' : '+0.5%', 0.5], [long ? '−1%' : '+1%', 1], [long ? '−2%' : '+2%', 2]] as const) {
+      const b = el('button', 'wpp-tk__chip', label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        priceIn.value = plain(o.mid() * (1 + ((long ? -1 : 1) * off) / 100));
+        update();
+      });
+      limitChips.append(b);
+    }
+  }
   // Quick amounts: a share of the margin available on Hyperliquid.
   const quick = el('div', 'wpp-tk__chips');
   if (o.available !== null && o.available > 0) {
@@ -215,7 +249,9 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   }
   // A quantity typed beside Long and Short (in the coin) fills the margin it needs at the current price and leverage.
   if (o.quantity && o.quantity > 0 && o.mid() > 0) marginIn.value = ((o.quantity * o.mid()) / leverage).toFixed(2);
-  box.append(marginWrap, ...(quick.childElementCount ? [quick] : []), priceWrap);
+  const pair = el('div', 'wpp-tk__pair');
+  pair.append(marginWrap, priceWrap);
+  box.append(pair, ...(quick.childElementCount ? [quick] : []), limitChips);
 
   const levRow = el('div', 'wpp-tk__lev');
   const levLabel = el('strong', '', `${leverage}x`);
@@ -246,21 +282,50 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   levHead.append(el('span', '', 'Leverage'), levRisk, levLabel);
   levRow.append(levHead, lev, levChips);
   box.append(levRow);
+  const settings = el('div', 'wpp-tk__settings');
+  settings.append(kindSeg);
   if (!m.onlyIsolated)
-    box.append(
+    settings.append(
       seg(
         [
-          ['Cross margin', true, () => (cross = true)],
+          ['Cross', true, () => (cross = true)],
           ['Isolated', false, () => (cross = false)],
         ],
         'is-small',
       ),
     );
+  box.insertBefore(settings, pair);
   const exits = el('details', 'wpp-tk__exits');
   exits.append(el('summary', '', 'Take profit and stop loss'));
   const [tpWrap, tpIn] = field('Take profit at', 'optional');
   const [slWrap, slIn] = field('Stop loss at', 'optional');
-  exits.append(tpWrap, slWrap);
+  const exitPair = el('div', 'wpp-tk__pair');
+  exitPair.append(tpWrap, slWrap);
+  const tpChips = el('div', 'wpp-tk__chips');
+  const slChips = el('div', 'wpp-tk__chips');
+  const exitChips = el('div', 'wpp-tk__pair');
+  exitChips.append(tpChips, slChips);
+  // One-tap exits by return on the margin: the price where the position makes +25% / +50% / +100%, or loses 10% / 25% / 50%.
+  function paintExitChips(): void {
+    const entry = (): number => (kind === 'limit' ? num(priceIn) ?? o.mid() : o.mid());
+    const at = (roe: number): string => plain(entry() * (1 + ((long ? 1 : -1) * roe) / leverage / 100));
+    const make = (box2: HTMLElement, input: HTMLInputElement, list: number[]): void => {
+      box2.replaceChildren();
+      for (const roe of list) {
+        const b = el('button', `wpp-tk__chip ${roe > 0 ? 'is-up' : 'is-down'}`, `${roe > 0 ? '+' : '−'}${Math.abs(roe)}%`);
+        b.type = 'button';
+        b.title = roe > 0 ? `Take profit when the position is up ${roe}% on its margin` : `Stop out when the position is down ${-roe}% on its margin`;
+        b.addEventListener('click', () => {
+          input.value = at(roe);
+          update();
+        });
+        box2.append(b);
+      }
+    };
+    make(tpChips, tpIn, [25, 50, 100]);
+    make(slChips, slIn, [-10, -25, -50]);
+  }
+  exits.append(exitPair, exitChips);
 
   // The outlook: where the position would be liquidated, what a move in the price would make or lose, and the most that can be lost.
   const out = el('section', 'wpp-tk__out');
@@ -294,7 +359,10 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   go.type = 'button';
   const status = el('p', 'wpp-tk__status');
   status.setAttribute('role', 'status');
-  box.append(sum, problem, go, status);
+  const goLine = el('span', 'wpp-tk__goline');
+  const foot = el('div', 'wpp-tk__foot');
+  foot.append(problem, go, status);
+  box.append(sum, foot);
 
   const num = (i: HTMLInputElement): number | null => {
     const n = Number(i.value.replace(/[^0-9.]/g, ''));
@@ -426,7 +494,10 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     const check = checkTicket({ notional, margin, available: o.available, leverage, maxLeverage: m.maxLeverage, size, szDecimals: m.szDecimals, capUsd: cap });
     problem.textContent = margin > 0 ? check.problem ?? '' : '';
     go.className = `wpp-tk__go ${long ? 'is-long' : 'is-short'}`;
-    go.textContent = !session.ready ? 'Enable trading' : `${long ? 'Long' : 'Short'} ${m.coin} ${leverage}x`;
+    go.replaceChildren(document.createTextNode(!session.ready ? 'Enable trading' : `${long ? 'Long' : 'Short'} ${m.coin} ${leverage}x`));
+    goLine.textContent = session.ready && size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin} · ${usd(notional)} · ${kind === 'limit' ? `limit ${formatPrice(px)}` : 'market'}` : '';
+    if (goLine.textContent) go.append(goLine);
+    if (kind === 'market') priceLabel.textContent = `Price · ≈ ${formatPrice(o.mid())}`;
     go.disabled = busy || (session.ready && !check.ok);
   }
 
@@ -461,7 +532,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
         update();
       });
   });
-  update();
+  paintExitChips();
+  setKind('market');
   openInsight({ label: `${long ? 'Long' : 'Short'} ${m.coin}`, el: box });
 }
 

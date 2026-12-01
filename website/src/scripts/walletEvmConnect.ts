@@ -117,7 +117,9 @@ export function initEvmConnect(o: { session: EvmSession; projectId: string; onAc
         const account = await o.session.connect(w.info.uuid);
         done(account, w.info.name, 'injected');
       } catch (err) {
-        panel({ name, address: o.session.account, busy: false, error: connectError(err) });
+        const said = connectError(err);
+        // On a phone the wallet is another app, not a browser button: the advice says so.
+        panel({ name, address: o.session.account, busy: false, error: req.via && /didn't answer/.test(said) ? 'MetaMask did not confirm in time. Open MetaMask, approve the connection, then come back and try again.' : said });
       }
     })();
   });

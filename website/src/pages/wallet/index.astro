@@ -4085,6 +4085,23 @@ const sendTips = [
   .wpp-book { display: grid; gap: 6px; }
   .wpp-book__title { margin: 0 4px; font-size: 13px; font-weight: 500; color: var(--color-muted); }
   .wpp-book__body { display: grid; padding: 6px 10px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  /* Order book | Trades tabs, and the live trades list. */
+  .wpp-book__tabs { display: flex; gap: 18px; margin: 0 4px; border-bottom: 1px solid var(--color-border, rgb(0 0 0 / 0.08)); }
+  .wpp-book__tab { padding: 6px 0 8px; font: inherit; font-size: 14px; font-weight: 500; color: var(--color-muted); background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+  .wpp-book__tab[aria-selected='true'] { color: var(--color-strong); font-weight: 700; border-bottom-color: currentColor; }
+  .wpp-trades__row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; min-height: 26px; align-items: center; padding: 0 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .wpp-trades__heads { font-size: 11.5px; color: var(--color-muted); }
+  .wpp-trades__row > span:nth-child(2) { text-align: center; }
+  .wpp-trades__row > span:nth-child(3) { text-align: right; }
+  .wpp-trades__time { color: var(--color-muted); }
+  .wpp-trades__sz { color: var(--color-strong); }
+  .wpp-trades__row.is-buy .wpp-trades__px { color: var(--ap-green, #30d158); }
+  .wpp-trades__row.is-sell .wpp-trades__px { color: var(--ap-red, #ff453a); }
+  .wpp-trades__row.is-new.is-buy { animation: wpp-trade-in-buy 0.8s ease-out; }
+  .wpp-trades__row.is-new.is-sell { animation: wpp-trade-in-sell 0.8s ease-out; }
+  @keyframes wpp-trade-in-buy { from { background: color-mix(in srgb, var(--ap-green, #30d158) 22%, transparent); } }
+  @keyframes wpp-trade-in-sell { from { background: color-mix(in srgb, var(--ap-red, #ff453a) 22%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .wpp-trades__row.is-new { animation: none; } }
   /* Order book: buyers left, sellers right, best prices on the top row, depth growing out from the middle (like an exchange app). */
   .wpp-book__ratio { position: relative; display: flex; justify-content: space-between; height: 26px; margin-bottom: 8px; font-size: 13px; font-weight: 600; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--ap-red, #ff453a) 14%, transparent); }
   .wpp-book__ratio::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--buy, 50%); background: color-mix(in srgb, var(--ap-green, #30d158) 16%, transparent); clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }

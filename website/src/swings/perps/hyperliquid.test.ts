@@ -65,3 +65,19 @@ describe('candles and the order book', () => {
     expect(parseBook({ coin: 'BTC' })).toBeNull();
   });
 });
+
+describe('live trades', () => {
+  it('reads Hyperliquid trades: B is a buy, A a sell, malformed ones dropped', async () => {
+    const { parseTrades } = await import('./hyperliquid');
+    expect(parseTrades([
+      { coin: 'BTC', side: 'B', px: '60000.5', sz: '0.01', time: 1, tid: 7 },
+      { coin: 'BTC', side: 'A', px: '59999', sz: '0.2', time: 2, hash: '0xab' },
+      { coin: 'BTC', side: 'X', px: '1', sz: '1', time: 3 },
+      { coin: 'BTC', side: 'B', px: '0', sz: '1', time: 4 },
+    ])).toEqual([
+      { side: 'buy', px: 60000.5, sz: 0.01, time: 1, id: '7' },
+      { side: 'sell', px: 59999, sz: 0.2, time: 2, id: '0xab' },
+    ]);
+    expect(parseTrades({})).toEqual([]);
+  });
+});

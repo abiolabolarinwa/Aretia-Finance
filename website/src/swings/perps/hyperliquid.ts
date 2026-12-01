@@ -206,6 +206,29 @@ export function createHlClient(o: { fetchImpl?: typeof fetch; testnet?: boolean;
   };
 }
 
+/** One trade in a market: who took liquidity (buy = a buyer lifted the ask), price, size and when. */
+export interface PerpTrade {
+  side: 'buy' | 'sell';
+  px: number;
+  sz: number;
+  time: number;
+  id: string;
+}
+
+/** Reads a `trades` message: Hyperliquid's side "B" is a buy, "A" a sell. Anything malformed is dropped. Pure. */
+export function parseTrades(body: unknown): PerpTrade[] {
+  if (!Array.isArray(body)) return [];
+  const out: PerpTrade[] = [];
+  for (const t of body as Record<string, unknown>[]) {
+    const px = Number(t?.px);
+    const sz = Number(t?.sz);
+    const time = Number(t?.time);
+    if (!(px > 0) || !(sz > 0) || !Number.isFinite(time) || (t.side !== 'B' && t.side !== 'A')) continue;
+    out.push({ side: t.side === 'B' ? 'buy' : 'sell', px, sz, time, id: String(t.tid ?? t.hash ?? `${time}:${px}:${sz}`) });
+  }
+  return out;
+}
+
 export interface HlStream {
   /** Live mid prices for every market, as they change. */
   onMids(fn: (mids: Record<string, number>) => void): () => void;
@@ -213,6 +236,8 @@ export interface HlStream {
   onCandle(coin: string, interval: string, fn: (c: PerpCandle) => void): () => void;
   /** Live order book of one market. */
   onBook(coin: string, fn: (b: PerpBook) => void): () => void;
+  /** Live trades of one market, newest last in each batch (Hyperliquid sends its recent trades first, then each new one). */
+  onTrades(coin: string, fn: (t: PerpTrade[]) => void): () => void;
   close(): void;
 }
 
@@ -244,7 +269,7 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
       ping = setInterval(() => send({ method: 'ping' }), 50_000);
     };
     sock.onmessage = (ev) => {
-      let m: { channel?: string; data?: Record<string, unknown> };
+      let m: { channel?: string; data?: Record<string, unknown> | Record<string, unknown>[] };
       try {
         m = JSON.parse(String(ev.data)) as typeof m;
       } catch {
@@ -252,8 +277,17 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
       }
       const d = m.data;
       if (!d) return;
+      const one = (Array.isArray(d) ? d[0] : d) ?? {};
       const key =
-        m.channel === 'allMids' ? 'allMids' : m.channel === 'candle' ? `candle:${String(d.s)}:${String(d.i)}` : m.channel === 'l2Book' ? `l2Book:${String(d.coin)}` : null;
+        m.channel === 'allMids'
+          ? 'allMids'
+          : m.channel === 'candle'
+            ? `candle:${String(one.s)}:${String(one.i)}`
+            : m.channel === 'l2Book'
+              ? `l2Book:${String(one.coin)}`
+              : m.channel === 'trades' && Array.isArray(d) && d.length > 0
+                ? `trades:${String(one.coin)}`
+                : null;
       const s = key ? subs.get(key) : undefined;
       if (s) for (const fn of s.fns) fn(d);
     };
@@ -311,6 +345,11 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
       subscribe(`l2Book:${coin}`, { type: 'l2Book', coin }, (d) => {
         const b = parseBook(d);
         if (b) fn(b);
+      }),
+    onTrades: (coin, fn) =>
+      subscribe(`trades:${coin}`, { type: 'trades', coin }, (d) => {
+        const t = parseTrades(d);
+        if (t.length > 0) fn(t);
       }),
     close: () => {
       closed = true;

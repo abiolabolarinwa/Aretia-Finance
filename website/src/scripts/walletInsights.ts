@@ -85,6 +85,11 @@ function ensureSheet(): NonNullable<typeof sheet> {
   return sheet;
 }
 
+/** Renames the open sheet (an order ticket switched from Long to Short, say). */
+export function setInsightTitle(label: string): void {
+  ensureSheet().title.textContent = label;
+}
+
 /** Opens one overview piece in the sheet. The element is moved there and put back in its place when the sheet closes. */
 export function openInsight(item: Insight): void {
   closeSheet();

@@ -8,7 +8,7 @@ describe('Tokens · Perps · Stocks', () => {
     location.hash = '#/swings';
   });
 
-  it('marks the list on screen and hands Tokens or Stocks to Markets', () => {
+  it('marks the list on screen and hands every choice, Perps included, to Markets without leaving the page', () => {
     const picked: string[] = [];
     const box = assetSwitch('tokens', (a) => picked.push(a));
     const [tokens, perps, stocks] = [...box.querySelectorAll('button')];
@@ -16,8 +16,15 @@ describe('Tokens · Perps · Stocks', () => {
     expect(tokens!.getAttribute('aria-pressed')).toBe('true');
     stocks!.click();
     tokens!.click();
-    expect(picked).toEqual(['stocks']);
     perps!.click();
+    expect(picked).toEqual(['stocks', 'perps']);
+    expect(location.hash).toBe('#/swings');
+  });
+
+  it('from the Perps page without a handler, Perps stays and the others go to Markets', () => {
+    location.hash = '#/perps';
+    const box = assetSwitch('perps');
+    box.querySelectorAll('button')[1]!.click();
     expect(location.hash).toBe('#/perps');
   });
 

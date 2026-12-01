@@ -34,10 +34,10 @@ export function takeRequestedAsset(): Exclude<MarketAsset, 'perps'> | null {
 }
 
 /**
- * The switch. `pick` gets Tokens or Stocks (the caller shows that list); Perps goes to the Perpetual Market page. Choosing Tokens or Stocks
- * from the Perps page goes to Markets with that list.
+ * The switch. With `pick` (Markets), every choice goes to it and the list changes in place, Perps included. Without it (the Perpetual
+ * Market page), Tokens or Stocks go to Markets with that list.
  */
-export function assetSwitch(active: MarketAsset, pick?: (a: Exclude<MarketAsset, 'perps'>) => void): HTMLElement {
+export function assetSwitch(active: MarketAsset, pick?: (a: MarketAsset) => void): HTMLElement {
   const box = document.createElement('div');
   box.className = 'wapp-asset';
   box.setAttribute('role', 'group');
@@ -52,15 +52,16 @@ export function assetSwitch(active: MarketAsset, pick?: (a: Exclude<MarketAsset,
     b.addEventListener('click', (e) => {
       e.stopPropagation();
       if (a.id === active) return;
+      if (pick) {
+        pick(a.id);
+        return;
+      }
       if (a.id === 'perps') {
         location.hash = '#/perps';
         return;
       }
-      if (pick) pick(a.id);
-      else {
-        requestAsset(a.id);
-        location.hash = '#/swings';
-      }
+      requestAsset(a.id);
+      location.hash = '#/swings';
     });
     box.append(b);
   }

@@ -118,6 +118,8 @@ export interface SwingsHost {
   getAddress(): string | null;
   /** The name of the wallet connected in the sidebar (for example MetaMask), so the same wallet can be reused on EVM networks. */
   getWalletName(): string | null;
+  /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), reused here without asking again. */
+  getEvmWalletName?(): string | null;
   getHoldings(): SwingsHolding[] | null;
   refresh(): Promise<void>;
 }
@@ -175,9 +177,9 @@ const WC_PROJECT_ID = String(import.meta.env.PUBLIC_WALLETCONNECT_PROJECT_ID ?? 
 /** Where the Aretia fee goes on EVM networks. Set it in Vercel; until then EVM swaps are paused. */
 const EVM_FEE_ADDRESS = String(import.meta.env.PUBLIC_ARETIA_EVM_FEE_ADDRESS ?? '');
 
-export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' | 'favourites'): void; onPayShow(): void; onWalletChange(): void; onActivityShow(): void; evmAccount(): string | null; revokeEvm(chain: ChainId, token: string, spender: string, via?: 'permit2'): Promise<string> } {
+export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' | 'favourites'): void; onPayShow(): void; onWalletChange(): void; onActivityShow(): void; adoptEvm(name: string | null): void; evmAccount(): string | null; revokeEvm(chain: ChainId, token: string, spender: string, via?: 'permit2'): Promise<string> } {
   const root = document.querySelector<HTMLElement>('[data-pane="swings"]');
-  if (!root) return { onShow() {}, onPayShow() {}, onWalletChange() {}, onActivityShow() {}, evmAccount: () => null, revokeEvm: () => Promise.reject(new Error('Not available here.')) };
+  if (!root) return { onShow() {}, onPayShow() {}, onWalletChange() {}, onActivityShow() {}, adoptEvm() {}, evmAccount: () => null, revokeEvm: () => Promise.reject(new Error('Not available here.')) };
   const panel = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-sw-panel="${name}"]`)!;
   const swapPanel = panel('swap');
   /** Set once the docked token panel exists: draws it again after the swap card is handed back. */
@@ -1528,9 +1530,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     // A wallet already connected in the sidebar is reused here without asking again; only when it has not shared an
     // EVM account yet does the page offer the connect buttons (already listed, no extra "find wallets" click).
-    if (isEvm(s.chain) && !evm.account && host.getAddress() && !evmResume.tried) {
+    if (isEvm(s.chain) && !evm.account && (host.getAddress() || host.getEvmWalletName?.()) && !evmResume.tried) {
       evmResume.tried = true;
-      void evm.resume(host.getWalletName()).then(async (account) => {
+      void evm.resume(host.getEvmWalletName?.() ?? host.getWalletName()).then(async (account) => {
         if (account && evm.adapter) {
           registerEvmWallet(router, evm.adapter);
           announceEvm();
@@ -3631,6 +3633,26 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     },
     onActivityShow() {
       renderActivity();
+    },
+    /** A wallet connected (or disconnected) from the Connect picker: the swap takes it up, or lets it go. */
+    adoptEvm(name) {
+      if (!name) {
+        if (evm.account) void evm.disconnect().catch(() => undefined).finally(() => {
+          announceEvm();
+          render();
+        });
+        return;
+      }
+      evmResume.tried = false;
+      const take = (account: string | null): void => {
+        if (account && evm.adapter) {
+          registerEvmWallet(router, evm.adapter);
+          announceEvm();
+        }
+        render();
+      };
+      if (/walletconnect|metamask/i.test(name) && isProjectId(WC_PROJECT_ID) && hasSavedSession()) void restoreWalletConnect(evm, WC_PROJECT_ID).then(take).catch(() => undefined);
+      else void evm.resume(name).then(take).catch(() => undefined);
     },
     /** The connected Ethereum-style account, for Shield. */
     evmAccount: () => evm.account,

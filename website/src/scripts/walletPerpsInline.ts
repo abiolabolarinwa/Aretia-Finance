@@ -8,6 +8,7 @@ import { compactUsd, formatChange, formatPrice } from '../swings/market/types.js
 import { coinPic } from './walletPerpsPic.js';
 import { perpsTestnet } from './walletPerpsFlag.js';
 import { addCardSwipe } from './walletMarketBoard.js';
+import { addHold } from './walletPeek.js';
 import { listSkeleton } from '../lib/loader.js';
 
 export type PerpFilter = 'favourites' | 'volume' | 'gainers' | 'losers' | 'fundingHigh' | 'fundingLow' | 'oi';
@@ -86,7 +87,7 @@ export function perpSubLine(m: PerpMarket, by: PerpFilter): string {
 const tone = (n: number | null): 'up' | 'down' | 'flat' => (n === null || !Number.isFinite(n) || n === 0 ? 'flat' : n > 0 ? 'up' : 'down');
 const pill = (n: number | null): string => (n === null || n === 0 ? formatChange(n) : n > 0 ? `▲ ${formatChange(n)}` : `▼ ${formatChange(n).replace('-', '')}`);
 
-function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, favs: ReturnType<typeof perpFavourites>, onFavChange: () => void): HTMLElement {
+function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, favs: ReturnType<typeof perpFavourites>, onFavChange: () => void, hold?: (m: PerpMarket, from: HTMLElement) => void): HTMLElement {
   const t = tone(m.change24h);
   const c = el('div', `wapp-bd__card is-${t}`);
   c.setAttribute('role', 'button');
@@ -130,6 +131,7 @@ function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, f
     onFavChange();
   });
   c.append(star);
+  if (hold) addHold(c, () => hold(m, c));
   addCardSwipe(c, {
     trade: () => open(m.coin),
     favourite: {
@@ -149,6 +151,8 @@ export interface PerpsBoardOptions {
   client?: HlClient;
   /** Opens one market; by default the Perpetual Market page for it. */
   open?: (coin: string) => void;
+  /** Press and hold on a market: a quick look over the list (the Perps tab gives its own). */
+  hold?: (m: PerpMarket, from: HTMLElement) => void;
 }
 
 let kept: { filter: PerpFilter; markets: PerpMarket[] | null; at: number } = { filter: 'volume', markets: null, at: 0 };
@@ -168,7 +172,7 @@ export function topMovers(rows: readonly PerpMarket[], n = 6): PerpMarket[] {
 }
 
 /** A row of cards for the biggest movers: the coin, its price and its change large, in the colour of the move. A card opens the market. */
-export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) => void): HTMLElement {
+export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) => void, hold?: (m: PerpMarket, from: HTMLElement) => void): HTMLElement {
   const strip = el('div', 'wpp-movers');
   strip.setAttribute('role', 'list');
   strip.setAttribute('data-lenis-prevent', '');
@@ -181,6 +185,7 @@ export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) =>
     top.append(coinPic(m.coin, 28), el('strong', '', m.coin));
     c.append(top, el('span', 'wpp-mover__px', formatPrice(m.midPx ?? m.markPx)), el('span', 'wpp-mover__chg', pill(m.change24h)));
     c.addEventListener('click', () => open(m.coin));
+    if (hold) addHold(c, () => hold(m, c));
     strip.append(c);
   }
   return strip;
@@ -280,7 +285,7 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
       list.append(el('p', 'wapp-bd__empty', kept.filter === 'favourites' ? 'No starred perps yet. Tap ☆ or swipe a market right to keep it here.' : 'No market fits this filter right now.'));
       return;
     }
-    for (const m of rows) list.append(perpCard(m, kept.filter, open, favs, () => kept.filter === 'favourites' && drawList()));
+    for (const m of rows) list.append(perpCard(m, kept.filter, open, favs, () => kept.filter === 'favourites' && drawList(), o.hold));
   };
   const load = async (): Promise<void> => {
     try {

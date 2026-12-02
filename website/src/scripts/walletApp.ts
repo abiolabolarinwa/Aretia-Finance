@@ -1619,10 +1619,12 @@ export function initWalletApp(): void {
   }
   {
     const promo = $('[data-home-promo]');
+    // Put away until the app is opened again (not for good): the invitation comes back on the next visit.
     const KEY = 'aretia-home-promo-hidden';
     let hidden = false;
     try {
-      hidden = localStorage.getItem(KEY) === '1';
+      localStorage.removeItem(KEY);
+      hidden = sessionStorage.getItem(KEY) === '1';
     } catch {
       // shown
     }
@@ -1630,9 +1632,9 @@ export function initWalletApp(): void {
     $('[data-home-promo-x]')?.addEventListener('click', () => {
       if (promo) promo.hidden = true;
       try {
-        localStorage.setItem(KEY, '1');
+        sessionStorage.setItem(KEY, '1');
       } catch {
-        // shown again next time
+        // shown again on the next redraw
       }
     });
     $('[data-home-stocks]')?.addEventListener('click', () => requestAsset('stocks'));

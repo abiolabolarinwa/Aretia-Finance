@@ -4147,7 +4147,13 @@ const sendTips = [
   /* Long and Short float above the bottom bar while the page scrolls. */
   .wpp-detail__trade { display: contents; }
   .wpp-detail__bar { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: 1fr minmax(84px, 0.8fr) 1fr; gap: 8px; padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--color-bg, #fff) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgb(0 0 0 / 0.16); }
-  @media (max-width: 720px) { .wpp-detail__bar { bottom: calc(92px + env(safe-area-inset-bottom)); } }
+  @media (max-width: 720px) { .wpp-detail__bar { bottom: calc(12px + env(safe-area-inset-bottom)); } }
+  /* A perp market open on a phone: its Long / Quantity / Short bar is the bottom bar, so the app's navigation and search button step
+     aside (the page's back arrow and the system back still leave). */
+  @media (max-width: 720px) {
+    body:has(.wpp-detail .wpp-detail__bar) :is(.wapp__side, .wapp-search-fab) { display: none !important; }
+    body:has(.wpp-detail .wpp-detail__bar) .wapp__main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  }
   .wpp-detail__long, .wpp-detail__short { display: grid; place-items: center; gap: 0; min-height: 54px; font: inherit; color: #fff; border: 0; border-radius: 18px; cursor: pointer; }
   .wpp-detail__long span, .wpp-detail__short span { font-size: 14px; font-weight: 500; opacity: 0.92; }
   .wpp-detail__long strong, .wpp-detail__short strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -4457,6 +4463,55 @@ const sendTips = [
   /* Leverage in one colour: the brand colour up to the chosen value, the rest of the track plain. */
   .wpp-tk.is-pad .wpp-tk__levtrack::before { background: var(--ap-fill-strong, rgba(120, 120, 128, 0.24)); }
   .wpp-tk.is-pad .wpp-tk__levtrack::after { left: 0; right: auto; width: var(--lev); border-radius: 3px; background: var(--color-brand); }
+  /* The ticket as a full page (v2): the sheet fills the screen and the app's bottom bar and search button step aside while it is open. */
+  .wapp-ins-sheet:has(.wpp-tk.is-v2) { top: 0; height: 100dvh; max-height: 100dvh; max-width: 560px; border-radius: 0; border: 0; }
+  .wapp-ins-sheet:has(.wpp-tk.is-v2) .wapp-ins-sheet__body { flex: 1; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); }
+  .wapp-ins-sheet__body > .wpp-tk.is-v2 { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  body:has(.wapp-ins-sheet[open] .wpp-tk.is-v2) :is(.wapp__side, .wapp-search-fab) { display: none !important; }
+  .wpp-tk.is-v2 { gap: clamp(6px, 1.1dvh, 12px); }
+  .wpp-tk__back { align-self: flex-start; display: grid; place-items: center; width: 36px; height: 32px; margin: -4px 0 -6px -8px; color: var(--color-muted); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+  .wpp-tk.is-v2 .wpp-tk__head { align-items: flex-start; }
+  .wpp-tk.is-v2 .wpp-tk__who .wpp-pic { width: 38px !important; height: 38px !important; }
+  .wpp-tk__sidebadge { padding: 1px 7px; font-size: 11.5px; font-weight: 700; border-radius: 6px; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-tk__oi { font-size: 12px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-tk__headright { display: grid; justify-items: end; gap: 2px; }
+  .wpp-tk.is-v2 .wpp-tk__headright .wpp-tk__pricenow { font-size: 18px; font-weight: 700; color: var(--color-strong); }
+  .wpp-tk.is-v2 .wpp-tk__pill { min-height: 0; padding: 0; font-size: 13px; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; }
+  .wpp-tk__caption { margin: 0; font-size: 13px; color: var(--color-muted); }
+  .wpp-tk.is-v2 .wpp-tk__amount { padding-top: clamp(4px, 2dvh, 20px); }
+  .wpp-tk.is-v2 .wpp-tk__amountrow .wapp__input, .wpp-tk.is-v2 .wpp-tk__cur { font-size: clamp(36px, 6.5dvh, 56px); }
+  .wpp-tk__levtoggle { align-self: center; padding: 2px 8px; font: inherit; font-size: 15px; font-weight: 700; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }
+  .wpp-tk.is-v2 .wpp-tk__lev[hidden] { display: none; }
+  .wpp-tk.is-v2 .wpp-tk__info { background: none; padding: 0 2px; }
+  .wpp-tk__share { display: grid; gap: 6px; }
+  .wpp-tk__sharetrack { position: relative; height: 30px; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); --share: 0%; }
+  .wpp-tk__sharetrack::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: max(30px, var(--share)); border-radius: 999px; background: color-mix(in srgb, var(--color-brand) 30%, transparent); }
+  .wpp-tk__sharetrack input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; z-index: 2; }
+  .wpp-tk__sharetrack input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--color-bg); border: 2px solid var(--color-brand); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+  .wpp-tk__sharetrack input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--color-bg); border: 2px solid var(--color-brand); }
+  .wpp-tk__sharetrack input:disabled { cursor: not-allowed; opacity: 0.5; }
+  .wpp-tk__stop { position: absolute; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--color-muted); opacity: 0.6; }
+  .wpp-tk__sharefoot { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-tk__avail2 { padding: 0; font: inherit; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
+  .wpp-tk.is-v2 .wpp-tk__pad.is-plain { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: auto; }
+  .wpp-tk.is-v2 .wpp-tk__pad.is-plain .wpp-tk__key { min-height: clamp(38px, 6dvh, 56px); font-size: clamp(21px, 3.2dvh, 28px); font-weight: 500; }
+  .wpp-tk__kindrow { display: flex; }
+  .wpp-tk.is-v2 .wpp-tk__kindrow .wpp-tk__pill { font-size: 14px; font-weight: 700; }
+  .wpp-tk.is-v2 .wpp-tk__more { order: 0; }
+  .wpp-tk__go--hidden { display: none !important; }
+  .wpp-tk.is-v2 .wpp-tk__foot { position: static; padding: 0 0 env(safe-area-inset-bottom); background: none; }
+  .wpp-tk__slide { position: relative; display: flex; align-items: center; height: 58px; padding: 4px; border-radius: 18px; background: var(--ap-fill, var(--color-bg-alt)); overflow: hidden; --slid: 0; }
+  .wpp-tk__slide::before { content: ''; position: absolute; inset: 0; background: var(--color-brand); opacity: calc(var(--slid) * 0.9); transition: opacity 120ms; }
+  .wpp-tk__slide.is-ready.is-long::before { background: var(--ap-green, #30d158); }
+  .wpp-tk__slide.is-ready.is-short::before { background: var(--ap-red, #ff453a); }
+  .wpp-tk__slidetext { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 64px; font-size: 15px; font-weight: 700; text-align: center; color: var(--color-muted); pointer-events: none; }
+  .wpp-tk__slide.is-ready .wpp-tk__slidetext { color: var(--color-strong); }
+  .wpp-tk__thumb { position: relative; z-index: 1; display: grid; place-items: center; width: 56px; height: 50px; color: var(--color-muted); background: var(--color-bg); border: 0; border-radius: 14px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); cursor: grab; touch-action: none; }
+  .wpp-tk__slide.is-ready .wpp-tk__thumb { color: var(--color-strong); }
+  .wpp-tk__slide.is-ready.is-long .wpp-tk__thumb { color: var(--ap-green, #30d158); }
+  .wpp-tk__slide.is-ready.is-short .wpp-tk__thumb { color: var(--ap-red, #ff453a); }
+  .wpp-tk__thumb:disabled { cursor: not-allowed; box-shadow: none; }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk__thumb, .wpp-tk__slide::before { transition: none !important; } }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

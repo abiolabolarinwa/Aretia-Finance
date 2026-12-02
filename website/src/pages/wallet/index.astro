@@ -4842,6 +4842,17 @@ const sendTips = [
   /* The fee's details, refined: a plain list (entry price, fee) between hairlines instead of a grey box, the liquidation headline left out
      (it is on the line above already), and the profit-and-loss outlook as a light card with its slider, scenarios and worst case. */
   .wpp-tk.is-v2 .wpp-tk__more[open] { gap: 14px; padding-bottom: 8px; }
+  /* Add funds / Withdraw sheet: the switch, the amount large, what is held and Max, three short notes, and one button. */
+  .wpp-funds { display: grid; gap: 14px; padding-bottom: 12px; }
+  .wpp-funds__body { display: grid; gap: 12px; }
+  .wpp-funds__amount { display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 14px 0 4px; }
+  .wpp-funds__amount .wpp-tk__cur, .wpp-funds__amount .wapp__input { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; color: var(--color-strong); }
+  .wpp-funds__amount .wapp__input { width: 7ch; padding: 0; text-align: left; background: none; border: 0; outline: none; box-shadow: none; }
+  .wpp-funds__head { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .wpp-funds__have { margin: 0; font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-funds__notes { display: grid; gap: 6px; margin: 4px 0 0; padding: 12px 14px 12px 28px; font-size: 12.5px; line-height: 1.4; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+  .wpp-tk__go.is-funds-go { background: var(--color-brand); }
+  .wpp-acct__facts .wpp-acct__funds { padding: 0; font: inherit; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }
   .wpp-tk.is-v2 .wpp-tk__more > .wpp-tk__fee { padding: 8px 12px; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-tk.is-v2 .wpp-tk__sum { padding: 0 2px; background: none; border-radius: 0; }
   .wpp-tk.is-v2 .wpp-tk__sum > div { padding: 11px 0; border-top: 0.5px solid var(--color-border); }

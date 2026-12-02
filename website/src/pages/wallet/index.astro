@@ -4093,6 +4093,18 @@ const sendTips = [
   .wpp-home__title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--color-strong); }
   .wpp-home__mine { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--color-strong); text-decoration: none; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 999px; }
   .wpp-home__chev { color: var(--color-muted); }
+  .wpp-home__h { margin: 18px 2px 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); }
+  .wpp-home__sec:empty { display: none; }
+  .wpp-movers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 38%); gap: 10px; margin: 0 -14px; padding: 2px 14px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .wpp-movers::-webkit-scrollbar { display: none; }
+  .wpp-mover { display: grid; justify-items: start; gap: 6px; padding: 14px; font: inherit; text-align: left; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 20px; scroll-snap-align: start; cursor: pointer; }
+  .wpp-mover:active { transform: scale(0.97); }
+  .wpp-mover__top { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .wpp-mover__px { font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-mover__chg { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .wpp-mover.is-up .wpp-mover__chg { color: var(--ap-green, #30d158); }
+  .wpp-mover.is-down .wpp-mover__chg { color: var(--ap-red, #ff453a); }
+  @media (prefers-reduced-motion: reduce) { .wpp-mover:active { transform: none; } }
   [data-perps-view='home'] .wapp-perps .wapp-bd__head .wapp-asset { display: none; }
   /* Phones: Home, redesigned. A clean page: the balance large on the left with today's line under it, four soft tiles (Buy, Swap, Send,
      Receive), an invitation that can be put away, three quiet rows into Perps, Stocks and Launch Box, then the tokens under a large heading.

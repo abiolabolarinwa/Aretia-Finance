@@ -259,8 +259,8 @@ const sendTips = [
             <div class="wapp-dash__actions" role="group" aria-label="Quick actions">
               <button type="button" class="wapp-dash__action" data-nav="send"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 17L17 7M9 7h8v8" /></svg></span>Send</button>
               <button type="button" class="wapp-dash__action" data-receive><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 7L7 17M15 17H7V9" /></svg></span>Receive</button>
-              <button type="button" class="wapp-dash__action" data-nav="swap"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg></span>Swap</button>
-              <button type="button" class="wapp-dash__action" data-dash-buy><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3.2-2 3.3-4.5 3.3-4.5-1.4-4.5-3.2" /></svg></span>Buy</button>
+              <button type="button" class="wapp-dash__action" data-nav="swap"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg></span>Move</button>
+              <button type="button" class="wapp-dash__action" data-dash-buy><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="6.5" width="18" height="11" rx="2.5" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 9.5v.01M17.5 14.5v.01" /></svg></span>Cash</button>
             </div>
           </section>
 
@@ -4159,6 +4159,21 @@ const sendTips = [
     .wapp-dash__hero-top > .wapp-dash__value { flex: 1; min-width: 0; }
   }
   @media (min-width: 721px) { .wapp-home__face { display: none; } }
+  /* Phones, Home: no space kept for the site bar that is put away there; the balance's trend line beside the balance; Perps, Stocks and
+     Launch Box as three tiles. */
+  @media (max-width: 720px) {
+    html:has(.wapp[data-view='dashboard'][data-connected='true']), html.is-app:has(.wapp[data-view='dashboard'][data-connected='true']) { --nav-height: env(safe-area-inset-top, 0px); }
+    .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); }
+    .wapp-home__trend { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .wapp-home__trend .nav-trend { display: inline-flex !important; align-items: center; gap: 6px; }
+    .wapp-home__trend svg { width: 96px; height: 28px; }
+    .wapp-home__rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .wapp-home__row { display: grid; grid-template-columns: 1fr; align-content: space-between; gap: 6px; min-height: 92px; padding: 12px; background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 18px; }
+    .wapp-home__row-t { font-size: 15px; }
+    .wapp-home__row-s { font-size: 11.5px; line-height: 1.3; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .wapp-home__row-c { display: none; }
+    .wapp-home__row:active { transform: scale(0.97); }
+  }
   /* Home's token list: the picture with its network in the corner, the name (with its check) over the price, and on the right the value
      over the amount with its symbol. Simple rows, no boxes. */
   .wapp-home__perps:not([hidden]) { display: grid; gap: 10px; margin-top: 14px; }
@@ -4193,6 +4208,8 @@ const sendTips = [
   [data-perps-root], [data-perps-root] > .wpp, .wpp-home__sec { min-width: 0; max-width: 100%; }
   [data-perps-root] { overflow-x: clip; }
   .wpp-movers { max-width: calc(100% + 28px); touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  /* The Perps tab has its own title: the list's heading (logo, "Perps", count) is not repeated above the markets. */
+  [data-perps-view='home'] .wapp-perps .wapp-bd__head { display: none; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__list { height: auto; min-height: 0; max-height: none; overflow: visible; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__mid { min-width: 0; }

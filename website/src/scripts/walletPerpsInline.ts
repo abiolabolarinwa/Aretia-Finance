@@ -246,10 +246,8 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
   list.setAttribute('data-lenis-prevent', '');
   col.append(head, list);
   board.append(col);
-  // Positions, open orders and trades: their own page, from here.
-  const mine = el('a', 'wapp-perps__mine', 'Your perps ›');
-  mine.href = '#/perps/account';
-  root.append(bar, mine, board);
+  // Your perps is reached from the Perps tab's own title row, so the list does not repeat it.
+  root.append(bar, board);
 
   let failed = false;
   const drawBar = (): void => {

@@ -909,7 +909,11 @@ export function initWalletApp(): void {
     const { sum, counted, thinLeftOut } = portfolioTotal(all);
     const split = splitByPrice(all, isNativeMint, showUnpriced);
     // While prices are still coming in, every balance is listed: hiding the unpriced ones would hide them all.
-    const shown = pricing ? all : split.shown;
+    // Phones show only what matters on Home: priced tokens worth a cent or more, and the native coins whatever their amount. Spam,
+    // unpriced and dust stay in the wallet and on wider screens; Discover and the send list still have everything.
+    const phone = window.matchMedia('(max-width: 720px)').matches;
+    const relevant = (h: Holding): boolean => isNativeMint(h.mint) || /^[a-z]+:native$/.test(h.mint) || (h.value !== null && h.value >= 0.01);
+    const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
@@ -963,7 +967,7 @@ export function initWalletApp(): void {
     }
     if (missing.size > 0) void Promise.all([...missing].map(([c, a]) => ensureLogos(c, a).catch(() => false))).then((r) => { if (r.some(Boolean)) renderDashboard(); });
 
-    if (suspects.length > 0 && !pricing) renderSuspects(body, suspects, mask);
+    if (suspects.length > 0 && !pricing && !phone) renderSuspects(body, suspects, mask);
 
     if (unpricedCount > 0) {
       const noun = `unpriced token${unpricedCount === 1 ? '' : 's'}`;
@@ -1592,6 +1596,23 @@ export function initWalletApp(): void {
       new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mood'] });
       face.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.wsb-avatar')?.click());
       top.prepend(face);
+      // The balance's trend line (drawn in the site bar, which is put away on Home) is mirrored under the balance.
+      const value = top.querySelector('.wapp-dash__value');
+      const holder = document.createElement('div');
+      holder.className = 'wapp-home__trend';
+      holder.setAttribute('aria-hidden', 'true');
+      value?.append(holder);
+      const mirror = (): void => {
+        const t = document.querySelector('.nav .nav-trend');
+        holder.replaceChildren(...(t ? [t.cloneNode(true)] : []));
+      };
+      const watchTrend = (): void => {
+        const t = document.querySelector('.nav .nav-trend');
+        if (!t) return void setTimeout(watchTrend, 1500);
+        mirror();
+        new MutationObserver(mirror).observe(t, { subtree: true, attributes: true, childList: true, characterData: true });
+      };
+      watchTrend();
     }
   }
   {

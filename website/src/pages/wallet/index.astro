@@ -4498,20 +4498,35 @@ const sendTips = [
   .wpp-tk__kindrow { display: flex; }
   .wpp-tk.is-v2 .wpp-tk__kindrow .wpp-tk__pill { font-size: 14px; font-weight: 700; }
   .wpp-tk.is-v2 .wpp-tk__more { order: 0; }
-  .wpp-tk__go--hidden { display: none !important; }
   .wpp-tk.is-v2 .wpp-tk__foot { position: static; padding: 0 0 env(safe-area-inset-bottom); background: none; }
-  .wpp-tk__slide { position: relative; display: flex; align-items: center; height: 46px; padding: 3px; border-radius: 14px; background: var(--ap-fill, var(--color-bg-alt)); overflow: hidden; --slid: 0; }
-  .wpp-tk__slide::before { content: ''; position: absolute; inset: 0; background: var(--color-brand); opacity: calc(var(--slid) * 0.9); transition: opacity 120ms; }
-  .wpp-tk__slide.is-ready.is-long::before { background: var(--ap-green, #30d158); }
-  .wpp-tk__slide.is-ready.is-short::before { background: var(--ap-red, #ff453a); }
-  .wpp-tk__slidetext { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 54px; font-size: 14px; font-weight: 700; text-align: center; color: var(--color-muted); pointer-events: none; }
-  .wpp-tk__slide.is-ready .wpp-tk__slidetext { color: var(--color-strong); }
-  .wpp-tk__thumb { position: relative; z-index: 1; display: grid; place-items: center; width: 46px; height: 40px; color: var(--color-muted); background: var(--color-bg); border: 0; border-radius: 11px; box-shadow: 0 2px 8px rgb(0 0 0 / 0.18); cursor: grab; touch-action: none; }
-  .wpp-tk__slide.is-ready .wpp-tk__thumb { color: var(--color-strong); }
-  .wpp-tk__slide.is-ready.is-long .wpp-tk__thumb { color: var(--ap-green, #30d158); }
-  .wpp-tk__slide.is-ready.is-short .wpp-tk__thumb { color: var(--ap-red, #ff453a); }
-  .wpp-tk__thumb:disabled { cursor: not-allowed; box-shadow: none; }
-  @media (prefers-reduced-motion: reduce) { .wpp-tk__thumb, .wpp-tk__slide::before { transition: none !important; } }
+  /* Full-page ticket, refined: one type scale (title 17, body 15, footnote 13, the amount large), an 8-point rhythm, quiet secondary
+     text, controls as plain text in the brand colour, and one strong button at the bottom in the side's colour. */
+  .wpp-tk.is-v2 { gap: 0; }
+  .wpp-tk.is-v2 > * + * { margin-top: clamp(8px, 1.6dvh, 16px); }
+  .wpp-tk.is-v2 > .wpp-tk__back + .wpp-tk__head { margin-top: 4px; }
+  .wpp-tk.is-v2 .wpp-tk__head { align-items: center; }
+  .wpp-tk.is-v2 .wpp-tk__name strong { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .wpp-tk.is-v2 .wpp-tk__oi { font-size: 13px; }
+  .wpp-tk.is-v2 .wpp-tk__headright .wpp-tk__pricenow { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .wpp-tk__modes { display: flex; gap: 12px; }
+  .wpp-tk.is-v2 .wpp-tk__modes .wpp-tk__pill { font-size: 13px; font-weight: 600; }
+  .wpp-tk.is-v2 .wpp-tk__amount { padding: clamp(8px, 3dvh, 28px) 0 0; gap: 4px; }
+  .wpp-tk.is-v2 .wpp-tk__caption { font-size: 13px; font-weight: 500; letter-spacing: 0.02em; }
+  .wpp-tk.is-v2 .wpp-tk__amountrow .wapp__input, .wpp-tk.is-v2 .wpp-tk__cur { font-weight: 700; letter-spacing: -0.04em; }
+  .wpp-tk.is-v2 .wpp-tk__amountnote { font-size: 13px; }
+  .wpp-tk.is-v2 .wpp-tk__levtoggle { margin-top: 4px; font-size: 15px; font-weight: 600; }
+  .wpp-tk.is-v2 .wpp-tk__info { padding: 12px 0; border-top: 0.5px solid var(--color-border); border-bottom: 0.5px solid var(--color-border); border-radius: 0; }
+  .wpp-tk.is-v2 .wpp-tk__liq strong { font-size: 15px; font-weight: 600; }
+  .wpp-tk.is-v2 .wpp-tk__exitbtn { min-height: 0; padding: 0; font-size: 15px; font-weight: 600; background: none; border: 0; }
+  .wpp-tk.is-v2 .wpp-tk__sharefoot { font-size: 13px; }
+  .wpp-tk.is-v2 .wpp-tk__pad.is-plain { gap: 0; }
+  .wpp-tk.is-v2 .wpp-tk__pad.is-plain .wpp-tk__key { font-size: clamp(22px, 3.2dvh, 28px); font-weight: 400; }
+  .wpp-tk.is-v2 .wpp-tk__more { justify-items: center; }
+  .wpp-tk.is-v2 .wpp-tk__fee { justify-self: center; font-size: 13px; font-weight: 500; }
+  .wpp-tk.is-v2 .wpp-tk__go { min-height: 52px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; border-radius: 14px; }
+  .wpp-tk.is-v2 .wpp-tk__go:disabled { opacity: 1; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: scale(0.98); }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: none; } }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

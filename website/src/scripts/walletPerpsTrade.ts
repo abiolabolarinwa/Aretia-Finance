@@ -482,8 +482,6 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       d.append(el('dt', '', k), el('dd', '', v));
       sum.append(d);
     };
-    row('Size', size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin}` : '–');
-    row('Position value', notional > 0 ? usd(notional) : '–');
     row('Entry price', px > 0 ? formatPrice(px) : '–');
     // One fee, as the person pays it (Hyperliquid's and Aretia's together).
     row('Fee', notional > 0 ? usd(f.total) : '–');
@@ -496,11 +494,11 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     const check = checkTicket({ notional, margin, available: o.available, leverage, maxLeverage: m.maxLeverage, size, szDecimals: m.szDecimals, capUsd: cap });
     problem.textContent = margin > 0 ? check.problem ?? '' : '';
     go.className = `wpp-tk__go ${long ? 'is-long' : 'is-short'}`;
-    go.replaceChildren(document.createTextNode(!session.ready ? 'Enable trading' : `${long ? 'Long' : 'Short'} ${m.coin} ${leverage}x`));
-    goLine.textContent = session.ready && size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin} · ${usd(notional)} · ${kind === 'limit' ? `limit ${formatPrice(px)}` : 'market'}` : '';
-    if (goLine.textContent) go.append(goLine);
+    go.replaceChildren(document.createTextNode(`${long ? 'Long' : 'Short'} ${m.coin} · ${leverage}x`));
+    goLine.textContent = size > 0 ? `${roundSize(size, m.szDecimals)} ${m.coin} · ${usd(notional)} · ${kind === 'limit' ? `limit ${formatPrice(px)}` : 'market'}` : '';
+    if (goLine.textContent && !box.classList.contains('is-v2')) go.append(goLine);
     if (kind === 'market') priceLabel.textContent = `Price · ≈ ${formatPrice(o.mid())}`;
-    go.disabled = busy || (session.ready && !check.ok);
+    go.disabled = busy || !check.ok;
     afterUpdate?.({ margin, px, size, liq, fee: f.total, notional });
   }
 
@@ -513,8 +511,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       if (!session.ready) {
         status.textContent = 'Your wallet asks you to sign twice: Aretia’s fee, then this device’s trading key. Neither moves any funds.';
         await session.enable();
-        status.textContent = 'Trading is enabled on this device.';
-        return;
+        status.textContent = 'Trading is enabled on this device. Placing the order…';
       }
       const margin = num(marginIn) ?? 0;
       const px = kind === 'limit' ? num(priceIn) ?? 0 : o.mid();
@@ -724,15 +721,13 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   );
 
   afterUpdate = (p) => {
-    priceNow.textContent = `Price ${formatPrice(o.mid())}`;
+    priceNow.textContent = box.classList.contains('is-v2') ? formatPrice(o.mid()) : `Price ${formatPrice(o.mid())}`;
     amount.classList.toggle('is-long', long);
     amount.classList.toggle('is-short', !long);
     amountNote.textContent =
       p.size > 0
-        ? `≈ ${roundSize(p.size, m.szDecimals)} ${m.coin} position · ${usd(p.notional)} at ${leverage}x`
-        : o.available !== null
-          ? `Margin in USDC · ${usd(o.available)} available`
-          : 'Margin in USDC';
+        ? `${roundSize(p.size, m.szDecimals)} ${m.coin} · ${usd(p.notional)} position`
+        : 'Margin in USDC';
     const pctLev = m.maxLeverage > 1 ? ((leverage - 1) / (m.maxLeverage - 1)) * 100 : 0;
     levTrack.style.setProperty('--lev', `${pctLev}%`);
     levBubble.textContent = `${leverage}x`;
@@ -741,7 +736,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     liqVal.textContent = has && p.liq ? formatPrice(p.liq) : has ? 'None in range' : '–';
     liqGap.textContent = has && dist !== null ? `${dist.toFixed(dist < 10 ? 1 : 0)}% away` : '';
     liqGap.className = `wpp-tk__gap ${dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low'}`;
-    feeLine.textContent = p.notional > 0 ? `Fee ≈ ${usd(p.fee)} · details` : 'Fee and details';
+    feeLine.textContent = p.notional > 0 ? `Fee ${usd(p.fee)}` : 'Fee';
     // The amount box is as wide as what is typed, so the $ sits right against the number.
     marginIn.size = Math.max(1, (marginIn.value || marginIn.placeholder).length);
     const lacking = session.ready && o.available !== null && p.margin > 0 && p.margin > o.available;
@@ -772,15 +767,18 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const sideBadge = el('span', 'wpp-tk__sidebadge', long ? 'Long' : 'Short');
   sideBadge.classList.add(long ? 'is-long' : 'is-short');
   nameLine.replaceChildren(nameLine.firstChild!, sideBadge);
-  const oiLine = el('span', 'wpp-tk__oi', m.openInterestUsd ? `${compactUsd(m.openInterestUsd)} OI · up to ${m.maxLeverage}x` : `Up to ${m.maxLeverage}x`);
+  const oiLine = el('span', 'wpp-tk__oi', m.openInterestUsd ? `${compactUsd(m.openInterestUsd)} open interest` : 'Perpetual');
   whoText.replaceChildren(nameLine, oiLine);
   const headRight = el('div', 'wpp-tk__headright');
   const kindPill = pills.lastElementChild as HTMLElement;
   const crossPill = pills.childElementCount > 1 ? (pills.firstElementChild as HTMLElement) : null;
-  headRight.append(priceNow, ...(crossPill ? [crossPill] : []));
+  // Margin mode and order type side by side under the price, as two quiet text buttons (no row of their own lower down).
+  const modes = el('div', 'wpp-tk__modes');
+  modes.append(...(crossPill ? [crossPill] : []), kindPill);
+  headRight.append(priceNow, modes);
   head.replaceChildren(who, headRight);
 
-  const caption = el('p', 'wpp-tk__caption', 'Enter margin');
+  const caption = el('p', 'wpp-tk__caption', 'Margin');
   amount.prepend(caption);
 
   // Leverage: one line under the amount ("12x leverage"); tapping it shows the slider, tapping again folds it away.
@@ -835,94 +833,21 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   pad.querySelectorAll('.wpp-tk__key.is-side').forEach((k) => k.remove());
   pad.classList.add('is-plain');
 
-  // Slide to confirm: the thumb is dragged to the end to place the order (a tap on the track does nothing, so an order is never sent by
-  // accident). Keyboard: Enter or Space on the thumb. When the order cannot be placed the track shows why and the thumb stays put.
-  const slide = el('div', 'wpp-tk__slide');
-  const slideText = el('span', 'wpp-tk__slidetext');
-  const thumb = el('button', 'wpp-tk__thumb');
-  thumb.type = 'button';
-  thumb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg>';
-  slide.append(slideText, thumb);
-  const slideReady = (): boolean => !go.disabled;
-  const fire = (): void => {
-    if (!slideReady()) return;
-    go.click();
-  };
-  let sx = 0;
-  let sdx = 0;
-  let sid: number | null = null;
-  const maxX = (): number => Math.max(0, slide.clientWidth - thumb.offsetWidth - 8);
-  const place = (x: number, animate: boolean): void => {
-    thumb.style.transition = animate ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
-    thumb.style.transform = `translate3d(${x}px, 0, 0)`;
-    slide.style.setProperty('--slid', `${maxX() > 0 ? x / maxX() : 0}`);
-  };
-  thumb.addEventListener('pointerdown', (e) => {
-    if (!slideReady()) return;
-    sid = e.pointerId;
-    sx = e.clientX;
-    sdx = 0;
-    thumb.setPointerCapture?.(e.pointerId);
-  });
-  thumb.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== sid) return;
-    sdx = Math.max(0, Math.min(maxX(), e.clientX - sx));
-    place(sdx, false);
-  });
-  const release = (e: PointerEvent): void => {
-    if (e.pointerId !== sid) return;
-    sid = null;
-    if (sdx >= maxX() * 0.9 && maxX() > 0) {
-      place(maxX(), true);
-      try {
-        navigator.vibrate?.(12);
-      } catch {
-        // no vibration here
-      }
-      fire();
-      window.setTimeout(() => place(0, true), 700);
-    } else place(0, true);
-  };
-  thumb.addEventListener('pointerup', release);
-  thumb.addEventListener('pointercancel', release);
-  // A tap does not place the order: the thumb nudges, to show it has to be slid. Keyboard users (Enter or Space on the thumb, a click
-  // with no pointer position) confirm directly, as a slide cannot be done from a keyboard.
-  thumb.addEventListener('click', (e) => {
-    if ((e as MouseEvent).detail === 0) fire();
-    else if (sdx < 4) {
-      place(28, true);
-      window.setTimeout(() => place(0, true), 260);
-    }
-  });
-  go.classList.add('wpp-tk__go--hidden');
 
-  const kindRow = el('div', 'wpp-tk__kindrow');
-  kindRow.append(kindPill);
 
   const v2Paint = afterUpdate;
   afterUpdate = (p) => {
     v2Paint?.(p);
     levToggle.textContent = `${leverage}x leverage ⇅`;
-    marginText.textContent = `${usd(p.margin)} margin`;
-    if (availNow !== null && sid === null) {
+    marginText.textContent = availNow !== null && p.margin > 0 ? `${Math.min(999, Math.round((p.margin / availNow) * 100))}% of available` : 'Share of available';
+    if (availNow !== null) {
       const pct = Math.max(0, Math.min(100, Math.round((p.margin / availNow) * 100)));
       if (document.activeElement !== shareRange) shareRange.value = String(pct);
       shareTrack.style.setProperty('--share', `${pct}%`);
     }
-    const ready = slideReady();
-    slide.classList.toggle('is-ready', ready);
-    slide.classList.toggle('is-long', long);
-    slide.classList.toggle('is-short', !long);
-    slideText.textContent = go.dataset.funds ? 'Add funds on Hyperliquid' : ready ? (session.ready ? `Slide to ${long ? 'long' : 'short'} ${m.coin} ${leverage}x` : 'Slide to enable trading') : p.margin > 0 ? (problem.textContent || 'Check the amount') : 'Enter margin';
-    thumb.setAttribute('aria-label', slideText.textContent);
-    thumb.disabled = !ready;
   };
-  // Adding funds is a plain tap, not a slide.
-  slide.addEventListener('click', (e) => {
-    if (go.dataset.funds && e.target !== thumb) window.open(fundsUrl, '_blank', 'noopener');
-  });
 
-  box.replaceChildren(...(net ? [net] : []), backBtn, head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, kindRow, slide, foot);
+  box.replaceChildren(...(net ? [net] : []), backBtn, head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
 
   paintExitChips();
   setKind('market');

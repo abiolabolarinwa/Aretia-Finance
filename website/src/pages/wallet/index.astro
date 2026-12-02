@@ -4422,6 +4422,13 @@ const sendTips = [
   .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levtrack { grid-column: 1 / -1; grid-row: 2; height: 24px; }
   .wpp-tk.is-pad .wpp-tk__levtrack::before, .wpp-tk.is-pad .wpp-tk__levtrack::after { height: 5px; margin-top: -2.5px; }
   .wpp-tk.is-pad .wpp-tk__levbubble { min-width: 36px; padding: 2px 6px; font-size: 12px; border-width: 1.5px; left: clamp(18px, var(--lev), calc(100% - 18px)); }
+  /* Liquidation and TP/SL, compact: one line ("Liq. $1,784 · 6.2% away" and a small TP/SL button), less padding. */
+  .wpp-tk.is-pad .wpp-tk__info { padding: 5px 6px 5px 12px; border-radius: 12px; }
+  .wpp-tk.is-pad .wpp-tk__liq { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .wpp-tk.is-pad .wpp-tk__k { font-size: 12px; }
+  .wpp-tk.is-pad .wpp-tk__liq strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+  .wpp-tk.is-pad .wpp-tk__gap { padding: 0 6px; font-size: 10.5px; }
+  .wpp-tk.is-pad .wpp-tk__exitbtn { min-height: 28px; padding: 0 10px; font-size: 12px; }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

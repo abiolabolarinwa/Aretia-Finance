@@ -262,8 +262,8 @@ const sendTips = [
               <button type="button" data-dash-withdraw><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>Withdraw</button>
             </div>
             <div class="wapp-dash__actions" role="group" aria-label="Quick actions">
-              <button type="button" class="wapp-dash__action" data-nav="send"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 17L17 7M9 7h8v8" /></svg></span>Send</button>
-              <button type="button" class="wapp-dash__action" data-receive><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 7L7 17M15 17H7V9" /></svg></span>Receive</button>
+              <button type="button" class="wapp-dash__action" data-nav="send"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 17L17 7M9 7h8v8" /></svg></span>Withdraw</button>
+              <button type="button" class="wapp-dash__action" data-receive><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 7L7 17M15 17H7V9" /></svg></span>Deposit</button>
               <button type="button" class="wapp-dash__action" data-nav="swap"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg></span>Move</button>
               <button type="button" class="wapp-dash__action" data-dash-buy><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="6.5" width="18" height="11" rx="2.5" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 9.5v.01M17.5 14.5v.01" /></svg></span>Cash</button>
             </div>
@@ -4100,6 +4100,18 @@ const sendTips = [
   .wpp-home__title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--color-strong); }
   .wpp-home__mine { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--color-strong); text-decoration: none; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 999px; }
   .wpp-home__chev { color: var(--color-muted); }
+  /* Discover on a phone, in the Perps tab's style: a large title with the Tokens · Stocks switch beside it, Top movers, then the list
+     under its own heading. */
+  .wapp-mt__card > .wapp-disc__head { order: -1; }
+  .wapp-disc__movers .wpp-mover__chg { font-size: 18px; white-space: nowrap; }
+  .wapp-disc__movers .wpp-mover__top strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-disc__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px 12px; }
+  .wapp-disc__titles { display: grid; gap: 2px; min-width: 0; }
+  .wapp-disc__title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--color-strong); }
+  .wapp-disc__sub { margin: 0; font-size: 12px; color: var(--color-muted); }
+  .wapp-disc__head > .wapp-asset { flex: none; }
+  .wapp-disc__head > .wapp-asset .wapp-asset__btn { min-height: 30px; padding: 0 12px; font-size: 13px; }
+  .wapp-disc__movers .wpp-mover__top .wapp-mt__logo, .wapp-disc__movers .wpp-mover__top img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; font-size: 9px; }
   .wpp-home__h { margin: 18px 2px 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); }
   .wpp-home__sec:empty { display: none; }
   .wpp-movers { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(132px, 38%); gap: 10px; margin: 0 -14px; padding: 2px 14px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }

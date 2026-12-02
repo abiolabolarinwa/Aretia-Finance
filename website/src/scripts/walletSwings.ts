@@ -32,7 +32,7 @@ import { fetchMissingCaps } from './walletMarketCap.js';
 import { fetchLivePrices } from './walletMarketPrices.js';
 import { overviewBand } from './walletMarketOverview.js';
 import { fetchMarketIntel, intelNow } from '../swings/market/intel/client.js';
-import { markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiveCells, updateRatingCells, visibleRowKeys, type TableState } from './walletMarketTable.js';
+import { marketLogo, markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiveCells, updateRatingCells, visibleRowKeys, type TableState } from './walletMarketTable.js';
 import { createLiveStream } from './walletLiveStream.js';
 import { applyLive, capAtPrice, type LiveUpdate } from '../swings/market/liveFields.js';
 import { createBoardFeed, poolKey as boardKey } from '../swings/charts/chainBoard.js';
@@ -2793,6 +2793,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       boardScroll = boardEl?.isConnected ? new Map([...boardEl.querySelectorAll<HTMLElement>('.wapp-bd__col')].map((c) => [c.dataset.chain ?? '', c.querySelector('.wapp-bd__list')?.scrollTop ?? 0])) : null;
       for (const child of [...target.children]) child.remove();
       const card = el('div', { class: 'wapp__card wapp-mt__card' });
+      const phoneDiscover = window.matchMedia('(max-width: 720px)').matches && !favPage && m.kind !== 'favourites';
+      if (phoneDiscover) {
+        const head = el('header', { class: 'wapp-disc__head' });
+        const titles = el('div', { class: 'wapp-disc__titles' }, [
+          el('h1', { class: 'wapp-disc__title', text: 'Discover' }),
+          el('p', { class: 'wapp-disc__sub', text: m.asset === 'stocks' ? 'Tokenised shares, around the clock' : 'Every token, on every network' }),
+        ]);
+        head.append(titles, assetSwitch(m.asset, setAsset));
+        card.append(head);
+      }
       card.append(el('h2', { class: 'wapp__h2 sr-only', text: 'Marketplace' }));
       statsHost = el('div', { class: 'wapp-mt__stats' });
       renderStats();
@@ -2965,7 +2975,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Favourites is a board too on a phone, under its own heading (a table on wider screens, as before).
         const boardMode = phoneBoard || (m.kind !== 'favourites' && m.chain === '');
         const body = boardMode
-          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...(favPage ? {} : { assets: assetSwitch(m.asset, setAsset) }), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
+          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...(favPage || phoneDiscover ? {} : { assets: assetSwitch(m.asset, setAsset) }), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
           : tableEl;
         stopBoardWatch?.();
         stopBoardWatch = null;
@@ -3070,6 +3080,27 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           stopPricePoll = () => clearInterval(tick);
         }
         const main = el('div', { class: 'wapp-mt__main' }, featured ? [featured, body] : [body]);
+        if (phoneDiscover) {
+          // The biggest 24-hour moves either way among tokens with real liquidity (at least $10,000), as cards to swipe; a card opens the token.
+          const movers = [...shownRows]
+            .filter((r) => r.change.h24 !== null && Number.isFinite(r.change.h24) && (r.liquidityUsd ?? 0) >= 10_000)
+            .sort((a, b) => Math.abs(b.change.h24 ?? 0) - Math.abs(a.change.h24 ?? 0))
+            .slice(0, 8);
+          const lead: HTMLElement[] = [];
+          if (movers.length > 0) {
+            const strip = el('div', { class: 'wpp-movers wapp-disc__movers', attrs: { role: 'list', 'data-lenis-prevent': '' } });
+            for (const r of movers) {
+              const up = (r.change.h24 ?? 0) >= 0;
+              const c = el('button', { class: `wpp-mover is-${up ? 'up' : 'down'}`, attrs: { type: 'button', role: 'listitem', 'aria-label': `${r.symbol}, ${formatPrice(r.priceUsd)}, ${formatChange(r.change.h24)} in 24 hours` } });
+              const top = el('span', { class: 'wpp-mover__top' }, [marketLogo(r), el('strong', { text: r.symbol })]);
+              c.append(top, el('span', { class: 'wpp-mover__px', text: formatPrice(r.priceUsd) }), el('span', { class: 'wpp-mover__chg', text: `${up ? '▲' : '▼'} ${formatChange(r.change.h24).replace('-', '')}` }));
+              c.addEventListener('click', () => userPick(r));
+              strip.append(c);
+            }
+            lead.push(el('h2', { class: 'wpp-home__h', text: 'Top movers' }), strip);
+          }
+          main.prepend(...lead);
+        }
         if (enterAsset()) card.classList.add('is-asset-enter');
         inMain = main;
         card.append(main);

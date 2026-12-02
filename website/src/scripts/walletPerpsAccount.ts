@@ -13,6 +13,8 @@ export { SAVED_ADDRESS_KEY };
 /** How often the account is read again while it is on screen. */
 export const ACCOUNT_REFRESH_MS = 10_000;
 
+import { coinPic } from './walletPerpsPic';
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -162,17 +164,23 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       return;
     }
     const pnl = livePnl(account.positions, mids);
+    const hero = el('div', 'wpp-acct__hero');
+    const pnlPill = el('span', `wpp-acct__pnl ${pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : ''}`, `${signed(pnl)} unrealised`);
+    hero.append(el('span', 'wpp-acct__cap', 'Account value'), el('strong', 'wpp-acct__value', usd(account.accountValue)), pnlPill);
+    const facts = el('div', 'wpp-acct__facts');
+    facts.append(el('span', '', `${usd(account.withdrawable)} available`), el('span', '', `${usd(account.marginUsed)} in use`));
+    const funds = el('a', 'wpp-acct__funds', 'Add funds ⊕');
+    funds.href = 'https://app.hyperliquid.xyz/portfolio';
+    funds.target = '_blank';
+    funds.rel = 'noopener';
+    facts.append(funds);
+    // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
-    const cell = (k: string, v: string, cls = ''): void => {
-      const d = el('div', cls);
-      d.append(el('dt', '', k), el('dd', '', v));
-      sum.append(d);
-    };
-    cell('Account value', usd(account.accountValue));
-    cell('Available', usd(account.withdrawable));
-    cell('Margin used', usd(account.marginUsed));
-    cell('Unrealised PnL', signed(pnl), pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');
-    box.append(sum);
+    const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');
+    live.append(el('dt', '', 'Unrealised PnL'), el('dd', '', signed(pnl)));
+    sum.append(live);
+    sum.hidden = true;
+    box.append(hero, facts, sum);
 
     const tabs = el('div', 'wpp-acct__tabs');
     tabs.setAttribute('role', 'tablist');
@@ -200,6 +208,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       if (orders.length === 0) list.append(el('p', 'wpp__empty', 'No open orders.'));
       for (const r of orders) {
         const row = el('div', 'wpp-acct__row');
+        row.append(coinPic(r.coin, 36));
         const left = el('div', 'wpp-acct__l');
         const kind = r.trigger ? `${r.type} at ${formatPrice(r.trigger.px)}` : `${r.side === 'buy' ? 'Buy' : 'Sell'} ${r.type.toLowerCase()}`;
         left.append(el('strong', '', r.coin), el('small', '', `${kind}${r.reduceOnly ? ' · reduce only' : ''}`));
@@ -228,6 +237,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       if (fills.length === 0) list.append(el('p', 'wpp__empty', 'No trades yet.'));
       for (const f of fills.slice(0, 50)) {
         const row = el('div', 'wpp-acct__row');
+        row.append(coinPic(f.coin, 36));
         const left = el('div', 'wpp-acct__l');
         left.append(el('strong', '', `${f.dir || (f.side === 'buy' ? 'Buy' : 'Sell')} ${f.coin}`), el('small', '', `${f.size} @ ${formatPrice(f.px)} · fee ${usd(f.fee)}`));
         const right = el('div', 'wpp-acct__r');
@@ -256,6 +266,11 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
         const pnl = livePnl(account.positions, mids);
         pnlCell.textContent = signed(pnl);
         pnlCell.parentElement!.className = pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '';
+        const pill = box.querySelector('.wpp-acct__pnl');
+        if (pill) {
+          pill.textContent = `${signed(pnl)} unrealised`;
+          pill.className = `wpp-acct__pnl ${pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : ''}`;
+        }
       }
       if (tab === 'positions' && account) {
         box.querySelectorAll<HTMLElement>('[data-pos-coin]').forEach((r) => {
@@ -294,6 +309,6 @@ export function positionRow(p: PerpPosition, mark: number | null, open?: () => v
     el('span', '', `Mark ${mark === null ? '–' : formatPrice(mark)}`),
     el('span', p.liquidationPx !== null ? 'is-liq' : '', `Liq. ${p.liquidationPx === null ? '–' : formatPrice(p.liquidationPx)}`),
   );
-  row.append(left, right, prices);
+  row.append(coinPic(p.coin, 36), left, right, prices);
   return row;
 }

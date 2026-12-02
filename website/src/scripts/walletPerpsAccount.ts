@@ -107,16 +107,16 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
   const follow = (): HTMLElement => {
     const card = el('div', 'wpp-acct__follow');
     card.append(
-      el('strong', '', 'Your Hyperliquid account'),
-      el('p', '', 'Connect an Ethereum-style wallet such as MetaMask or Rabby, or paste the address you trade with on Hyperliquid, to follow your positions here. Read only: nothing is signed.'),
+      el('strong', '', 'Your perps account'),
+      el('p', '', 'Connect an Ethereum-style wallet such as MetaMask or Rabby, or paste the address you trade perps with, to follow your positions here. Read only: nothing is signed.'),
     );
     const form = el('form', 'wpp-acct__form');
     const input = el('input', 'wapp__input wapp-mono');
-    input.placeholder = '0x… your Hyperliquid address';
+    input.placeholder = '0x… your perps address';
     input.autocomplete = 'off';
     input.spellcheck = false;
     input.value = savedAddress() ?? '';
-    input.setAttribute('aria-label', 'Your Hyperliquid address');
+    input.setAttribute('aria-label', 'Your perps address');
     const go = el('button', 'wapp__btn wapp__btn--primary', 'Follow');
     go.type = 'submit';
     const err = el('p', 'wpp-acct__err');
@@ -125,7 +125,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       e.preventDefault();
       const v = input.value.trim();
       if (!isHlAddress(v)) {
-        err.textContent = 'That is not a Hyperliquid address. It starts with 0x and has 40 more letters and numbers.';
+        err.textContent = 'That is not a valid address. It starts with 0x and has 40 more letters and numbers.';
         return;
       }
       try {
@@ -160,7 +160,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     }
     box.append(head);
     if (!account) {
-      box.append(failed ? el('p', 'wpp__empty', 'Hyperliquid did not answer. Trying again shortly.') : listSkeleton(3, 'Reading your account'));
+      box.append(failed ? el('p', 'wpp__empty', 'Your account did not load. Trying again shortly.') : listSkeleton(3, 'Reading your account'));
       return;
     }
     const pnl = livePnl(account.positions, mids);

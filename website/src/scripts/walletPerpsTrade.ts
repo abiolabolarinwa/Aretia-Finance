@@ -466,7 +466,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
 
     // The worst case, and what the take-profit and stop-loss would bring.
-    const lines = [cross ? `Cross margin can use the rest of your Hyperliquid balance before liquidation, so you could lose more than ${usd(p.margin)}.` : `The most you can lose is your margin: ${usd(p.margin)}.`];
+    const lines = [cross ? `Cross margin can use the rest of your perps balance before liquidation, so you could lose more than ${usd(p.margin)}.` : `The most you can lose is your margin: ${usd(p.margin)}.`];
     if (tp) {
       const r = at(tp);
       lines.push(`Take profit at ${formatPrice(tp)}: ${signed(r.pnl)} (${pct(r.roePct, 0)}).`);
@@ -755,8 +755,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     if (o.available !== null && p.margin > o.available) {
       problem.textContent =
         o.available > 0
-          ? `More than the ${usd(o.available)} in your Hyperliquid account. Perps trade from that account's USDC, not your wallet balance: add more there, or lower the amount.`
-          : "Perps trade from USDC in your Hyperliquid account, not from your wallet balance. Move USDC there once with Add funds; your wallet still signs every order and the money stays yours.";
+          ? `More than the ${usd(o.available)} in your perps account. Add funds, or lower the amount.`
+          : "Perps trade from USDC in your perps account, not your wallet balance. Add funds once; your wallet still signs every order and the money stays yours.";
     }
     if (lacking) {
       go.dataset.funds = '1';
@@ -829,7 +829,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const marginText = el('span', '', '$0.00 margin');
   const availBtn = el('button', 'wpp-tk__avail2');
   availBtn.type = 'button';
-  availBtn.title = 'Add funds on Hyperliquid';
+  availBtn.title = 'Add funds';
   availBtn.textContent = o.available !== null ? `${usd(o.available)} available ⊕` : 'Add funds ⊕';
   availBtn.addEventListener('click', () => addFunds());
   shareFoot.append(marginText, availBtn);

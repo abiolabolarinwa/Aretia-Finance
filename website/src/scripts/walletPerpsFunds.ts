@@ -7,7 +7,7 @@
  * Aretia never holds the money: the wallet signs both, and the account on Hyperliquid is the wallet's own.
  */
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
-import { BRIDGE, depositProblem, fromUnits, MIN_DEPOSIT_USDC, toUnits, transferData, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem } from '../swings/perps/bridge.js';
+import { BRIDGE, depositProblem, fromUnits, toUnits, transferData, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem } from '../swings/perps/bridge.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { openInsight } from './walletInsights';
 
@@ -90,47 +90,47 @@ export function openFunds(o: FundsOptions): void {
     const have = el('p', 'wpp-funds__have');
     const max = el('button', 'wpp-tk__chip', 'Max');
     max.type = 'button';
-    const notes = el('ul', 'wpp-funds__notes');
     const problem = el('p', 'wpp-tk__problem');
     const go = el('button', 'wpp-tk__go');
     go.type = 'button';
     const status = el('p', 'wpp-tk__status');
     status.setAttribute('role', 'status');
-    const note = (t: string): void => void notes.append(el('li', '', t));
 
     if (tab === 'deposit') {
       have.textContent = walletUnits === null ? `Reading your USDC on ${net.name}…` : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet on ${net.name}`;
       max.addEventListener('click', () => {
         if (walletUnits !== null) input.value = fromUnits(walletUnits);
-        check();
+        input.dispatchEvent(new Event('input'));
       });
-      note(`Sent from this wallet on ${net.name} to Hyperliquid's bridge, and credited to your Hyperliquid account in under a minute.`);
-      note(`At least ${MIN_DEPOSIT_USDC} USDC: Hyperliquid does not credit less, and it would be lost.`);
-      note(`Your wallet pays a small network fee in ETH on ${net.name}.`);
+
     } else {
-      have.textContent = o.available === null ? 'Reading your Hyperliquid account…' : `${usd(o.available)} you can withdraw`;
+      have.textContent = o.available === null ? 'Reading your perps account…' : `${usd(o.available)} you can withdraw`;
       max.addEventListener('click', () => {
         if (o.available !== null) input.value = String(Math.floor(o.available * 100) / 100);
-        check();
+        input.dispatchEvent(new Event('input'));
       });
-      note(`Sent by Hyperliquid to this wallet's address on ${net.name} in about 3–5 minutes.`);
-      note(`Hyperliquid's $${WITHDRAW_FEE_USDC} withdrawal fee comes out of the amount.`);
-      note('Your wallet signs the withdrawal; no network fee.');
+
     }
     const head = el('div', 'wpp-funds__head');
     head.append(have, max);
-    body.append(amountWrap, head, notes, problem, go, status);
+    body.append(amountWrap, head, problem, go, status);
 
     function check(): void {
       const units = toUnits(input.value);
       const why = tab === 'deposit' ? depositProblem(units, walletUnits) : withdrawProblem(units, o.available);
       problem.textContent = input.value.trim() ? why ?? '' : '';
       const amt = units === null ? '' : ` ${fromUnits(units)} USDC`;
-      go.textContent = busy ? (tab === 'deposit' ? 'Waiting for your wallet…' : 'Waiting for your signature…') : tab === 'deposit' ? `Add${amt} to Hyperliquid` : `Withdraw${amt}`;
+      go.textContent = busy ? (tab === 'deposit' ? 'Waiting for your wallet…' : 'Waiting for your signature…') : tab === 'deposit' ? `Add${amt}` : `Withdraw${amt}`;
       go.disabled = busy || why !== null;
       go.className = 'wpp-tk__go is-funds-go';
     }
-    input.addEventListener('input', check);
+    // The box is as wide as the figure, so the $ and the number stay centred together.
+    const fit = (): void => void (input.size = Math.max(1, (input.value || input.placeholder).length));
+    input.addEventListener('input', () => {
+      fit();
+      check();
+    });
+    fit();
     check();
 
     go.addEventListener('click', () => {
@@ -139,8 +139,8 @@ export function openFunds(o: FundsOptions): void {
       const amount = fromUnits(units);
       const sure =
         tab === 'deposit'
-          ? window.confirm(`Send ${amount} USDC from this wallet on ${net.name} to your Hyperliquid account?`)
-          : window.confirm(`Withdraw ${amount} USDC from Hyperliquid to this wallet on ${net.name}? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
+          ? window.confirm(`Add ${amount} USDC from this wallet on ${net.name} to your perps account?`)
+          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet on ${net.name}? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
       if (!sure) return;
       busy = true;
       status.textContent = '';
@@ -149,7 +149,7 @@ export function openFunds(o: FundsOptions): void {
         if (tab === 'deposit') {
           await onNetwork(o.provider, net);
           const hash = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.usdc, data: transferData(net.bridge, units), value: '0x0' }] }));
-          return `Sent. Hyperliquid credits it to your account in under a minute. ${net.explorer}${hash}`;
+          return `Sent. It reaches your perps account in under a minute. ${net.explorer}${hash}`;
         }
         const client = new ExchangeClient({ transport: new HttpTransport({ isTestnet: o.mode === 'testnet' }), wallet: eip1193Signer(o.provider, o.account) });
         await client.withdraw3({ destination: o.account as `0x${string}`, amount });
@@ -172,5 +172,5 @@ export function openFunds(o: FundsOptions): void {
     });
   }
   draw();
-  openInsight({ label: 'Hyperliquid funds', el: box });
+  openInsight({ label: 'Funds', el: box });
 }

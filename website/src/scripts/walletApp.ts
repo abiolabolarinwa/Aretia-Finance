@@ -7,6 +7,7 @@ import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } fr
 import { mountAddressBook } from './walletAddressBook';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
+import { requestAsset } from './walletMarketKinds';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
 import { requestSwap, swapRequestFor } from './walletHoldingActions';
@@ -1504,6 +1505,28 @@ export function initWalletApp(): void {
   });
   const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   // Receive: bring the person to their address, ready to copy.
+  // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
+  $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
+  {
+    const promo = $('[data-home-promo]');
+    const KEY = 'aretia-home-promo-hidden';
+    let hidden = false;
+    try {
+      hidden = localStorage.getItem(KEY) === '1';
+    } catch {
+      // shown
+    }
+    if (promo) promo.hidden = hidden;
+    $('[data-home-promo-x]')?.addEventListener('click', () => {
+      if (promo) promo.hidden = true;
+      try {
+        localStorage.setItem(KEY, '1');
+      } catch {
+        // shown again next time
+      }
+    });
+    $('[data-home-stocks]')?.addEventListener('click', () => requestAsset('stocks'));
+  }
   $('[data-receive]')?.addEventListener('click', () => {
     const card = $('[data-wallet-card]');
     if (!card) return;

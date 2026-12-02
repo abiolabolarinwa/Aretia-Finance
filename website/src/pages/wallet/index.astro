@@ -260,13 +260,28 @@ const sendTips = [
               <button type="button" class="wapp-dash__action" data-nav="send"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 17L17 7M9 7h8v8" /></svg></span>Send</button>
               <button type="button" class="wapp-dash__action" data-receive><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M17 7L7 17M15 17H7V9" /></svg></span>Receive</button>
               <button type="button" class="wapp-dash__action" data-nav="swap"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 8h13l-3-3M20 16H7l3 3" /></svg></span>Swap</button>
-              <button type="button" class="wapp-dash__action" data-nav="swings"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 19V11M12 19V5M19 19v-6" /></svg></span>Markets</button>
+              <button type="button" class="wapp-dash__action" data-dash-buy><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3.2-2 3.3-4.5 3.3-4.5-1.4-4.5-3.2" /></svg></span>Buy</button>
             </div>
           </section>
 
+          <!-- Phones: an invitation that can be put away, then quick ways into Perps, Stocks and Launch Box (walletHome.ts). -->
+          <section class="wapp-home__promo" data-home-promo hidden aria-label="Invite friends">
+            <span class="wapp-home__promo-art" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19c.6-2.6 2.8-4 5.5-4s4.9 1.4 5.5 4M14 15.2c.6-.1 1.3-.2 2-.2 2.7 0 4.9 1.4 5.5 4" /></svg></span>
+            <button type="button" class="wapp-home__promo-body" data-nav="referrals">
+              <strong>Invite friends, earn rewards</strong>
+              <span>Share your link and earn when friends trade with Aretia.</span>
+            </button>
+            <button type="button" class="wapp-home__promo-x" data-home-promo-x aria-label="Hide this"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          </section>
+          <nav class="wapp-home__rows" aria-label="More to explore">
+            <a class="wapp-home__row" href="#/perps"><span class="wapp-home__row-t">Perps</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/swings" data-home-stocks><span class="wapp-home__row-t">Stocks</span><span class="wapp-home__row-s">Tokenised shares, around the clock</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/launchbox"><span class="wapp-home__row-t">Launch Box</span><span class="wapp-home__row-s">Every token launched with Aretia</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+          </nav>
+
           <section class="wapp__card wapp-dash__holdings" id="all-assets" aria-labelledby="dash-holdings">
             <div class="wapp-dash__head">
-              <h2 class="wapp__h2" id="dash-holdings">Holdings</h2>
+              <h2 class="wapp__h2" id="dash-holdings">Tokens <span class="wapp-home__chev" aria-hidden="true">›</span></h2>
               <span class="wapp-sub" data-token-count></span>
             </div>
             <div data-holdings></div>
@@ -4079,6 +4094,46 @@ const sendTips = [
   .wpp-home__mine { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--color-strong); text-decoration: none; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 999px; }
   .wpp-home__chev { color: var(--color-muted); }
   [data-perps-view='home'] .wapp-perps .wapp-bd__head .wapp-asset { display: none; }
+  /* Phones: Home, redesigned. A clean page: the balance large on the left with today's line under it, four soft tiles (Buy, Swap, Send,
+     Receive), an invitation that can be put away, three quiet rows into Perps, Stocks and Launch Box, then the tokens under a large heading.
+     The indigo top is retired. */
+  @media (max-width: 720px) {
+    html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet { color: inherit; background: var(--color-bg); border-bottom-color: transparent; }
+    html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet :is(.theme-toggle, .aw-connect-btn:not([data-connected='true'])) { color: inherit; background: var(--ap-fill, var(--color-bg-alt)); border-color: transparent; }
+    html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet .aw-connect-btn[data-connected='true'] { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border-color: transparent; }
+    .wapp-dash__hero { margin: 0; gap: 22px; padding: 8px 2px 4px; text-align: left; background: none; }
+    .wapp-dash__hero-top { justify-content: space-between; padding: 0; }
+    .wapp-dash__hero-top > .wapp__icon { position: static; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); border-color: transparent; }
+    .wapp-dash__value { justify-items: start; }
+    .wapp-dash__value .wapp__eyebrow { display: none; }
+    .wapp-dash__hero .wapp__total { font-size: clamp(2.6rem, 12vw, 3.4rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1; color: var(--color-strong); }
+    .wapp-dash__value .wapp__sub { margin-top: 8px; font-size: 15px; font-weight: 500; color: var(--color-muted); }
+    .wapp-dash__cta { display: none; }
+    .wapp-dash__hero .wapp-dash__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .wapp-dash__hero .wapp-dash__action { display: grid; justify-items: center; gap: 6px; min-height: 84px; padding: 14px 4px 12px; font-size: 14px; font-weight: 500; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 20px; }
+    .wapp-dash__hero .wapp-dash__action > span { width: auto; height: auto; color: var(--color-strong); background: none; border: 0; box-shadow: none; }
+    .wapp-dash__hero .wapp-dash__action > span svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .wapp-dash__hero .wapp-dash__action:active { transform: scale(0.97); }
+    .wapp-home__promo:not([hidden]) { display: grid; grid-template-columns: 56px minmax(0, 1fr) 32px; align-items: center; gap: 14px; margin-top: 18px; padding: 14px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 20px; }
+    .wapp-home__promo-art { display: grid; place-items: center; width: 56px; height: 56px; color: #fff; background: linear-gradient(135deg, var(--color-brand), #8b5cf6); border-radius: 16px; }
+    .wapp-home__promo-art svg, .wapp-home__promo-x svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .wapp-home__promo-body { display: grid; gap: 3px; padding: 0; font: inherit; text-align: left; color: var(--color-strong); background: none; border: 0; cursor: pointer; }
+    .wapp-home__promo-body strong { font-size: 15px; font-weight: 600; }
+    .wapp-home__promo-body span { font-size: 13px; line-height: 1.35; color: var(--color-muted); }
+    .wapp-home__promo-x { align-self: start; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
+    .wapp-home__promo-x svg { width: 18px; height: 18px; }
+    .wapp-home__rows { display: grid; margin-top: 14px; }
+    .wapp-home__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 14px 2px; text-decoration: none; border-bottom: 0.5px solid var(--color-border); }
+    .wapp-home__row-t { font-size: 17px; font-weight: 600; color: var(--color-strong); }
+    .wapp-home__row-s { overflow: hidden; font-size: 13px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
+    .wapp-home__row-c { font-size: 20px; color: var(--color-muted); }
+    .wapp-dash__holdings.wapp__card { margin: 18px 0 0; padding: 8px 2px; background: none; border-radius: 0; min-height: 0; }
+    .wapp-dash__holdings .wapp-dash__head { padding-bottom: 6px; border-bottom: 0; }
+    .wapp-dash__holdings .wapp__h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.025em; }
+    .wapp-home__chev { color: var(--color-muted); font-weight: 500; }
+    .wapp-dash__holdings [data-token-count] { display: none; }
+  }
+  @media (min-width: 721px) { .wapp-home__promo, .wapp-home__rows { display: none !important; } }
   .wapp-perps__mine { justify-self: end; margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wapp-perps .wapp-bd__head .wapp-bd__title { flex: none; }
   .wapp-perps .wapp-bd__mid { min-width: 0; overflow: hidden; }

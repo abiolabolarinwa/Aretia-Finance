@@ -196,7 +196,22 @@ export function mountIsland(deps: IslandDeps): void {
     names.append(sub);
     top.append(logo(t, 'wapp-island__big'), names);
     top.append(el('span', 'wapp-island__rating', t.rating ?? 'Unrated'));
-    if (!reduce && inCard()) top.classList.add('is-swap');
+    // The card (phones) is one small row: the price sits in it, beside the name (wallet/index.astro shows it only there).
+    top.append(el('strong', 'wapp-island__px', formatPrice(t.priceUsd)));
+    if (inCard()) {
+      if (!reduce) top.classList.add('is-swap');
+      // The small card has no Chart button: the token's row opens its chart.
+      top.setAttribute('role', 'button');
+      top.tabIndex = 0;
+      top.setAttribute('aria-label', `${t.symbol}, ${formatPrice(t.priceUsd)}. Open its chart.`);
+      top.addEventListener('click', () => deps.view(t));
+      top.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          deps.view(t);
+        }
+      });
+    }
     inner.append(top);
 
     // Every token found, newest first, as a row of pictures to tap (the card only).
@@ -225,7 +240,8 @@ export function mountIsland(deps: IslandDeps): void {
     const actions = el('div', 'wapp-island__actions');
     const go = deps.buy(t);
     if (go) {
-      const buy = el('button', 'wapp-island__buy', `Buy ${t.symbol}`);
+      const buy = el('button', 'wapp-island__buy', inCard() ? 'Buy' : `Buy ${t.symbol}`);
+      buy.setAttribute('aria-label', `Buy ${t.symbol}`);
       buy.type = 'button';
       buy.addEventListener('click', go);
       actions.append(buy);

@@ -81,8 +81,102 @@ function ensureSheet(): NonNullable<typeof sheet> {
     if (e.key === 'Escape' && sheet?.dialog.open && !document.querySelector('.wapp-ssh, .wapp-pk')) closeSheet();
   });
   document.body.append(scrim, dialog);
+  addDragToClose(dialog, head, body);
   sheet = { dialog, title, body };
   return sheet;
+}
+
+/** How far down (px) the sheet must be pulled, or how fast (px/ms) it must be flicked, to close. */
+export const DRAG_CLOSE_PX = 110;
+export const FLICK_CLOSE_SPEED = 0.6;
+
+/** Whether a pull of `dy` pixels released at `speed` (px/ms, downwards positive) closes the sheet. Pure. */
+export function dragCloses(dy: number, speed: number): boolean {
+  return dy > DRAG_CLOSE_PX || (dy > 24 && speed > FLICK_CLOSE_SPEED);
+}
+
+/**
+ * The sheet can be pulled down to close, as on a phone: from its handle at any time, and from its content when that is scrolled to the
+ * top (but not from a control: a button, a field or a slider keeps its own touch). It follows the finger, closes past a distance or on a
+ * quick flick, and springs back otherwise.
+ */
+function addDragToClose(dialog: HTMLDialogElement, head: HTMLElement, body: HTMLElement): void {
+  let startY = 0;
+  let dy = 0;
+  let id: number | null = null;
+  let dragging = false;
+  let fromBody = false;
+  let trail: [number, number][] = [];
+  const reset = (animate: boolean): void => {
+    dialog.style.transition = animate ? 'transform 300ms cubic-bezier(0.32, 0.72, 0, 1)' : '';
+    dialog.style.transform = '';
+    if (scrim) scrim.style.opacity = '';
+  };
+  const begin = (e: PointerEvent, inBody: boolean): void => {
+    if (!dialog.open || id !== null) return;
+    // A part of the content marked as a handle (the order ticket's head) drags like the handle itself.
+    if (inBody && (e.target as Element).closest('[data-sheet-drag]') && !(e.target as Element).closest('button, input, a')) inBody = false;
+    if (inBody) {
+      if (e.pointerType !== 'touch' || body.scrollTop > 0) return;
+      if ((e.target as Element).closest('button, input, select, textarea, a, [role="slider"], .wpp-tk__levtrack, .wpp-tk__pad')) return;
+    }
+    id = e.pointerId;
+    fromBody = inBody;
+    startY = e.clientY;
+    dy = 0;
+    dragging = !inBody;
+    trail = [[e.clientY, e.timeStamp]];
+    if (!inBody) (e.target as Element).setPointerCapture?.(e.pointerId);
+  };
+  head.style.touchAction = 'none';
+  head.style.cursor = 'grab';
+  head.addEventListener('pointerdown', (e) => begin(e, false));
+  body.addEventListener('pointerdown', (e) => begin(e, true));
+  const move = (e: PointerEvent): void => {
+    if (e.pointerId !== id) return;
+    const d = e.clientY - startY;
+    if (!dragging) {
+      // From the content, only a clear pull downwards takes over (a scroll up or sideways is left alone).
+      if (d < 8) {
+        if (d < -4 || body.scrollTop > 0) id = null;
+        return;
+      }
+      dragging = true;
+    }
+    dy = Math.max(0, d);
+    trail.push([e.clientY, e.timeStamp]);
+    if (trail.length > 5) trail.shift();
+    dialog.style.transition = 'none';
+    dialog.style.transform = `translate3d(0, ${dy}px, 0)`;
+    if (scrim) scrim.style.opacity = String(Math.max(0.2, 1 - dy / 400));
+    if (fromBody) e.preventDefault();
+  };
+  const end = (e: PointerEvent): void => {
+    if (e.pointerId !== id) return;
+    id = null;
+    if (!dragging) return;
+    dragging = false;
+    const first = trail[0];
+    const last = trail[trail.length - 1];
+    const speed = first && last && last[1] > first[1] ? (last[0] - first[0]) / (last[1] - first[1]) : 0;
+    if (dragCloses(dy, speed)) {
+      // Slides the rest of the way down, then closes.
+      dialog.style.transition = 'transform 220ms ease-in';
+      dialog.style.transform = 'translate3d(0, 100%, 0)';
+      window.setTimeout(() => {
+        closeSheet();
+        reset(false);
+      }, 200);
+    } else reset(true);
+  };
+  for (const el of [head, body]) {
+    el.addEventListener('pointermove', move, { passive: false });
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+  // A pull that started on the content is followed even when the finger leaves it.
+  window.addEventListener('pointermove', (e) => fromBody && move(e), { passive: false });
+  window.addEventListener('pointerup', (e) => fromBody && end(e));
 }
 
 /** Renames the open sheet (an order ticket switched from Long to Short, say). */

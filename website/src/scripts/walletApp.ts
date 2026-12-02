@@ -614,6 +614,9 @@ export function initWalletApp(): void {
     rememberView(browserStorage(), view);
     // A Solana wallet or an Ethereum-style one (MetaMask) connected from the picker: either opens the wallet.
     root!.dataset.connected = address || evmAccount ? 'true' : 'false';
+    // The balance's trend (walletBalanceMood.ts) keeps its history per wallet: the Solana address, or the Ethereum-style account alone.
+    if (evmAccount) root!.dataset.evmAccount = evmAccount.toLowerCase();
+    else delete root!.dataset.evmAccount;
     // Favourites is the Markets list filtered to the person's favourites, so it takes the Markets layout.
     root!.dataset.view = view === 'favourites' ? 'swings' : view;
     root!.dataset.page = view;

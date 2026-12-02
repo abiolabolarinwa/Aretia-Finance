@@ -153,7 +153,8 @@ export function initBalanceMood(): void {
   };
 
   const update = (): void => {
-    const address = document.querySelector('[data-address]')?.textContent?.trim() ?? '';
+    // A Solana wallet, or an Ethereum-style one connected on its own (MetaMask without Phantom), both keep a trend.
+    const address = document.querySelector('[data-address]')?.textContent?.trim() || (root.dataset.evmAccount ? `evm:${root.dataset.evmAccount}` : '');
     const usd = parseUsd(total.textContent);
     if (root.dataset.connected !== 'true' || !address) {
       trendEl.hidden = true;
@@ -187,7 +188,7 @@ export function initBalanceMood(): void {
   };
 
   new MutationObserver(update).observe(total, { childList: true, characterData: true, subtree: true });
-  new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ['data-connected'] });
+  new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ['data-connected', 'data-evm-account'] });
 
   // Each move to another page, the face moves too, in its mood: a jump and a spin when the value is up, a shake of the head when it
   // is down, a wiggle when it is level; the bigger the change, the bigger the move.

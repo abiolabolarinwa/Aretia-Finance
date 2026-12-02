@@ -147,6 +147,10 @@ export function mountIsland(deps: IslandDeps): void {
   let lastPoll = 0;
 
   const current = (): IslandToken | null => tokens[index] ?? null;
+  /** On a phone the island is a card on Discover (walletSwings.ts makes its place), always open, instead of a floating pill. */
+  const inCard = (): boolean => !!root.closest('[data-disc-island]');
+  /** When the person last picked a token in the card: it then stays on that token for a while before moving on by itself. */
+  let lastManual = 0;
 
   function drawHead(): void {
     head.replaceChildren();
@@ -176,6 +180,10 @@ export function mountIsland(deps: IslandDeps): void {
   function drawMore(): void {
     inner.replaceChildren();
     const t = current();
+    // The card's own heading (only shown as a card): a live dot, "New tokens" and how many were found.
+    const cardHead = el('div', 'wapp-island__cardhead');
+    cardHead.append(el('span', 'wapp-island__dot'), el('strong', '', 'New tokens'), el('span', 'wapp-island__count', tokens.length ? `${tokens.length} found in the last 6 hours` : 'Watching every network'));
+    inner.append(cardHead);
     if (!t) {
       inner.append(el('p', 'wapp-island__note', 'Aretia is watching every network. When a new token appears with a trading pool, it shows up here.'));
       return;
@@ -188,7 +196,27 @@ export function mountIsland(deps: IslandDeps): void {
     names.append(sub);
     top.append(logo(t, 'wapp-island__big'), names);
     top.append(el('span', 'wapp-island__rating', t.rating ?? 'Unrated'));
+    if (!reduce && inCard()) top.classList.add('is-swap');
     inner.append(top);
+
+    // Every token found, newest first, as a row of pictures to tap (the card only).
+    if (tokens.length > 1) {
+      const recent = el('div', 'wapp-island__recent');
+      recent.setAttribute('role', 'tablist');
+      recent.setAttribute('aria-label', 'New tokens found');
+      tokens.forEach((x, i) => {
+        const b = el('button', 'wapp-island__pick');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(i === index));
+        b.setAttribute('aria-label', `${x.symbol} on ${CHAINS[x.chain].name}`);
+        b.append(logo(x, 'wapp-island__pic'));
+        b.addEventListener('click', () => step(i - index, true));
+        recent.append(b);
+      });
+      inner.append(recent);
+      requestAnimationFrame(() => recent.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    }
 
     const stats = el('div', 'wapp-island__stats');
     stats.append(stat('Price', formatPrice(t.priceUsd)), stat('Liquidity', compactUsd(t.liquidityUsd)), stat('Market cap', compactUsd(t.capUsd)));
@@ -240,8 +268,12 @@ export function mountIsland(deps: IslandDeps): void {
 
   function step(by: number, manual = false): void {
     if (tokens.length === 0) return;
-    index = (index + by + tokens.length) % tokens.length;
-    if (manual) pinned = true;
+    index = (((index + by) % tokens.length) + tokens.length) % tokens.length;
+    if (manual) {
+      lastManual = Date.now();
+      // As a card it is always open: a pick only pauses its own turning, it does not pin it open.
+      if (!inCard()) pinned = true;
+    }
     if (!reduce) {
       head.classList.remove('is-swap');
       void head.offsetWidth;
@@ -279,8 +311,10 @@ export function mountIsland(deps: IslandDeps): void {
   });
 
   // Closed, the pill moves through the latest tokens by itself; it stops while it is open or hovered.
+  // As a card it turns too, unless the person picked a token in the last 15 seconds.
   setInterval(() => {
-    if (!open && !document.hidden && tokens.length > 1) step(1);
+    if (document.hidden || tokens.length < 2) return;
+    if (inCard() ? Date.now() - lastManual > 15_000 : !open) step(1);
   }, CYCLE_MS);
 
   async function poll(): Promise<void> {
@@ -300,13 +334,13 @@ export function mountIsland(deps: IslandDeps): void {
     if (got.length > 0) tokens = got.slice(0, ISLAND_MAX);
     index = Math.max(0, tokens.findIndex((t) => t.key === showing));
     // The first look only fills the pill; tokens that arrive after that open it for a few seconds.
-    if (!first && arrivals.length > 0 && !pinned) {
+    if (!first && arrivals.length > 0 && !pinned && Date.now() - lastManual > 15_000) {
       index = Math.max(0, tokens.findIndex((t) => t.key === arrivals[0]!.key));
       root.classList.remove('is-ping');
       void root.offsetWidth;
       root.classList.add('is-ping');
-      // On a phone (no hover) the pill only pulses: it opens when the person taps it, never by itself.
-      if (window.matchMedia('(hover: hover)').matches) {
+      // On a phone (no hover) the pill only pulses: it opens when the person taps it, never by itself. The card is always open.
+      if (window.matchMedia('(hover: hover)').matches && !inCard()) {
         setOpen(true);
         clearTimeout(announceTimer);
         announceTimer = setTimeout(() => {
@@ -325,11 +359,16 @@ export function mountIsland(deps: IslandDeps): void {
     const home = document.querySelector<HTMLElement>('.wapp__top');
     const wide = window.matchMedia('(min-width: 1081px)').matches;
     const tabs = bar?.querySelector<HTMLElement>(':scope > .wapp__seg--tabs') ?? null;
-    // On a phone it sits under the network row on Markets, between the networks and the lists.
-    const rail = document.querySelector<HTMLElement>('[data-rail]');
+    // On a phone it no longer floats: it is the new-tokens card on Discover, where walletSwings.ts makes its place (and moves it in on
+    // every redraw). Until then it waits, hidden, at the end of the page (wallet/index.astro hides `body > .wapp-island`), so that
+    // redraw can find it.
+    const slot = document.querySelector<HTMLElement>('[data-disc-island]');
     if (wide && bar && search?.parentElement === bar) (tabs ?? search).after(root);
-    else if (window.matchMedia('(max-width: 720px)').matches && rail) rail.after(root);
-    else if (home) home.append(root);
+    else if (window.matchMedia('(max-width: 720px)').matches) {
+      if (slot) slot.append(root);
+      else if (!root.closest('[data-disc-island]')) document.body.append(root);
+    } else if (home) home.append(root);
+    draw();
   };
   window.matchMedia('(min-width: 1081px)').addEventListener('change', place);
   window.matchMedia('(max-width: 720px)').addEventListener('change', place);

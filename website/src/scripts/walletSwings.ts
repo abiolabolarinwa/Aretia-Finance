@@ -1981,9 +1981,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let stockFilter: 'all' | 'gainers' | 'losers' = 'all';
     /** The perps list (walletPerpsInline.ts), kept while Perps stays chosen so a redraw does not reload it. */
     let perpsEl: HTMLElement | null = null;
-    /** Discover's Top movers row: a finger on it holds redraws back, and its sideways position is kept across redraws. */
-    let moversTouched = false;
-    let moversLeft = 0;
+    /** A finger on Discover's new-tokens card (its row of recent tokens) holds redraws back, so the card is not swapped mid-touch. */
+    let islandTouched = false;
     /** Stocks read ahead, per network ('' is every network). */
     const stockCache = new Map<'' | ChainId, MarketRow[]>();
     /** The list shown at the last draw, so a change of Tokens / Perps / Stocks fades the new list in (and a plain refresh does not). */
@@ -2780,7 +2779,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return;
       }
       // A finger is swiping a card: the list is redrawn once it lets go, so the card is not thrown away mid-drag (stocks refresh often).
-      if (swipeInProgress() || moversTouched) {
+      if (swipeInProgress() || islandTouched) {
         clearTimeout(drawTimer);
         drawTimer = setTimeout(draw, 250);
         return;
@@ -3084,37 +3083,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
         const main = el('div', { class: 'wapp-mt__main' }, featured ? [featured, body] : [body]);
         if (phoneDiscover) {
-          // The biggest 24-hour moves either way among tokens with real liquidity (at least $10,000), as cards to swipe; a card opens the token.
-          const movers = [...shownRows]
-            .filter((r) => r.change.h24 !== null && Number.isFinite(r.change.h24) && (r.liquidityUsd ?? 0) >= 10_000)
-            .sort((a, b) => Math.abs(b.change.h24 ?? 0) - Math.abs(a.change.h24 ?? 0))
-            .slice(0, 8);
-          const lead: HTMLElement[] = [];
-          if (movers.length > 0) {
-            const prev = target.querySelector<HTMLElement>('.wapp-disc__movers');
-            if (prev) moversLeft = prev.scrollLeft;
-            const strip = el('div', { class: 'wpp-movers wapp-disc__movers', attrs: { role: 'list', 'data-lenis-prevent': '' } });
-            const hold = (): void => void (moversTouched = true);
-            const free = (): void => {
-              moversTouched = false;
-              moversLeft = strip.scrollLeft;
-            };
-            strip.addEventListener('pointerdown', hold);
-            strip.addEventListener('touchstart', hold, { passive: true });
-            for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel'] as const) strip.addEventListener(ev, () => setTimeout(free, 350), { passive: true });
-            strip.addEventListener('scroll', () => (moversLeft = strip.scrollLeft), { passive: true });
-            requestAnimationFrame(() => (strip.scrollLeft = moversLeft));
-            for (const r of movers) {
-              const up = (r.change.h24 ?? 0) >= 0;
-              const c = el('button', { class: `wpp-mover is-${up ? 'up' : 'down'}`, attrs: { type: 'button', role: 'listitem', 'aria-label': `${r.symbol}, ${formatPrice(r.priceUsd)}, ${formatChange(r.change.h24)} in 24 hours` } });
-              const top = el('span', { class: 'wpp-mover__top' }, [marketLogo(r), el('strong', { text: r.symbol })]);
-              c.append(top, el('span', { class: 'wpp-mover__px', text: formatPrice(r.priceUsd) }), el('span', { class: 'wpp-mover__chg', text: `${up ? '▲' : '▼'} ${formatChange(r.change.h24).replace('-', '')}` }));
-              c.addEventListener('click', () => userPick(r));
-              strip.append(c);
-            }
-            lead.push(el('h2', { class: 'wpp-home__h', text: 'Top movers' }), strip);
-          }
-          main.prepend(...lead);
+          // New tokens as Aretia finds them, in one card where Top movers used to be: the island (walletIsland.ts) is moved in here
+          // instead of floating above the list. The same element moves across redraws, so its place in the list of tokens is kept.
+          const slot = el('div', { class: 'wapp-disc__island', attrs: { 'data-disc-island': '' } });
+          const hold = (): void => void (islandTouched = true);
+          const free = (): void => void setTimeout(() => (islandTouched = false), 350);
+          slot.addEventListener('pointerdown', hold);
+          slot.addEventListener('touchstart', hold, { passive: true });
+          for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel'] as const) slot.addEventListener(ev, free, { passive: true });
+          const island = document.querySelector<HTMLElement>('[data-wapp-island]');
+          if (island) slot.append(island);
+          main.prepend(slot);
         }
         if (enterAsset()) card.classList.add('is-asset-enter');
         inMain = main;

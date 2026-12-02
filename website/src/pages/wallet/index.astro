@@ -4412,6 +4412,16 @@ const sendTips = [
   .wpp-tk.is-pad:has(.wpp-tk__amount.is-long) .wpp-tk__pad { --side: var(--tk-up); }
   .wpp-tk.is-pad:has(.wpp-tk__amount.is-short) .wpp-tk__pad { --side: var(--tk-down); }
   @media (prefers-reduced-motion: reduce) { .wpp-tk.is-pad .wpp-tk__key::before { transition: none; } }
+  /* Leverage, compact: the label, risk tag and 1x / max on one short line, the track thinner and the value on a smaller thumb. */
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 8px; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levhead { grid-column: 1; grid-row: 1; gap: 6px; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levhead > span:first-child { flex: none; font-size: 12px; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__risk { padding: 1px 6px; font-size: 10px !important; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levends { grid-column: 3; grid-row: 1; gap: 4px; font-size: 11px; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levends span:first-child::after { content: ' –'; }
+  .wpp-tk.is-pad .wpp-tk__lev.is-slider .wpp-tk__levtrack { grid-column: 1 / -1; grid-row: 2; height: 24px; }
+  .wpp-tk.is-pad .wpp-tk__levtrack::before, .wpp-tk.is-pad .wpp-tk__levtrack::after { height: 5px; margin-top: -2.5px; }
+  .wpp-tk.is-pad .wpp-tk__levbubble { min-width: 36px; padding: 2px 6px; font-size: 12px; border-width: 1.5px; left: clamp(18px, var(--lev), calc(100% - 18px)); }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

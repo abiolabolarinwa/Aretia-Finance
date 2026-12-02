@@ -3,7 +3,8 @@
  * base58, program-derived addresses, and the layouts of an SPL mint, a token account, a Metaplex metadata account and an
  * Orca Whirlpool. Every parser returns null for data that does not have the expected size or tag, never a guess.
  */
-import { createHash } from 'node:crypto';
+// A hash that runs both in the site's server functions and in the browser (node:crypto broke the wallet page in the dev server).
+import { sha256 } from '@noble/hashes/sha2.js';
 
 const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -82,7 +83,7 @@ export function findProgramAddress(seeds: readonly Uint8Array[], program: string
   const programBytes = decodeBase58(program);
   if (programBytes?.length !== 32) return null;
   for (let bump = 255; bump >= 0; bump--) {
-    const h = createHash('sha256');
+    const h = sha256.create();
     for (const s of seeds) h.update(s);
     h.update(Uint8Array.of(bump));
     h.update(programBytes);

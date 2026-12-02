@@ -1981,6 +1981,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let stockFilter: 'all' | 'gainers' | 'losers' = 'all';
     /** The perps list (walletPerpsInline.ts), kept while Perps stays chosen so a redraw does not reload it. */
     let perpsEl: HTMLElement | null = null;
+    /** Discover's Top movers row: a finger on it holds redraws back, and its sideways position is kept across redraws. */
+    let moversTouched = false;
+    let moversLeft = 0;
     /** Stocks read ahead, per network ('' is every network). */
     const stockCache = new Map<'' | ChainId, MarketRow[]>();
     /** The list shown at the last draw, so a change of Tokens / Perps / Stocks fades the new list in (and a plain refresh does not). */
@@ -2777,7 +2780,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return;
       }
       // A finger is swiping a card: the list is redrawn once it lets go, so the card is not thrown away mid-drag (stocks refresh often).
-      if (swipeInProgress()) {
+      if (swipeInProgress() || moversTouched) {
         clearTimeout(drawTimer);
         drawTimer = setTimeout(draw, 250);
         return;
@@ -3088,7 +3091,19 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
             .slice(0, 8);
           const lead: HTMLElement[] = [];
           if (movers.length > 0) {
+            const prev = target.querySelector<HTMLElement>('.wapp-disc__movers');
+            if (prev) moversLeft = prev.scrollLeft;
             const strip = el('div', { class: 'wpp-movers wapp-disc__movers', attrs: { role: 'list', 'data-lenis-prevent': '' } });
+            const hold = (): void => void (moversTouched = true);
+            const free = (): void => {
+              moversTouched = false;
+              moversLeft = strip.scrollLeft;
+            };
+            strip.addEventListener('pointerdown', hold);
+            strip.addEventListener('touchstart', hold, { passive: true });
+            for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel'] as const) strip.addEventListener(ev, () => setTimeout(free, 350), { passive: true });
+            strip.addEventListener('scroll', () => (moversLeft = strip.scrollLeft), { passive: true });
+            requestAnimationFrame(() => (strip.scrollLeft = moversLeft));
             for (const r of movers) {
               const up = (r.change.h24 ?? 0) >= 0;
               const c = el('button', { class: `wpp-mover is-${up ? 'up' : 'down'}`, attrs: { type: 'button', role: 'listitem', 'aria-label': `${r.symbol}, ${formatPrice(r.priceUsd)}, ${formatChange(r.change.h24)} in 24 hours` } });

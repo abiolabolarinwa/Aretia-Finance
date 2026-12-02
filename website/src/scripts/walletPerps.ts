@@ -175,7 +175,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   function drawAccount(): void {
     priceCells.clear();
     listView.replaceChildren();
-    const head = el('header', 'wpp__head');
+    const head = el('header', 'wpp__head wpp__head--acct');
     const back = el('button', 'wpp-detail__back', '‹');
     back.type = 'button';
     back.setAttribute('aria-label', 'Back to Perps');

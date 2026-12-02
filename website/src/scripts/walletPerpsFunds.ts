@@ -7,7 +7,8 @@
  * Aretia never holds the money: the wallet signs both, and the account on Hyperliquid is the wallet's own.
  */
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
-import { BRIDGE, depositProblem, fromUnits, toUnits, transferData, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem } from '../swings/perps/bridge.js';
+import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
+import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { openInsight } from './walletInsights';
 
@@ -25,7 +26,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Puts the wallet on the bridge's network, adding Arbitrum One if the wallet does not know it. */
-async function onNetwork(provider: Eip1193, net: (typeof BRIDGE)['mainnet']): Promise<void> {
+async function onNetwork(provider: Eip1193, net: { chainHex: string; name: string; rpc: string; explorer: string }): Promise<void> {
   const now = String(await provider.request({ method: 'eth_chainId' })).toLowerCase();
   if (now === net.chainHex) return;
   try {
@@ -52,7 +53,34 @@ export interface FundsOptions {
 
 /** Opens the Add funds / Withdraw sheet. */
 export function openFunds(o: FundsOptions): void {
-  const net = BRIDGE[o.mode];
+  // Deposits go through Circle CCTP from Arbitrum (src/swings/perps/cctp.ts); withdrawals are Hyperliquid's withdraw3 to Arbitrum.
+  const net = CCTP[o.mode];
+  const balanceNet = { name: net.name, chainId: net.chainId, chainHex: net.chainHex, usdc: net.usdc, bridge: net.forwarder, rpc: net.rpc, explorer: net.explorer } satisfies BridgeNet;
+
+  /** A read-only call on Arbitrum through the public node. */
+  const call = async (to: string, data: string): Promise<string | null> => {
+    try {
+      const r = await fetch(net.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to, data }, 'latest'] }) });
+      const j = (await r.json()) as { result?: string };
+      return typeof j.result === 'string' ? j.result : null;
+    } catch {
+      return null;
+    }
+  };
+  /** Waits for a transaction to be mined (read from the public node), up to two minutes. */
+  const mined = async (hash: string): Promise<boolean> => {
+    for (let i = 0; i < 60; i++) {
+      try {
+        const r = await fetch(net.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [hash] }) });
+        const j = (await r.json()) as { result?: { status?: string } | null };
+        if (j.result?.status) return j.result.status === '0x1';
+      } catch {
+        // try again
+      }
+      await new Promise((res) => setTimeout(res, 2000));
+    }
+    return false;
+  };
   let tab = o.tab ?? 'deposit';
   const box = el('div', 'wpp-funds');
   const seg = el('div', 'wpp-tk__seg');
@@ -71,7 +99,7 @@ export function openFunds(o: FundsOptions): void {
 
   let walletUnits: bigint | null = null;
   let busy = false;
-  void walletUsdc(net, o.account).then((u) => {
+  void walletUsdc(balanceNet, o.account).then((u) => {
     walletUnits = u;
     if (tab === 'deposit') draw();
   });
@@ -117,7 +145,7 @@ export function openFunds(o: FundsOptions): void {
 
     function check(): void {
       const units = toUnits(input.value);
-      const why = tab === 'deposit' ? depositProblem(units, walletUnits) : withdrawProblem(units, o.available);
+      const why = tab === 'deposit' ? cctpDepositProblem(units, walletUnits) : withdrawProblem(units, o.available);
       problem.textContent = input.value.trim() ? why ?? '' : '';
       const amt = units === null ? '' : ` ${fromUnits(units)} USDC`;
       go.textContent = busy ? (tab === 'deposit' ? 'Waiting for your wallet…' : 'Waiting for your signature…') : tab === 'deposit' ? `Add${amt}` : `Withdraw${amt}`;
@@ -139,7 +167,7 @@ export function openFunds(o: FundsOptions): void {
       const amount = fromUnits(units);
       const sure =
         tab === 'deposit'
-          ? window.confirm(`Add ${amount} USDC from this wallet on ${net.name} to your perps account?`)
+          ? window.confirm(`Add ${amount} USDC from this wallet on ${net.name} to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
           : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet on ${net.name}? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
       if (!sure) return;
       busy = true;
@@ -148,8 +176,19 @@ export function openFunds(o: FundsOptions): void {
       const run = async (): Promise<string> => {
         if (tab === 'deposit') {
           await onNetwork(o.provider, net);
-          const hash = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.usdc, data: transferData(net.bridge, units), value: '0x0' }] }));
-          return `Sent. It reaches your perps account in under a minute. ${net.explorer}${hash}`;
+          // 1. Let Circle's TokenMessenger take the amount (skipped when it already may).
+          const allowed = await call(net.usdc, allowanceData(net, o.account));
+          if (allowed === null || BigInt(allowed === '0x' ? 0 : allowed) < units) {
+            status.textContent = 'Step 1 of 2: approve USDC in your wallet…';
+            const approveHash = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.usdc, data: approveData(net, units), value: '0x0' }] }));
+            status.textContent = 'Step 1 of 2: waiting for the approval to confirm…';
+            if (!(await mined(approveHash))) throw new Error('The approval did not confirm. Nothing was sent; try again.');
+          }
+          // 2. The transfer itself, with the fee cap from Circle's live quote.
+          const { maxFee } = await maxFeeFor(net, units);
+          status.textContent = 'Step 2 of 2: confirm the transfer in your wallet…';
+          const hash = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.tokenMessenger, data: depositForBurnData(net, o.account, units, maxFee), value: '0x0' }] }));
+          return `Sent. It reaches your perps account in about a minute. ${net.explorer}${hash}`;
         }
         const client = new ExchangeClient({ transport: new HttpTransport({ isTestnet: o.mode === 'testnet' }), wallet: eip1193Signer(o.provider, o.account) });
         await client.withdraw3({ destination: o.account as `0x${string}`, amount });

@@ -280,7 +280,6 @@ const sendTips = [
           </section>
           <nav class="wapp-home__rows" aria-label="More to explore">
             <a class="wapp-home__row" href="#/perps"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg><span class="wapp-home__row-t">Perps</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
-            <a class="wapp-home__row" href="#/swings" data-home-stocks><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 19h16M7 16V9M12 16V5M17 16v-5" /></svg><span class="wapp-home__row-t">Stocks</span><span class="wapp-home__row-s">Tokenised shares, around the clock</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
             <a class="wapp-home__row" href="#/launchbox"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg><span class="wapp-home__row-t">Launch Box</span><span class="wapp-home__row-s">Every token launched with Aretia</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
           </nav>
 
@@ -4266,10 +4265,11 @@ const sendTips = [
     .wapp-search-fab { display: none !important; }
     /* Perps, Stocks and Launch Box: each tile has its own colour, a solid icon badge in it, the name and a short line, and a small arrow;
        a full group's space (24 px) above them. */
-    .wapp-dash__main .wapp-home__rows { margin-top: 24px; gap: 10px; }
+    .wapp-dash__main .wapp-home__rows { margin-top: 24px; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .wapp-dash__main .wapp-home__promo:not([hidden]) { margin-top: 24px; }
     .wapp-home__rows > .wapp-home__row { position: relative; --tile: var(--color-brand); min-height: 128px; padding: 14px 12px 12px; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 16%, var(--color-bg)) 0%, color-mix(in srgb, var(--tile) 6%, var(--color-bg)) 100%); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent); }
     .wapp-home__rows > .wapp-home__row:nth-child(2) { --tile: #16a34a; }
+    .wapp-dash__main .wapp-home__rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .wapp-home__rows > .wapp-home__row:nth-child(3) { --tile: #f59e0b; }
     /* The same fill as Send, Receive, Move and Cash: one family of tiles. */
     .wapp-home__rows > .wapp-home__row { background: var(--ap-fill, var(--color-bg-alt)); border: 0; }

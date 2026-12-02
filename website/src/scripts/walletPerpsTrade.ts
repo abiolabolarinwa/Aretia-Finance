@@ -688,12 +688,13 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const liqBox = el('div', 'wpp-tk__liq');
   const liqVal = el('strong', '', '–');
   const liqGap = el('span', 'wpp-tk__gap');
-  liqBox.append(el('span', 'wpp-tk__k', 'Liquidation'), liqVal, liqGap);
+  liqBox.title = 'Estimated liquidation price, and how far the price may move before it';
+  liqBox.append(el('span', 'wpp-tk__k', 'Liq.'), liqVal, liqGap);
   const exitBtn = el('button', 'wpp-tk__exitbtn');
   exitBtn.type = 'button';
   const paintExitBtn = (): void => {
     const on = num(tpIn) !== null || num(slIn) !== null;
-    exitBtn.textContent = exits.open ? 'Hide TP / SL' : on ? 'TP / SL set ✓' : 'Add TP / SL +';
+    exitBtn.textContent = exits.open ? 'Hide TP/SL' : on ? 'TP/SL ✓' : 'TP/SL +';
   };
   exitBtn.addEventListener('click', () => {
     exits.open = !exits.open;

@@ -4047,7 +4047,8 @@ const sendTips = [
   .wpp-act__tag { padding: 3px 8px; font-size: 12px; font-weight: 600; border-radius: 7px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); }
   /* Tokens · Perps · Stocks (walletMarketKinds.ts): a small segmented control beside the network name on phones, above the columns on wide
      screens, and at the top of Perpetual Market. */
-  .wapp-asset { display: inline-flex; flex: none; gap: 2px; padding: 2px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border-radius: 9px; }
+  /* The Tokens · Stocks switch only (div[role=group]); a token's name cell shares the class name and keeps its own look. */
+  div[role='group'].wapp-asset { display: inline-flex; flex: none; gap: 2px; padding: 2px; background: var(--ap-fill, rgba(118, 118, 128, 0.16)); border-radius: 9px; }
   .wapp-asset__btn { min-height: 26px; padding: 0 9px; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: -0.005em; color: var(--color-muted); background: none; border: 0; border-radius: 7px; cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
   .wapp-asset__btn[aria-pressed='true'] { color: var(--color-strong); background: var(--color-bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
   :root[data-theme='dark'] .wapp-asset__btn[aria-pressed='true'] { background: #636366; color: #fff; }
@@ -4141,6 +4142,34 @@ const sendTips = [
     .wapp-dash__holdings [data-token-count] { display: none; }
   }
   @media (min-width: 721px) { .wapp-home__promo, .wapp-home__rows { display: none !important; } }
+  /* Phones, Home: the site bar (which held only the face) steps aside, and the face sits beside the balance; tapping it opens the
+     same menu as before. */
+  @media (max-width: 720px) {
+    html:has(.wapp[data-view='dashboard'][data-connected='true']) .nav--wallet { display: none; }
+    .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+    .wapp-dash__hero-top { align-items: center; gap: 12px; }
+    .wapp-home__face { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; font-size: 34px; line-height: 1; background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 50%; cursor: pointer; }
+    .wapp-home__face:active { transform: scale(0.94); }
+    .wapp-dash__hero-top > .wapp-dash__value { flex: 1; min-width: 0; }
+  }
+  @media (min-width: 721px) { .wapp-home__face { display: none; } }
+  /* The Perps tab: nothing wider than the screen, so the Top movers row scrolls sideways under the finger; the market list is part of the
+     page (not a box of its own), so scrolling up takes the title, the movers and the filters away; each market's price sits right after
+     its details. */
+  [data-perps-root], [data-perps-root] > .wpp, .wpp-home__sec { min-width: 0; max-width: 100%; }
+  [data-perps-root] { overflow-x: clip; }
+  .wpp-movers { max-width: calc(100% + 28px); touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__list { height: auto; min-height: 0; max-height: none; overflow: visible; }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__mid { min-width: 0; }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__right { display: grid; justify-items: end; gap: 4px; }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__pic .wpp-pic { width: 40px !important; height: 40px !important; }
+  @media (max-width: 720px) {
+    [data-perps-view='home'] .wapp-perps .wapp-bd__top, [data-perps-view='home'] .wapp-perps .wapp-bd__sub { display: none; }
+  }
+  @media (min-width: 721px) {
+    [data-perps-view='home'] .wapp-perps .wapp-bd__ptitle, [data-perps-view='home'] .wapp-perps .wapp-bd__psub { display: none; }
+  }
   /* Compact pass (phones): Home and the Perps tab show more at once. */
   @media (max-width: 720px) {
     .wapp-dash__hero { gap: 14px; padding: 4px 2px 0; }

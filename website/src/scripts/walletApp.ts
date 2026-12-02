@@ -8,6 +8,7 @@ import { mountAddressBook } from './walletAddressBook';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
 import { requestAsset } from './walletMarketKinds';
+import { FACES } from './walletBalanceMood';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
 import { requestSwap, swapRequestFor } from './walletHoldingActions';
@@ -1507,6 +1508,24 @@ export function initWalletApp(): void {
   // Receive: bring the person to their address, ready to copy.
   // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
   $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
+  // Home on a phone: the wallet's face beside the balance (the site bar is put away there). It follows the balance's mood and opens the
+  // same menu as the face in the site bar.
+  {
+    const top = $('.wapp-dash__hero-top');
+    if (top) {
+      const face = document.createElement('button');
+      face.type = 'button';
+      face.className = 'wapp-home__face';
+      face.setAttribute('aria-label', 'Open the menu');
+      const paint = (): void => {
+        face.textContent = FACES[(document.documentElement.dataset.mood as keyof typeof FACES) ?? 'flat'] ?? FACES.flat;
+      };
+      paint();
+      new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mood'] });
+      face.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.wsb-avatar')?.click());
+      top.prepend(face);
+    }
+  }
   {
     const promo = $('[data-home-promo]');
     const KEY = 'aretia-home-promo-hidden';

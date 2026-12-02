@@ -596,17 +596,27 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       markTarget(i);
     });
   }
+  // The keypad: digits in three columns and the amount shortcuts in a fourth (25% / 50% / 75% / Max of what is available, or +$10 /
+  // +$50 / +$100 / Clear when that is not known), so no separate row of chips is needed.
   const pad = el('div', 'wpp-tk__pad');
   pad.setAttribute('role', 'group');
   pad.setAttribute('aria-label', 'Keypad');
-  for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del']) {
+  const tick = (): void => {
+    try {
+      navigator.vibrate?.(6);
+    } catch {
+      // no vibration here
+    }
+  };
+  const keyOf = (k: string): HTMLButtonElement => {
     const b = el('button', `wpp-tk__key${k === 'del' ? ' is-back' : ''}`, k === 'del' ? '' : k);
     b.type = 'button';
     if (k === 'del') {
       b.setAttribute('aria-label', 'Delete (hold to clear)');
-      b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>';
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12z"/><path d="M17 9l-5 6M12 9l5 6"/></svg>';
     }
     b.addEventListener('click', () => {
+      tick();
       const v = target.value === 'Market' ? '' : target.value;
       let next: string;
       if (k === 'del') next = v.slice(0, -1);
@@ -618,8 +628,40 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       target.value = next;
       update();
     });
-    pad.append(b);
-  }
+    return b;
+  };
+  const shortcut = (label: string, title: string, run: () => void): HTMLButtonElement => {
+    const b = el('button', 'wpp-tk__key is-side', label);
+    b.type = 'button';
+    b.title = title;
+    b.addEventListener('click', () => {
+      tick();
+      markTarget(marginIn);
+      run();
+      update();
+    });
+    return b;
+  };
+  const avail = o.available !== null && o.available > 0 ? o.available : null;
+  const shortcuts = avail
+    ? ([['25%', 0.25], ['50%', 0.5], ['75%', 0.75], ['Max', 1]] as const).map(([label, share]) =>
+        shortcut(label, `${label === 'Max' ? 'All' : label} of the ${usd(avail)} available`, () => {
+          marginIn.value = (Math.floor(avail * share * 100) / 100).toFixed(2);
+        }),
+      )
+    : [
+        ...[10, 50, 100].map((n) =>
+          shortcut(`+$${n}`, `Add $${n} to the margin`, () => {
+            const v = num(marginIn) ?? 0;
+            marginIn.value = String(Math.round((v + n) * 100) / 100);
+          }),
+        ),
+        shortcut('Clear', 'Clear the amount', () => {
+          marginIn.value = '';
+        }),
+      ];
+  const rows = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']];
+  rows.forEach((r, i) => pad.append(...r.map(keyOf), shortcuts[i]!));
   // Holding delete clears the field.
   const back = pad.querySelector<HTMLButtonElement>('.is-back')!;
   let holdTimer = 0;
@@ -711,7 +753,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
 
   const net = box.querySelector('.wpp-tk__net');
   priceWrap.classList.add('wpp-tk__limit');
-  box.replaceChildren(...(net ? [net] : []), head, sideSeg, amount, priceWrap, limitChips, levRow, info, exits, ...(quick.childElementCount ? [quick] : []), pad, more, foot);
+  box.replaceChildren(...(net ? [net] : []), head, sideSeg, amount, priceWrap, limitChips, levRow, info, exits, pad, more, foot);
   box.classList.add('is-pad');
   markTarget(marginIn);
 

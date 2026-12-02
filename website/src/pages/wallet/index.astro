@@ -4398,6 +4398,20 @@ const sendTips = [
   .wpp-tk.is-pad .wpp-tk__more:not([open]) { margin-top: -2px; }
   .wpp-tk.is-pad .wpp-tk__foot { padding: 4px 4px calc(8px + env(safe-area-inset-bottom)); gap: 4px; }
   .wpp-tk.is-pad .wpp-tk__go { min-height: 50px; }
+  /* Keypad, redesigned: smaller digits without tiles (a soft round highlight when pressed), and a fourth column of amount shortcuts as
+     pills in the side's colour, so the quick amounts need no row of their own. */
+  .wpp-tk.is-pad .wpp-tk__pad { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(64px, 0.9fr); gap: 2px 6px; padding: 4px 0; }
+  .wpp-tk.is-pad .wpp-tk__key { position: relative; min-height: clamp(34px, 4.6dvh, 42px); font-size: clamp(18px, 2.5dvh, 21px); font-weight: 600; color: var(--color-strong); background: none; border-radius: 12px; isolation: isolate; }
+  .wpp-tk.is-pad .wpp-tk__key::before { content: ''; position: absolute; inset: 2px 14%; z-index: -1; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); opacity: 0; transform: scale(0.8); transition: opacity 120ms ease, transform 120ms ease; }
+  .wpp-tk.is-pad .wpp-tk__key:active { transform: none; background: none; }
+  .wpp-tk.is-pad .wpp-tk__key:active::before { opacity: 1; transform: scale(1); }
+  .wpp-tk.is-pad .wpp-tk__key.is-back { color: var(--color-muted); }
+  .wpp-tk.is-pad .wpp-tk__key.is-side { margin: 3px 0; min-height: 0; font-size: 13px; font-weight: 700; color: var(--side, var(--color-brand)); background: color-mix(in srgb, var(--side, var(--color-brand)) 12%, transparent); border-radius: 999px; }
+  .wpp-tk.is-pad .wpp-tk__key.is-side::before { display: none; }
+  .wpp-tk.is-pad .wpp-tk__key.is-side:active { background: color-mix(in srgb, var(--side, var(--color-brand)) 24%, transparent); }
+  .wpp-tk.is-pad:has(.wpp-tk__amount.is-long) .wpp-tk__pad { --side: var(--tk-up); }
+  .wpp-tk.is-pad:has(.wpp-tk__amount.is-short) .wpp-tk__pad { --side: var(--tk-down); }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk.is-pad .wpp-tk__key::before { transition: none; } }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

@@ -276,7 +276,7 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
     if (kept.markets === null) {
       count.textContent = '';
       // The same placeholder rows as the token list while Hyperliquid answers (usually already read with the tokens).
-      list.append(failed ? el('p', 'wapp-bd__empty', 'Hyperliquid did not answer. Trying again in a few seconds.') : listSkeleton(9, 'Loading perpetual markets'));
+      list.append(failed ? el('p', 'wapp-bd__empty', 'The markets did not load. Trying again in a few seconds.') : listSkeleton(9, 'Loading perpetual markets'));
       return;
     }
     const rows = filterPerps(kept.markets, kept.filter, favs.all());

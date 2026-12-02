@@ -101,7 +101,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const a = o.evmAccount?.() ?? null;
       const provider = evmProvider();
       if (!a || !provider) {
-        window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your Hyperliquid account is that wallet\'s address.');
+        window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your perps account is that wallet\'s address.');
         return;
       }
       void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
@@ -142,7 +142,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     listView.replaceChildren();
     const head = el('header', 'wpp-home__head');
     const titles = el('div', 'wpp__titles');
-    titles.append(el('h1', 'wpp-home__title', 'Perps'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money' : 'Long or short with leverage, on Hyperliquid'));
+    titles.append(el('h1', 'wpp-home__title', 'Perps'), el('p', 'wpp__sub', testnet ? 'Test network: play money' : 'Long or short with leverage'));
     const mine = el('a', 'wpp-home__mine');
     mine.href = '#/perps/account';
     mine.append(el('span', '', 'Your perps'), el('span', 'wpp-home__chev', '›'));
@@ -183,7 +183,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       location.hash = '#/perps';
     });
     const titles = el('div', 'wpp__titles');
-    titles.append(el('h2', 'wpp__title', 'Your perps'), el('p', 'wpp__sub', 'Positions, open orders and recent trades on Hyperliquid'));
+    titles.append(el('h2', 'wpp__title', 'Your perps'), el('p', 'wpp__sub', 'Positions, open orders and recent trades'));
     head.append(back, titles);
     listView.append(head, acct.el);
   }
@@ -231,7 +231,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     priceCells.clear();
     list.replaceChildren();
     if (markets === null) {
-      list.append(failed ? el('p', 'wpp__empty', 'Hyperliquid did not answer. Trying again in a few seconds.') : listSkeleton(10, 'Loading markets'));
+      list.append(failed ? el('p', 'wpp__empty', 'The markets did not load. Trying again in a few seconds.') : listSkeleton(10, 'Loading markets'));
       return;
     }
     const rows = sortMarkets(markets, sort).filter((m) => !query || m.coin.toUpperCase().includes(query));
@@ -269,7 +269,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const pic = coinPic(m.coin, 44);
     pic.classList.add('wapp-peek__logo');
     const who = el('div', 'wapp-peek__who');
-    who.append(el('strong', '', `${m.coin} perp`), el('span', '', `Hyperliquid${testnet ? ' test network' : ''} · up to ${m.maxLeverage}x`));
+    who.append(el('strong', '', `${m.coin} perp`), el('span', '', `${testnet ? 'Test network · ' : ''}up to ${m.maxLeverage}x`));
     head.append(pic, who);
     const priceRow = el('div', 'wapp-peek__price');
     priceRow.append(el('strong', '', formatPrice(m.midPx ?? m.markPx)));
@@ -327,7 +327,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const who = el('div', 'wpp-detail__who');
     const line = el('div', 'wpp-row__line');
     line.append(el('strong', '', `${coin}-USD`), el('span', 'wpp-row__lev', m ? `${m.maxLeverage}x` : ''));
-    who.append(line, el('small', 'wpp-row__sub', 'Perpetual on Hyperliquid'));
+    who.append(line, el('small', 'wpp-row__sub', 'Perpetual'));
     top.append(back, coinPic(coin, 40), who);
     const head = el('div', 'wpp-detail__price');
     const big = el('strong', '', m ? formatPrice(m.midPx ?? m.markPx) : '–');
@@ -552,14 +552,14 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     if (mode === 'off') {
       long.disabled = true;
       short.disabled = true;
-      note.textContent = 'Trading opens soon. These are live Hyperliquid prices; nothing here places an order yet.';
+      note.textContent = 'Trading opens soon. These are live prices; nothing here places an order yet.';
     } else {
       note.textContent = mode === 'testnet' ? 'Test network: play money.' : '';
       const openSide = (isLong: boolean): void => {
         const a = account();
         const provider = evmProvider();
         if (!a || !provider || !m) {
-          note.textContent = 'Connect an Ethereum-style wallet first (MetaMask, Rabby or WalletConnect, from Swap on an Ethereum network). Its address is your Hyperliquid account.';
+          note.textContent = 'Connect an Ethereum-style wallet first (MetaMask, Rabby or WalletConnect, from Swap on an Ethereum network). Its address is your perps account.';
           return;
         }
         void import('./walletPerpsTrade').then((t) =>
@@ -614,7 +614,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }),
     );
 
-    if (!m) detailView.append(top, el('p', 'wpp__empty', markets === null ? 'Loading the market…' : `${coin} is not a Hyperliquid perp market.`));
+    if (!m) detailView.append(top, el('p', 'wpp__empty', markets === null ? 'Loading the market…' : `${coin} is not a perp market.`));
     else detailView.append(top, head, mine, tfs, chartHost, stats, bookBox, trade);
   }
 

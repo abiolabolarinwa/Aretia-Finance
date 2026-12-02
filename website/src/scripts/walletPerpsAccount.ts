@@ -59,7 +59,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -169,11 +169,15 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     hero.append(el('span', 'wpp-acct__cap', 'Account value'), el('strong', 'wpp-acct__value', usd(account.accountValue)), pnlPill);
     const facts = el('div', 'wpp-acct__facts');
     facts.append(el('span', '', `${usd(account.withdrawable)} available`), el('span', '', `${usd(account.marginUsed)} in use`));
-    const funds = el('a', 'wpp-acct__funds', 'Add funds ⊕');
-    funds.href = 'https://app.hyperliquid.xyz/portfolio';
-    funds.target = '_blank';
-    funds.rel = 'noopener';
-    facts.append(funds);
+    // Add funds and Withdraw happen inside the app (walletPerpsFunds.ts), signed by the connected wallet.
+    const avail = account.withdrawable;
+    const addBtn = el('button', 'wpp-acct__funds', 'Add funds ⊕');
+    addBtn.type = 'button';
+    addBtn.addEventListener('click', () => o.funds?.('deposit', avail));
+    const outBtn = el('button', 'wpp-acct__funds', 'Withdraw');
+    outBtn.type = 'button';
+    outBtn.addEventListener('click', () => o.funds?.('withdraw', avail));
+    if (o.funds) facts.append(addBtn, outBtn);
     // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
     const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');

@@ -718,13 +718,14 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   more.append(feeLine, sum, out);
 
   // Not enough on Hyperliquid: the button offers to add funds there instead of failing.
-  const fundsUrl = o.mode === 'testnet' ? 'https://app.hyperliquid-testnet.xyz/portfolio' : 'https://app.hyperliquid.xyz/portfolio';
+  // Add funds happens inside the app (walletPerpsFunds.ts): the wallet sends USDC to Hyperliquid's bridge on Arbitrum.
+  const addFunds = (): void => void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: o.mode, account: o.account, provider: o.provider, available: o.available, tab: 'deposit', onDone: o.onDone }));
   go.addEventListener(
     'click',
     (e) => {
       if (!go.dataset.funds) return;
       e.stopImmediatePropagation();
-      window.open(fundsUrl, '_blank', 'noopener');
+      addFunds();
     },
     { capture: true },
   );
@@ -761,7 +762,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       go.dataset.funds = '1';
       go.disabled = false;
       go.className = 'wpp-tk__go is-funds';
-      go.replaceChildren(document.createTextNode('Add funds on Hyperliquid ↗'));
+      go.replaceChildren(document.createTextNode('Add funds'));
     } else delete go.dataset.funds;
     paintExitBtn();
   };
@@ -830,7 +831,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   availBtn.type = 'button';
   availBtn.title = 'Add funds on Hyperliquid';
   availBtn.textContent = o.available !== null ? `${usd(o.available)} available ⊕` : 'Add funds ⊕';
-  availBtn.addEventListener('click', () => window.open(fundsUrl, '_blank', 'noopener'));
+  availBtn.addEventListener('click', () => addFunds());
   shareFoot.append(marginText, availBtn);
   share.append(shareTrack, shareFoot);
   const availNow = o.available !== null && o.available > 0 ? o.available : null;

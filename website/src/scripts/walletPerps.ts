@@ -97,6 +97,15 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
+    funds: (tab, available) => {
+      const a = o.evmAccount?.() ?? null;
+      const provider = evmProvider();
+      if (!a || !provider) {
+        window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your Hyperliquid account is that wallet\'s address.');
+        return;
+      }
+      void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
+    },
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     client: createHlAccountClient({ testnet }),
     testnet,

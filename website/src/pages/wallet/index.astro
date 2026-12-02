@@ -4141,6 +4141,44 @@ const sendTips = [
     .wapp-dash__holdings [data-token-count] { display: none; }
   }
   @media (min-width: 721px) { .wapp-home__promo, .wapp-home__rows { display: none !important; } }
+  /* Compact pass (phones): Home and the Perps tab show more at once. */
+  @media (max-width: 720px) {
+    .wapp-dash__hero { gap: 14px; padding: 4px 2px 0; }
+    .wapp-dash__hero .wapp__total { font-size: clamp(2.2rem, 10vw, 2.8rem); }
+    .wapp-dash__value .wapp__sub { margin-top: 4px; font-size: 13px; }
+    .wapp-dash__hero .wapp-dash__actions { gap: 8px; }
+    .wapp-dash__hero .wapp-dash__action { min-height: 64px; gap: 4px; padding: 10px 2px 8px; font-size: 12.5px; border-radius: 16px; }
+    .wapp-dash__hero .wapp-dash__action > span svg { width: 22px; height: 22px; }
+    .wapp-home__promo:not([hidden]) { grid-template-columns: 40px minmax(0, 1fr) 28px; gap: 10px; margin-top: 12px; padding: 10px 10px 10px 12px; border-radius: 16px; }
+    .wapp-home__promo-art { width: 40px; height: 40px; border-radius: 12px; }
+    .wapp-home__promo-art svg { width: 20px; height: 20px; }
+    .wapp-home__promo-body strong { font-size: 14px; }
+    .wapp-home__promo-body span { font-size: 12px; }
+    .wapp-home__rows { margin-top: 6px; }
+    .wapp-home__row { padding: 10px 2px; }
+    .wapp-home__row-t { font-size: 15px; }
+    .wapp-home__row-s { font-size: 12px; }
+    .wapp-home__row-c { font-size: 17px; }
+    .wapp-dash__holdings.wapp__card { margin-top: 10px; padding-top: 4px; }
+    .wapp-dash__holdings .wapp__h2 { font-size: 20px; }
+    .wapp-dash__holdings .wapp-table tr { padding: 8px 0; }
+
+    .wpp-home__head { margin: 0 2px 6px; }
+    .wpp-home__title { font-size: 26px; }
+    .wpp-home__head .wpp__sub { font-size: 12px; }
+    .wpp-home__mine { padding: 6px 12px; font-size: 13px; }
+    .wpp-home__h { margin: 12px 2px 8px; font-size: 17px; }
+    .wpp-movers { grid-auto-columns: minmax(112px, 31%); gap: 8px; }
+    .wpp-mover { gap: 4px; padding: 10px 12px; border-radius: 16px; }
+    .wpp-mover__top { gap: 6px; font-size: 14px; }
+    .wpp-mover__top .wpp-pic { width: 22px !important; height: 22px !important; }
+    .wpp-mover__px { font-size: 12px; }
+    .wpp-mover__chg { font-size: 18px; }
+    .wpp-card .wapp-perps .wapp-perps__filters .wapp__chip { min-height: 30px; padding: 0 12px; font-size: 13px; }
+    .wpp-card .wapp-perps .wapp-bd__head { padding-block: 6px; }
+    .wpp-card .wapp-perps .wapp-bd__card { min-height: 0; padding-block: 8px; }
+    .wpp-card .wapp-perps .wapp-bd__pic .wpp-pic { width: 36px !important; height: 36px !important; }
+  }
   .wapp-perps__mine { justify-self: end; margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wapp-perps .wapp-bd__head .wapp-bd__title { flex: none; }
   .wapp-perps .wapp-bd__mid { min-width: 0; overflow: hidden; }

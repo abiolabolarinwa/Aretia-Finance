@@ -2328,7 +2328,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (!silent) {
         void preloadPerps().catch(() => undefined);
         const sc = m.chain;
-        if (m.asset !== 'stocks' && !stockCache.has(sc)) void stockRows(sc).then((r) => stockCache.set(sc, r), () => undefined);
       }
       clearTimeout(retryTimer);
       if (m.kind === 'new' || m.kind === 'favourites') staleAt = null;
@@ -2800,9 +2799,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const head = el('header', { class: 'wapp-disc__head' });
         const titles = el('div', { class: 'wapp-disc__titles' }, [
           el('h1', { class: 'wapp-disc__title', text: 'Discover' }),
-          el('p', { class: 'wapp-disc__sub', text: m.asset === 'stocks' ? 'Tokenised shares, around the clock' : 'Every token, on every network' }),
+          el('p', { class: 'wapp-disc__sub', text: 'Every token, on every network' }),
         ]);
-        head.append(titles, assetSwitch(m.asset, setAsset));
+        head.append(titles);
         card.append(head);
       }
       card.append(el('h2', { class: 'wapp__h2 sr-only', text: 'Marketplace' }));
@@ -2977,7 +2976,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Favourites is a board too on a phone, under its own heading (a table on wider screens, as before).
         const boardMode = phoneBoard || (m.kind !== 'favourites' && m.chain === '');
         const body = boardMode
-          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...(favPage || phoneDiscover ? {} : { assets: assetSwitch(m.asset, setAsset) }), onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
+          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...{}, onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
           : tableEl;
         stopBoardWatch?.();
         stopBoardWatch = null;

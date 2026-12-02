@@ -1640,7 +1640,6 @@ export function initWalletApp(): void {
         // shown again on the next redraw
       }
     });
-    $('[data-home-stocks]')?.addEventListener('click', () => requestAsset('stocks'));
   }
   $('[data-receive]')?.addEventListener('click', () => {
     const card = $('[data-wallet-card]');

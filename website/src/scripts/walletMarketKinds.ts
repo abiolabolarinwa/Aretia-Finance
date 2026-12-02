@@ -14,7 +14,7 @@ export const ASSETS: readonly { id: MarketAsset; label: string; tip: string }[] 
 ];
 
 /** Asks Markets to open on a list (Tokens or Stocks) the next time it is shown. */
-export function requestAsset(a: Exclude<MarketAsset, 'perps'>): void {
+export function requestAsset(a: MarketAsset): void {
   try {
     sessionStorage.setItem(ASSET_KEY, a);
   } catch {
@@ -23,11 +23,11 @@ export function requestAsset(a: Exclude<MarketAsset, 'perps'>): void {
 }
 
 /** The list asked for by `requestAsset`, once (it is cleared as it is read). */
-export function takeRequestedAsset(): Exclude<MarketAsset, 'perps'> | null {
+export function takeRequestedAsset(): MarketAsset | null {
   try {
     const v = sessionStorage.getItem(ASSET_KEY);
     sessionStorage.removeItem(ASSET_KEY);
-    return v === 'tokens' || v === 'stocks' ? v : null;
+    return v === 'tokens' || v === 'perps' || v === 'stocks' ? v : null;
   } catch {
     return null;
   }
@@ -54,10 +54,6 @@ export function assetSwitch(active: MarketAsset, pick?: (a: MarketAsset) => void
       if (a.id === active) return;
       if (pick) {
         pick(a.id);
-        return;
-      }
-      if (a.id === 'perps') {
-        location.hash = '#/perps';
         return;
       }
       requestAsset(a.id);

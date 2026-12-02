@@ -12,7 +12,7 @@ import { perpsTestnet, tradingMode } from './walletPerpsFlag';
 import { evmProvider } from './walletEvmEvent';
 import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
 import { coinPic } from './walletPerpsPic';
-import { assetSwitch } from './walletMarketKinds';
+import { requestAsset } from './walletMarketKinds';
 import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
@@ -119,12 +119,30 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     } catch {
       failed = markets === null;
     }
-    if (visible && !detail) drawList();
+    if (visible && !detail && !location.hash.startsWith('#/perps/account')) drawList();
   };
 
   const listView = el('div', 'wpp');
   const detailView = el('div', 'wpp-detail');
   root.replaceChildren(listView, detailView);
+
+  /** "Your perps": the account (positions, open orders, recent trades), the one part of the old list page that Markets does not show. */
+  function drawAccount(): void {
+    priceCells.clear();
+    listView.replaceChildren();
+    const head = el('header', 'wpp__head');
+    const back = el('button', 'wpp-detail__back', '‹');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Back to Perps on Markets');
+    back.addEventListener('click', () => {
+      requestAsset('perps');
+      location.hash = '#/swings';
+    });
+    const titles = el('div', 'wpp__titles');
+    titles.append(el('h2', 'wpp__title', 'Your perps'), el('p', 'wpp__sub', 'Positions, open orders and recent trades on Hyperliquid'));
+    head.append(back, titles);
+    listView.append(head, acct.el);
+  }
 
   function drawList(): void {
     priceCells.clear();
@@ -134,7 +152,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     titles.append(el('h2', 'wpp__title', 'Perpetual Market'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money, for trying trading out.' : 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
     head.append(titles, el('span', 'wpp__badge', testnet ? 'Testnet' : 'Preview'));
     // Tokens · Perps · Stocks, as on Markets: Tokens and Stocks go back to Markets with that list.
-    listView.append(assetSwitch('perps'), head, acct.el);
+    listView.append(head, acct.el);
 
     const search = el('input', 'wapp__input wpp__search');
     search.type = 'search';
@@ -260,7 +278,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     back.setAttribute('aria-label', 'Back to the markets');
     back.textContent = '‹';
     back.addEventListener('click', () => {
-      location.hash = '#/perps';
+      // Back to the perps list, which is on Markets now.
+      requestAsset('perps');
+      location.hash = '#/swings';
     });
     const who = el('div', 'wpp-detail__who');
     const line = el('div', 'wpp-row__line');
@@ -578,6 +598,19 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       visible = true;
       acct.setActive(true);
       const { coin } = perpsRoute(hash);
+      // The list of markets is on Markets (Tokens · Perps · Stocks): the old page's address goes there.
+      if (!coin) {
+        requestAsset('perps');
+        location.replace('#/swings');
+        return;
+      }
+      if (coin === 'account') {
+        root.dataset.perpsView = 'list';
+        startLive();
+        detail?.dispose();
+        drawAccount();
+        return;
+      }
       root.dataset.perpsView = coin ? 'detail' : 'list';
       startLive();
       if (markets === null) void load().then(() => coin && openDetail(coin));

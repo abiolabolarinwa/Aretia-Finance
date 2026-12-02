@@ -147,11 +147,6 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>
           <span class="wapp__label">Markets</span>
         </button>
-        <!-- Perpetual Market (Hyperliquid perps), under Markets. Trading on it stays off until the owner opens it (walletPerpsFlag.ts). -->
-        <button type="button" data-nav="perps">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9M15 6h5v5" /></svg>
-          <span class="wapp__label">Perpetual Market</span>
-        </button>
         <button type="button" data-nav="send">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
           <span class="wapp__label">Pay</span>
@@ -4050,6 +4045,7 @@ const sendTips = [
      its heading and its cards keep to the width they are given (the prices and changes on the right stay in view). */
   .wapp-perps, .wapp-perps > .wapp-bd, .wapp-perps .wapp-bd__col, .wapp-perps .wapp-bd__head, .wapp-perps .wapp-bd__list, .wapp-perps .wapp-bd__card { min-width: 0; max-width: 100%; }
   .wapp-perps { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+  .wapp-perps__mine { justify-self: end; margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wapp-perps .wapp-bd__head .wapp-bd__title { flex: none; }
   .wapp-perps .wapp-bd__mid { min-width: 0; overflow: hidden; }
   .wapp-perps .wapp-bd__sub, .wapp-perps .wapp-bd__psub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

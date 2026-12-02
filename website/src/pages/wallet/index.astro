@@ -4839,6 +4839,20 @@ const sendTips = [
   .wpp-tk.is-v2 .wpp-tk__more { justify-items: center; }
   .wpp-tk.is-v2 .wpp-tk__fee { justify-self: center; font-size: 13px; font-weight: 500; }
   .wpp-tk.is-v2 .wpp-tk__go { min-height: 52px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; border-radius: 14px; }
+  /* The fee's details, refined: a plain list (entry price, fee) between hairlines instead of a grey box, the liquidation headline left out
+     (it is on the line above already), and the profit-and-loss outlook as a light card with its slider, scenarios and worst case. */
+  .wpp-tk.is-v2 .wpp-tk__more[open] { gap: 14px; padding-bottom: 8px; }
+  .wpp-tk.is-v2 .wpp-tk__more > .wpp-tk__fee { padding: 8px 12px; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-tk.is-v2 .wpp-tk__sum { padding: 0 2px; background: none; border-radius: 0; }
+  .wpp-tk.is-v2 .wpp-tk__sum > div { padding: 11px 0; border-top: 0.5px solid var(--color-border); }
+  .wpp-tk.is-v2 .wpp-tk__sum > div:last-child { border-bottom: 0.5px solid var(--color-border); }
+  .wpp-tk.is-v2 .wpp-tk__sum dt { font-size: 14px; }
+  .wpp-tk.is-v2 .wpp-tk__sum dd { font-size: 14px; }
+  .wpp-tk.is-v2 .wpp-tk__out { gap: 12px; padding: 14px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 18px; }
+  .wpp-tk.is-v2 .wpp-tk__outhead { display: none; }
+  .wpp-tk.is-v2 .wpp-tk__wilabel { font-size: 12.5px; }
+  .wpp-tk.is-v2 .wpp-tk__wiresult { font-size: 22px; }
+  .wpp-tk.is-v2 .wpp-tk__problem { font-size: 13px; line-height: 1.4; text-align: center; color: var(--ap-red, #ff453a); }
   .wpp-tk.is-v2 .wpp-tk__go:disabled { opacity: 1; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: scale(0.98); }
   @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: none; } }

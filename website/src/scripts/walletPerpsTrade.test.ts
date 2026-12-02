@@ -73,3 +73,16 @@ describe('signing through the person own wallet', () => {
     expect(() => describeStatuses([{ error: 'Insufficient margin to place order.' }])).toThrow(/Insufficient margin/);
   });
 });
+
+describe('margin with thousands separators', () => {
+  it('groups the whole part and keeps what was typed after the point', async () => {
+    const { groupThousands } = await import('./walletPerpsTrade');
+    expect(groupThousands('527608')).toBe('527,608');
+    expect(groupThousands('527,6081')).toBe('5,276,081');
+    expect(groupThousands('1234.')).toBe('1,234.');
+    expect(groupThousands('1234.50')).toBe('1,234.50');
+    expect(groupThousands('12')).toBe('12');
+    expect(groupThousands('')).toBe('');
+    expect(groupThousands('Market')).toBe('Market');
+  });
+});

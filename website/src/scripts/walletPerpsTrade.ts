@@ -136,6 +136,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
   return n;
 }
 
+/** A typed amount with thousands separators: "527608.5" becomes "527,608.5"; a trailing point or zeros are kept as typed. Pure. */
+export function groupThousands(typed: string): string {
+  const raw = typed.replace(/,/g, '');
+  if (!/^\d*\.?\d*$/.test(raw) || raw === '') return typed;
+  const [int, dec] = raw.split('.');
+  const grouped = (int ?? '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return dec === undefined ? grouped : `${grouped}.${dec}`;
+}
+
 const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
@@ -616,7 +625,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
     b.addEventListener('click', () => {
       tick();
-      const v = target.value === 'Market' ? '' : target.value;
+      const v = target.value === 'Market' ? '' : target.value.replace(/,/g, '');
       let next: string;
       if (k === 'del') next = v.slice(0, -1);
       else if (k === '.') next = v.includes('.') ? v : `${v || '0'}.`;
@@ -738,8 +747,16 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     liqGap.className = `wpp-tk__gap ${dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low'}`;
     feeLine.textContent = p.notional > 0 ? `Fee ${usd(p.fee)}` : 'Fee';
     // The amount box is as wide as what is typed, so the $ sits right against the number.
+    const withCommas = groupThousands(marginIn.value);
+    if (withCommas !== marginIn.value) marginIn.value = withCommas;
     marginIn.size = Math.max(1, (marginIn.value || marginIn.placeholder).length);
     const lacking = session.ready && o.available !== null && p.margin > 0 && p.margin > o.available;
+    if (o.available !== null && p.margin > o.available) {
+      problem.textContent =
+        o.available > 0
+          ? `More than the ${usd(o.available)} in your Hyperliquid account. Perps trade from that account's USDC, not your wallet balance: add more there, or lower the amount.`
+          : "Perps trade from USDC in your Hyperliquid account, not from your wallet balance. Move USDC there once with Add funds; your wallet still signs every order and the money stays yours.";
+    }
     if (lacking) {
       go.dataset.funds = '1';
       go.disabled = false;

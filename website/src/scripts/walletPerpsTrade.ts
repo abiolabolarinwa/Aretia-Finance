@@ -9,7 +9,7 @@
  */
 import { ExchangeClient, HttpTransport, InfoClient } from '@nktkas/hyperliquid';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { formatPrice } from '../swings/market/types.js';
+import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';
@@ -759,6 +759,170 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.replaceChildren(...(net ? [net] : []), head, sideSeg, amount, priceWrap, limitChips, levRow, info, exits, pad, more, foot);
   box.classList.add('is-pad');
   markTarget(marginIn);
+
+  // ---- The full-screen ticket (v2): the page is the ticket, so the bottom bar steps aside (wallet/index.astro). The head carries the
+  // side and the open interest, with the price and margin mode on the right; the leverage opens from a line under the amount; a slider
+  // picks a share of what is available; the keypad is plain; the order type sits above a slide-to-confirm.
+  box.classList.add('is-v2');
+  const backBtn = el('button', 'wpp-tk__back');
+  backBtn.type = 'button';
+  backBtn.setAttribute('aria-label', 'Close');
+  backBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+  backBtn.addEventListener('click', () => closeInsight());
+  const sideBadge = el('span', 'wpp-tk__sidebadge', long ? 'Long' : 'Short');
+  sideBadge.classList.add(long ? 'is-long' : 'is-short');
+  nameLine.replaceChildren(nameLine.firstChild!, sideBadge);
+  const oiLine = el('span', 'wpp-tk__oi', m.openInterestUsd ? `${compactUsd(m.openInterestUsd)} OI · up to ${m.maxLeverage}x` : `Up to ${m.maxLeverage}x`);
+  whoText.replaceChildren(nameLine, oiLine);
+  const headRight = el('div', 'wpp-tk__headright');
+  const kindPill = pills.lastElementChild as HTMLElement;
+  const crossPill = pills.childElementCount > 1 ? (pills.firstElementChild as HTMLElement) : null;
+  headRight.append(priceNow, ...(crossPill ? [crossPill] : []));
+  head.replaceChildren(who, headRight);
+
+  const caption = el('p', 'wpp-tk__caption', 'Enter margin');
+  amount.prepend(caption);
+
+  // Leverage: one line under the amount ("12x leverage"); tapping it shows the slider, tapping again folds it away.
+  const levToggle = el('button', 'wpp-tk__levtoggle');
+  levToggle.type = 'button';
+  levToggle.setAttribute('aria-expanded', 'false');
+  levRow.hidden = true;
+  levToggle.addEventListener('click', () => {
+    levRow.hidden = !levRow.hidden;
+    levToggle.setAttribute('aria-expanded', String(!levRow.hidden));
+  });
+
+  // A share of what is available, picked on a slider with stops at a quarter, a half and three quarters; the keypad still types any amount.
+  const share = el('div', 'wpp-tk__share');
+  const shareRange = el('input');
+  shareRange.type = 'range';
+  shareRange.min = '0';
+  shareRange.max = '100';
+  shareRange.step = '1';
+  shareRange.value = '0';
+  shareRange.setAttribute('aria-label', 'Share of the available margin');
+  const shareTrack = el('div', 'wpp-tk__sharetrack');
+  for (const stop of [25, 50, 75]) {
+    const d = el('span', 'wpp-tk__stop');
+    d.style.left = `${stop}%`;
+    shareTrack.append(d);
+  }
+  shareTrack.append(shareRange);
+  const shareFoot = el('div', 'wpp-tk__sharefoot');
+  const marginText = el('span', '', '$0.00 margin');
+  const availBtn = el('button', 'wpp-tk__avail2');
+  availBtn.type = 'button';
+  availBtn.title = 'Add funds on Hyperliquid';
+  availBtn.textContent = o.available !== null ? `${usd(o.available)} available ⊕` : 'Add funds ⊕';
+  availBtn.addEventListener('click', () => window.open(fundsUrl, '_blank', 'noopener'));
+  shareFoot.append(marginText, availBtn);
+  share.append(shareTrack, shareFoot);
+  const availNow = o.available !== null && o.available > 0 ? o.available : null;
+  shareRange.disabled = availNow === null;
+  shareRange.addEventListener('input', () => {
+    if (availNow === null) return;
+    let v = Number(shareRange.value);
+    // Snaps to a stop when close to it.
+    for (const stop of [25, 50, 75, 100]) if (Math.abs(v - stop) <= 2) v = stop;
+    shareRange.value = String(v);
+    markTarget(marginIn);
+    marginIn.value = v === 0 ? '' : (Math.floor(availNow * (v / 100) * 100) / 100).toFixed(2);
+    update();
+  });
+
+  // The keypad without the shortcut column: the slider does that now.
+  pad.querySelectorAll('.wpp-tk__key.is-side').forEach((k) => k.remove());
+  pad.classList.add('is-plain');
+
+  // Slide to confirm: the thumb is dragged to the end to place the order (a tap on the track does nothing, so an order is never sent by
+  // accident). Keyboard: Enter or Space on the thumb. When the order cannot be placed the track shows why and the thumb stays put.
+  const slide = el('div', 'wpp-tk__slide');
+  const slideText = el('span', 'wpp-tk__slidetext');
+  const thumb = el('button', 'wpp-tk__thumb');
+  thumb.type = 'button';
+  thumb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17l5-5-5-5M13 17l5-5-5-5"/></svg>';
+  slide.append(slideText, thumb);
+  const slideReady = (): boolean => !go.disabled;
+  const fire = (): void => {
+    if (!slideReady()) return;
+    go.click();
+  };
+  let sx = 0;
+  let sdx = 0;
+  let sid: number | null = null;
+  const maxX = (): number => Math.max(0, slide.clientWidth - thumb.offsetWidth - 8);
+  const place = (x: number, animate: boolean): void => {
+    thumb.style.transition = animate ? 'transform 260ms cubic-bezier(0.32, 0.72, 0, 1)' : 'none';
+    thumb.style.transform = `translate3d(${x}px, 0, 0)`;
+    slide.style.setProperty('--slid', `${maxX() > 0 ? x / maxX() : 0}`);
+  };
+  thumb.addEventListener('pointerdown', (e) => {
+    if (!slideReady()) return;
+    sid = e.pointerId;
+    sx = e.clientX;
+    sdx = 0;
+    thumb.setPointerCapture?.(e.pointerId);
+  });
+  thumb.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== sid) return;
+    sdx = Math.max(0, Math.min(maxX(), e.clientX - sx));
+    place(sdx, false);
+  });
+  const release = (e: PointerEvent): void => {
+    if (e.pointerId !== sid) return;
+    sid = null;
+    if (sdx >= maxX() * 0.9 && maxX() > 0) {
+      place(maxX(), true);
+      try {
+        navigator.vibrate?.(12);
+      } catch {
+        // no vibration here
+      }
+      fire();
+      window.setTimeout(() => place(0, true), 700);
+    } else place(0, true);
+  };
+  thumb.addEventListener('pointerup', release);
+  thumb.addEventListener('pointercancel', release);
+  // A tap does not place the order: the thumb nudges, to show it has to be slid. Keyboard users (Enter or Space on the thumb, a click
+  // with no pointer position) confirm directly, as a slide cannot be done from a keyboard.
+  thumb.addEventListener('click', (e) => {
+    if ((e as MouseEvent).detail === 0) fire();
+    else if (sdx < 4) {
+      place(28, true);
+      window.setTimeout(() => place(0, true), 260);
+    }
+  });
+  go.classList.add('wpp-tk__go--hidden');
+
+  const kindRow = el('div', 'wpp-tk__kindrow');
+  kindRow.append(kindPill);
+
+  const v2Paint = afterUpdate;
+  afterUpdate = (p) => {
+    v2Paint?.(p);
+    levToggle.textContent = `${leverage}x leverage ⇅`;
+    marginText.textContent = `${usd(p.margin)} margin`;
+    if (availNow !== null && sid === null) {
+      const pct = Math.max(0, Math.min(100, Math.round((p.margin / availNow) * 100)));
+      if (document.activeElement !== shareRange) shareRange.value = String(pct);
+      shareTrack.style.setProperty('--share', `${pct}%`);
+    }
+    const ready = slideReady();
+    slide.classList.toggle('is-ready', ready);
+    slide.classList.toggle('is-long', long);
+    slide.classList.toggle('is-short', !long);
+    slideText.textContent = go.dataset.funds ? 'Add funds on Hyperliquid' : ready ? (session.ready ? `Slide to ${long ? 'long' : 'short'} ${m.coin} ${leverage}x` : 'Slide to enable trading') : p.margin > 0 ? (problem.textContent || 'Check the amount') : 'Enter margin';
+    thumb.setAttribute('aria-label', slideText.textContent);
+    thumb.disabled = !ready;
+  };
+  // Adding funds is a plain tap, not a slide.
+  slide.addEventListener('click', (e) => {
+    if (go.dataset.funds && e.target !== thumb) window.open(fundsUrl, '_blank', 'noopener');
+  });
+
+  box.replaceChildren(...(net ? [net] : []), backBtn, head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, kindRow, slide, foot);
 
   paintExitChips();
   setKind('market');

@@ -274,9 +274,9 @@ const sendTips = [
             <button type="button" class="wapp-home__promo-x" data-home-promo-x aria-label="Hide this"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
           </section>
           <nav class="wapp-home__rows" aria-label="More to explore">
-            <a class="wapp-home__row" href="#/perps"><span class="wapp-home__row-t">Perps</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
-            <a class="wapp-home__row" href="#/swings" data-home-stocks><span class="wapp-home__row-t">Stocks</span><span class="wapp-home__row-s">Tokenised shares, around the clock</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
-            <a class="wapp-home__row" href="#/launchbox"><span class="wapp-home__row-t">Launch Box</span><span class="wapp-home__row-s">Every token launched with Aretia</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/perps"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg><span class="wapp-home__row-t">Perps</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/swings" data-home-stocks><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 19h16M7 16V9M12 16V5M17 16v-5" /></svg><span class="wapp-home__row-t">Stocks</span><span class="wapp-home__row-s">Tokenised shares, around the clock</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/launchbox"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg><span class="wapp-home__row-t">Launch Box</span><span class="wapp-home__row-s">Every token launched with Aretia</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
           </nav>
 
           <section class="wapp__card wapp-dash__holdings" id="all-assets" aria-labelledby="dash-holdings">
@@ -4166,7 +4166,50 @@ const sendTips = [
     .wapp-dash__main { overflow-x: clip; }
     .wapp-home__perps .wpp-hcards { margin: 0; padding: 2px 0 6px; max-width: 100%; }
     .wapp[data-view='dashboard'][data-connected='true'] { padding-top: 0; }
-    .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+    .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); }
+    /* The face, the balance and its trend line on one line, level with each other; the "priced" line under the balance. */
+    .wapp-dash__hero { padding-top: 0; }
+    .wapp-dash__hero-top { align-items: flex-start; }
+    .wapp-home__face { width: 48px; height: 48px; font-size: 30px; }
+    .wapp-dash__value { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; justify-items: start; }
+    .wapp-dash__hero .wapp-dash__value .wapp__total { grid-column: 1; grid-row: 1; line-height: 48px; }
+    .wapp-dash__value .wapp-home__trend { grid-column: 2; grid-row: 1; margin-top: 0; min-width: 0; }
+    .wapp-home__trend .nav-trend { position: static; gap: 6px; }
+    .wapp-home__trend .nav-trend svg { flex: none; width: 84px; height: 26px; }
+    .wapp-home__trend .nav-trend__pct { position: static; transform: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .wapp-dash__value .wapp__sub { grid-column: 1 / -1; grid-row: 2; margin-top: 2px; }
+    /* Apple pass. One type scale (balance large and tight, headings 20/700 at -0.02em, titles 15/600, footnotes 13 and 12); an 8-point
+       rhythm with 24 px between groups; quiet secondary text; every tappable surface answers on press (pointer-down) with a short
+       scale and a deeper fill; Perps, Stocks and Launch Box carry a small icon so they read at a glance. */
+    .wapp-dash__value .wapp__sub { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--color-muted); opacity: 0.85; }
+    .wapp-dash__hero { gap: 16px; }
+    .wapp-dash__hero .wapp-dash__action { font-size: 13px; font-weight: 500; letter-spacing: -0.005em; }
+    .wapp-home__promo:not([hidden]) { margin-top: 16px; grid-template-columns: 40px minmax(0, 1fr) 24px; padding: 12px 12px 12px 14px; }
+    .wapp-home__promo-art { width: 40px; height: 40px; border-radius: 12px; }
+    .wapp-home__promo-body strong { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .wapp-home__promo-body span { font-size: 12px; line-height: 1.35; }
+    .wapp-home__promo-body span { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .wapp-home__rows { margin-top: 12px; gap: 10px; }
+    .wapp-home__rows > .wapp-home__row { min-height: 0; gap: 4px; padding: 14px 12px 12px; align-content: start; }
+    .wapp-home__row-i { width: 22px; height: 22px; margin-bottom: 6px; fill: none; stroke: var(--color-brand-bright, var(--color-brand)); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .wapp-home__row-t { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .wapp-home__row-s { font-size: 12px; }
+    .wapp-dash__holdings.wapp__card { margin-top: 24px; }
+    .wapp-dash__holdings .wapp__h2, .wapp-home__perps-h { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    .wapp-home__perps:not([hidden]) { margin-top: 24px; }
+    .wapp-hrow__name strong { font-size: 15px; letter-spacing: -0.01em; }
+    .wapp-hrow__px { font-size: 13px; }
+    .wapp-dash__holdings .wapp-table td:nth-child(4) { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .wapp-dash__holdings .wapp-table td:nth-child(2) { font-size: 13px; }
+    .wapp-dash__holdings .wapp-table tr { padding: 10px 0; border-radius: 14px; transition: background-color 120ms ease-out; }
+    /* The Aretia mark sits in the bar like the other sections: the same size, its name under it, no tile of its own. */
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__more { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; background: none; border-radius: 18px; box-shadow: none; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__more .wapp__more-logo { width: 22px; height: 22px; border-radius: 6px; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__more .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--color-muted); }
+    :is(.wapp-dash__action, .wapp-home__row, .wapp-home__promo-body, .wpp-hcard, .wapp-home__face) { -webkit-tap-highlight-color: transparent; transition: transform 100ms ease-out, background-color 100ms ease-out; }
+    :is(.wapp-dash__hero .wapp-dash__action, .wapp-home__rows > .wapp-home__row, .wpp-hcard):active { transform: scale(0.97); background: color-mix(in srgb, var(--color-strong) 10%, var(--ap-fill, var(--color-bg-alt))); }
+    .wapp-dash__holdings .wapp-table tr:active { background: var(--ap-fill, var(--color-bg-alt)); }
+    @media (prefers-reduced-motion: reduce) { :is(.wapp-dash__hero .wapp-dash__action, .wapp-home__rows > .wapp-home__row, .wpp-hcard, .wapp-home__face):active { transform: none; } }
     .wapp-home__rows > .wapp-home__row { padding: 14px; }
     .wpp-movers.wpp-hcards { grid-auto-columns: minmax(160px, 47%); gap: 10px; }
     .wpp-hcard { min-height: 80px; }

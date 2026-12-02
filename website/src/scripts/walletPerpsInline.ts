@@ -186,6 +186,28 @@ export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) =>
   return strip;
 }
 
+/** Home's Perps cards: the busiest markets, each with its name, 24-hour change, leverage and picture. A card opens the market. */
+export function homePerpsCards(rows: readonly PerpMarket[], open: (coin: string) => void, n = 8): HTMLElement {
+  const strip = el('div', 'wpp-movers wpp-hcards');
+  strip.setAttribute('role', 'list');
+  strip.setAttribute('data-lenis-prevent', '');
+  const busiest = [...rows].sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)).slice(0, n);
+  for (const m of busiest) {
+    const c = el('button', `wpp-hcard is-${tone(m.change24h)}`);
+    c.type = 'button';
+    c.setAttribute('role', 'listitem');
+    c.setAttribute('aria-label', `${m.coin} perpetual, ${formatChange(m.change24h)} in 24 hours, up to ${m.maxLeverage}x`);
+    const text = el('span', 'wpp-hcard__text');
+    const line = el('span', 'wpp-hcard__line');
+    line.append(el('span', 'wpp-hcard__chg', formatChange(m.change24h)), el('span', 'wpp-hcard__lev', `${m.maxLeverage}x`));
+    text.append(el('strong', '', m.coin), line);
+    c.append(text, coinPic(m.coin, 44));
+    c.addEventListener('click', () => open(m.coin));
+    strip.append(c);
+  }
+  return strip;
+}
+
 /** Reads Hyperliquid's markets into the kept list (once at a time). Markets calls it with the token lists, so Perps opens already filled. */
 export function preloadPerps(client: HlClient = createHlClient({ testnet: perpsTestnet() })): Promise<void> {
   if (loading) return loading;

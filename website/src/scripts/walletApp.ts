@@ -9,6 +9,8 @@ import { browserStorage, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
 import { requestAsset } from './walletMarketKinds';
 import { FACES } from './walletBalanceMood';
+import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
+import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
 import { requestSwap, swapRequestFor } from './walletHoldingActions';
@@ -369,6 +371,35 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { class?: stri
   return node;
 }
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel);
+
+/** The network a holding is on and its token address (the native coin has none). */
+function whereOf(h: { mint: string; evm?: { chain: string; address: string } }): { chain: ChainId; address: string | null } {
+  if (h.evm) return { chain: h.evm.chain as ChainId, address: h.evm.address };
+  const m = /^([a-z]+):native$/.exec(h.mint);
+  if (m) return { chain: m[1] as ChainId, address: null };
+  return { chain: 'solana', address: h.mint === SOL_MINT ? null : h.mint };
+}
+
+/** A native coin's own picture: Ether for the networks that run on it, otherwise the network's logo. */
+const nativePic = (chain: ChainId): string => `/assets/chains/${chain === 'base' || chain === 'robinhood' ? 'ethereum' : chain}.png`;
+
+/** The picture for a holding: its own, the one Aretia already knows for that token, or the native coin's. */
+function iconOf(h: Holding): string | null {
+  if (h.icon) return h.icon;
+  const w = whereOf(h);
+  if (!w.address) return nativePic(w.chain);
+  return cachedLogo(w.chain, w.address);
+}
+
+/** The token's picture with its network's logo in the corner, as on Discover. */
+function holdingPic(h: Holding): HTMLElement {
+  const w = whereOf(h);
+  const wrap = el('span', { class: 'wapp-hpic' });
+  wrap.append(avatar({ icon: iconOf(h), symbol: h.symbol }));
+  const badge = el('img', { class: 'wapp-hpic__net', attrs: { alt: '', width: '16', height: '16', src: `/assets/chains/${w.chain}.png` } });
+  wrap.append(badge);
+  return wrap;
+}
 
 function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
   if (h.icon) {
@@ -848,6 +879,8 @@ export function initWalletApp(): void {
     body.append(table);
   }
 
+  /** Tokens whose picture was already looked up this visit (found or not), so the list does not ask again on every redraw. */
+  const logoAsked = new Set<string>();
   function renderDashboard(error?: string): void {
     renderTopAssets();
     const total = $('[data-total]');
@@ -901,8 +934,16 @@ export function initWalletApp(): void {
       if (h.thin) priceCell.append(el('span', { class: 'wapp-flag', text: ' thin' }));
       tbody.append(
         el('tr', {}, [
-          el('td', {}, [el('div', { class: 'wapp-asset' }, [avatar(h), el('div', {}, [el('strong', { text: h.symbol }), el('span', { class: 'wapp-sub', text: h.name })])])]),
-          el('td', { class: 'num', text: mask(formatAmount(h.amount)) }),
+          el('td', {}, [
+            el('div', { class: 'wapp-asset wapp-hrow' }, [
+              holdingPic(h),
+              el('div', { class: 'wapp-hrow__text' }, [
+                el('span', { class: 'wapp-hrow__name' }, [el('strong', { text: h.name || h.symbol }), ...(() => { const w = whereOf(h); const b = w.address ? verifiedBadge(w.chain, w.address, { plain: true }) : null; return b ? [b] : []; })()]),
+                el('span', { class: 'wapp-sub wapp-hrow__px', text: h.price === null ? 'No price' : formatUsd(h.price) }),
+              ]),
+            ]),
+          ]),
+          el('td', { class: 'num', text: mask(`${formatAmount(h.amount)} ${h.symbol}`) }),
           priceCell,
           el('td', { class: 'num', text: h.value === null ? '—' : mask(formatUsd(h.value)) }),
           el('td', {}, [weight === null ? el('span', { text: '—' }) : el('span', { class: 'wapp-weight' }, [bar, el('span', { text: `${weight < 1 ? '<1' : Math.round(weight)}%` })])]),
@@ -912,6 +953,15 @@ export function initWalletApp(): void {
     }
     table.append(tbody);
     if (all.length > 0) body.append(table);
+    const missing = new Map<ChainId, string[]>();
+    for (const h of shown) {
+      const w = whereOf(h);
+      if (!h.icon && w.address && !cachedLogo(w.chain, w.address) && !logoAsked.has(`${w.chain}:${w.address}`)) {
+        logoAsked.add(`${w.chain}:${w.address}`);
+        missing.set(w.chain, [...(missing.get(w.chain) ?? []), w.address]);
+      }
+    }
+    if (missing.size > 0) void Promise.all([...missing].map(([c, a]) => ensureLogos(c, a).catch(() => false))).then((r) => { if (r.some(Boolean)) renderDashboard(); });
 
     if (suspects.length > 0 && !pricing) renderSuspects(body, suspects, mask);
 
@@ -1508,6 +1558,24 @@ export function initWalletApp(): void {
   // Receive: bring the person to their address, ready to copy.
   // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
   $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
+  // Home on a phone: the busiest perps as cards, read once (the Perps tab reads the same list).
+  {
+    const host = $('[data-home-perps]');
+    const cards = $('[data-home-perps-cards]');
+    if (host && cards && window.matchMedia('(max-width: 720px)').matches) {
+      void import('./walletPerpsInline').then(async (m) => {
+        try {
+          await m.preloadPerps();
+        } catch {
+          return;
+        }
+        const rows = m.keptPerps();
+        if (!rows || rows.length === 0) return;
+        cards.replaceChildren(m.homePerpsCards(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`)));
+        host.hidden = false;
+      });
+    }
+  }
   // Home on a phone: the wallet's face beside the balance (the site bar is put away there). It follows the balance's mood and opens the
   // same menu as the face in the site bar.
   {

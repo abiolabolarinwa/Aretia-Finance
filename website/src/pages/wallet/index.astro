@@ -287,6 +287,12 @@ const sendTips = [
             <div data-holdings></div>
           </section>
 
+          <!-- Phones: the busiest perps as cards (walletApp.ts fills it once the markets are read). -->
+          <section class="wapp-home__perps" data-home-perps hidden aria-labelledby="home-perps-h">
+            <a class="wapp-home__perps-h" href="#/perps" id="home-perps-h">Perps <span class="wapp-home__chev" aria-hidden="true">›</span></a>
+            <div data-home-perps-cards></div>
+          </section>
+
           <section class="wapp__card wapp-dash__rising" aria-labelledby="dash-rising">
             <div class="wapp-dash__head">
               <h2 class="wapp__h2" id="dash-rising">Rising buyers</h2>
@@ -4153,6 +4159,34 @@ const sendTips = [
     .wapp-dash__hero-top > .wapp-dash__value { flex: 1; min-width: 0; }
   }
   @media (min-width: 721px) { .wapp-home__face { display: none; } }
+  /* Home's token list: the picture with its network in the corner, the name (with its check) over the price, and on the right the value
+     over the amount with its symbol. Simple rows, no boxes. */
+  .wapp-home__perps:not([hidden]) { display: grid; gap: 10px; margin-top: 14px; }
+  .wapp-home__perps-h { justify-self: start; font-size: 20px; font-weight: 700; letter-spacing: -0.025em; color: var(--color-strong); text-decoration: none; }
+  .wpp-hcards { grid-auto-columns: minmax(150px, 46%); }
+  .wpp-hcard { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 84px; padding: 14px; font: inherit; text-align: left; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 20px; scroll-snap-align: start; cursor: pointer; }
+  .wpp-hcard:active { transform: scale(0.97); }
+  .wpp-hcard__text { display: grid; gap: 4px; min-width: 0; }
+  .wpp-hcard__text strong { font-size: 17px; font-weight: 600; }
+  .wpp-hcard__line { display: flex; align-items: center; gap: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wpp-hcard.is-up .wpp-hcard__chg { color: var(--ap-green, #30d158); }
+  .wpp-hcard.is-down .wpp-hcard__chg { color: var(--ap-red, #ff453a); }
+  .wpp-hcard__lev { padding: 1px 6px; font-size: 12px; font-weight: 600; color: var(--color-muted); background: var(--color-bg); border-radius: 6px; }
+  @media (min-width: 721px) { .wapp-home__perps { display: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .wpp-hcard:active { transform: none; } }
+  .wapp-hpic { position: relative; display: inline-grid; flex: none; }
+  .wapp-hpic > .wapp-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .wapp-hpic__net { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 2px var(--color-bg); }
+  .wapp-hrow { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; background: none; }
+  .wapp-hrow__text { display: grid; gap: 2px; min-width: 0; }
+  .wapp-hrow__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .wapp-hrow__name strong { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .wapp-hrow__px { font-size: 13.5px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  @media (max-width: 720px) {
+    .wapp-dash__holdings .wapp-table tr { padding: 10px 0; border-bottom: 0; }
+    .wapp-dash__holdings .wapp-table td:nth-child(4) { font-size: 16px; font-weight: 600; }
+    .wapp-dash__holdings .wapp-table td:nth-child(2) { font-size: 13.5px; }
+  }
   /* The Perps tab: nothing wider than the screen, so the Top movers row scrolls sideways under the finger; the market list is part of the
      page (not a box of its own), so scrolling up takes the title, the movers and the filters away; each market's price sits right after
      its details. */

@@ -1867,27 +1867,30 @@ const sendTips = [
   /* Phones: the island is no longer a floating pill but the new-tokens card on Discover, where Top movers was (walletIsland.ts).
      Waiting for that place, it sits hidden at the end of the page. */
   body > .wapp-island { display: none; }
-  .wapp-island__cardhead, .wapp-island__recent { display: none; }
-  .wapp-disc__island { margin: 2px 0 16px; }
+  .wapp-island__cardhead, .wapp-island__recent, .wapp-island__px { display: none; }
+  /* The card: small and light like the page's other cards, one token at a time (it turns by itself). */
+  .wapp-disc__island { margin: 2px 0 14px; }
   .wapp-disc__island .wapp-island { position: static; z-index: auto; display: block; width: auto; height: auto; margin: 0; }
-  .wapp-disc__island .wapp-island__body { position: static; width: auto; transform: none; border-radius: 22px; box-shadow: 0 14px 34px -18px rgba(17, 17, 20, 0.55); background: radial-gradient(120% 90% at 100% 0%, rgba(99, 102, 241, 0.38), transparent 60%), #0f0f12; }
+  .wapp-disc__island .wapp-island__body,
+  html[data-theme='dark'] .wapp-disc__island .wapp-island__body { position: static; width: auto; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border-radius: 18px; box-shadow: none; transform: none; }
   .wapp-disc__island .wapp-island__head { display: none; }
   .wapp-disc__island .wapp-island__more { grid-template-rows: 1fr; }
-  .wapp-disc__island .wapp-island__inner { gap: 14px; padding: 16px; opacity: 1; }
-  .wapp-disc__island .wapp-island__cardhead { display: flex; align-items: center; gap: 8px; }
-  .wapp-island__cardhead strong { font-size: 15px; letter-spacing: -0.01em; }
-  .wapp-island__count { margin-left: auto; font-size: 12px; color: #acacae; white-space: nowrap; }
-  .wapp-disc__island .wapp-island__big { width: 48px; height: 48px; font-size: 14px; }
-  .wapp-disc__island .wapp-island__names strong { font-size: 17px; }
+  .wapp-disc__island .wapp-island__inner { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; padding: 12px 14px; opacity: 1; }
+  .wapp-disc__island :is(.wapp-island__recent, .wapp-island__stats, .wapp-island__foot, .wapp-island__view, .wapp-island__rating) { display: none; }
+  .wapp-disc__island .wapp-island__cardhead { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; font-size: 12px; }
+  .wapp-disc__island .wapp-island__cardhead .wapp-island__dot { width: 7px; height: 7px; background: #22c55e; }
+  .wapp-island__cardhead strong { font-size: 13px; font-weight: 600; }
+  .wapp-island__count { margin-left: auto; color: var(--color-muted); white-space: nowrap; }
+  .wapp-disc__island .wapp-island__note { grid-column: 1 / -1; color: var(--color-muted); }
+  .wapp-disc__island .wapp-island__top { gap: 10px; min-width: 0; }
   .wapp-disc__island .wapp-island__top.is-swap > * { animation: wapp-island-in 0.4s ease both; }
-  .wapp-disc__island .wapp-island__recent { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
-  .wapp-island__recent::-webkit-scrollbar { display: none; }
-  .wapp-island__pick { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 50%; opacity: 0.55; cursor: pointer; transition: opacity 0.2s ease, transform 0.2s ease; }
-  .wapp-island__pick .wapp-island__pic { width: 28px; height: 28px; }
-  .wapp-island__pick[aria-selected='true'] { opacity: 1; transform: scale(1.08); box-shadow: 0 0 0 2px #4ade80; }
-  .wapp-disc__island .wapp-island__buy { height: 44px; font-size: 14px; }
-  .wapp-disc__island .wapp-island__view { height: 44px; }
-  html[data-theme='dark'] .wapp-disc__island .wapp-island__body { background: radial-gradient(120% 90% at 100% 0%, rgba(129, 140, 248, 0.35), transparent 60%), #1c1b3a; }
+  .wapp-disc__island .wapp-island__big { width: 36px; height: 36px; font-size: 11px; }
+  .wapp-disc__island .wapp-island__names strong { font-size: 15px; }
+  .wapp-disc__island .wapp-island__sub { color: var(--color-muted); }
+  .wapp-disc__island .wapp-island__px { display: block; flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wapp-disc__island .wapp-island__actions { gap: 0; }
+  .wapp-disc__island .wapp-island__buy { flex: none; height: 34px; padding: 0 16px; font-size: 13px; }
+  .wapp-disc__island .wapp-island__closed { flex: none; max-width: 110px; font-size: 11px; color: var(--color-muted); text-align: right; }
   .wapp-search { position: relative; flex: 1 1 auto; min-width: 200px; max-width: 560px; margin: 0 auto; }
   .wapp-search__icon { position: absolute; left: 14px; top: 50%; display: grid; color: var(--color-muted); transform: translateY(-50%); pointer-events: none; }
   .wapp-search__icon svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }

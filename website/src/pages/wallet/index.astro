@@ -4917,4 +4917,37 @@ const sendTips = [
   .wpp-pos__side { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)) !important; }
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }
+
+  /* Home, dark mode, the way iOS draws it: true black behind, raised surfaces in #1c1c1e (not grey glass), a hair of light along
+     each card's top edge so it lifts off the black, tinted icon plates, Apple's secondary label colour, and no stray bands. */
+  html[data-theme='dark'] [data-pane='dashboard'] {
+    --hd-raised: #1c1c1e;
+    --hd-raised-2: #2c2c2e;
+    --hd-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.09), inset 0 0 0 0.5px rgba(255, 255, 255, 0.05);
+    --hd-label-2: rgba(235, 235, 245, 0.6);
+    --hd-label-3: rgba(235, 235, 245, 0.3);
+    --hd-indigo: #5e5ce6;
+  }
+  html[data-theme='dark'] [data-pane='dashboard'] :is(.wapp-dash__hero .wapp-dash__action, .wapp-home__promo, .wapp-home__rows > .wapp-home__row, .wpp-hcard, .wapp-home__face, .wapp-dash__hero-top .wapp__icon) {
+    background: var(--hd-raised);
+    border: 0;
+    box-shadow: var(--hd-edge);
+  }
+  html[data-theme='dark'] [data-pane='dashboard'] :is(.wapp-dash__hero .wapp-dash__action, .wapp-home__rows > .wapp-home__row, .wpp-hcard):active { background: var(--hd-raised-2); }
+  /* Actions: the glyph in Apple's dark indigo, the label in the primary label colour. */
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-dash__hero .wapp-dash__action { color: #fff; }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-dash__hero .wapp-dash__action > span { color: #a5a4ff; background: none; }
+  /* The invite banner: a quiet indigo wash over the raised surface rather than a flat grey slab. */
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__promo { background: linear-gradient(120deg, rgba(94, 92, 230, 0.24), rgba(94, 92, 230, 0.06) 70%), var(--hd-raised); }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__promo-art { background: var(--hd-indigo); box-shadow: 0 6px 16px -6px rgba(94, 92, 230, 0.7); }
+  /* Perps, Stocks, Launch Box: each glyph on a plate tinted with its own colour; the line under the name in the secondary label colour. */
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row { --tile: var(--hd-indigo); }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row:nth-child(2) { --tile: #30d158; }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row:nth-child(3) { --tile: #ff9f0a; }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row > .wapp-home__row-i { box-sizing: content-box; padding: 7px; color: var(--tile); background: color-mix(in srgb, var(--tile) 20%, transparent); border-radius: 10px; }
+  html[data-theme='dark'] [data-pane='dashboard'] :is(.wapp-home__row-s, .wapp-home__promo-body span, .wapp__sub) { color: var(--hd-label-2); }
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-home__chev { color: var(--hd-label-3); }
+  /* Tokens: a heading on the black like "Perps", not a grey band, when there is nothing under it yet. */
+  html[data-theme='dark'] [data-pane='dashboard'] .wapp-dash__holdings { background: transparent; box-shadow: none; }
+  html[data-theme='dark'] [data-pane='dashboard'] :is(.wapp-dash__holdings .wapp__h2, .wapp-home__perps-h) { font-size: 22px; font-weight: 700; letter-spacing: -0.022em; }
 </style>

@@ -4916,6 +4916,29 @@ const sendTips = [
   .wpp-acct__row .wpp-pos__prices, .wpp-acct__row .wpp-acct__cancel { grid-column: 2 / -1; }
   .wpp-pos__side { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)) !important; }
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
+  /* Your perps, tidied: back and title on one left-aligned row; the value on a raised card; two stat tiles; two clear buttons; a
+     friendly empty state. */
+  .wpp__head--acct { display: flex; align-items: center; gap: 10px; text-align: left; }
+  .wpp__head--acct .wpp__titles { flex: 1; min-width: 0; padding: 0; text-align: left; }
+  .wpp__head--acct .wpp__title { font-size: 22px; letter-spacing: -0.02em; }
+  .wpp__head--acct .wpp-detail__back { flex: none; width: 36px; height: 36px; display: grid; place-items: center; margin: 0; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-acct__head { justify-content: flex-start; }
+  .wpp-acct__addr { padding: 3px 10px; font-size: 12px; border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-acct__hero { padding: 18px 16px 16px; border-radius: 18px; background: var(--color-surface, var(--color-bg-alt)); }
+  html[data-theme='dark'] .wpp-acct__hero { background: #1c1c1e; box-shadow: inset 0 0.5px 0 rgba(255,255,255,0.08); }
+  .wpp-acct__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wpp-acct__tile { display: grid; gap: 2px; padding: 12px 14px; text-align: left; border-radius: 14px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-acct__tile small { font-size: 12px; color: var(--color-muted); }
+  .wpp-acct__tile strong { font-size: 17px; font-weight: 600; color: var(--color-strong); }
+  .wpp-acct__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wpp-acct__actions .wpp-acct__funds, .wpp-acct__empty .wpp-acct__funds { min-height: 44px; padding: 0 16px; font: inherit; font-size: 15px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 12px; cursor: pointer; }
+  .wpp-acct__funds.is-primary { color: #fff !important; background: var(--color-brand, #7c5cff) !important; }
+  .wpp-acct__funds:active { transform: scale(0.98); }
+  .wpp-acct__empty { display: grid; justify-items: center; gap: 6px; padding: 28px 16px 12px; text-align: center; }
+  .wpp-acct__empty-ico { width: 52px; height: 52px; display: grid; place-items: center; margin-bottom: 4px; font-size: 24px; color: var(--color-muted); border-radius: 999px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-acct__empty strong { font-size: 16px; color: var(--color-strong); }
+  .wpp-acct__empty small { font-size: 13px; color: var(--color-muted); }
+  .wpp-acct__empty .wpp-acct__funds { margin-top: 8px; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }
 
   /* Home, dark mode, the way iOS draws it: true black behind, raised surfaces in #1c1c1e (not grey glass), a hair of light along

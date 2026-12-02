@@ -168,23 +168,42 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     const pnlPill = el('span', `wpp-acct__pnl ${pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : ''}`, `${signed(pnl)} unrealised`);
     hero.append(el('span', 'wpp-acct__cap', 'Account value'), el('strong', 'wpp-acct__value', usd(account.accountValue)), pnlPill);
     const facts = el('div', 'wpp-acct__facts');
-    facts.append(el('span', '', `${usd(account.withdrawable)} available`), el('span', '', `${usd(account.marginUsed)} in use`));
+    const emptyState = (title: string, text: string, browse: boolean): HTMLElement => {
+      const e = el('div', 'wpp-acct__empty');
+      e.append(el('span', 'wpp-acct__empty-ico', '◎'), el('strong', '', title), el('small', '', text));
+      if (browse) {
+        const b = el('button', 'wpp-acct__funds is-primary', 'Browse markets');
+        b.type = 'button';
+        b.addEventListener('click', () => { location.hash = '#/perps'; });
+        e.append(b);
+      }
+      return e;
+    };
+    const tile = (label: string, value: string): HTMLElement => {
+      const t = el('div', 'wpp-acct__tile');
+      t.append(el('small', '', label), el('strong', '', value));
+      return t;
+    };
+    facts.append(tile('Available', usd(account.withdrawable)), tile('In use', usd(account.marginUsed)));
+    const actions = el('div', 'wpp-acct__actions');
     // Add funds and Withdraw happen inside the app (walletPerpsFunds.ts), signed by the connected wallet.
     const avail = account.withdrawable;
-    const addBtn = el('button', 'wpp-acct__funds', 'Add funds ⊕');
+    const addBtn = el('button', 'wpp-acct__funds is-primary', 'Add funds');
     addBtn.type = 'button';
     addBtn.addEventListener('click', () => o.funds?.('deposit', avail));
     const outBtn = el('button', 'wpp-acct__funds', 'Withdraw');
     outBtn.type = 'button';
     outBtn.addEventListener('click', () => o.funds?.('withdraw', avail));
-    if (o.funds) facts.append(addBtn, outBtn);
+    if (o.funds) actions.append(addBtn, outBtn);
     // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
     const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');
     live.append(el('dt', '', 'Unrealised PnL'), el('dd', '', signed(pnl)));
     sum.append(live);
     sum.hidden = true;
-    box.append(hero, facts, sum);
+    box.append(hero, facts);
+    if (o.funds) box.append(actions);
+    box.append(sum);
 
     const tabs = el('div', 'wpp-acct__tabs');
     tabs.setAttribute('role', 'tablist');
@@ -206,10 +225,10 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     box.append(tabs);
     const list = el('div', 'wpp-acct__list');
     if (tab === 'positions') {
-      if (account.positions.length === 0) list.append(el('p', 'wpp__empty', 'No open positions.'));
+      if (account.positions.length === 0) list.append(emptyState('No open positions', 'Pick a market and go long or short.', true));
       for (const p of account.positions) list.append(positionRow(p, mids[p.coin] ?? null, () => o.openMarket(p.coin)));
     } else if (tab === 'orders') {
-      if (orders.length === 0) list.append(el('p', 'wpp__empty', 'No open orders.'));
+      if (orders.length === 0) list.append(emptyState('No open orders', 'Limit, take-profit and stop orders wait here.', false));
       for (const r of orders) {
         const row = el('div', 'wpp-acct__row');
         row.append(coinPic(r.coin, 36));
@@ -238,7 +257,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
         list.append(row);
       }
     } else {
-      if (fills.length === 0) list.append(el('p', 'wpp__empty', 'No trades yet.'));
+      if (fills.length === 0) list.append(emptyState('No trades yet', 'Your filled trades show up here.', false));
       for (const f of fills.slice(0, 50)) {
         const row = el('div', 'wpp-acct__row');
         row.append(coinPic(f.coin, 36));

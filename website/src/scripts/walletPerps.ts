@@ -12,7 +12,7 @@ import { perpsTestnet, tradingMode } from './walletPerpsFlag';
 import { evmProvider } from './walletEvmEvent';
 import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
 import { coinPic } from './walletPerpsPic';
-import { requestAsset } from './walletMarketKinds';
+
 import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
@@ -119,12 +119,36 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     } catch {
       failed = markets === null;
     }
-    if (visible && !detail && !location.hash.startsWith('#/perps/account')) drawList();
+    if (visible && !detail && root.dataset.perpsView === 'home') void drawHome();
   };
 
   const listView = el('div', 'wpp');
   const detailView = el('div', 'wpp-detail');
   root.replaceChildren(listView, detailView);
+
+  /** The Perps tab: the title, a line to your account, and every market with its filters (walletPerpsInline.ts). */
+  let homeBoard: HTMLElement | null = null;
+  async function drawHome(): Promise<void> {
+    priceCells.clear();
+    listView.replaceChildren();
+    const head = el('header', 'wpp-home__head');
+    const titles = el('div', 'wpp__titles');
+    titles.append(el('h1', 'wpp-home__title', 'Perps'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money' : 'Long or short with leverage, on Hyperliquid'));
+    const mine = el('a', 'wpp-home__mine');
+    mine.href = '#/perps/account';
+    mine.append(el('span', '', 'Your perps'), el('span', 'wpp-home__chev', '›'));
+    mine.setAttribute('aria-label', 'Your perps: positions, open orders and trades');
+    head.append(titles, mine);
+    listView.append(head);
+    if (!homeBoard) {
+      const m = await import('./walletPerpsInline');
+      // No Tokens · Stocks switch here: Perps is a tab of its own.
+      const none = el('span');
+      none.hidden = true;
+      homeBoard = m.perpsBoard({ assets: none, client });
+    }
+    if (location.hash.replace(/\/$/, '') === '#/perps') listView.append(homeBoard);
+  }
 
   /** "Your perps": the account (positions, open orders, recent trades), the one part of the old list page that Markets does not show. */
   function drawAccount(): void {
@@ -133,10 +157,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const head = el('header', 'wpp__head');
     const back = el('button', 'wpp-detail__back', '‹');
     back.type = 'button';
-    back.setAttribute('aria-label', 'Back to Perps on Markets');
+    back.setAttribute('aria-label', 'Back to Perps');
     back.addEventListener('click', () => {
-      requestAsset('perps');
-      location.hash = '#/swings';
+      location.hash = '#/perps';
     });
     const titles = el('div', 'wpp__titles');
     titles.append(el('h2', 'wpp__title', 'Your perps'), el('p', 'wpp__sub', 'Positions, open orders and recent trades on Hyperliquid'));
@@ -278,9 +301,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     back.setAttribute('aria-label', 'Back to the markets');
     back.textContent = '‹';
     back.addEventListener('click', () => {
-      // Back to the perps list, which is on Markets now.
-      requestAsset('perps');
-      location.hash = '#/swings';
+      location.hash = '#/perps';
     });
     const who = el('div', 'wpp-detail__who');
     const line = el('div', 'wpp-row__line');
@@ -598,10 +619,11 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       visible = true;
       acct.setActive(true);
       const { coin } = perpsRoute(hash);
-      // The list of markets is on Markets (Tokens · Perps · Stocks): the old page's address goes there.
       if (!coin) {
-        requestAsset('perps');
-        location.replace('#/swings');
+        root.dataset.perpsView = 'home';
+        startLive();
+        detail?.dispose();
+        void drawHome();
         return;
       }
       if (coin === 'account') {

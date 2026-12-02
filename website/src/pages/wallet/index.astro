@@ -141,13 +141,18 @@ const sendTips = [
       <nav class="wapp__nav" id="wapp-nav" aria-label="Wallet sections">
         <button type="button" data-nav="dashboard" aria-current="page">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.5 10.5L12 3.5l8.5 7" /><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9" /></svg>
-          <span class="wapp__label">Dashboard</span>
+          <span class="wapp__label">Home</span>
         </button>
         <button type="button" data-nav="swings">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" /></svg>
-          <span class="wapp__label">Markets</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8" /><path d="M15 8h5v5" /></svg>
+          <span class="wapp__label">Discover</span>
         </button>
-        <button type="button" data-nav="send">
+        <!-- Perps: perpetual trading on Hyperliquid, a tab of its own (walletPerps.ts). -->
+        <button type="button" data-nav="perps" data-sub="Long or short with leverage">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg>
+          <span class="wapp__label">Perps</span>
+        </button>
+        <button type="button" data-nav="send" data-sub="Send, receive and pay">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
           <span class="wapp__label">Pay</span>
         </button>
@@ -155,34 +160,34 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3c3 2.3 5 5.2 5 9l-2.2 3.2H9.2L7 12c0-3.8 2-6.7 5-9zM9.2 15.2L7 19l3.2-1.2M14.8 15.2L17 19l-3.2-1.2M12 9.5v.01" /></svg>
           <span class="wapp__label">Launch</span>
         </button>
-        <button type="button" data-nav="launchbox">
+        <button type="button" data-nav="launchbox" data-sub="Every token launched with Aretia">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg>
           <span class="wapp__label">Launch Box</span>
         </button>
-        <button type="button" data-nav="radar">
+        <button type="button" data-nav="radar" data-sub="New tokens as they appear">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12l5-5" /></svg>
           <span class="wapp__label">Radar</span>
         </button>
         <!-- Carbon Credit is hidden for now (kept for later): its pane below and /carboncredit stay in the code. Restore this button and the dashboard tile to bring it back. -->
-        <button type="button" data-nav="shield">
+        <button type="button" data-nav="shield" data-sub="Check a token before you buy">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /></svg>
           <span class="wapp__label">Shield</span>
         </button>
-        <button type="button" data-nav="favourites">
+        <button type="button" data-nav="favourites" data-sub="Tokens you starred, with alerts">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z" /></svg>
           <span class="wapp__label">Favourites</span>
         </button>
-        <button type="button" data-nav="referrals">
+        <button type="button" data-nav="referrals" data-sub="Invite friends, earn rewards">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19c.6-2.6 2.8-4 5.5-4s4.9 1.4 5.5 4M14 15.3c.6-.2 1.3-.3 2-.3 2.7 0 4.9 1.4 5.5 4" /></svg>
           <span class="wapp__label">Referrals</span>
         </button>
         {gameOn && (
-          <button type="button" data-nav="ultimate-city-search">
+          <button type="button" data-nav="ultimate-city-search" data-sub="Play and win">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z" /></svg>
             <span class="wapp__label">Game: Ultimate City Search</span>
           </button>
         )}
-        <button type="button" data-nav="activity">
+        <button type="button" data-nav="activity" data-sub="Your transactions">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
           <span class="wapp__label">Activity</span>
         </button>
@@ -4045,6 +4050,35 @@ const sendTips = [
      its heading and its cards keep to the width they are given (the prices and changes on the right stay in view). */
   .wapp-perps, .wapp-perps > .wapp-bd, .wapp-perps .wapp-bd__col, .wapp-perps .wapp-bd__head, .wapp-perps .wapp-bd__list, .wapp-perps .wapp-bd__card { min-width: 0; max-width: 100%; }
   .wapp-perps { display: grid; grid-template-columns: minmax(0, 1fr); overflow-x: clip; }
+  /* Phones, the bottom bar: Home, Discover, Perps and Launch with their names under the icons, then the Aretia mark, which opens a menu
+     of everything else as a list (an icon, the name and a line about it), and the round Search button beside the bar. */
+  @media (max-width: 720px) {
+    .wapp:not([data-more-open]) .wapp__nav > button[data-nav='perps'] { display: flex; order: 3; }
+    .wapp:not([data-more-open]) .wapp__nav > button[data-nav='send'] { display: none; }
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='dashboard'] { order: 1; }
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='swings'] { order: 2; }
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='launch'] { order: 4; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) { flex: 1 1 0; flex-direction: column; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; border-radius: 18px; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) svg { width: 22px; height: 22px; }
+    .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); }
+    .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] svg { stroke-width: 2.2; }
+    /* The menu: a card of rows. The four sections already in the bar are not repeated in it. */
+    .wapp[data-more-open] .wapp__nav { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-height: min(70dvh, 560px); overflow-y: auto; }
+    .wapp[data-more-open] .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) { display: none; }
+    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 14px; min-height: 0; padding: 12px 10px; text-align: left; border-radius: 14px; }
+    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) svg { grid-row: 1 / span 2; width: 22px; height: 22px; }
+    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) .wapp__label { grid-column: 2; font-size: 16px; font-weight: 500; color: var(--color-strong); }
+    .wapp[data-more-open] .wapp__nav > button[data-sub]::after { content: attr(data-sub); grid-column: 2; font-size: 13px; font-weight: 400; color: var(--color-muted); }
+    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more):active { background: var(--ap-fill, var(--color-bg-alt)); }
+  }
+  /* The Perps tab: a large title with a short line, Your perps on the right, then the markets. */
+  .wpp-home__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px 14px; }
+  .wpp-home__title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; color: var(--color-strong); }
+  .wpp-home__mine { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: var(--color-strong); text-decoration: none; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 999px; }
+  .wpp-home__chev { color: var(--color-muted); }
+  [data-perps-view='home'] .wapp-perps .wapp-bd__head .wapp-asset { display: none; }
   .wapp-perps__mine { justify-self: end; margin: 0 4px 8px; font-size: 13px; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wapp-perps .wapp-bd__head .wapp-bd__title { flex: none; }
   .wapp-perps .wapp-bd__mid { min-width: 0; overflow: hidden; }

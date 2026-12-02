@@ -9,7 +9,6 @@ const ASSET_KEY = 'aretia-market-asset';
 
 export const ASSETS: readonly { id: MarketAsset; label: string; tip: string }[] = [
   { id: 'tokens', label: 'Tokens', tip: 'Coins and tokens on every network' },
-  { id: 'perps', label: 'Perps', tip: 'Perpetual futures on Hyperliquid: long or short with leverage' },
   { id: 'stocks', label: 'Stocks', tip: 'Tokenised shares and funds (xStocks, Ondo), trading around the clock' },
 ];
 

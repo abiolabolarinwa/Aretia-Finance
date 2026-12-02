@@ -191,6 +191,11 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
           <span class="wapp__label">Activity</span>
         </button>
+        <!-- Phones only: Search as a tab of the bar; it opens the same search as the round button it replaces (walletTopBar.ts). -->
+        <button type="button" class="wapp__nav-search" data-search-tab aria-label="Search">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+          <span class="wapp__label">Search</span>
+        </button>
         <!-- Phones only: the bottom bar shows four sections and this button opens the rest. Hidden on wider screens. -->
         <button type="button" class="wapp__more" data-more aria-expanded="false" aria-controls="wapp-nav">
           <img class="wapp__more-logo" src="/assets/logo-mark.png" alt="" width="26" height="26" />
@@ -2403,7 +2408,7 @@ const sendTips = [
   }
   /* Phones: an app-style floating bottom bar. Home, Markets, Pay and Launch stay in the bar (the current one as an indigo pill
      with its name, the others as icons); More opens every other section as a sheet. Wider screens keep the sidebar as before. */
-  .wapp__nav .wapp__more, .wapp__more-scrim { display: none; }
+  .wapp__nav .wapp__more, .wapp__more-scrim, .wapp__nav .wapp__nav-search { display: none; }
   @media (max-width: 720px) {
     .wapp__side { position: fixed; inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px; z-index: 80; display: block; height: auto; padding: 6px; overflow: visible; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06); }
     .wapp__account { display: none; }
@@ -4205,6 +4210,26 @@ const sendTips = [
     /* The Aretia mark sits in the bar like the other sections: the same size, its name under it, no tile of its own. */
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; background: none; border-radius: 18px; box-shadow: none; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more .wapp__more-logo { width: 22px; height: 22px; border-radius: 6px; }
+    /* Search is a tab of the bar (before More), so the round button beside it goes and the bar runs the full width. */
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__nav-search { display: flex; order: 5; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; font: inherit; color: var(--color-muted); background: none; border: 0; border-radius: 18px; cursor: pointer; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__nav-search svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__nav-search .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__nav-search:active { background: var(--ap-fill, var(--color-bg-alt)); }
+    .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 6; }
+    .wapp[data-more-open] .wapp__nav > .wapp__nav-search { display: none; }
+    .wapp-search-fab { display: none !important; }
+    /* Perps, Stocks and Launch Box: each tile has its own colour, a solid icon badge in it, the name and a short line, and a small arrow;
+       a full group's space (24 px) above them. */
+    .wapp-dash__main .wapp-home__rows { margin-top: 24px; gap: 10px; }
+    .wapp-dash__main .wapp-home__promo:not([hidden]) { margin-top: 24px; }
+    .wapp-home__rows > .wapp-home__row { position: relative; --tile: var(--color-brand); min-height: 128px; padding: 14px 12px 12px; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 16%, var(--color-bg)) 0%, color-mix(in srgb, var(--tile) 6%, var(--color-bg)) 100%); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent); }
+    .wapp-home__rows > .wapp-home__row:nth-child(2) { --tile: #16a34a; }
+    .wapp-home__rows > .wapp-home__row:nth-child(3) { --tile: #f59e0b; }
+    .wapp-home__rows > .wapp-home__row .wapp-home__row-i { box-sizing: content-box; width: 20px; height: 20px; margin-bottom: 10px; padding: 8px; stroke: #fff; background: var(--tile); border-radius: 12px; box-shadow: 0 6px 14px -6px var(--tile); }
+    .wapp-home__rows > .wapp-home__row::after { content: '↗'; position: absolute; top: 12px; right: 12px; font-size: 14px; font-weight: 600; color: color-mix(in srgb, var(--tile) 70%, var(--color-strong)); }
+    .wapp-home__rows > .wapp-home__row .wapp-home__row-t { font-size: 15px; font-weight: 650; }
+    .wapp-home__rows > .wapp-home__row .wapp-home__row-s { color: color-mix(in srgb, var(--color-muted) 85%, var(--tile)); }
+    .wapp__side, body:has(.wapp[data-view='dashboard'][data-connected='false']) .wapp__side { right: 12px; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--color-muted); }
     :is(.wapp-dash__action, .wapp-home__row, .wapp-home__promo-body, .wpp-hcard, .wapp-home__face) { -webkit-tap-highlight-color: transparent; transition: transform 100ms ease-out, background-color 100ms ease-out; }
     :is(.wapp-dash__hero .wapp-dash__action, .wapp-home__rows > .wapp-home__row, .wpp-hcard):active { transform: scale(0.97); background: color-mix(in srgb, var(--color-strong) 10%, var(--ap-fill, var(--color-bg-alt))); }

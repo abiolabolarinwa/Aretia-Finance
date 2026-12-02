@@ -1561,6 +1561,8 @@ export function initWalletApp(): void {
   const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   // Receive: bring the person to their address, ready to copy.
   // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
+  // Search, as a tab of the bar on phones: the same search the round button opened.
+  $('[data-search-tab]')?.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.wapp-search-fab')?.click());
   $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
   // Home on a phone: the busiest perps as cards, read once (the Perps tab reads the same list).
   {

@@ -57,3 +57,13 @@ describe('the Markets overview on phones', () => {
     expect(items[1]!.el.isConnected).toBe(false);
   });
 });
+
+describe('pulling the sheet down', () => {
+  it('closes past the distance or on a quick flick, and springs back otherwise', async () => {
+    const { dragCloses, DRAG_CLOSE_PX } = await import('./walletInsights');
+    expect(dragCloses(DRAG_CLOSE_PX + 1, 0)).toBe(true);
+    expect(dragCloses(40, 1.2)).toBe(true);
+    expect(dragCloses(40, 0.2)).toBe(false);
+    expect(dragCloses(10, 3)).toBe(false);
+  });
+});

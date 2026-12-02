@@ -559,6 +559,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     return b;
   };
   const head = el('div', 'wpp-tk__head');
+  // The head also drags the sheet down to close it (walletInsights.ts).
+  head.dataset.sheetDrag = '';
   const who = el('div', 'wpp-tk__who');
   const whoText = el('div', 'wpp-tk__whotext');
   const priceNow = el('span', 'wpp-tk__pricenow', `Price ${formatPrice(o.mid())}`);

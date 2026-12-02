@@ -4446,6 +4446,17 @@ const sendTips = [
   .wpp-tk.is-pad .wpp-tk__amountrow .wapp__input { font-size: clamp(30px, 5dvh, 42px); }
   .wpp-tk.is-pad .wpp-tk__cur { font-size: clamp(30px, 5dvh, 42px); }
   .wpp-tk.is-pad .wpp-tk__amountnote { font-size: 11.5px; }
+  /* The sheet's handle, and the ticket's head, drag the sheet down to close it (walletInsights.ts). */
+  .wapp-ins-sheet__head, [data-sheet-drag] { touch-action: none; }
+  [data-sheet-drag] { cursor: grab; }
+  /* The ticket keeps to the side the person picked: no Long / Short switch, no green or red on the amount and its shortcuts (only the
+     button that places the order says which side it is). */
+  .wpp-tk.is-pad > .wpp-tk__seg.is-side { display: none; }
+  .wpp-tk.is-pad .wpp-tk__amount.is-long, .wpp-tk.is-pad .wpp-tk__amount.is-short { --amt: var(--color-strong); }
+  .wpp-tk.is-pad:has(.wpp-tk__amount.is-long, .wpp-tk__amount.is-short) .wpp-tk__pad { --side: var(--color-brand-bright, var(--color-brand)); }
+  /* Leverage in one colour: the brand colour up to the chosen value, the rest of the track plain. */
+  .wpp-tk.is-pad .wpp-tk__levtrack::before { background: var(--ap-fill-strong, rgba(120, 120, 128, 0.24)); }
+  .wpp-tk.is-pad .wpp-tk__levtrack::after { left: 0; right: auto; width: var(--lev); border-radius: 3px; background: var(--color-brand); }
 
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }

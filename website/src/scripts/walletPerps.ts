@@ -147,7 +147,19 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       none.hidden = true;
       homeBoard = m.perpsBoard({ assets: none, client });
     }
-    if (location.hash.replace(/\/$/, '') === '#/perps') listView.append(homeBoard);
+    if (location.hash.replace(/\/$/, '') !== '#/perps') return;
+    // Top movers first (once the markets are in), then every market under its own heading.
+    const m = await import('./walletPerpsInline');
+    const moversHost = el('section', 'wpp-home__sec');
+    const paintMovers = (): void => {
+      const rows = m.keptPerps();
+      moversHost.replaceChildren();
+      if (!rows || m.topMovers(rows).length === 0) return;
+      moversHost.append(el('h2', 'wpp-home__h', 'Top movers'), m.moversStrip(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`)));
+    };
+    paintMovers();
+    if (!m.keptPerps()) void m.preloadPerps(client).then(paintMovers, () => undefined);
+    listView.append(moversHost, el('h2', 'wpp-home__h', 'All markets'), homeBoard);
   }
 
   /** "Your perps": the account (positions, open orders, recent trades), the one part of the old list page that Markets does not show. */

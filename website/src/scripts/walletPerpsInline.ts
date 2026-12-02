@@ -156,6 +156,36 @@ let loading: Promise<void> | null = null;
 /** Markets read less than this long ago are shown as they are; older ones are shown at once and read again. */
 const FRESH_MS = 30_000;
 
+/** The markets read last (null before the first read). */
+export const keptPerps = (): readonly PerpMarket[] | null => kept.markets;
+
+/** The biggest movers over 24 hours, either way, among markets with real volume (at least $1M). Pure. */
+export function topMovers(rows: readonly PerpMarket[], n = 6): PerpMarket[] {
+  return rows
+    .filter((m) => m.change24h !== null && Number.isFinite(m.change24h) && (m.volume24hUsd ?? 0) >= 1_000_000)
+    .sort((a, b) => Math.abs(b.change24h ?? 0) - Math.abs(a.change24h ?? 0))
+    .slice(0, n);
+}
+
+/** A row of cards for the biggest movers: the coin, its price and its change large, in the colour of the move. A card opens the market. */
+export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) => void): HTMLElement {
+  const strip = el('div', 'wpp-movers');
+  strip.setAttribute('role', 'list');
+  strip.setAttribute('data-lenis-prevent', '');
+  for (const m of topMovers(rows)) {
+    const c = el('button', `wpp-mover is-${tone(m.change24h)}`);
+    c.type = 'button';
+    c.setAttribute('role', 'listitem');
+    c.setAttribute('aria-label', `${m.coin}, ${formatPrice(m.midPx ?? m.markPx)}, ${formatChange(m.change24h)} in 24 hours`);
+    const top = el('span', 'wpp-mover__top');
+    top.append(coinPic(m.coin, 28), el('strong', '', m.coin));
+    c.append(top, el('span', 'wpp-mover__px', formatPrice(m.midPx ?? m.markPx)), el('span', 'wpp-mover__chg', pill(m.change24h)));
+    c.addEventListener('click', () => open(m.coin));
+    strip.append(c);
+  }
+  return strip;
+}
+
 /** Reads Hyperliquid's markets into the kept list (once at a time). Markets calls it with the token lists, so Perps opens already filled. */
 export function preloadPerps(client: HlClient = createHlClient({ testnet: perpsTestnet() })): Promise<void> {
   if (loading) return loading;

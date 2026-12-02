@@ -52,3 +52,16 @@ describe('perps on Markets', () => {
     box.remove();
   });
 });
+
+describe('top movers', () => {
+  it('takes the biggest moves either way among markets with real volume', async () => {
+    const { topMovers } = await import('./walletPerpsInline');
+    const ms = [
+      mk('A', { change24h: 3, volume24hUsd: 5e6 }),
+      mk('B', { change24h: -9, volume24hUsd: 5e6 }),
+      mk('C', { change24h: 20, volume24hUsd: 1e5 }),
+      mk('D', { change24h: null, volume24hUsd: 5e6 }),
+    ];
+    expect(topMovers(ms).map((m) => m.coin)).toEqual(['B', 'A']);
+  });
+});

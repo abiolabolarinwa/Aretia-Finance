@@ -4159,6 +4159,20 @@ const sendTips = [
     .wapp-dash__hero-top > .wapp-dash__value { flex: 1; min-width: 0; }
   }
   @media (min-width: 721px) { .wapp-home__face { display: none; } }
+  /* Phones, Home: nothing may make the page wider than the screen (the Perps cards scroll inside their own width), and the top keeps
+     only the status bar's space, once. */
+  @media (max-width: 720px) {
+    .wapp-dash, .wapp-dash__main, .wapp-dash__main > *, .wapp-home__perps, [data-home-perps-cards] { min-width: 0; max-width: 100%; }
+    .wapp-dash__main { overflow-x: clip; }
+    .wapp-home__perps .wpp-hcards { margin: 0; padding: 2px 0 6px; max-width: 100%; }
+    .wapp[data-view='dashboard'][data-connected='true'] { padding-top: 0; }
+    .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+    .wapp-home__rows > .wapp-home__row { padding: 14px; }
+    .wpp-movers.wpp-hcards { grid-auto-columns: minmax(160px, 47%); gap: 10px; }
+    .wpp-hcard { min-height: 80px; }
+    .wapp-dash__holdings.wapp__card { padding: 4px 0 0; background: none; border: 0; box-shadow: none; }
+    .wapp-dash__holdings .wapp-table tr { padding: 10px 0; }
+  }
   /* Phones, Home: no space kept for the site bar that is put away there; the balance's trend line beside the balance; Perps, Stocks and
      Launch Box as three tiles. */
   @media (max-width: 720px) {

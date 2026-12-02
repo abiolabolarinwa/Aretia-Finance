@@ -4939,6 +4939,17 @@ const sendTips = [
   .wpp-acct__empty strong { font-size: 16px; color: var(--color-strong); }
   .wpp-acct__empty small { font-size: 13px; color: var(--color-muted); }
   .wpp-acct__empty .wpp-acct__funds { margin-top: 8px; }
+  /* Your perps, trimmed: no title, address or caption; just the value in the middle, and larger text for everything under it. */
+  .wpp__head--acct .wpp__titles, .wpp-acct__head, .wpp-acct__cap { display: none !important; }
+  .wpp-acct__hero { justify-items: center; text-align: center; padding: 26px 16px 22px; }
+  .wpp-acct__value { font-size: clamp(44px, 8dvh, 56px); }
+  .wpp-acct__pnl { font-size: 15px; padding: 4px 12px; }
+  .wpp-acct__tile small { font-size: 14px; }
+  .wpp-acct__tile strong { font-size: 20px; }
+  .wpp-acct__actions .wpp-acct__funds, .wpp-acct__empty .wpp-acct__funds { min-height: 50px; font-size: 17px; }
+  .wpp-acct__tab, html:not([data-theme='dark']) .wpp-acct__tab[aria-selected='true'] { font-size: 17px; }
+  .wpp-acct__empty strong { font-size: 18px; }
+  .wpp-acct__empty small { font-size: 15px; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }
 
   /* Home, dark mode, the way iOS draws it: true black behind, raised surfaces in #1c1c1e (not grey glass), a hair of light along

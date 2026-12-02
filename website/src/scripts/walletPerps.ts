@@ -145,7 +145,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       // No Tokens · Stocks switch here: Perps is a tab of its own.
       const none = el('span');
       none.hidden = true;
-      homeBoard = m.perpsBoard({ assets: none, client });
+      homeBoard = m.perpsBoard({ assets: none, client, hold: (mk, from) => peekMarket(mk, from) });
     }
     if (location.hash.replace(/\/$/, '') !== '#/perps') return;
     // Top movers first (once the markets are in), then every market under its own heading.
@@ -155,7 +155,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const rows = m.keptPerps();
       moversHost.replaceChildren();
       if (!rows || m.topMovers(rows).length === 0) return;
-      moversHost.append(el('h2', 'wpp-home__h', 'Top movers'), m.moversStrip(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`)));
+      moversHost.append(el('h2', 'wpp-home__h', 'Top movers'), m.moversStrip(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`), (mk, from) => peekMarket(mk, from)));
     };
     paintMovers();
     if (!m.keptPerps()) void m.preloadPerps(client).then(paintMovers, () => undefined);

@@ -4019,7 +4019,7 @@ const sendTips = [
      picture, the market and its leverage, one grey line of volume, open interest and funding, the price over a filled change pill. The
      market page: the price large, the chart, the figures in a grouped card, the order book with depth bars, Long and Short at the foot. */
   .wpp-card { padding: 16px; }
-  .wpp-card[data-perps-view='list'] .wpp-detail, .wpp-card[data-perps-view='detail'] .wpp { display: none; }
+  .wpp-card:is([data-perps-view='list'], [data-perps-view='home']) .wpp-detail, .wpp-card[data-perps-view='detail'] .wpp { display: none; }
   .wpp { display: grid; gap: 12px; }
   .wpp__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .wpp__title { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.028em; color: var(--color-strong); }
@@ -4221,7 +4221,7 @@ const sendTips = [
      its details. */
   [data-perps-root], [data-perps-root] > .wpp, .wpp-home__sec { min-width: 0; max-width: 100%; }
   [data-perps-root] { overflow-x: clip; }
-  .wpp-movers { max-width: calc(100% + 28px); touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .wpp-movers { margin: 0; padding: 2px 0 6px; max-width: 100%; touch-action: pan-x pan-y; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
   /* The Perps tab has its own title: the list's heading (logo, "Perps", count) is not repeated above the markets. */
   [data-perps-view='home'] .wapp-perps .wapp-bd__head { display: none; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__list { height: auto; min-height: 0; max-height: none; overflow: visible; }

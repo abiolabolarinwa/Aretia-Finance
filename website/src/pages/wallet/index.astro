@@ -4079,14 +4079,9 @@ const sendTips = [
     .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) svg { width: 22px; height: 22px; }
     .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); }
     .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] svg { stroke-width: 2.2; }
-    /* The menu: a card of rows. The four sections already in the bar are not repeated in it. */
-    .wapp[data-more-open] .wapp__nav { display: flex; flex-direction: column; align-items: stretch; gap: 0; max-height: min(70dvh, 560px); overflow-y: auto; }
-    .wapp[data-more-open] .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) { display: none; }
-    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; align-items: center; column-gap: 14px; min-height: 0; padding: 12px 10px; text-align: left; border-radius: 14px; }
-    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) svg { grid-row: 1 / span 2; width: 22px; height: 22px; }
-    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more) .wapp__label { grid-column: 2; font-size: 16px; font-weight: 500; color: var(--color-strong); }
-    .wapp[data-more-open] .wapp__nav > button[data-sub]::after { content: attr(data-sub); grid-column: 2; font-size: 13px; font-weight: 400; color: var(--color-muted); }
-    .wapp[data-more-open] .wapp__nav > button:not(.wapp__more):active { background: var(--ap-fill, var(--color-bg-alt)); }
+    /* The menu keeps the former arrangement: a grid of icons with their names (the rules further up). The lines under the names are not
+       shown there. */
+    .wapp[data-more-open] .wapp__nav > button[data-sub]::after { content: none; }
   }
   /* The Perps tab: a large title with a short line, Your perps on the right, then the markets. */
   .wpp-home__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 2px 14px; }

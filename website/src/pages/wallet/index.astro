@@ -4524,6 +4524,26 @@ const sendTips = [
   .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: scale(0.98); }
   @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: none; } }
 
+  /* Your perps, in the ticket's language: the account value large with the live PnL as a pill, one quiet line of facts, underlined tabs,
+     and rows with the coin's picture between hairlines (no card around it all). */
+  .wpp-acct { gap: 16px; padding: 4px 0 0; background: none !important; border: 0 !important; border-radius: 0; }
+  .wpp-acct__head { justify-content: center; }
+  .wpp-acct__head strong { display: none; }
+  .wpp-acct__hero { display: grid; justify-items: center; gap: 6px; padding: 8px 0 4px; }
+  .wpp-acct__cap { font-size: 13px; font-weight: 500; color: var(--color-muted); }
+  .wpp-acct__value { font-size: clamp(36px, 6dvh, 48px); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; color: var(--color-strong); font-variant-numeric: tabular-nums; }
+  .wpp-acct__pnl { padding: 3px 10px; font-size: 13px; font-weight: 600; border-radius: 999px; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); font-variant-numeric: tabular-nums; }
+  .wpp-acct__pnl.is-up { color: var(--ap-green, #30d158); background: color-mix(in srgb, var(--ap-green, #30d158) 14%, transparent); }
+  .wpp-acct__pnl.is-down { color: var(--ap-red, #ff453a); background: color-mix(in srgb, var(--ap-red, #ff453a) 14%, transparent); }
+  .wpp-acct__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-acct__funds { font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
+  .wpp-acct__tabs { display: flex; gap: 20px; padding: 0 2px; background: none; border-bottom: 1px solid var(--color-border); border-radius: 0; }
+  .wpp-acct__tab, html:not([data-theme='dark']) .wpp-acct__tab[aria-selected='true'] { min-height: 0; padding: 6px 0 9px; margin-bottom: -1px; font-size: 15px; font-weight: 500; color: var(--color-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; opacity: 1; }
+  .wpp-acct__tab[aria-selected='true'] { color: var(--color-strong); font-weight: 600; background: none; border-bottom-color: currentColor; box-shadow: none; }
+  .wpp-acct__row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0; border-top: 0.5px solid var(--color-border); }
+  .wpp-acct__row > .wpp-pic { grid-row: span 2; align-self: start; }
+  .wpp-acct__row .wpp-pos__prices, .wpp-acct__row .wpp-acct__cancel { grid-column: 2 / -1; }
+  .wpp-pos__side { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)) !important; }
   .wpp-acct__cancel { grid-column: 1 / -1; justify-self: start; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--ap-red, #ff453a); background: none; border: 0; cursor: pointer; }
   .wpp-mine__close { min-height: 44px; margin-top: 4px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ap-red, #ff453a); background: var(--color-surface, var(--color-bg)); border: 0; border-radius: 12px; cursor: pointer; }
 </style>

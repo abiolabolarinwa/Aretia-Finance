@@ -3123,12 +3123,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
             watch.observe(document.body, { childList: true, subtree: true });
             setTimeout(() => watch.disconnect(), 15_000);
           }
-          main.prepend(slot);
-          // The network logos sit just under the new-tokens card here (they go back to their own place on every other page).
+          // Order under the Discover title: network logos, then the new-tokens card, then the list icons and the list.
+          // (The logos go back to their own place on every other page.)
+          const discHead = card.querySelector<HTMLElement>(':scope > .wapp-disc__head');
+          if (discHead) discHead.after(slot);
+          else main.prepend(slot);
           const rail = railNode();
           if (rail) {
             railHome ??= { parent: rail.parentElement, next: rail.nextSibling };
-            slot.after(rail);
+            slot.before(rail);
           }
         } else restoreRail();
         if (enterAsset()) card.classList.add('is-asset-enter');

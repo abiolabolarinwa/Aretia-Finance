@@ -1,0 +1,75 @@
+/* The Move page (walletMove.ts), inside the shared pull-down sheet, which it fills nearly to the top. */
+.wapp-ins-sheet:has(.wmv) { height: 92vh; height: 92dvh; max-height: none; }
+.wmv {
+  --wmv-fill: color-mix(in srgb, var(--color-strong) 6%, var(--color-bg));
+  --wmv-line: color-mix(in srgb, var(--color-strong) 14%, var(--color-bg));
+  display: flex; flex-direction: column; gap: 10px; min-height: 100%;
+  padding: 0 0 calc(80px + env(safe-area-inset-bottom, 0px));
+}
+.wmv button { font: inherit; color: inherit; }
+.wmv__fine { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--color-muted); }
+
+/* Amount */
+.wmv__hero { display: grid; justify-items: center; gap: 6px; padding: 10px 0 6px; }
+.wmv__amount-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; max-width: 100%; }
+.wmv__amount { min-width: 1.4ch; max-width: 100%; padding: 0; font: inherit; font-size: 52px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: center; color: var(--color-strong); background: none; border: 0; outline: none; }
+.wmv__amount::placeholder { color: var(--color-muted); opacity: 0.5; }
+.wmv__unit { font-size: 22px; font-weight: 600; color: var(--color-muted); }
+.wmv__worth { margin: 0; font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.wmv__shares { display: flex; gap: 6px; margin-top: 4px; }
+.wmv__share { padding: 6px 14px; font-size: 13px; font-weight: 600; background: var(--wmv-fill); border: 0; border-radius: 999px; cursor: pointer; }
+.wmv__share:active { transform: scale(0.96); }
+
+/* Cards */
+.wmv__card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; background: var(--wmv-fill); border: 0; border-radius: 20px; }
+.wmv__from { cursor: pointer; transition: transform 120ms ease; }
+.wmv__from:active { transform: scale(0.985); }
+.wmv__card-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.wmv__card-text small, .wmv__label { font-size: 12px; color: var(--color-muted); }
+.wmv__card-text strong { font-size: 16px; font-weight: 600; }
+.wmv__chev { font-size: 22px; color: var(--color-muted); }
+.wmv__pics { position: relative; flex: none; width: 40px; height: 40px; }
+.wmv__pic { display: grid; place-items: center; width: 40px; height: 40px; font-size: 13px; font-weight: 700; border-radius: 50%; object-fit: cover; background: var(--wmv-line); }
+.wmv__pics-net { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border: 2px solid var(--color-bg); border-radius: 50%; }
+.wmv__arrow { display: grid; place-items: center; width: 34px; height: 34px; margin: -18px auto; z-index: 1; font-size: 16px; font-weight: 700; color: var(--color-strong); background: var(--color-bg); border: 4px solid var(--wmv-fill); border-radius: 12px; }
+
+.wmv__to { display: grid; gap: 10px; align-items: stretch; }
+.wmv__seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; background: var(--wmv-line); border-radius: 12px; }
+.wmv__seg-btn { padding: 8px 0; font-size: 14px; font-weight: 600; background: none; border: 0; border-radius: 9px; cursor: pointer; color: var(--color-muted) !important; }
+.wmv__seg-btn[aria-selected='true'] { color: var(--color-strong) !important; background: var(--color-bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.wmv__wallets { display: grid; gap: 4px; }
+.wmv__wallet { display: flex; align-items: center; gap: 12px; padding: 10px 10px; text-align: left; background: none; border: 1.5px solid transparent; border-radius: 14px; cursor: pointer; }
+.wmv__wallet[aria-pressed='true'] { border-color: var(--color-strong); background: var(--color-bg); }
+.wmv__wallet:disabled { opacity: 0.45; cursor: default; }
+.wmv__wallet-logo { width: 30px; height: 30px; border-radius: 50%; }
+.wmv__wallet-text { display: grid; gap: 1px; min-width: 0; }
+.wmv__wallet-text strong { font-size: 15px; font-weight: 600; }
+.wmv__wallet-text small { font-size: 12.5px; color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wmv__field { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; background: var(--color-bg); border: 1px solid var(--wmv-line); border-radius: 14px; }
+.wmv__addr { flex: 1; min-width: 0; padding: 10px 0; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; color: var(--color-strong); background: none; border: 0; outline: none; }
+.wmv__paste { padding: 8px 12px; font-size: 13px; font-weight: 600; background: var(--wmv-fill); border: 0; border-radius: 10px; cursor: pointer; }
+.wmv__check { margin: 0; font-size: 12.5px; color: var(--color-muted); }
+.wmv__check:empty { display: none; }
+.wmv__check[data-tone='ok'] { color: #16a34a; }
+.wmv__check[data-tone='bad'] { color: #dc2626; }
+
+.wmv__route { margin: 2px 4px 0; font-size: 12.5px; line-height: 1.45; color: var(--color-muted); }
+.wmv__route:empty { display: none; }
+.wmv__go { position: sticky; bottom: calc(74px + env(safe-area-inset-bottom, 0px)); z-index: 2; width: 100%; min-height: 52px; margin-top: auto; font-size: 16px; border-radius: 16px; box-shadow: 0 0 0 8px var(--color-bg); }
+.wmv__go:disabled { opacity: 0.45; }
+
+/* Choosing what to move */
+.wmv__back { justify-self: start; align-self: flex-start; padding: 4px 0; font-size: 14px; color: var(--color-muted) !important; background: none; border: 0; cursor: pointer; }
+.wmv__nets { display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none; }
+.wmv__nets::-webkit-scrollbar { display: none; }
+.wmv__net { display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 7px 12px 7px 8px; font-size: 13.5px; font-weight: 500; background: var(--wmv-fill); border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
+.wmv__net[aria-pressed='true'] { border-color: var(--color-strong); }
+.wmv__net-logo { width: 20px; height: 20px; border-radius: 50%; }
+.wmv__coins { display: grid; gap: 2px; }
+.wmv__coin { display: flex; align-items: center; gap: 12px; padding: 10px 8px; text-align: left; background: none; border: 0; border-radius: 14px; cursor: pointer; }
+.wmv__coin[aria-pressed='true'] { background: var(--wmv-fill); }
+.wmv__coin-names, .wmv__coin-side { display: grid; gap: 1px; min-width: 0; }
+.wmv__coin-names { flex: 1; }
+.wmv__coin-side { text-align: right; }
+.wmv__coin strong { font-size: 15px; font-weight: 600; }
+.wmv__coin small { font-size: 12.5px; color: var(--color-muted); }

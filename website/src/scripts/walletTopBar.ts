@@ -46,6 +46,8 @@ export function initTopBar(): void {
   // Home's two buttons (phones).
   document.querySelector('[data-dash-deposit]')?.addEventListener('click', openDepositSheet);
   document.querySelector('[data-dash-withdraw]')?.addEventListener('click', () => openPay('ramp'));
+  // Home's Move opens the Move page: to one of your own wallets on another network, or to someone else.
+  document.querySelector('[data-dash-move]')?.addEventListener('click', () => void import('./walletMove').then((m) => m.openMove()));
   box.append(value, connect, deposit);
   const brand = bar.querySelector('.nav__brand');
   if (brand) brand.after(box);

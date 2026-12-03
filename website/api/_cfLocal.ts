@@ -125,5 +125,5 @@ export async function runLocal(
   out.headers.set('x-aretia-api', 'cloudflare');
   const status = out.status;
   const noBody = request.method === 'HEAD' || status === 204 || status === 304;
-  return new Response(noBody ? null : out.body, { status, headers: out.headers });
+  return new Response(noBody ? null : (out.body as BodyInit), { status, headers: out.headers });
 }

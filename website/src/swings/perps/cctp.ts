@@ -165,6 +165,6 @@ export async function maxFeeFor(net: CctpNet, units: bigint, fetchImpl: typeof f
 export function cctpDepositProblem(units: bigint | null, walletUnits: bigint | null): string | null {
   if (units === null) return 'Enter an amount of USDC.';
   if (units < MIN_CCTP_DEPOSIT_UNITS) return 'The smallest deposit is 1 USDC.';
-  if (walletUnits !== null && units > walletUnits) return 'That is more USDC than this wallet holds on Arbitrum.';
+  if (walletUnits !== null && units > walletUnits) return 'That is more USDC than this wallet holds.';
   return null;
 }

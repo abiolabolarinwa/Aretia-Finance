@@ -9,7 +9,7 @@ import { watchChainPrice } from '../swings/charts/chainWatch.js';
 import { fetchPairDetail, WINDOWS, type PairDetail, type Win } from '../swings/charts/pairDetail.js';
 import { poolDetailsGroup } from './walletMarketPanel.js';
 import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
-import { mountTvChart, type TvChart } from './walletTvChart';
+import { loadChartingLibrary, mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
 import { cachedLogo } from '../swings/tokens/logos.js';
@@ -78,7 +78,23 @@ function nativePrice(d: PairDetail): string {
   return d.priceNative === null ? '–' : `${formatPrice(d.priceNative).replace('$', '')} ${d.quoteSymbol}`;
 }
 
+/** A pool's numbers read in the last few seconds, shared by the prefetch and the page, so a token tapped right after it was touched is not read twice. */
+const detailReads = new Map<string, { at: number; p: Promise<PairDetail> }>();
+const DETAIL_FRESH_MS = 15_000;
+function pairDetail(chain: ChainId, pool: string): Promise<PairDetail> {
+  const key = `${chain}:${pool}`;
+  const hit = detailReads.get(key);
+  if (hit && Date.now() - hit.at < DETAIL_FRESH_MS) return hit.p;
+  const p = fetchPairDetail(chain, pool);
+  detailReads.set(key, { at: Date.now(), p });
+  p.catch(() => detailReads.delete(key));
+  if (detailReads.size > 60) detailReads.delete(detailReads.keys().next().value!);
+  return p;
+}
+
 export function createTokenPage(finder = new DexScreenerPoolFinder()) {
+  /** The pool the chart on the page is drawing, so filling in the numbers does not draw it a second time. */
+  let chartPool = '';
   const root = el('section', 'wapp-tp');
   let seq = 0;
   let active: AbortController | null = null;
@@ -211,7 +227,14 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
   function fill(o: TokenPageOptions, parts: { chart: HTMLElement; side: HTMLElement }, pool: string, d: PairDetail | null, problem: string | null): void {
     // Once the pool is read, the recent list gets the token's real symbol, name and picture (a page opened from a link only had the address).
     if (d) rememberToken({ chain: o.chain, address: o.address, symbol: d.baseSymbol || o.symbol, name: d.name || o.name || '', icon: d.icon ?? o.icon ?? null });
-    // Aretia's own TradingView chart, drawn in the page.
+    // The chart is usually drawn already (open() starts it as soon as the pool is known); only a different pool draws it again.
+    if (chartPool !== pool) drawChart(o, parts, pool, d?.quoteSymbol ?? null, d?.priceUsd ?? null);
+    fillSide(o, parts, pool, d, problem);
+  }
+
+  /** Aretia's own TradingView chart and the pool's recent trades, drawn into the page. */
+  function drawChart(o: TokenPageOptions, parts: { chart: HTMLElement }, pool: string, quoteSymbol: string | null, priceHint: number | null): void {
+    chartPool = pool;
     tv?.dispose();
     trades?.dispose();
     const plot = el('div', 'wapp-tp__frame');
@@ -235,10 +258,12 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
       frames.append(b);
     }
     parts.chart.replaceChildren(plot, frames, ...(tabsEl ? [tabsEl] : []), tradesHost, ...(detailEl ? [detailEl] : []));
-    tv = mountTvChart(plot, { chain: o.chain, pool, symbol: o.symbol, target: o.address, ...(d?.quoteSymbol ? { quoteSymbol: d.quoteSymbol } : {}), priceHint: d?.priceUsd ?? null, interval: '1', toolbar: !phone, minimal: phone, fallbackUrl: embedUrl({ network: GECKO_NETWORK[o.chain], pool }), title: `${o.symbol} price chart` });
+    tv = mountTvChart(plot, { chain: o.chain, pool, symbol: o.symbol, target: o.address, ...(quoteSymbol ? { quoteSymbol } : {}), priceHint, interval: '1', toolbar: !phone, minimal: phone, fallbackUrl: embedUrl({ network: GECKO_NETWORK[o.chain], pool }), title: `${o.symbol} price chart` });
     // The pool's recent trades, under the chart.
-    trades = mountTrades(tradesHost, { chain: o.chain, pool, symbol: d?.baseSymbol ?? o.symbol, quoteSymbol: d?.quoteSymbol });
+    trades = mountTrades(tradesHost, { chain: o.chain, pool, symbol: o.symbol, ...(quoteSymbol ? { quoteSymbol } : {}) });
+  }
 
+  function fillSide(o: TokenPageOptions, parts: { side: HTMLElement }, pool: string, d: PairDetail | null, problem: string | null): void {
     const side = parts.side;
     side.replaceChildren(...(swapHost ? [swapHost] : []));
     const net = CHAINS[o.chain].name;
@@ -421,6 +446,7 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     stopChain = undefined;
     basis = null;
     chainAt = 0;
+    chartPool = '';
     const parts = skeleton(o);
     root.hidden = false;
     // Kept on this device so the search box can offer it again (walletRecentTokens.ts).
@@ -428,10 +454,14 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     try {
       const info = await finder.find(o.chain, o.address, ctl.signal);
       if (mine !== seq) return;
+      // The pool's numbers are read while the chart starts, instead of one after the other.
+      const detailP = pairDetail(o.chain, info.pool);
+      const quote = info.targetIsBase === false ? info.baseSymbol : info.quoteSymbol;
+      drawChart(o, parts, info.pool, quote ?? null, info.priceUsd ?? null);
       let detail: PairDetail | null = null;
       let problem: string | null = null;
       try {
-        detail = await fetchPairDetail(o.chain, info.pool, undefined, undefined, ctl.signal);
+        detail = await detailP;
       } catch (e) {
         problem = e instanceof Error ? e.message : 'The numbers could not be loaded.';
       }
@@ -465,6 +495,7 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     active?.abort();
     tv?.dispose();
     tv = null;
+    chartPool = '';
     trades?.dispose();
     trades = null;
     unmountSwap?.();
@@ -474,6 +505,18 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     root.hidden = true;
   }
 
+  /**
+   * Starts reading a token before its page is opened (a finger landing on its row), so the pool, its numbers and the chart library
+   * are usually there by the time the page shows. Safe to call often and to ignore.
+   */
+  function prefetch(chain: ChainId, address: string): void {
+    void loadChartingLibrary().catch(() => undefined);
+    void finder
+      .find(chain, address)
+      .then((info) => pairDetail(chain, info.pool))
+      .catch(() => undefined);
+  }
+
   root.hidden = true;
-  return { element: root, open, close };
+  return { element: root, open, close, prefetch };
 }

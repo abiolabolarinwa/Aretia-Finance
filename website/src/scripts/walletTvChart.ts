@@ -470,16 +470,7 @@ export function mountTvChart(
         });
         widget = w;
         currentFeed = feed;
-        // TradingView's licence asks for a visible credit linking to tradingview.com. It is a separate element, so nothing shown over the chart removes it.
-        const credit = host.ownerDocument.createElement('a');
-        credit.href = 'https://www.tradingview.com/';
-        credit.target = '_blank';
-        credit.rel = 'noopener noreferrer';
-        credit.textContent = 'Charts by TradingView';
-        credit.className = 'wapp-tv-credit';
-        credit.style.cssText = 'position:absolute;left:44px;bottom:34px;z-index:6;font:10px/1.2 system-ui,sans-serif;color:var(--tvc-note);text-decoration:none;background:var(--tvc-link);padding:1px 5px;border-radius:4px';
-        if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-        host.append(credit);
+        // The credit TradingView's licence asks for is the library's own logo in the chart, which links to tradingview.com (owner, 2026-12-03: no text label).
         // Remember the timeframe the reader picks, but only one the datafeed can serve.
         w.onChartReady(() => {
           chartReady = true;

@@ -40,9 +40,11 @@ export function initTopBar(): void {
     // Pay opens on Send; Deposit means its Receive choice, Withdraw its Cash out choice.
     window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pay-tab="${tab}"]`)?.click(), 60);
   };
-  deposit.addEventListener('click', () => openPay('receive'));
+  // Deposit asks how the money is coming in: crypto (an address per network), a card or PayPal, or an exchange.
+  const openDepositSheet = (): void => void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
+  deposit.addEventListener('click', openDepositSheet);
   // Home's two buttons (phones).
-  document.querySelector('[data-dash-deposit]')?.addEventListener('click', () => openPay('receive'));
+  document.querySelector('[data-dash-deposit]')?.addEventListener('click', openDepositSheet);
   document.querySelector('[data-dash-withdraw]')?.addEventListener('click', () => openPay('ramp'));
   box.append(value, connect, deposit);
   const brand = bar.querySelector('.nav__brand');

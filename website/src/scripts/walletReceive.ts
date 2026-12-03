@@ -40,7 +40,14 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
   return n;
 }
 
+let shared: ReceiveSources | null = null;
+/** The connected wallet's addresses, once Receive is set up (the Deposit sheet reads them). */
+export function receiveSources(): ReceiveSources | null {
+  return shared;
+}
+
 export function initReceive(panel: HTMLElement, src: ReceiveSources): { draw(): void } {
+  shared = src;
   let chain: ChainId | '' = '';
   async function qr(canvas: HTMLCanvasElement, text: string): Promise<void> {
     try {

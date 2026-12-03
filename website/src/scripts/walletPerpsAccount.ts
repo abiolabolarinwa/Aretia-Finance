@@ -75,7 +75,35 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
 
   const address = (): string | null => {
     const evm = o.evmAccount();
-    return evm && isHlAddress(evm) ? evm : savedAddress();
+    if (evm && isHlAddress(evm)) {
+      // Remembered, so the next visit reads this account at once instead of waiting for the wallet to reconnect.
+      if (savedAddress() !== evm) {
+        try {
+          localStorage.setItem(SAVED_ADDRESS_KEY, evm);
+        } catch {
+          // not kept
+        }
+      }
+      return evm;
+    }
+    return savedAddress();
+  };
+  // The last reading of each account is kept on the device, so the page shows it in milliseconds and then refreshes it.
+  const CACHE = 'aretia:perps-acct:';
+  const fromCache = (a: string): void => {
+    try {
+      const c = JSON.parse(localStorage.getItem(CACHE + a.toLowerCase()) ?? 'null');
+      if (c && c.account) ({ account, orders, fills } = c);
+    } catch {
+      // none kept
+    }
+  };
+  const toCache = (a: string): void => {
+    try {
+      localStorage.setItem(CACHE + a.toLowerCase(), JSON.stringify({ account, orders, fills }));
+    } catch {
+      // storage full
+    }
   };
 
   const load = async (): Promise<void> => {
@@ -86,6 +114,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       orders = [];
       fills = [];
       loadedFor = a;
+      fromCache(a);
       draw();
     }
     try {
@@ -95,6 +124,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       orders = oo;
       fills = ff;
       failed = false;
+      toCache(a);
       // Phase 5: fills, take-profit or stop-loss hits and liquidation risk are told about through the bell (and the phone's shade).
       if (o.alerts !== false && acc) deliverPerpAlerts(a, o.testnet === true, acc, ff, mids);
     } catch {
@@ -143,12 +173,12 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
   function draw(): void {
     box.replaceChildren();
     const a = address();
-    if (!a || editing) {
+    if (editing) {
       box.append(follow());
       return;
     }
     const head = el('div', 'wpp-acct__head');
-    head.append(el('strong', '', 'Your account'), el('span', 'wpp-acct__addr', short(a)));
+    head.append(el('strong', '', 'Your account'), el('span', 'wpp-acct__addr', a ? short(a) : ''));
     if (!o.evmAccount()) {
       const change = el('button', 'wpp-acct__change', 'Change');
       change.type = 'button';
@@ -159,6 +189,8 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       head.append(change);
     }
     box.append(head);
+    // No wallet known yet: the empty account, not a form. Add funds asks to connect.
+    if (!a) account = { accountValue: 0, withdrawable: 0, marginUsed: 0, positions: [], time: 0 };
     if (!account) {
       box.append(failed ? el('p', 'wpp__empty', 'Your account did not load. Trying again shortly.') : listSkeleton(3, 'Reading your account'));
       return;
@@ -239,7 +271,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
         right.append(el('strong', r.side === 'buy' ? 'is-up' : 'is-down', `${r.size} @ ${formatPrice(r.limitPx)}`), el('small', '', when(r.time)));
         row.append(left, right);
         // Where trading is on for this account, an open order can be cancelled from here.
-        if (o.cancel && o.evmAccount()?.toLowerCase() === a.toLowerCase()) {
+        if (o.cancel && a && o.evmAccount()?.toLowerCase() === a.toLowerCase()) {
           const x = el('button', 'wpp-acct__cancel', 'Cancel');
           x.type = 'button';
           x.addEventListener('click', () => {

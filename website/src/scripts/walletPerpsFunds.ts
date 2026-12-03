@@ -9,6 +9,8 @@
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
+import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
+import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { openInsight } from './walletInsights';
 
@@ -104,6 +106,163 @@ export function openFunds(o: FundsOptions): void {
     if (tab === 'deposit') draw();
   });
 
+  /** Native or token balance on the deposit network, or null when it cannot be read. */
+  const balanceOf = async (s: SwapSource): Promise<bigint | null> => {
+    try {
+      const body =
+        s.address === EVM_NATIVE_ADDRESS
+          ? { jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [o.account, 'latest'] }
+          : { jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: s.address, data: '0x70a08231' + o.account.slice(2).toLowerCase().padStart(64, '0') }, 'latest'] };
+      const r = await fetch(net.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = (await r.json()) as { result?: string };
+      return typeof j.result === 'string' && /^0x[0-9a-fA-F]*$/.test(j.result) ? BigInt(j.result === '0x' ? 0 : j.result) : null;
+    } catch {
+      return null;
+    }
+  };
+  let swapOpen = false;
+
+  /**
+   * Get USDC: swap ETH or USDT this wallet holds on the deposit network into USDC, right here, then add it. Checked by getUsdc.ts.
+   * Mainnet only (0x does not serve the test network).
+   */
+  function swapPanel(): HTMLElement {
+    const wrap = el('div', 'wpp-funds__swap');
+    let source = GET_USDC_SOURCES[0]!;
+    const balances = new Map<string, bigint | null>();
+    let checked: CheckedSwap | null = null;
+    let quoteFor = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let swapping = false;
+
+    const chips = el('div', 'wpp-funds__swap-chips');
+    const amountWrap = el('label', 'wpp-funds__swap-amount');
+    const input = el('input', 'wapp__input');
+    input.inputMode = 'decimal';
+    input.placeholder = '0';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', 'Amount to swap');
+    const unit = el('span', 'wpp-funds__swap-unit', source.symbol);
+    const maxBtn = el('button', 'wpp-tk__chip', 'Max');
+    maxBtn.type = 'button';
+    amountWrap.append(input, unit, maxBtn);
+    const have = el('p', 'wpp-funds__have');
+    const out = el('p', 'wpp-funds__swap-out');
+    const go = el('button', 'wpp-tk__go is-funds-go');
+    go.type = 'button';
+    const note = el('p', 'wpp-tk__status');
+    note.setAttribute('role', 'status');
+
+    const paintChips = (): void => {
+      chips.replaceChildren(
+        ...GET_USDC_SOURCES.map((s) => {
+          const b = el('button', 'wpp-tk__chip', s.symbol);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(s === source));
+          b.addEventListener('click', () => {
+            source = s;
+            unit.textContent = s.symbol;
+            input.value = '';
+            paintChips();
+            refresh();
+          });
+          return b;
+        }),
+      );
+    };
+    const refresh = (): void => {
+      const bal = balances.get(source.symbol);
+      have.textContent = bal === undefined ? `Reading your ${source.symbol}…` : bal === null ? `Your ${source.symbol} could not be read.` : `${formatAmount(bal, source.decimals)} ${source.symbol} in this wallet`;
+      const amount = parseAmount(input.value, source.decimals);
+      const why = input.value.trim() ? swapProblem(amount, bal ?? null, source) : null;
+      const key = `${source.symbol}:${amount ?? ''}`;
+      if (key !== quoteFor) {
+        checked = null;
+        out.textContent = '';
+      }
+      if (why) out.textContent = why;
+      go.textContent = swapping ? 'Waiting for your wallet…' : checked ? `Swap for ${formatAmount(checked.expectedOut, 6, 2)} USDC` : 'Swap to USDC';
+      go.disabled = swapping || !checked || !!why;
+      clearTimeout(timer);
+      if (!why && amount !== null && key !== quoteFor && !swapping) {
+        out.textContent = 'Finding the best price…';
+        timer = setTimeout(() => void getQuote(amount, key), 450);
+      }
+    };
+    const getQuote = async (amount: bigint, key: string): Promise<void> => {
+      quoteFor = key;
+      try {
+        const res = await fetch('/api/swings-0x', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(quoteBody(source, net.usdc, amount, o.account)) });
+        const data = (await res.json().catch(() => null)) as { message?: string } | null;
+        if (!res.ok) throw new Error(data?.message ?? 'No price right now. Try again shortly.');
+        const c = checkSwap(data, source, net.usdc, amount, o.account);
+        if (quoteFor !== key) return;
+        checked = c;
+        out.textContent = `You get about ${formatAmount(c.expectedOut, 6, 2)} USDC (at least ${formatAmount(c.minOut, 6, 2)}).`;
+      } catch (e) {
+        if (quoteFor !== key) return;
+        checked = null;
+        out.textContent = e instanceof Error ? e.message : 'No price right now.';
+      }
+      refresh();
+    };
+    input.addEventListener('input', refresh);
+    maxBtn.addEventListener('click', () => {
+      const bal = balances.get(source.symbol);
+      if (bal) input.value = formatAmount(maxSellable(source, bal), source.decimals, source.decimals);
+      refresh();
+    });
+    go.addEventListener('click', () => {
+      const c = checked;
+      if (!c || swapping) return;
+      swapping = true;
+      note.textContent = '';
+      refresh();
+      void (async (): Promise<void> => {
+        await onNetwork(o.provider, net);
+        // The Settler must be 0x's genuine one, confirmed on the network, or nothing is sent.
+        const reads = await Promise.all(settlerCheckCalls().map((r) => call(r.to, r.data)));
+        if (!reads.some((r) => registryNames(r, c.settler))) throw new Error('The swap contract could not be confirmed as 0x\'s, so nothing was sent.');
+        if (c.approval) {
+          note.textContent = `Approve ${source.symbol} in your wallet…`;
+          const a = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, ...c.approval, value: '0x0' }] }));
+          note.textContent = 'Waiting for the approval to confirm…';
+          if (!(await mined(a))) throw new Error('The approval did not confirm. Nothing was swapped.');
+        }
+        note.textContent = 'Confirm the swap in your wallet…';
+        const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, ...c.swap }] }));
+        note.textContent = 'Swapping…';
+        if (!(await mined(h))) throw new Error('The swap did not confirm. Check your wallet before trying again.');
+        note.textContent = 'Done. Your USDC is ready to add.';
+        input.value = '';
+        quoteFor = '';
+        checked = null;
+        walletUnits = await walletUsdc(balanceNet, o.account);
+        swapOpen = false;
+        draw();
+      })()
+        .catch((e: unknown) => {
+          const m = e instanceof Error ? e.message : String(e ?? '');
+          note.textContent = /reject|denied|cancel/i.test(m) ? 'Cancelled in your wallet. Nothing was swapped.' : `Not swapped: ${m.slice(0, 200)}`;
+        })
+        .finally(() => {
+          swapping = false;
+          refresh();
+        });
+    });
+
+    paintChips();
+    wrap.append(el('strong', 'wpp-funds__swap-title', 'Swap to USDC'), chips, amountWrap, have, out, go, note);
+    for (const s of GET_USDC_SOURCES) {
+      void balanceOf(s).then((b) => {
+        balances.set(s.symbol, b);
+        refresh();
+      });
+    }
+    refresh();
+    return wrap;
+  }
+
   function draw(): void {
     tabs.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === (tab === 'deposit'))));
     body.replaceChildren();
@@ -126,8 +285,8 @@ export function openFunds(o: FundsOptions): void {
 
     if (tab === 'deposit') {
       have.textContent = walletUnits === null ? `Reading your USDC…` : walletUnits === 0n
-            ? // Only when there is nothing to add is the network named, so someone holding USDC elsewhere knows why it reads zero.
-              `No USDC on ${net.name.replace(/ One$/, '')} in this wallet. Send USDC to this address on ${net.name.replace(/ One$/, '')} to add funds.`
+            ? // Nothing to add yet: point to the swap below rather than naming a network.
+              'No USDC in this wallet yet. Swap some below, or send USDC to this address.'
             : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet`;
       max.addEventListener('click', () => {
         if (walletUnits !== null) input.value = fromUnits(walletUnits);
@@ -145,6 +304,19 @@ export function openFunds(o: FundsOptions): void {
     const head = el('div', 'wpp-funds__head');
     head.append(have, max);
     body.append(amountWrap, head, problem, go, status);
+    // Holding ETH or USDT instead of USDC: swap it here, without leaving the sheet.
+    if (tab === 'deposit' && o.mode === 'mainnet') {
+      if (swapOpen) body.append(swapPanel());
+      else {
+        const open = el('button', 'wpp-funds__swap-open', 'Have ETH or USDT? Swap it to USDC');
+        open.type = 'button';
+        open.addEventListener('click', () => {
+          swapOpen = true;
+          draw();
+        });
+        body.append(open);
+      }
+    }
 
     function check(): void {
       const units = toUnits(input.value);

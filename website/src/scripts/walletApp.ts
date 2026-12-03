@@ -1700,6 +1700,8 @@ export function initWalletApp(): void {
   // Discover scrolls like the Perps page now (owner, 2026-12-03): the balance bar, the trend line, Deposit and the bottom bar stay put
   // while the list scrolls, instead of sliding away. walletBarHide.ts is kept, switched off, in case it is wanted back.
   void initBarHide;
+  // Only the bottom bar slides away on Discover while swiping up, and comes back on swiping down.
+  void import('./walletNavHide').then((m) => m.initNavHide());
   // Nothing about the phone's bars may stop the wallet from starting.
   try {
     initSystemBars();

@@ -2047,6 +2047,23 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let failures = 0;
     let page = false;
     const tokenPage = createTokenPage();
+    // A finger landing on a token row starts reading that token at once (its pool, numbers and the chart library), so the page that
+    // the tap opens a moment later is usually ready. Rows carry their key as "chain:address" (tableRowKey).
+    const warmed = new Set<string>();
+    target.addEventListener(
+      'pointerdown',
+      (e) => {
+        const k = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-k]')?.dataset.k;
+        if (!k || warmed.has(k)) return;
+        const at = k.indexOf(':');
+        const chain = k.slice(0, at) as ChainId;
+        if (at < 1 || !(chain in CHAINS)) return;
+        warmed.add(k);
+        setTimeout(() => warmed.delete(k), 15_000);
+        tokenPage.prefetch(chain, k.slice(at + 1));
+      },
+      { passive: true, capture: true },
+    );
     // The chart library is a few hundred kilobytes; fetch it in the background so the first chart opens without waiting for it.
     preloadChartingLibrary();
     let seq = 0;

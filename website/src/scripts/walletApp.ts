@@ -1701,6 +1701,8 @@ export function initWalletApp(): void {
   void initBarHide;
   // Only the bottom bar slides away on Discover while swiping up, and comes back on swiping down.
   void import('./walletNavHide').then((m) => m.initNavHide());
+  // Tapping the tab you are on closes an open token, or goes back to the top.
+  void import('./walletTabRetap').then((m) => m.initTabRetap());
   // Nothing about the phone's bars may stop the wallet from starting.
   try {
     initSystemBars();

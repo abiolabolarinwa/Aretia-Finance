@@ -135,7 +135,7 @@ export function openFunds(o: FundsOptions): void {
   /** USDC this wallet holds on the other networks, read once when the sheet opens (mainnet only). */
   const otherBal = new Map<number, bigint | null>();
   const readOther = async (src: MoveSource): Promise<void> => {
-    let b: bigint | null = null;
+    let b: bigint | null;
     try {
       const r = await rpcOn(src, 'eth_call', [{ to: src.usdc, data: '0x70a08231' + o.account.slice(2).toLowerCase().padStart(64, '0') }, 'latest']);
       b = typeof r === 'string' && /^0x[0-9a-fA-F]+$/.test(r) ? BigInt(r) : null;

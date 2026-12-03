@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveEndpoint, runLocal, runsHere } from './_cfLocal';
+import { bindGlobalFetch, resolveEndpoint, runLocal, runsHere } from './_cfLocal';
 
 describe('running the API in Cloudflare, one endpoint at a time', () => {
   it('maps public paths to the endpoint and query Vercel used (vercel.json rewrites)', () => {
@@ -51,5 +51,22 @@ describe('running the API in Cloudflare, one endpoint at a time', () => {
     const r = await runLocal(new Request('https://aretiafinance.org/api/swings-status', { headers: { origin: 'https://aretiafinance.org', host: 'aretiafinance.org' } }), () => import('./swings-status') as never, {}, { 'x-aretia-proxy-secret': 'test-secret', 'x-aretia-client-ip': '1.2.3.4' });
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type') ?? '').toMatch(/json/);
+  });
+
+  it('lets handlers call fetch as a method of another object, as Cloudflare otherwise refuses', async () => {
+    const real = globalThis.fetch;
+    // Simulates Cloudflare: a fetch that throws unless called with the global as `this`.
+    globalThis.fetch = function (this: unknown) {
+      if (this !== globalThis && this !== undefined) throw new TypeError('Illegal invocation');
+      return Promise.resolve(new Response('ok'));
+    } as typeof fetch;
+    try {
+      bindGlobalFetch();
+      const input = { fetchImpl: globalThis.fetch };
+      const r = await input.fetchImpl('https://example.org');
+      expect(await r.text()).toBe('ok');
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

@@ -8,8 +8,7 @@
  *   /api/swings-account  favourites and saved swaps   (POST)
  *   /api/swings-radar    the Aretia Radar server       (GET, POST)
  *   /api/swings-referrals referral credits and a referrer's own numbers (POST)
- *   /api/swings-notify   alerts to a phone: Telegram and browser push (GET, POST)
- *   /api/swings-telegram the Telegram bot's webhook    (POST)
+ *   /api/swings-notify   alerts to a phone: app and browser push (GET, POST)
  *   /api/swings-alerts-run the scheduled alert check   (GET, with the cron secret)
  *   /api/launchbox       Launch Box: tokens made through Aretia Launch, with market data (GET)
  *   /api/launchbox-run   the Launch Box indexer (GET, with the cron secret)
@@ -25,7 +24,7 @@
  */
 import { handleAdmin, handleBeacon } from './_adminStats.js';
 import { handleAccount } from './_swingsAccount.js';
-import { handleAlertsRun, handleNotify, handleTelegramWebhook } from './_swingsNotify.js';
+import { handleAlertsRun, handleNotify } from './_swingsNotify.js';
 import { handleCandles } from './_swingsCandles.js';
 import { handleMeta, handleUpload } from './_swingsUpload.js';
 import { handleProfiles } from './_tokenProfiles.js';
@@ -57,14 +56,14 @@ interface Res {
 }
 
 const one = (v: string | string[] | undefined): string | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
-/** Routes that platform schedulers or Telegram call without going through Cloudflare. */
-const DIRECT_ROUTES: ReadonlySet<string> = new Set(['alerts-run', 'launchbox-run', 'telegram']);
+/** Routes that platform schedulers call without going through Cloudflare. */
+const DIRECT_ROUTES: ReadonlySet<string> = new Set(['alerts-run', 'launchbox-run']);
 
 export default async function handler(req: Req, res: Res): Promise<void> {
   const query: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(req.query ?? {})) query[k] = one(v) ?? undefined;
   const route = query.route;
-  // Vercel's own cron calls alerts-run and launchbox-run directly and Telegram calls its webhook; each has its own secret.
+  // Vercel's own cron calls alerts-run and launchbox-run directly; each has its own secret.
   if (!viaCloudflare(req.headers, process.env, route !== undefined && DIRECT_ROUTES.has(route))) return void refuse(res);
   delete query.route;
   const common = {
@@ -89,7 +88,6 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'referrals') out = await handleReferrals({ ...common, body });
   else if (route === 'radar') out = await handleRadar({ ...common, query, body });
   else if (route === 'notify') out = await handleNotify({ ...common, query, body, inboxSecret: one(req.headers['x-inbox-secret']) });
-  else if (route === 'telegram') out = await handleTelegramWebhook({ ...common, query, body, telegramSecret: one(req.headers['x-telegram-bot-api-secret-token']) });
   else if (route === 'alerts-run') out = await handleAlertsRun({ ...common, query, body });
   else if (route === 'candles') out = await handleCandles({ ...common, query });
   else if (route === 'pools') out = await handlePools({ ...common, query });

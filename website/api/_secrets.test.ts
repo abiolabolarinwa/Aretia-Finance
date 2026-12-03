@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bearerMatches, sameSecret } from './_secrets.js';
 import { handleLaunchboxRun } from './_launchbox.js';
-import { handleTelegramWebhook } from './_swingsNotify.js';
 
 describe('I-22: secrets are compared in constant time', () => {
   it('matches only the exact secret, of any length, and never an empty one', () => {
@@ -16,10 +15,9 @@ describe('I-22: secrets are compared in constant time', () => {
     expect(bearerMatches(null, undefined)).toBe(false);
   });
 
-  it('guards the cron and Telegram endpoints', async () => {
+  it('guards the cron endpoints', async () => {
     const never = (async () => new Response('[]')) as unknown as typeof fetch;
     const base = { method: 'GET', origin: null, ip: 'x', fetchImpl: never, now: 1, query: {}, body: {} };
     expect((await handleLaunchboxRun({ ...base, authorization: 'Bearer wrong', env: { CRON_SECRET: 'right' } } as never)).status).toBe(401);
-    expect((await handleTelegramWebhook({ ...base, method: 'POST', authorization: null, telegramSecret: 'wrong', env: { TELEGRAM_WEBHOOK_SECRET: 'right', TELEGRAM_BOT_TOKEN: 't' } } as never)).status).toBe(401);
   });
 });

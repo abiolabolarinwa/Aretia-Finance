@@ -13,7 +13,7 @@ Steps:
 3. Check: `curl -i https://<project>.vercel.app/api/swings-status` returns 403 `{"error":"forbidden"}`, and `curl -i https://aretiafinance.org/api/swings-status` returns 200.
 4. Roll back by removing `REQUIRE_CF_PROXY`; nothing else changes.
 
-Exempt on purpose, because the platform or Telegram calls them directly and each has its own secret: the `alerts-run`, `launchbox-run` and `telegram` routes of `/api/swings-data`. The GitHub and Supabase schedulers already call `aretiafinance.org`, so they pass through Cloudflare.
+Exempt on purpose, because the platform calls them directly and each has its own secret: the `alerts-run` and `launchbox-run` routes of `/api/swings-data`. The GitHub and Supabase schedulers already call `aretiafinance.org`, so they pass through Cloudflare.
 
 ## 2. Rate limits that hold across instances
 

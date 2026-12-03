@@ -123,10 +123,14 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   });
 
   const load = async (): Promise<void> => {
+    // One shared read of the markets (walletPerpsInline.ts keeps it, and the last list on the device), instead of a second one here.
+    const inline = await import('./walletPerpsInline');
+    if (!markets && inline.keptPerps()) markets = [...inline.keptPerps()!];
     try {
-      const rows = await client.markets();
-      if (rows.length === 0) throw new Error('empty');
-      markets = rows;
+      await inline.preloadPerps(client);
+      const rows = inline.keptPerps();
+      if (!rows || rows.length === 0) throw new Error('empty');
+      markets = [...rows];
       failed = false;
     } catch {
       failed = markets === null;
@@ -137,6 +141,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   const listView = el('div', 'wpp');
   const detailView = el('div', 'wpp-detail');
   root.replaceChildren(listView, detailView);
+  // A market's page draws a chart: the chart code and its library are fetched in the background now, so the first one opens quickly.
+  void import('./walletTvChart').then((t) => t.preloadChartingLibrary());
 
   /** The Perps tab: the title, a line to your account, and every market with its filters (walletPerpsInline.ts). */
   let homeBoard: HTMLElement | null = null;

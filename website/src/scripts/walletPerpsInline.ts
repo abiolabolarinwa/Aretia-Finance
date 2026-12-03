@@ -155,7 +155,30 @@ export interface PerpsBoardOptions {
   hold?: (m: PerpMarket, from: HTMLElement) => void;
 }
 
-let kept: { filter: PerpFilter; markets: PerpMarket[] | null; at: number } = { filter: 'volume', markets: null, at: 0 };
+/**
+ * The last market list is kept on the device, so Perps draws at once when the app opens (it is read again straight after, since it
+ * counts as old: `at` stays 0). One key per network (live or test). A day-old list is not shown.
+ */
+const STORE_KEY = (): string => `aretia:perps-markets:${perpsTestnet() ? 'test' : 'main'}`;
+const STORE_MAX_AGE_MS = 24 * 60 * 60_000;
+function storedMarkets(): PerpMarket[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE_KEY()) ?? 'null') as { at?: number; markets?: unknown } | null;
+    if (!v || typeof v.at !== 'number' || Date.now() - v.at > STORE_MAX_AGE_MS || !Array.isArray(v.markets) || v.markets.length === 0) return null;
+    return v.markets as PerpMarket[];
+  } catch {
+    return null;
+  }
+}
+function storeMarkets(markets: PerpMarket[]): void {
+  try {
+    localStorage.setItem(STORE_KEY(), JSON.stringify({ at: Date.now(), markets }));
+  } catch {
+    // storage full or blocked: the list is simply read from the network next time
+  }
+}
+
+let kept: { filter: PerpFilter; markets: PerpMarket[] | null; at: number } = { filter: 'volume', markets: storedMarkets(), at: 0 };
 let loading: Promise<void> | null = null;
 /** Markets read less than this long ago are shown as they are; older ones are shown at once and read again. */
 const FRESH_MS = 30_000;
@@ -220,8 +243,10 @@ export function preloadPerps(client: HlClient = createHlClient({ testnet: perpsT
   loading = client
     .markets()
     .then((got) => {
+      if (got.length === 0) return;
       kept.markets = got;
       kept.at = Date.now();
+      storeMarkets(got);
     })
     .finally(() => (loading = null));
   return loading;

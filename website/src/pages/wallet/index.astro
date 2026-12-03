@@ -2885,6 +2885,12 @@ const sendTips = [
     .wapp:is([data-view='swings'], [data-view='favourites']) > .wapp-island { margin-top: 6px; }
     .wapp-mt__bar > .wapp__seg [data-kind] { width: 36px; min-width: 36px; height: 36px; }
     .wapp-mt__bar > .wapp__seg [data-kind]::before { width: 18px; height: 18px; }
+    /* Phone Discover: the network logos and the 7 list icons share one 7-column grid, so each logo sits right above (or below) an icon. */
+    .wapp-mt__card > .wapp__rail, .wapp:has(.wapp-mt__card > .wapp__rail) .wapp-mt__bar > .wapp__seg { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; align-items: center; gap: 0; margin: 0; padding: 0; overflow: visible; }
+    .wapp-mt__card > .wapp__rail { position: static; height: auto; padding: 4px 0 !important; border: 0 !important; background: none; }
+    .wapp-mt__card > .wapp__rail .wapp__netbtn, .wapp:has(.wapp-mt__card > .wapp__rail) .wapp-mt__bar > .wapp__seg [data-kind] { width: 44px; min-width: 44px; height: 44px; }
+    .wapp-mt__card > .wapp__rail .wapp__netbtn img { width: 32px; height: 32px; }
+    .wapp:has(.wapp-mt__card > .wapp__rail) .wapp-mt__bar > .wapp__seg [data-kind]::before { width: 20px; height: 20px; }
     .wapp-mt__card > .wapp-ins .wapp__chip { padding: 6px 10px; font-size: 12px; }
     .wapp__nav > button { min-height: 44px; }
     .wapp__nav > button svg { width: 20px; height: 20px; }

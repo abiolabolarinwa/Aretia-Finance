@@ -51,6 +51,16 @@ interface LocalReq {
 }
 type Handler = (req: LocalReq, res: unknown) => unknown;
 
+const BOUND = Symbol.for('aretia.boundFetch');
+/** Makes the global fetch callable as a method of any object (see runLocal). Does nothing when the current fetch is already wrapped. */
+export function bindGlobalFetch(): void {
+  const current = globalThis.fetch as typeof fetch & { [BOUND]?: true };
+  if (typeof current !== 'function' || current[BOUND]) return;
+  const wrapped = ((...args: Parameters<typeof fetch>) => current.apply(globalThis, args)) as typeof fetch & { [BOUND]?: true };
+  wrapped[BOUND] = true;
+  globalThis.fetch = wrapped;
+}
+
 /** Calls one handler with a Vercel-shaped request built from `request`, and returns what it answered. */
 export async function runLocal(
   request: Request,
@@ -119,6 +129,9 @@ export async function runLocal(
       return res;
     },
   };
+  // The handlers pass the global fetch along as `fetchImpl` and call it as a method of their input object. Cloudflare's runtime refuses
+  // a fetch called with any `this` but the global ("Illegal invocation"); Node allows it. A fetch bound to the global works both ways.
+  bindGlobalFetch();
   const mod = await load();
   await mod.default({ method: request.method, headers, query, body, url: url.pathname + url.search }, res);
   // Says where the answer was made, so a move can be checked from the browser (Network tab, response headers).

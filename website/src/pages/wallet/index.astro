@@ -4877,6 +4877,16 @@ const sendTips = [
   .wpp-funds__amount .wapp__input { width: auto; field-sizing: content; min-width: 1ch; max-width: 80%; padding: 0; text-align: left; background: none; border: 0; outline: none; box-shadow: none; }
   .wpp-funds__head { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .wpp-funds__have { margin: 0; font-size: 13px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  /* Swap to USDC, inside the Funds sheet: a quiet link, opening to a small card with ETH / USDT chips, an amount and one button. */
+  .wpp-funds__swap-open { justify-self: center; margin-top: 4px; padding: 8px 12px; font: inherit; font-size: 14px; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }
+  .wpp-funds__swap { display: grid; gap: 10px; margin-top: 8px; padding: 14px; border-radius: 16px; background: var(--ap-fill, var(--color-bg-alt)); }
+  .wpp-funds__swap-title { font-size: 15px; color: var(--color-strong); }
+  .wpp-funds__swap-chips { display: flex; gap: 8px; }
+  .wpp-funds__swap-chips .wpp-tk__chip[aria-pressed='true'] { color: var(--color-bg); background: var(--color-strong); }
+  .wpp-funds__swap-amount { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 12px; background: var(--color-surface, var(--color-bg)); }
+  .wpp-funds__swap-amount .wapp__input { flex: 1; min-width: 0; padding: 12px 0; font-size: 20px; font-weight: 600; background: none; border: 0; box-shadow: none; font-variant-numeric: tabular-nums; }
+  .wpp-funds__swap-unit { font-size: 15px; font-weight: 600; color: var(--color-muted); }
+  .wpp-funds__swap-out { margin: 0; min-height: 1.3em; font-size: 14px; color: var(--color-strong); font-variant-numeric: tabular-nums; }
   .wpp-funds__notes { display: grid; gap: 6px; margin: 4px 0 0; padding: 12px 14px 12px 28px; font-size: 12.5px; line-height: 1.4; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
   .wpp-tk__go.is-funds-go { background: var(--color-brand); }
   .wpp-acct__facts .wpp-acct__funds { padding: 0; font: inherit; font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); background: none; border: 0; cursor: pointer; }

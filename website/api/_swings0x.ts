@@ -9,8 +9,8 @@
 import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
 
 export const ZEROX_QUOTE_URL = 'https://api.0x.org/swap/allowance-holder/quote';
-/** EVM chains Swings may ask about (EIP-155 ids): Ethereum, BNB Chain, Polygon, Base. */
-export const ZEROX_CHAIN_IDS: ReadonlySet<number> = new Set([1, 56, 137, 8453]);
+/** EVM chains Swings may ask about (EIP-155 ids): Ethereum, BNB Chain, Polygon, Base, and Arbitrum (only for the perps Funds sheet's swap into USDC). */
+export const ZEROX_CHAIN_IDS: ReadonlySet<number> = new Set([1, 56, 137, 8453, 42161]);
 const MAX_BODY_BYTES = 2 * 1024;
 const UPSTREAM_TIMEOUT_MS = 10_000;
 

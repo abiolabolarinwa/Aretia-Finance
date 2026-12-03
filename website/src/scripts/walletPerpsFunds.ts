@@ -125,7 +125,10 @@ export function openFunds(o: FundsOptions): void {
     status.setAttribute('role', 'status');
 
     if (tab === 'deposit') {
-      have.textContent = walletUnits === null ? `Reading your USDC…` : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet`;
+      have.textContent = walletUnits === null ? `Reading your USDC…` : walletUnits === 0n
+            ? // Only when there is nothing to add is the network named, so someone holding USDC elsewhere knows why it reads zero.
+              `No USDC on ${net.name.replace(/ One$/, '')} in this wallet. Send USDC to this address on ${net.name.replace(/ One$/, '')} to add funds.`
+            : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet`;
       max.addEventListener('click', () => {
         if (walletUnits !== null) input.value = fromUnits(walletUnits);
         input.dispatchEvent(new Event('input'));

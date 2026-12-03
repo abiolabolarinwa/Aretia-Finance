@@ -1,9 +1,24 @@
 /**
- * Phones, Discover: the bottom bar slides away while the finger swipes up (the page moving down) and comes back the moment it swipes
- * down, or the page reaches its top. Only the bottom bar moves; the site bar (emoji, balance, trend line, Deposit) stays. Nothing else
- * on the page is shifted, so the page scrolls exactly as Perps does. The direction rule is walletBarHide.ts's `nextBar`.
+ * Phones, Discover: the bottom bar is there while the person reads on down the list (the finger swiping up, the page scrolling
+ * down), and slides away when they scroll back up (the finger swiping down). At the top of the page it is always there. Only the bottom
+ * bar moves; the site bar (emoji, balance, trend line, Deposit) stays. As the owner asked, 2026-12-03.
  */
-import { nextBar } from './walletBarHide';
+
+/** Pixels scrolled up before the bar hides, and down before it comes back, so a small wobble does not make it flicker. */
+export const HIDE_AFTER = 24;
+export const SHOW_AFTER = 8;
+
+/** The bar's next state after the page scrolled from `from` to `to`, given how far it has gone in its current direction (`run`). Pure. */
+export function nextNav(hidden: boolean, from: number, to: number, run: number): { hidden: boolean; run: number } {
+  if (to <= 8) return { hidden: false, run: 0 };
+  const d = to - from;
+  if (d === 0) return { hidden, run };
+  const sameWay = (d > 0 && run >= 0) || (d < 0 && run <= 0);
+  const r = sameWay ? run + d : d;
+  if (r < -HIDE_AFTER) return { hidden: true, run: r };
+  if (r > SHOW_AFTER) return { hidden: false, run: r };
+  return { hidden, run: r };
+}
 
 export function initNavHide(): void {
   if (!window.matchMedia('(max-width: 720px)').matches) return;
@@ -35,19 +50,23 @@ export function initNavHide(): void {
       const y = el ? el.scrollTop : window.scrollY;
       const before = last.get(key) ?? y;
       last.set(key, y);
-      const n = nextBar(hidden, before, y, run);
+      const n = nextNav(hidden, before, y, run);
       run = n.run;
       set(n.hidden);
     },
     { capture: true, passive: true },
   );
-  // A finger pulling down brings it back even where the page cannot scroll any further, so it can never stay away.
+  // A finger swiping up brings it back even where the page cannot scroll any further, so it can never stay away.
   let touchY: number | null = null;
   document.addEventListener('touchstart', (e) => void (touchY = e.touches[0]?.clientY ?? null), { passive: true });
-  document.addEventListener('touchmove', (e) => {
-    const y = e.touches[0]?.clientY;
-    if (hidden && touchY !== null && y !== undefined && y - touchY > 14) show();
-  }, { passive: true });
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      const y = e.touches[0]?.clientY;
+      if (hidden && touchY !== null && y !== undefined && touchY - y > 14) show();
+    },
+    { passive: true },
+  );
   document.addEventListener('touchend', () => void (touchY = null), { passive: true });
   window.addEventListener('hashchange', show);
   window.addEventListener('popstate', show);

@@ -60,6 +60,8 @@ export function initBarHide(): void {
   let run = 0;
   let settle = 0;
   let top: number | null = null;
+  /** The box whose scrolling last moved the bar (the list scrolls inside its own box). */
+  let lastScroller: WeakRef<HTMLElement> | null = null;
   const set = (h: boolean): void => {
     if (h === hidden) return;
     hidden = h;
@@ -96,6 +98,7 @@ export function initBarHide(): void {
       last.set(key, y);
       const n = nextBar(hidden, before, y, run);
       run = n.run;
+      if (el && y > 0) lastScroller = new WeakRef(el);
       set(n.hidden);
     },
     { capture: true, passive: true },
@@ -115,4 +118,41 @@ export function initBarHide(): void {
     run = 0;
     set(false);
   });
+
+  // The bar must never be stranded. It only came back on a scroll up, so it stayed away whenever there was nothing left to scroll:
+  // the list redrawn shorter (a filter, Tokens / Perps / Stocks, a refresh), the scrolled box replaced, or the list already at its top.
+  const show = (): void => {
+    run = 0;
+    set(false);
+  };
+  // 1. A finger pulling down anywhere brings it back, even where the page cannot scroll any further.
+  let touchY: number | null = null;
+  document.addEventListener('touchstart', (e) => void (touchY = e.touches[0]?.clientY ?? null), { passive: true });
+  document.addEventListener(
+    'touchmove',
+    (e) => {
+      const y = e.touches[0]?.clientY;
+      if (hidden && touchY !== null && y !== undefined && y - touchY > 14) show();
+    },
+    { passive: true },
+  );
+  document.addEventListener('touchend', () => void (touchY = null), { passive: true });
+  // 2. Whenever the list changes, the bar comes back if the box that was scrolled is gone, or nothing is scrolled down any more.
+  const scrolledDown = (): boolean => {
+    if (window.scrollY > 8) return true;
+    const el = lastScroller?.deref();
+    return !!el && el.isConnected && el.scrollTop > 8 && el.scrollHeight > el.clientHeight + 8;
+  };
+  let pending = 0;
+  new MutationObserver(() => {
+    if (!hidden || pending) return;
+    pending = window.setTimeout(() => {
+      pending = 0;
+      if (hidden && !scrolledDown()) show();
+    }, 250);
+  }).observe(root, { childList: true, subtree: true });
+  // 3. Coming back to the app, turning the phone, or the window changing size.
+  document.addEventListener('visibilitychange', () => void (!document.hidden && show()));
+  window.addEventListener('resize', () => void (hidden && !scrolledDown() && show()));
+  window.addEventListener('pageshow', show);
 }

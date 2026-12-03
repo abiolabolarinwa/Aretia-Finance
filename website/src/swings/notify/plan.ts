@@ -11,7 +11,7 @@ import { formatPrice } from '../market/types.js';
 import { cleanText } from '../tokens/safeText.js';
 
 /**
- * A token symbol as it may appear in a message. Symbols are chosen by whoever made the token, and Telegram turns anything that
+ * A token symbol as it may appear in a message. Symbols are chosen by whoever made the token, and some apps turn anything that
  * looks like a link or a username into one, so the characters that make a link (. / : @ #) and invisible ones are taken out.
  */
 export function messageSymbol(symbol: string): string {
@@ -77,7 +77,3 @@ export function planForOwner(w: OwnerWatch, prices: Readonly<Record<string, numb
   return { messages, baselines: moves.baselines, hitOrders: hits.map((h) => ({ id: h.order.id, price: h.price })) };
 }
 
-/** The plain text sent to Telegram: a bell, the title, the numbers, and a link. */
-export function telegramText(m: PlannedMessage, origin: string): string {
-  return `🔔 ${m.title}\n${m.body}\n${origin}${m.url}`;
-}

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetRateLimit } from './_rpcProxy.js';
 import { issueSession } from './_swingsAuth.js';
-import { cleanOrder, fairTokens, handleAlertsRun, handleNotify, handleTelegramWebhook, MAX_WATCHED_PER_OWNER, type NotifyEnv, type NotifyInput } from './_swingsNotify.js';
+import { cleanOrder, fairTokens, handleAlertsRun, handleNotify, MAX_WATCHED_PER_OWNER, type NotifyEnv, type NotifyInput } from './_swingsNotify.js';
 import { resetBudgets } from './_limits.js';
 import { generateVapidKeys } from '../src/swings/notify/vapid.js';
 
@@ -17,7 +17,7 @@ interface Call {
 }
 type Handler = (c: Call) => unknown;
 
-/** A pretend Supabase, Telegram and price service: each call is recorded, and answered by the first route that matches. */
+/** A pretend Supabase, push service and price service: each call is recorded, and answered by the first route that matches. */
 function fake(routes: [RegExp, Handler][]) {
   const calls: Call[] = [];
   const fetchImpl = (async (url: string, init?: RequestInit) => {
@@ -32,7 +32,11 @@ function fake(routes: [RegExp, Handler][]) {
   return { calls, fetchImpl, find: (re: RegExp) => calls.filter((c) => re.test(`${c.method} ${c.url}`)) };
 }
 
-const env = (over: Partial<NotifyEnv> = {}): NotifyEnv => ({ SUPABASE_URL: 'https://db.example.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-tests', CRON_SECRET: 'cron-secret', TELEGRAM_BOT_TOKEN: '123:tok', TELEGRAM_BOT_USERNAME: 'AretiaAlertsBot', TELEGRAM_WEBHOOK_SECRET: 'hook-secret', ...over });
+const KEYS = await generateVapidKeys();
+const env = (over: Partial<NotifyEnv> = {}): NotifyEnv => ({ SUPABASE_URL: 'https://db.example.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key-for-tests', CRON_SECRET: 'cron-secret', VAPID_PUBLIC_KEY: KEYS.publicKey, VAPID_PRIVATE_KEY: KEYS.privateKey, ...over });
+/** A browser that turned alerts on, and its push service. */
+const BROWSER = { id: 1, owner: OWNER, kind: 'webpush', ref: 'https://fcm.googleapis.com/fcm/send/xyz', secret: 'p'.repeat(48) };
+const PUSHED = /POST https:\/\/fcm\.googleapis\.com\/fcm/;
 const session = (): string => `Bearer ${issueSession('service-key-for-tests', OWNER, NOW).token}`;
 const input = (over: Partial<NotifyInput> & { fetchImpl: typeof fetch }): NotifyInput => ({ method: 'POST', origin: ORIGIN, authorization: null, ip: '9.9.9.9', query: {}, body: {}, env: env(), now: NOW, ...over });
 
@@ -46,9 +50,9 @@ describe('notify: settings', () => {
     const f = fake([]);
     const keys = await generateVapidKeys();
     const out = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'config' }, env: env({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey }) }));
-    expect(JSON.parse(out.body)).toEqual({ telegram: true, webpush: true, vapidPublicKey: keys.publicKey, app: false });
-    const bare = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'config' }, env: env({ TELEGRAM_BOT_TOKEN: '' }) }));
-    expect(JSON.parse(bare.body)).toMatchObject({ telegram: false, webpush: false, vapidPublicKey: null });
+    expect(JSON.parse(out.body)).toEqual({ webpush: true, vapidPublicKey: keys.publicKey, app: false });
+    const bare = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'config' }, env: env({ VAPID_PUBLIC_KEY: '' }) }));
+    expect(JSON.parse(bare.body)).toMatchObject({ webpush: false, vapidPublicKey: null });
   });
   it('refuses anything else without a sign-in, a foreign origin, and a forged session', async () => {
     const f = fake([]);
@@ -56,16 +60,6 @@ describe('notify: settings', () => {
     expect((await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'status' }, authorization: 'Bearer v1.forged.token' }))).status).toBe(401);
     expect((await handleNotify(input({ fetchImpl: f.fetchImpl, origin: 'https://evil.example', body: { op: 'status' }, authorization: session() }))).status).toBe(403);
     expect(f.calls).toHaveLength(0);
-  });
-  it('makes a Telegram link with a one-time code that expires', async () => {
-    const f = fake([[/GET .*notify_channels/, () => []]]);
-    const out = await handleNotify(input({ fetchImpl: f.fetchImpl, body: { op: 'telegram-link' }, authorization: session() }));
-    const { url, expiresAt } = JSON.parse(out.body) as { url: string; expiresAt: number };
-    expect(url).toMatch(/^https:\/\/t\.me\/AretiaAlertsBot\?start=[0-9a-f]{32}$/);
-    expect(expiresAt).toBe(NOW + 15 * 60_000);
-    const saved = f.find(/POST .*notify_links/)[0]!.body as { code: string; owner: string; expires_at: number };
-    expect(url.endsWith(saved.code)).toBe(true);
-    expect(saved.owner).toBe(OWNER);
   });
   it('keeps only valid https push addresses, and returns the same browser its existing channel', async () => {
     const keys = await generateVapidKeys();
@@ -107,64 +101,28 @@ describe('notify: the browser inbox', () => {
   });
 });
 
-describe('telegram webhook', () => {
-  const update = (text: string) => ({ message: { text, chat: { id: 555, type: 'private' } } });
-  it('believes only requests that carry the secret', async () => {
-    const f = fake([]);
-    expect((await handleTelegramWebhook(input({ fetchImpl: f.fetchImpl, body: update('/start x'), telegramSecret: 'wrong' }))).status).toBe(401);
-    expect((await handleTelegramWebhook(input({ fetchImpl: f.fetchImpl, body: update('/start x'), telegramSecret: null }))).status).toBe(401);
-    expect(f.calls).toHaveLength(0);
-  });
-  it('links a chat when it sends a valid code, then uses the code up', async () => {
-    const code = 'a'.repeat(32);
-    const f = fake([[/GET .*notify_links/, () => [{ owner: OWNER, expires_at: NOW + 1000 }]]]);
-    const out = await handleTelegramWebhook(input({ fetchImpl: f.fetchImpl, body: update(`/start ${code}`), telegramSecret: 'hook-secret' }));
-    expect(out.status).toBe(200);
-    expect(f.find(/POST .*notify_channels/)[0]!.body).toMatchObject({ owner: OWNER, kind: 'telegram', ref: '555' });
-    expect(f.find(/DELETE .*notify_links/)).toHaveLength(1);
-    expect(JSON.stringify(f.find(/sendMessage/)[0]!.body)).toContain('Connected');
-  });
-  it('turns an expired or unknown code away without linking anything', async () => {
-    const code = 'b'.repeat(32);
-    for (const links of [[], [{ owner: OWNER, expires_at: NOW - 1 }]]) {
-      const f = fake([[/GET .*notify_links/, () => links]]);
-      await handleTelegramWebhook(input({ fetchImpl: f.fetchImpl, body: update(`/start ${code}`), telegramSecret: 'hook-secret' }));
-      expect(f.find(/POST .*notify_channels/)).toHaveLength(0);
-      expect(JSON.stringify(f.find(/sendMessage/)[0]!.body)).toContain('expired');
-    }
-  });
-  it('removes the chat on /stop', async () => {
-    const f = fake([]);
-    await handleTelegramWebhook(input({ fetchImpl: f.fetchImpl, body: update('/stop'), telegramSecret: 'hook-secret' }));
-    expect(f.find(/DELETE .*notify_channels\?kind=eq\.telegram&ref=eq\.555/)).toHaveLength(1);
-  });
-});
-
 describe('the scheduled check', () => {
   const dexPair = (address: string, price: string) => [{ chainId: 'base', pairAddress: '0x3333333333333333333333333333333333333333', baseToken: { address, symbol: 'AAA', name: 'Aaa' }, quoteToken: { symbol: 'WETH' }, priceUsd: price, liquidity: { usd: 90_000 }, pairCreatedAt: NOW - 86_400_000 }];
-  const routes = (price: string, sendStatus = 200): [RegExp, Handler][] => [
-    [/GET .*notify_channels/, () => [{ id: 1, owner: OWNER, kind: 'telegram', ref: '555', secret: null }]],
+  const routes = (price: string, sendStatus = 201): [RegExp, Handler][] => [
+    [/GET .*notify_channels/, () => [BROWSER]],
     [/GET .*notify_prefs/, () => []],
     [/GET .*user_favourites/, () => [{ owner: OWNER, chain: 'base', address: BASE_ADDR, symbol: 'AAA', icon: null }]],
     [/GET .*user_price_orders/, () => []],
     [/GET .*notify_state/, () => [{ owner: OWNER, token_key: `base:${BASE_ADDR}`, baseline: 1 }]],
     [/GET .*dexscreener/, () => dexPair(BASE_ADDR, price)],
-    [/POST .*sendMessage/, () => new Response('{}', { status: sendStatus })],
+    [PUSHED, () => new Response(null, { status: sendStatus })],
   ];
   it('needs the cron secret', async () => {
     const f = fake([]);
     expect((await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: null }))).status).toBe(401);
     expect((await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer nope' }))).status).toBe(401);
   });
-  it('sends a Telegram message for a move and remembers the new baseline', async () => {
+  it('sends an alert for a move and remembers the new baseline', async () => {
     const f = fake(routes('1.20'));
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body)).toMatchObject({ owners: 1, tokens: 1, sent: 1, failed: 0 });
-    const sent = f.find(/POST .*sendMessage/);
-    expect(sent).toHaveLength(1);
-    expect((sent[0]!.body as { text: string; chat_id: string }).chat_id).toBe('555');
-    expect((sent[0]!.body as { text: string }).text).toContain('AAA ▲ +20.0%');
-    expect((sent[0]!.body as { text: string }).text).toContain('https://aretiafinance.org/wallet/base/0x');
+    expect(f.find(PUSHED)).toHaveLength(1);
+    expect(f.find(/POST .*notify_inbox/)[0]!.body).toMatchObject({ channel_id: 1, title: 'AAA ▲ +20.0%', url: expect.stringMatching(/^\/wallet\/base\/0x/) });
     expect((f.find(/POST .*notify_state/)[0]!.body as { baseline: number }[])[0]!.baseline).toBeCloseTo(1.2, 6);
   });
   it('keeps the price alerts when the market alerts fail, and says why in the answer', async () => {
@@ -177,18 +135,13 @@ describe('the scheduled check', () => {
     const f = fake(routes('1.01'));
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body)).toMatchObject({ sent: 0, failed: 0 });
-    expect(f.find(/sendMessage/)).toHaveLength(0);
+    expect(f.find(PUSHED)).toHaveLength(0);
   });
   it('does not remember a move that could not be delivered, so it is tried again', async () => {
     const f = fake(routes('1.20', 500));
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body)).toMatchObject({ sent: 0, failed: 1 });
     expect(f.find(/POST .*notify_state/)).toHaveLength(0);
-  });
-  it('drops a chat that blocked the bot', async () => {
-    const f = fake(routes('1.20', 403));
-    await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
-    expect(f.find(/DELETE .*notify_channels\?id=eq\.1/)).toHaveLength(1);
   });
   it('marks a price order that was reached, once', async () => {
     const r = routes('0.4');
@@ -198,7 +151,7 @@ describe('the scheduled check', () => {
     const f = fake(r);
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body)).toMatchObject({ sent: 1, ordersReached: 1 });
-    expect((f.find(/POST .*sendMessage/)[0]!.body as { text: string }).text).toContain('AAA reached $0.5');
+    expect(JSON.stringify(f.find(/POST .*notify_inbox/)[0]!.body)).toContain('AAA reached $0.5');
     expect(f.find(/PATCH .*user_price_orders\?owner=.*&id=eq\.ord1/)[0]!.body).toMatchObject({ hit_price: 0.4 });
   });
 
@@ -206,9 +159,8 @@ describe('the scheduled check', () => {
     const keys = await generateVapidKeys();
     const e = env({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey });
     for (const [status, removed] of [[201, 0], [410, 1]] as const) {
-      const r = routes('1.20');
+      const r = routes('1.20', status);
       r[0] = [/GET .*notify_channels/, () => [{ id: 4, owner: OWNER, kind: 'webpush', ref: 'https://fcm.googleapis.com/fcm/send/send/xyz', secret: 'p'.repeat(48) }]];
-      r.push([/POST https:\/\/fcm\.googleapis\.com\/fcm/, () => new Response(null, { status })]);
       const f = fake(r);
       const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret', env: e }));
       expect(JSON.parse(out.body)).toMatchObject({ sent: status === 201 ? 1 : 0 });
@@ -230,15 +182,15 @@ describe('audit regressions (2026-10 review)', () => {
   });
 
   it('M-11 / I-25: op test is limited per owner', async () => {
-    const f = fake([[/GET .*notify_channels/, () => [{ id: 1, owner: OWNER, kind: 'telegram', ref: '555', secret: null }]], [/POST .*sendMessage/, () => new Response('{}')]]);
+    const f = fake([[/GET .*notify_channels/, () => [BROWSER]], [PUSHED, () => new Response(null, { status: 201 })]]);
     const statuses: number[] = [];
     for (let i = 0; i < 5; i++) statuses.push((await handleNotify(input({ fetchImpl: f.fetchImpl, ip: `1.2.3.${i}`, body: { op: 'test' }, authorization: session() }))).status);
     expect(statuses).toEqual([200, 200, 200, 429, 429]);
-    expect(f.find(/sendMessage/)).toHaveLength(3);
+    expect(f.find(PUSHED)).toHaveLength(3);
   });
 
   it('M-11: the alert job reads every channel in ordered pages, so many throwaway owners cannot hide real ones', async () => {
-    const page = (after: number) => Array.from({ length: after < 2000 ? 1000 : 3 }, (_, i) => ({ id: after + i + 1, owner: after + i + 1 === 2003 ? OWNER : `evm:0x${String(after + i).padStart(40, '0')}`, kind: 'telegram', ref: String(after + i), secret: null }));
+    const page = (after: number) => Array.from({ length: after < 2000 ? 1000 : 3 }, (_, i) => ({ id: after + i + 1, owner: after + i + 1 === 2003 ? OWNER : `evm:0x${String(after + i).padStart(40, '0')}`, kind: 'webpush', ref: 'https://fcm.googleapis.com/fcm/send/xyz', secret: null }));
     const f = fake([[/GET .*notify_channels/, (c) => page(Number(/id=gt\.(\d+)/.exec(c.url)![1]))]]);
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body)).toMatchObject({ owners: 2003 });
@@ -262,7 +214,7 @@ describe('audit regressions (2026-10 review)', () => {
 
   it('M-11: only the newest favourites of one owner are watched', async () => {
     const favs = Array.from({ length: 300 }, (_, i) => ({ owner: OWNER, chain: 'base', address: '0x' + i.toString(16).padStart(40, '0'), symbol: 'T', icon: null }));
-    const f = fake([[/GET .*notify_channels/, () => [{ id: 1, owner: OWNER, kind: 'telegram', ref: '555', secret: null }]], [/GET .*user_favourites/, () => favs]]);
+    const f = fake([[/GET .*notify_channels/, () => [BROWSER]], [/GET .*user_favourites/, () => favs]]);
     const out = await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }));
     expect(JSON.parse(out.body).tokens).toBe(MAX_WATCHED_PER_OWNER);
     expect(f.find(/GET .*user_favourites/)[0]!.url).toContain('order=owner.asc,added_at.desc');
@@ -271,7 +223,7 @@ describe('audit regressions (2026-10 review)', () => {
   it('M-11: a stored channel that is not on a push service is removed, never contacted', async () => {
     const keys = await generateVapidKeys();
     const e = env({ VAPID_PUBLIC_KEY: keys.publicKey, VAPID_PRIVATE_KEY: keys.privateKey });
-    const f = fake([[/GET .*notify_channels/, () => [{ id: 9, owner: OWNER, kind: 'webpush', ref: 'https://attacker.example/x', secret: 's'.repeat(48) }]], [/POST .*sendMessage/, () => new Response('{}')]]);
+    const f = fake([[/GET .*notify_channels/, () => [{ id: 9, owner: OWNER, kind: 'webpush', ref: 'https://attacker.example/x', secret: 's'.repeat(48) }]]]);
     await handleNotify(input({ fetchImpl: f.fetchImpl, env: e, body: { op: 'test' }, authorization: session() }));
     expect(f.find(/attacker\.example/).filter((c) => !c.url.includes('/rest/v1/'))).toHaveLength(0);
     expect(f.find(/DELETE .*notify_channels\?id=eq\.9/)).toHaveLength(1);

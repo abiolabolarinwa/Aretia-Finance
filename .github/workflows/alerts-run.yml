@@ -1,6 +1,6 @@
 name: alerts-run
 
-# Checks everyone's favourites and price orders and sends Telegram and browser alerts. The data server's scheduler runs this every
+# Checks everyone's favourites and price orders and sends phone and browser alerts. The data server's scheduler runs this every
 # minute (server/worker/scheduler.mjs); this hourly run is only a backup for when that server is down (running twice is harmless, a
 # move is only reported once). It does nothing until a repository secret named CRON_SECRET exists, the same one the site uses.
 on:

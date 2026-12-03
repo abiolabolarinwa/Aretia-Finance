@@ -186,7 +186,7 @@ export function initNotifications(): void {
       });
     });
     foot.append(label, test);
-    const phone = el('a', 'wapp-bell__link', 'Get alerts on your phone: Telegram or browser notifications');
+    const phone = el('a', 'wapp-bell__link', 'Get alerts on your phone or browser');
     phone.href = '#/favourites';
     phone.addEventListener('click', () => {
       setOpen(false);
@@ -194,7 +194,7 @@ export function initNotifications(): void {
       setTimeout(() => document.querySelector('[data-alerts-card]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 700);
     });
     foot.append(phone);
-    foot.append(el('p', 'wapp-bell__note', 'These are kept in this browser and arrive while Aretia is open. Link Telegram or browser alerts to be told when it is closed.'));
+    foot.append(el('p', 'wapp-bell__note', 'These are kept in this browser and arrive while Aretia is open. Turn on phone or browser alerts to be told when it is closed.'));
     pop.replaceChildren(head, body, foot);
   }
 

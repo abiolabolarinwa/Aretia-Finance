@@ -1,9 +1,8 @@
 /**
- * Alerts that reach a phone while the page is closed: Telegram and browser (web push) notifications.
+ * Alerts that reach a phone while the page is closed: browser (web push) and phone app notifications.
  *
  *   POST /api/swings-notify   { op: 'config' }                               what is set up on this server (no sign-in)
  *                             { op: 'status' }                               the person's linked channels and settings
- *                             { op: 'telegram-link' }                        a link that opens the bot with a one-time code
  *                             { op: 'push-subscribe', endpoint }             remember this browser for push
  *                             { op: 'fcm-subscribe', token }                 remember this phone (the Android/iPhone app, Firebase)
  *                             { op: 'unlink', id }                           remove one channel
@@ -16,10 +15,9 @@
  *                             { op: 'test' }                                 send a test message to every channel
  *   GET  /api/swings-notify?inbox=<id>  (X-Inbox-Secret: <secret>)            a browser collects its waiting messages
  *                                                                            (the old ?s=<secret> is still read, for workers not yet updated)
- *   POST /api/swings-telegram                                                Telegram's webhook (the bot's messages)
  *   GET  /api/swings-alerts-run                                              the scheduled check (Authorization: Bearer CRON_SECRET)
  *
- * Everything but `config`, the inbox and the webhook needs the same wallet sign-in the favourites use, and only touches that
+ * Everything but `config` and the inbox needs the same wallet sign-in the favourites use, and only touches that
  * wallet's rows. Nothing here can move funds. A message only ever carries a title, some numbers and a link to the site.
  */
 import { supabaseBase } from '../src/swings/tokens/supabaseAuth.js';
@@ -34,8 +32,7 @@ import { cleanLogo, cleanText } from '../src/swings/tokens/registry.js';
 import { rowsFromFavourites } from '../src/swings/market/registryRows.js';
 import { watchKey, PCT_CHOICES } from '../src/swings/account/priceAlerts.js';
 import type { PriceOrder } from '../src/swings/account/priceOrders.js';
-import { planForOwner, telegramText, type PlannedMessage, type WatchedFavourite } from '../src/swings/notify/plan.js';
-import { isStop, readUpdate, sendTelegram, startCode, telegramLink } from '../src/swings/notify/telegram.js';
+import { planForOwner, type PlannedMessage, type WatchedFavourite } from '../src/swings/notify/plan.js';
 import { sendPush, validPushEndpoint, type VapidKeys } from '../src/swings/notify/vapid.js';
 import { parseServiceAccount, sendFcm, validFcmToken } from '../src/swings/notify/fcm.js';
 import type { TokensEnv, TokensOutput } from './_swingsTokens.js';
@@ -44,9 +41,6 @@ import { runMarketAlerts, type MarketAlertsEnv } from './_swingsMarketAlerts.js'
 
 export interface NotifyEnv extends TokensEnv, MarketAlertsEnv {
   SWINGS_SESSION_SECRET?: string;
-  TELEGRAM_BOT_TOKEN?: string;
-  TELEGRAM_BOT_USERNAME?: string;
-  TELEGRAM_WEBHOOK_SECRET?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
@@ -66,15 +60,12 @@ export interface NotifyInput {
   env: NotifyEnv;
   fetchImpl: typeof fetch;
   now: number;
-  /** Telegram's `X-Telegram-Bot-Api-Secret-Token` header, for the webhook. */
-  telegramSecret?: string | null;
   /** The browser inbox's `X-Inbox-Secret` header. */
   inboxSecret?: string | null;
 }
 
 const MAX_CHANNELS = 6;
 const MAX_ORDERS = 20;
-const LINK_TTL_MS = 15 * 60_000;
 /** Test messages one owner may ask for per ten minutes. */
 const TESTS_PER_10_MIN = 3;
 /** Favourites per owner the alert job watches (the most recently added). Price orders are always watched. */
@@ -111,7 +102,6 @@ const CHANNEL_PAGE = 1000;
 const MAX_CHANNEL_PAGES = 30;
 /** Owners read per batch of favourites: MAX_FAVOURITES (500) each, so a batch always fits in one 5000-row answer. */
 const OWNER_BATCH = 10;
-const DEFAULT_ORIGIN = 'https://aretiafinance.org';
 const obj = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const json = (status: number, data: unknown, headers: Record<string, string>): TokensOutput => ({ status, body: JSON.stringify(data), headers: { ...headers, 'content-type': 'application/json' } });
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -126,30 +116,22 @@ const vapidFrom = (env: NotifyEnv): VapidKeys | null => {
 interface Channel {
   id: number;
   owner: string;
-  kind: 'telegram' | 'webpush' | 'fcm';
+  kind: 'webpush' | 'fcm';
   ref: string;
   secret: string | null;
   created_at?: number;
 }
 
 /**
- * Sends one message to one channel. Telegram: a chat message. Browser: the message is put in that browser's inbox and the
- * browser is woken with an empty push; it collects the text itself. A person who blocked the bot, or a browser that has gone,
+ * Sends one message to one channel. Phone app: a Firebase notification. Browser: the message is put in that browser's inbox and the
+ * browser is woken with an empty push; it collects the text itself. An app that was removed, or a browser that has gone,
  * is removed so it is not tried again. Returns whether it was handed over.
  */
 export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest, ch: Channel, m: PlannedMessage, now: number): Promise<boolean> {
-  const origin = env.SITE_ORIGIN?.trim() || DEFAULT_ORIGIN;
+  // Telegram was removed (Dec 2026); a row left from it is skipped.
+  if ((ch.kind as string) !== 'webpush' && ch.kind !== 'fcm') return false;
   try {
-    if (ch.kind === 'telegram') {
-      const token = env.TELEGRAM_BOT_TOKEN?.trim();
-      if (!token) return false;
-      const status = await sendTelegram(fetchImpl, token, ch.ref, telegramText(m, origin));
-      if (status === 403 || status === 400) {
-        await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
-        return false;
-      }
-      if (status !== 200) return false;
-    } else if (ch.kind === 'fcm') {
+    if (ch.kind === 'fcm') {
       const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
       if (!sa) return false;
       const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url }, now);
@@ -255,10 +237,9 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
   if (!allowed) return json(403, { error: 'origin' }, headers);
   const body = obj(input.body);
   const op = body.op;
-  const botName = input.env.TELEGRAM_BOT_USERNAME?.trim() || null;
   const vapid = vapidFrom(input.env);
 
-  if (op === 'config') return json(200, { telegram: !!(botName && input.env.TELEGRAM_BOT_TOKEN?.trim() && input.env.TELEGRAM_WEBHOOK_SECRET?.trim()), webpush: !!vapid, vapidPublicKey: vapid?.publicKey ?? null, app: !!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT) }, headers);
+  if (op === 'config') return json(200, { webpush: !!vapid, vapidPublicKey: vapid?.publicKey ?? null, app: !!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT) }, headers);
 
   if (!base) return json(503, { error: 'not-configured', message: 'Alerts to your phone are not set up on this server yet.' }, headers);
   if (overLimit(`notify:${input.ip}`, input.now)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
@@ -276,9 +257,11 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     const channels = async (): Promise<Channel[]> => (await db.call(`notify_channels?owner=eq.${q}&select=id,owner,kind,ref,secret,created_at&order=created_at.asc`)) as Channel[];
 
     if (op === 'status') {
-      const [chs, prefs, market] = await Promise.all([channels(), readPrefs(db, `owner=eq.${q}`), readMarketPrefs(db, q)]);
+      const [all, prefs, market] = await Promise.all([channels(), readPrefs(db, `owner=eq.${q}`), readMarketPrefs(db, q)]);
       const p = prefs[0];
-      return json(200, { channels: chs.map((c) => ({ id: c.id, kind: c.kind, label: c.kind === 'telegram' ? 'Telegram' : c.kind === 'fcm' ? 'This phone' : 'This browser', createdAt: Number(c.created_at ?? 0), secret: c.kind === 'webpush' ? c.secret : null })), prefs: { movePct: p?.move_pct ?? 5, enabled: p?.enabled ?? true, favourites: p?.favourites ?? true, bought: p?.bought ?? true }, market }, headers);
+      // Rows left from Telegram (removed Dec 2026) are not shown.
+      const chs = all.filter((c) => c.kind === 'webpush' || c.kind === 'fcm');
+      return json(200, { channels: chs.map((c) => ({ id: c.id, kind: c.kind, label: c.kind === 'fcm' ? 'This phone' : 'This browser', createdAt: Number(c.created_at ?? 0), secret: c.kind === 'webpush' ? c.secret : null })), prefs: { movePct: p?.move_pct ?? 5, enabled: p?.enabled ?? true, favourites: p?.favourites ?? true, bought: p?.bought ?? true }, market }, headers);
     }
     if (op === 'fcm-subscribe') {
       if (!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT)) return json(503, { error: 'not-configured', message: 'Phone alerts are not set up on this server yet.' }, headers);
@@ -303,13 +286,6 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
         return json(503, { error: 'not-ready', message: 'Market alerts are not switched on on this server yet.' }, headers);
       }
       return json(200, { ok: true, market: p }, headers);
-    }
-    if (op === 'telegram-link') {
-      if (!botName || !input.env.TELEGRAM_BOT_TOKEN?.trim()) return json(503, { error: 'not-configured', message: 'Telegram alerts are not set up on this server yet.' }, headers);
-      if ((await channels()).length >= MAX_CHANNELS) return json(409, { error: 'limit', message: `You can link up to ${MAX_CHANNELS} places. Remove one first.` }, headers);
-      const code = randomHex(16);
-      await db.call('notify_links', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ code, owner, expires_at: input.now + LINK_TTL_MS }) });
-      return json(200, { url: telegramLink(botName, code), expiresAt: input.now + LINK_TTL_MS }, headers);
     }
     if (op === 'push-subscribe') {
       if (!vapid) return json(503, { error: 'not-configured', message: 'Browser alerts are not set up on this server yet.' }, headers);
@@ -353,7 +329,7 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     if (op === 'test') {
       if (overBudget(`notify-test:${owner}`, input.now, TESTS_PER_10_MIN, 10 * 60_000)) return json(429, { error: 'rate-limit', message: 'Wait a few minutes before sending another test.' }, { ...headers, 'retry-after': '600' });
       const chs = await channels();
-      if (chs.length === 0) return json(409, { error: 'none', message: 'Link Telegram or this browser first.' }, headers);
+      if (chs.length === 0) return json(409, { error: 'none', message: 'Turn on alerts on this phone or browser first.' }, headers);
       const m: PlannedMessage = { kind: 'move', title: 'Aretia test alert', body: 'If you can read this, alerts reach this device.', url: '/wallet#/favourites' };
       let sent = 0;
       for (const ch of chs) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now)) sent++;
@@ -364,43 +340,6 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     const detail = e instanceof Error ? /answered (\d{3})/.exec(e.message)?.[1] ?? null : null;
     return json(502, { error: 'database', message: 'Your alert settings could not be reached.', ...(detail ? { status: Number(detail) } : {}) }, headers);
   }
-}
-
-/** The bot's messages, sent by Telegram. Only a request carrying our secret is believed. */
-export async function handleTelegramWebhook(input: NotifyInput): Promise<TokensOutput> {
-  const headers: Record<string, string> = { 'cache-control': 'no-store' };
-  const secret = input.env.TELEGRAM_WEBHOOK_SECRET?.trim();
-  const token = input.env.TELEGRAM_BOT_TOKEN?.trim();
-  if (input.method !== 'POST') return json(405, { error: 'method' }, headers);
-  if (!secret || !token || !sameSecret(input.telegramSecret, secret)) return json(401, { error: 'unauthorized' }, headers);
-  const base = database(input.env, input.fetchImpl);
-  const update = readUpdate(input.body);
-  // Anything unreadable is acknowledged, so Telegram does not send it again.
-  if (!base || !update) return json(200, { ok: true }, headers);
-  const { db } = base;
-  const reply = (text: string): Promise<number> => sendTelegram(input.fetchImpl, token, update.chatId, text);
-  try {
-    const code = startCode(update.text);
-    if (code) {
-      const links = (await db.call(`notify_links?code=eq.${encodeURIComponent(code)}&select=owner,expires_at`)) as { owner: string; expires_at: number }[];
-      const link = links[0];
-      if (!link || Number(link.expires_at) < input.now) {
-        await reply('That link has expired. Press "Connect Telegram" in Aretia again to get a new one.');
-        return json(200, { ok: true }, headers);
-      }
-      await db.call(`notify_links?code=eq.${encodeURIComponent(code)}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
-      await db.call('notify_channels?on_conflict=owner,kind,ref', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ owner: link.owner, kind: 'telegram', ref: update.chatId, created_at: input.now }) });
-      await reply('✅ Connected. You will get your Aretia alerts here: favourites that move, prices you set, and any market alerts you switch on. Send /stop at any time to stop them.');
-    } else if (isStop(update.text)) {
-      await db.call(`notify_channels?kind=eq.telegram&ref=eq.${encodeURIComponent(update.chatId)}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
-      await reply('Stopped. You will not get Aretia alerts here any more. You can connect again from the wallet.');
-    } else {
-      await reply('This is the Aretia alerts bot. To get alerts here, open the Aretia wallet, go to Favourites and press "Connect Telegram". Send /stop to stop them.');
-    }
-  } catch {
-    // The person can press the link again; Telegram is told the message arrived.
-  }
-  return json(200, { ok: true }, headers);
 }
 
 /**

@@ -1,5 +1,7 @@
 # Alerts to a phone: Telegram and browser notifications
 
+> **Telegram alerts were removed in December 2026.** Alerts now go to the Aretia phone app and to browsers only. The Telegram sections below are kept for history; `/api/swings-telegram`, the bot and the `TELEGRAM_*` settings are gone.
+
 Price alerts that arrive while the wallet is closed. The page's own alerts only work while it is open; these are sent by the
 site's server, on a schedule, to a Telegram chat or a browser the person has linked.
 

@@ -121,6 +121,8 @@ export async function runLocal(
   };
   const mod = await load();
   await mod.default({ method: request.method, headers, query, body, url: url.pathname + url.search }, res);
+  // Says where the answer was made, so a move can be checked from the browser (Network tab, response headers).
+  out.headers.set('x-aretia-api', 'cloudflare');
   const status = out.status;
   const noBody = request.method === 'HEAD' || status === 204 || status === 304;
   return new Response(noBody ? null : out.body, { status, headers: out.headers });

@@ -38,6 +38,7 @@ describe('running the API in Cloudflare, one endpoint at a time', () => {
     );
     expect(r.status).toBe(201);
     expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(r.headers.get('x-aretia-api')).toBe('cloudflare');
     expect(await r.json()).toEqual({ ok: true });
     expect(seen.method).toBe('POST');
     expect(seen.query).toEqual({ a: ['1', '2'], route: 'records' });

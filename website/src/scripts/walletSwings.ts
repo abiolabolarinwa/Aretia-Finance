@@ -3467,6 +3467,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     else planTab.draw();
   }
   document.querySelectorAll<HTMLElement>('[data-transfer-mode]').forEach((b) => b.addEventListener('click', () => showTransferMode(b.dataset.transferMode === 'plan' ? 'plan' : b.dataset.transferMode === 'trade' ? 'trade' : 'move')));
+  // The Move page hands a USDC move between networks to the Move USDC screen, filled in and priced (walletMove.ts).
+  window.addEventListener('aretia:move-usdc', (e) => {
+    const d = (e as CustomEvent<{ from: ChainId; to: ChainId; amount: string }>).detail;
+    location.hash = '#/send';
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>('[data-pay-tab="transfer"]')?.click();
+      showTransferMode('move');
+      crossChain.prefill(d.from, d.to, d.amount);
+    }, 60);
+  });
 
   // Pay: Send, Receive, Cash out or top up, and Move USDC are one page with four cards.
   const receive = initReceive(document.querySelector<HTMLElement>('[data-pay-panel="receive"]') ?? el('div'), { solana: () => host.getAddress(), evm: () => evm.account });

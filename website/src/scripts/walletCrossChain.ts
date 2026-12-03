@@ -35,7 +35,7 @@ export { MOVE_CAP_RAW };
 
 const WC_PROJECT_ID = String(import.meta.env.PUBLIC_WALLETCONNECT_PROJECT_ID ?? '');
 
-export function initCrossChain(root: HTMLElement, rt: CrossChainRuntime): { draw(): void } {
+export function initCrossChain(root: HTMLElement, rt: CrossChainRuntime): { draw(): void; prefill(from: ChainId, to: ChainId, amount: string): void } {
   const { evm, isEnabled, mirror, local, store, providers, engine, orchestrator, adoptWallet, accountFor, usdcBalance, nativeBalance, copyOn, setCopy } = rt;
 
   const s = {
@@ -353,6 +353,19 @@ Continue anyway?`)) return;
       void loadBalance().then(draw);
       draw();
       void resumeUnfinished();
+    },
+    /** Fills the move from the Move page (From, To, amount) and fetches the quotes, so the person only reviews and starts it. */
+    prefill(from, to, amount) {
+      if (s.record || s.busy || !CHAIN_CHOICES.includes(from) || !CHAIN_CHOICES.includes(to)) return draw();
+      s.from = from;
+      s.to = to;
+      s.amount = amount;
+      s.search = null;
+      s.chosen = null;
+      void loadBalance()
+        .then(getQuotes)
+        .then(draw);
+      draw();
     },
   };
 }

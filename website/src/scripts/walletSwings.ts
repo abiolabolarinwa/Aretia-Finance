@@ -1983,6 +1983,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let perpsEl: HTMLElement | null = null;
     /** A finger on Discover's new-tokens card (its row of recent tokens) holds redraws back, so the card is not swapped mid-touch. */
     let islandTouched = false;
+    /**
+     * The island itself, held here once found. Looking it up on the page each time lost it for good: a redraw that had already
+     * thrown away the old card (with the island inside) found nothing, and the card stayed empty on Discover.
+     */
+    let islandEl: HTMLElement | null = null;
     /** Stocks read ahead, per network ('' is every network). */
     const stockCache = new Map<'' | ChainId, MarketRow[]>();
     /** The list shown at the last draw, so a change of Tokens / Perps / Stocks fades the new list in (and a plain refresh does not). */
@@ -3090,8 +3095,20 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           slot.addEventListener('pointerdown', hold);
           slot.addEventListener('touchstart', hold, { passive: true });
           for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel'] as const) slot.addEventListener(ev, free, { passive: true });
-          const island = document.querySelector<HTMLElement>('[data-wapp-island]');
-          if (island) slot.append(island);
+          islandEl = document.querySelector<HTMLElement>('[data-wapp-island]') ?? islandEl;
+          if (islandEl) slot.append(islandEl);
+          else {
+            // The island script may not have built it yet: move it in as soon as it appears.
+            const watch = new MutationObserver(() => {
+              const found = document.querySelector<HTMLElement>('[data-wapp-island]');
+              if (!found) return;
+              islandEl = found;
+              if (slot.isConnected) slot.append(found);
+              watch.disconnect();
+            });
+            watch.observe(document.body, { childList: true, subtree: true });
+            setTimeout(() => watch.disconnect(), 15_000);
+          }
           main.prepend(slot);
         }
         if (enterAsset()) card.classList.add('is-asset-enter');

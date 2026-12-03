@@ -162,3 +162,9 @@ html.motion-ok [data-reveal='scale'] { transform: scale(0.96); }
 .aretia-loading--row { display: flex; align-items: center; gap: 10px; }
 .aretia-loading--inline { display: inline-flex; align-items: center; gap: 0.5em; }
 .aretia-loading--inline .aretia-mark { vertical-align: baseline; }
+
+/* No grey-blue square on tap (Android's WebView and Chrome draw one on anything tapped). Pressed states are drawn by each control
+   itself, and keyboard focus still shows through :focus-visible. */
+html { -webkit-tap-highlight-color: transparent; }
+*, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+:focus:not(:focus-visible) { outline: none; }

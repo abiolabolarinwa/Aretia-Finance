@@ -4349,6 +4349,12 @@ const sendTips = [
   /* The Perps tab has its own title: the list's heading (logo, "Perps", count) is not repeated above the markets. */
   [data-perps-view='home'] .wapp-perps .wapp-bd__head { display: none; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__list { height: auto; min-height: 0; max-height: none; overflow: visible; }
+  /* Phone Discover scrolls like Perps: the whole page moves (title, network logos, New tokens, the list icons, the list) under the site bar
+     (emoji, balance, trend line, Deposit), which stays. The list is no longer a box of its own. */
+  @media (max-width: 720px) {
+    .wapp[data-view='swings'] .wapp-bd--single .wapp-bd__list { height: auto !important; min-height: 0; max-height: none; overflow: visible; overscroll-behavior: auto; }
+    .wapp[data-view='swings'] .wapp-bd--single { height: auto; }
+  }
   [data-perps-view='home'] .wapp-perps .wapp-bd__card { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__mid { min-width: 0; }
   [data-perps-view='home'] .wapp-perps .wapp-bd__right { display: grid; justify-items: end; gap: 4px; }

@@ -83,7 +83,7 @@ export function balanceOfData(owner: string): `0x${string}` {
 export function depositProblem(units: bigint | null, walletUnits: bigint | null): string | null {
   if (units === null) return 'Enter an amount of USDC.';
   if (units < BigInt(MIN_DEPOSIT_USDC) * 10n ** BigInt(DECIMALS)) return `The smallest deposit is ${MIN_DEPOSIT_USDC} USDC: Hyperliquid does not credit less, and it would be lost.`;
-  if (walletUnits !== null && units > walletUnits) return 'That is more USDC than this wallet holds on Arbitrum.';
+  if (walletUnits !== null && units > walletUnits) return 'That is more USDC than this wallet holds.';
   return null;
 }
 

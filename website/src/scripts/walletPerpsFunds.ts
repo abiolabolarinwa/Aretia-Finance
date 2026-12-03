@@ -125,7 +125,7 @@ export function openFunds(o: FundsOptions): void {
     status.setAttribute('role', 'status');
 
     if (tab === 'deposit') {
-      have.textContent = walletUnits === null ? `Reading your USDC on ${net.name}…` : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet on ${net.name}`;
+      have.textContent = walletUnits === null ? `Reading your USDC…` : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet`;
       max.addEventListener('click', () => {
         if (walletUnits !== null) input.value = fromUnits(walletUnits);
         input.dispatchEvent(new Event('input'));
@@ -167,8 +167,8 @@ export function openFunds(o: FundsOptions): void {
       const amount = fromUnits(units);
       const sure =
         tab === 'deposit'
-          ? window.confirm(`Add ${amount} USDC from this wallet on ${net.name} to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
-          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet on ${net.name}? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
+          ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
+          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
       if (!sure) return;
       busy = true;
       status.textContent = '';
@@ -192,7 +192,7 @@ export function openFunds(o: FundsOptions): void {
         }
         const client = new ExchangeClient({ transport: new HttpTransport({ isTestnet: o.mode === 'testnet' }), wallet: eip1193Signer(o.provider, o.account) });
         await client.withdraw3({ destination: o.account as `0x${string}`, amount });
-        return `Withdrawal accepted. The USDC reaches this wallet on ${net.name} in about 3–5 minutes.`;
+        return `Withdrawal accepted. The USDC reaches this wallet in about 3–5 minutes.`;
       };
       run()
         .then((msg) => {

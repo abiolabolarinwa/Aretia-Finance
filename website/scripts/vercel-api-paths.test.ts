@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain ES module script without types
 import { needsApiBuild } from './vercel-api-paths.mjs';
 
 describe('which changes need a Vercel (API) build', () => {

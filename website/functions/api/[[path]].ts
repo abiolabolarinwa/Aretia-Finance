@@ -5,7 +5,26 @@
  * Vercel sees this Worker as the caller, so the visitor's real address goes along in a header that Vercel only trusts
  * when it comes with the shared secret (see api/_clientIp.ts). Everything else, Origin and Referer included, passes through.
  */
+import { resolveEndpoint, runLocal, runsHere, type Endpoint } from '../../api/_cfLocal';
+
+/** The API's own handlers, loaded only when an endpoint runs here (API_LOCAL). */
+const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: never) => unknown }>> = {
+  ramp: () => import('../../api/ramp'),
+  rpc: () => import('../../api/rpc'),
+  'swings-0x': () => import('../../api/swings-0x'),
+  'swings-data': () => import('../../api/swings-data'),
+  'swings-discover': () => import('../../api/swings-discover'),
+  'swings-events': () => import('../../api/swings-events'),
+  'swings-quote': () => import('../../api/swings-quote'),
+  'swings-records': () => import('../../api/swings-records'),
+  'swings-status': () => import('../../api/swings-status'),
+  'swings-submit': () => import('../../api/swings-submit'),
+  'swings-tokens': () => import('../../api/swings-tokens'),
+};
+
 interface Env {
+  /** Endpoints that run in Cloudflare instead of on Vercel: "all", or a comma-separated list such as "swings-status,rpc" (api/_cfLocal.ts). */
+  API_LOCAL?: string;
   API_ORIGIN?: string;
   CF_PROXY_SECRET?: string;
   /** Comma-separated origins of the native apps that may call the API from inside the app (capacitor://localhost, https://localhost). Empty: no cross-origin access. */
@@ -126,7 +145,16 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
   };
   let res: Response;
   try {
-    res = await fetch(target, { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: 'manual' });
+    const local = resolveEndpoint(incoming.pathname);
+    if (local && runsHere(local.name, env.API_LOCAL)) {
+      // The handler reads its settings from process.env, as on Vercel: the Pages settings are handed to it (nodejs_compat).
+      const proc = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process;
+      if (proc) for (const [k, v] of Object.entries(env as Record<string, unknown>)) if (typeof v === 'string') proc.env[k] = v;
+      res = await runLocal(request, HANDLERS[local.name] as never, local.query, {
+        'x-aretia-proxy-secret': env.CF_PROXY_SECRET,
+        'x-aretia-client-ip': request.headers.get('cf-connecting-ip') ?? '',
+      });
+    } else res = await fetch(target, { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: 'manual' });
   } catch (e) {
     const old = await oldCopy();
     if (old) return old;

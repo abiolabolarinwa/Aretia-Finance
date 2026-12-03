@@ -20,7 +20,11 @@ export const RELAY_SOURCES: Readonly<Record<number, string>> = {
   137: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
   8453: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
 };
-const MAX_BODY_BYTES = 1024;
+/** Networks whose USDC Relay can move by a signed authorization (EIP-3009), so the person needs no gas coin there. */
+export const RELAY_PERMIT_CHAINS: ReadonlySet<number> = new Set([1, 137, 8453]);
+export const RELAY_PERMIT_URL = 'https://api.relay.link/execute/permits/v2';
+const MAX_BODY_BYTES = 4096;
+const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
 const UPSTREAM_TIMEOUT_MS = 12_000;
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const DIGITS = /^[0-9]{1,78}$/;
@@ -79,7 +83,15 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
 
   let url: string;
   let init: RequestInit;
-  if (p.action === 'status') {
+  if (p.action === 'permit') {
+    // Hands a signed USDC authorization to Relay. Relay checks the signature against the request it quoted; Aretia only passes it on.
+    const b = p.body;
+    const pb = typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+    if (typeof p.signature !== 'string' || !SIGNATURE.test(p.signature)) return fail(400, 'signature', 'Invalid signature.', headers);
+    if (!pb || typeof pb.requestId !== 'string' || !REQUEST_ID.test(pb.requestId)) return fail(400, 'request', 'Invalid request.', headers);
+    url = `${RELAY_PERMIT_URL}?${new URLSearchParams({ signature: p.signature })}`;
+    init = { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(pb) };
+  } else if (p.action === 'status') {
     if (typeof p.requestId !== 'string' || !REQUEST_ID.test(p.requestId)) return fail(400, 'request', 'Invalid request id.', headers);
     url = `${RELAY_STATUS_URL}?${new URLSearchParams({ requestId: p.requestId })}`;
     init = { headers: { 'x-api-key': key } };
@@ -101,6 +113,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         destinationCurrency: RELAY_DESTINATION.currency,
         amount,
         tradeType: 'EXACT_INPUT',
+        ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
       }),
     };
   }

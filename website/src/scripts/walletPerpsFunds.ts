@@ -122,13 +122,39 @@ export function openFunds(o: FundsOptions): void {
     }
   };
   let swapOpen = false;
-  let moveOpen = false;
-
   /** A JSON-RPC read on a source network's public node. */
   const rpcOn = async (src: MoveSource, method: string, params: unknown[]): Promise<unknown> => {
     const r = await fetch(src.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
     return ((await r.json()) as { result?: unknown }).result;
   };
+  let moveOpen = false;
+  /** The network the suggestion card picked, so the move panel opens on it with the full amount. */
+  let movePreset: MoveSource | null = null;
+  /** After a move lands, fill the deposit amount so one more tap adds it. */
+  let prefill = false;
+  /** USDC this wallet holds on the other networks, read once when the sheet opens (mainnet only). */
+  const otherBal = new Map<number, bigint | null>();
+  const readOther = async (src: MoveSource): Promise<void> => {
+    let b: bigint | null = null;
+    try {
+      const r = await rpcOn(src, 'eth_call', [{ to: src.usdc, data: '0x70a08231' + o.account.slice(2).toLowerCase().padStart(64, '0') }, 'latest']);
+      b = typeof r === 'string' && /^0x[0-9a-fA-F]+$/.test(r) ? BigInt(r) : null;
+    } catch {
+      b = null;
+    }
+    otherBal.set(src.chainId, b);
+  };
+  const othersRead: Promise<void> = o.mode === 'mainnet' ? Promise.all(MOVE_SOURCES.map(readOther)).then(() => undefined) : Promise.resolve();
+  /** The other network with the most USDC, in USDC's 6 decimals. */
+  const bestOther = (): { s: MoveSource; six: bigint } | null => {
+    let best: { s: MoveSource; six: bigint } | null = null;
+    for (const s of MOVE_SOURCES) {
+      const six = toSix(otherBal.get(s.chainId) ?? 0n, s.decimals);
+      if (six > 0n && (!best || six > best.six)) best = { s, six };
+    }
+    return best;
+  };
+
   const minedOn = async (src: MoveSource, hash: string): Promise<boolean> => {
     for (let i = 0; i < 90; i++) {
       try {
@@ -154,8 +180,8 @@ export function openFunds(o: FundsOptions): void {
    */
   function movePanel(): HTMLElement {
     const wrap = el('div', 'wpp-funds__swap');
-    let source = MOVE_SOURCES[0]!;
-    const balances = new Map<number, bigint | null>();
+    let source = movePreset ?? bestOther()?.s ?? MOVE_SOURCES[0]!;
+    const balances = otherBal;
     let checked: CheckedMove | null = null;
     let quoteFor = '';
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -178,7 +204,7 @@ export function openFunds(o: FundsOptions): void {
     go.type = 'button';
     const note = el('p', 'wpp-tk__status');
     note.setAttribute('role', 'status');
-    const small = el('p', 'wpp-funds__have', 'Moved by Relay (relay.link). You pay a small network fee in the other network’s coin.');
+    const small = el('p', 'wpp-funds__have', 'Moved by Relay (relay.link).');
 
     const paintChips = (): void => {
       chips.replaceChildren(
@@ -229,7 +255,7 @@ export function openFunds(o: FundsOptions): void {
         const c = checkMove(data, src, amount, o.account);
         if (quoteFor !== key) return;
         checked = c;
-        out.textContent = `You get about ${moveUnits(c.expectedOut, 6)} USDC (at least ${moveUnits(c.minOut, 6)})${c.feeUsd !== null ? `, Relay fee about ${usd(c.feeUsd)}` : ''}.`;
+        out.textContent = `You get about ${moveUnits(c.expectedOut, 6)} USDC (at least ${moveUnits(c.minOut, 6)})${c.feeUsd !== null ? `, fee about ${usd(c.feeUsd)}` : ''}.${c.gasFree ? ' No gas needed: you only sign.' : ` Needs a little ${src.native} on ${src.name} for gas.`}`;
       } catch (e) {
         if (quoteFor !== key) return;
         checked = null;
@@ -251,12 +277,21 @@ export function openFunds(o: FundsOptions): void {
       note.textContent = '';
       refresh();
       void (async (): Promise<void> => {
-        await onNetwork(o.provider, { chainHex: '0x' + src.chainId.toString(16), name: src.name, rpc: src.rpc, explorer: src.explorer, native: src.native });
-        for (const [i, tx] of c.txs.entries()) {
-          note.textContent = `${tx.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet (${i + 1} of ${c.txs.length})…`;
-          const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: tx.to, data: tx.data, value: '0x0' }] }));
+        // A gas-free move is only a signature: the wallet need not switch network or hold gas there.
+        if (!c.gasFree) await onNetwork(o.provider, { chainHex: '0x' + src.chainId.toString(16), name: src.name, rpc: src.rpc, explorer: src.explorer, native: src.native });
+        for (const [i, st] of c.steps.entries()) {
+          const of = c.steps.length > 1 ? ` (${i + 1} of ${c.steps.length})` : '';
+          if (st.kind === 'sign') {
+            note.textContent = `Sign in your wallet${of}. No gas needed…`;
+            const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(st.typed)] }));
+            note.textContent = 'Handing your signature to Relay…';
+            await relay({ action: 'permit', signature, body: st.post.body });
+            continue;
+          }
+          note.textContent = `${st.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet${of}…`;
+          const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: st.to, data: st.data, value: '0x0' }] }));
           note.textContent = 'Waiting for it to confirm…';
-          if (!(await minedOn(src, h))) throw new Error(i === c.txs.length - 1 ? 'The move did not confirm. Check your wallet before trying again.' : 'The approval did not confirm. Nothing was moved.');
+          if (!(await minedOn(src, h))) throw new Error(i === c.steps.length - 1 ? 'The move did not confirm. Check your wallet before trying again.' : 'The approval did not confirm. Nothing was moved.');
         }
         note.textContent = 'Sent. Relay is moving your USDC (usually under a minute)…';
         for (let i = 0; i < 150; i++) {
@@ -276,6 +311,9 @@ export function openFunds(o: FundsOptions): void {
             checked = null;
             walletUnits = await walletUsdc(balanceNet, o.account);
             moveOpen = false;
+            otherBal.set(src.chainId, null);
+            void readOther(src);
+            prefill = true;
             draw();
             return;
           }
@@ -294,20 +332,11 @@ export function openFunds(o: FundsOptions): void {
 
     paintChips();
     wrap.append(el('strong', 'wpp-funds__swap-title', 'Move USDC from another network'), chips, amountWrap, have, out, go, note, small);
-    for (const s of MOVE_SOURCES) {
-      void rpcOn(s, 'eth_call', [{ to: s.usdc, data: '0x70a08231' + o.account.slice(2).toLowerCase().padStart(64, '0') }, 'latest'])
-        .then((r) => (typeof r === 'string' && /^0x[0-9a-fA-F]+$/.test(r) ? BigInt(r) : null))
-        .catch(() => null)
-        .then((b) => {
-          balances.set(s.chainId, b);
-          // Open on the network that holds the most.
-          const best = MOVE_SOURCES.map((x) => ({ x, v: toSix(balances.get(x.chainId) ?? 0n, x.decimals) })).sort((a, b2) => (b2.v > a.v ? 1 : -1))[0];
-          if (best && best.v > 0n && !input.value && !moving && best.x !== source) {
-            source = best.x;
-            paintChips();
-          }
-          refresh();
-        });
+    void othersRead.then(refresh);
+    if (movePreset) {
+      const bal = otherBal.get(movePreset.chainId);
+      if (bal) input.value = moveUnits(bal, movePreset.decimals, 6);
+      movePreset = null;
     }
     refresh();
     return wrap;
@@ -454,6 +483,10 @@ export function openFunds(o: FundsOptions): void {
     return wrap;
   }
 
+  void othersRead.then(() => {
+    if (tab === 'deposit' && !busy && !moveOpen && !swapOpen) draw();
+  });
+
   function draw(): void {
     tabs.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === (tab === 'deposit'))));
     body.replaceChildren();
@@ -483,6 +516,11 @@ export function openFunds(o: FundsOptions): void {
         if (walletUnits !== null) input.value = fromUnits(walletUnits);
         input.dispatchEvent(new Event('input'));
       });
+      if (prefill && walletUnits) {
+        prefill = false;
+        input.value = fromUnits(walletUnits);
+        queueMicrotask(() => input.dispatchEvent(new Event('input')));
+      }
 
     } else {
       have.textContent = o.available === null ? 'Reading your perps account…' : `${usd(o.available)} you can withdraw`;
@@ -494,6 +532,24 @@ export function openFunds(o: FundsOptions): void {
     }
     const head = el('div', 'wpp-funds__head');
     head.append(have, max);
+    // One suggestion first: if the USDC is on another network, say where and bring it here with one tap.
+    if (tab === 'deposit' && o.mode === 'mainnet' && !moveOpen && walletUnits !== null && walletUnits < 5_000_000n) {
+      const best = bestOther();
+      if (best && best.six >= 5_000_000n) {
+        const card = el('button', 'wpp-funds__suggest');
+        card.type = 'button';
+        card.append(
+          el('strong', '', `You have ${usd(Number(moveUnits(best.six, 6, 2)))} USDC on ${best.s.name}`),
+          el('span', '', best.s.permit ? 'Bring it here. You only sign, no gas needed.' : `Bring it here. Needs a little ${best.s.native} for gas.`),
+        );
+        card.addEventListener('click', () => {
+          movePreset = best.s;
+          moveOpen = true;
+          draw();
+        });
+        body.append(card);
+      }
+    }
     body.append(amountWrap, head, problem, go, status);
     // Holding ETH or USDT instead of USDC: swap it here, without leaving the sheet.
     if (tab === 'deposit' && o.mode === 'mainnet') {

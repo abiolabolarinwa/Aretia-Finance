@@ -24,5 +24,20 @@ describe('relay-move', () => {
     expect((await run({ originChainId: 10, amount: '1', user: ME })).status).toBe(400);
     expect((await run({ originChainId: 56, amount: '-1', user: ME })).status).toBe(400);
     expect((await run({ action: 'status', requestId: 'x' })).status).toBe(400);
+    expect((await run({ action: 'permit', signature: '0x12', body: { requestId: '0x' + 'a'.repeat(64) } })).status).toBe(400);
+  });
+
+  it('asks for the gas-free route only where USDC allows it, and passes a signature on', async () => {
+    const sent: { url: string; body: Record<string, unknown> }[] = [];
+    const f = (async (u: string, init?: RequestInit) => {
+      sent.push({ url: String(u), body: JSON.parse(String(init?.body ?? '{}')) });
+      return new Response('{}');
+    }) as typeof fetch;
+    await run({ originChainId: 1, amount: '1', user: ME }, undefined, f);
+    await run({ originChainId: 56, amount: '1', user: ME }, undefined, f);
+    await run({ action: 'permit', signature: '0x' + 'b'.repeat(130), body: { kind: 'eip3009', requestId: '0x' + 'a'.repeat(64) } }, undefined, f);
+    expect(sent[0]!.body.usePermit).toBe(true);
+    expect(sent[1]!.body.usePermit).toBeUndefined();
+    expect(sent[2]!.url).toContain('/execute/permits/v2?signature=0x');
   });
 });

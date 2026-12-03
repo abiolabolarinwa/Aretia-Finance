@@ -28,14 +28,14 @@ describe('relayMove', () => {
 
   it('accepts an approve of a Relay contract followed by a Relay call', () => {
     const c = checkMove(quote(), BNB, AMOUNT, ME);
-    expect(c.txs.map((t) => t.label)).toEqual(['Approve', 'Move']);
+    expect(c.steps.map((t) => t.label)).toEqual(['Approve', 'Move']);
     expect(c.minOut).toBe(9_800_000n);
     expect(c.feeUsd).toBeCloseTo(0.1);
   });
 
   it('accepts a plain transfer to Relay’s solver', () => {
     const steps = [{ kind: 'transaction', items: [{ data: { to: BNB.usdc, data: transfer(RELAY_SOLVER, AMOUNT), value: '0', chainId: 56 } }] }];
-    expect(checkMove(quote({ steps }), BNB, AMOUNT, ME).txs).toHaveLength(1);
+    expect(checkMove(quote({ steps }), BNB, AMOUNT, ME).steps).toHaveLength(1);
   });
 
   it('refuses anything else', () => {
@@ -50,6 +50,25 @@ describe('relayMove', () => {
     expect(() => checkMove(quote({ steps: calls(BNB.usdc, transfer(stranger, AMOUNT)) }), BNB, AMOUNT, ME)).toThrow(/does not recognise/);
     expect(() => checkMove(quote({ steps: calls('0x0729e2a4716d9f7dd17858d5d504426d228697f7', '0x', { chainId: 1 }) }), BNB, AMOUNT, ME)).toThrow(/other than BNB Chain/);
     expect(() => checkMove(quote({ steps: calls('0x0729e2a4716d9f7dd17858d5d504426d228697f7', '0x', { value: '5' }) }), BNB, AMOUNT, ME)).toThrow(/native coin/);
+  });
+
+  it('accepts a checked gas-free USDC authorization on networks that allow it, and refuses one on BNB Chain', () => {
+    const ETH = MOVE_SOURCES.find((s) => s.chainId === 1)!;
+    const amt = 10_000_000n;
+    const sig = (over: Record<string, unknown> = {}) => [{
+      kind: 'signature',
+      data: {
+        sign: { signatureKind: 'eip712', domain: { name: 'USD Coin', version: '2', chainId: 1, verifyingContract: ETH.usdc }, primaryType: 'ReceiveWithAuthorization', types: { ReceiveWithAuthorization: [{ name: 'from', type: 'address' }] }, value: { from: ME, to: '0x0729e2a4716d9f7dd17858d5d504426d228697f7', value: String(amt), ...over } },
+        post: { endpoint: '/execute/permits/v2', method: 'POST', body: { kind: 'eip3009', requestId: RID } },
+      },
+    }];
+    const q = (steps: unknown[]) => ({ ...quote({ steps }), details: { recipient: ME, currencyOut: { currency: { chainId: 42161, address: MOVE_DESTINATION.usdc }, amount: '9900000', minimumAmount: '9800000' } } });
+    const c = checkMove(q(sig()), ETH, amt, ME);
+    expect(c.gasFree).toBe(true);
+    expect(c.steps[0]!.kind).toBe('sign');
+    expect(() => checkMove(q(sig({ value: String(amt + 1n) })), ETH, amt, ME)).toThrow(/more than you entered/);
+    expect(() => checkMove(q(sig({ to: '0x' + '9'.repeat(40) })), ETH, amt, ME)).toThrow(/does not recognise/);
+    expect(() => checkMove(q(sig()), BNB, AMOUNT, ME)).toThrow(/signature/);
   });
 
   it('reads Relay’s status', () => {

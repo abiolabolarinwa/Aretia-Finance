@@ -17,13 +17,15 @@ export interface MoveSource {
   rpc: string;
   explorer: string;
   native: string;
+  /** USDC here can be moved by a signature (EIP-3009), so no gas coin is needed (Relay's supportsPermit, read 2026-12-03). */
+  permit: boolean;
 }
 
 export const MOVE_SOURCES: readonly MoveSource[] = [
-  { chainId: 56, name: 'BNB Chain', usdc: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18, rpc: 'https://bsc-dataseed.binance.org', explorer: 'https://bscscan.com/tx/', native: 'BNB' },
-  { chainId: 1, name: 'Ethereum', usdc: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', decimals: 6, rpc: 'https://ethereum-rpc.publicnode.com', explorer: 'https://etherscan.io/tx/', native: 'ETH' },
-  { chainId: 8453, name: 'Base', usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', decimals: 6, rpc: 'https://mainnet.base.org', explorer: 'https://basescan.org/tx/', native: 'ETH' },
-  { chainId: 137, name: 'Polygon', usdc: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', decimals: 6, rpc: 'https://polygon-rpc.com', explorer: 'https://polygonscan.com/tx/', native: 'POL' },
+  { chainId: 56, name: 'BNB Chain', usdc: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18, rpc: 'https://bsc-dataseed.binance.org', explorer: 'https://bscscan.com/tx/', native: 'BNB', permit: false },
+  { chainId: 1, name: 'Ethereum', usdc: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', decimals: 6, rpc: 'https://ethereum-rpc.publicnode.com', explorer: 'https://etherscan.io/tx/', native: 'ETH', permit: true },
+  { chainId: 8453, name: 'Base', usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', decimals: 6, rpc: 'https://mainnet.base.org', explorer: 'https://basescan.org/tx/', native: 'ETH', permit: true },
+  { chainId: 137, name: 'Polygon', usdc: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', decimals: 6, rpc: 'https://polygon-rpc.com', explorer: 'https://polygonscan.com/tx/', native: 'POL', permit: true },
 ];
 
 export const MOVE_DESTINATION = { chainId: 42161, usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' } as const;
@@ -51,10 +53,18 @@ export interface MoveTx {
   value: string;
   chainId: number;
 }
+/** A gas-free step: the wallet signs a USDC authorization, and Aretia's server hands it to Relay, whose solver pays the gas. */
+export interface MoveSign {
+  typed: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> };
+  post: { endpoint: string; body: Record<string, unknown> };
+}
+export type MoveStep = (MoveTx & { kind: 'tx'; label: string }) | (MoveSign & { kind: 'sign'; label: string });
 export interface CheckedMove {
   requestId: string;
-  /** In order: approvals first if any, then the deposit. */
-  txs: (MoveTx & { label: string })[];
+  /** In order, as Relay gives them. */
+  steps: MoveStep[];
+  /** True when nothing needs gas on the source network. */
+  gasFree: boolean;
   /** USDC that arrives (6 decimals): expected and guaranteed least. */
   expectedOut: bigint;
   minOut: bigint;
@@ -104,13 +114,20 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   if (min * 10_000n < toSix(amount, source.decimals) * MIN_OUT_SHARE_BPS) bad('Too little would arrive for this amount (Relay’s fee is too large a share). Try a larger amount.');
 
   const steps = Array.isArray(o.steps) ? o.steps : bad('Relay sent no steps.');
-  const txs: CheckedMove['txs'] = [];
+  const out2: MoveStep[] = [];
   for (const s of steps) {
     const step = rec(s) ?? bad('Relay sent a step Aretia cannot read.');
-    if (step.kind !== 'transaction') bad('Relay asked for a signature Aretia does not support here.');
-    const items = Array.isArray(step.items) ? step.items : bad('Relay sent a step with nothing in it.');
-    for (const it of items) {
-      const d = rec(rec(it)?.data) ?? bad('Relay sent a transaction Aretia cannot read.');
+    // Quote v3 may give a step's data directly or inside items[].
+    const items = Array.isArray(step.items) ? step.items.map((it) => rec(rec(it)?.data)) : [rec(step.data)];
+    if (items.length === 0) bad('Relay sent a step with nothing in it.');
+    for (const d0 of items) {
+      const d = d0 ?? bad('Relay sent a step Aretia cannot read.');
+      if (step.kind === 'signature') {
+        if (!source.permit) bad('Relay asked for a signature Aretia does not support here.');
+        out2.push({ kind: 'sign', label: 'Sign', ...checkSign(d, source, amount, me, bad) });
+        continue;
+      }
+      if (step.kind !== 'transaction') bad('Relay asked for a step Aretia does not support.');
       const to = lower(d.to);
       const data = typeof d.data === 'string' && /^0x([0-9a-fA-F]{2})*$/.test(d.data) ? d.data.toLowerCase() : bad('Relay sent unreadable transaction data.');
       const value = typeof d.value === 'string' && /^\d+$/.test(d.value) ? BigInt(d.value) : d.value === undefined ? 0n : bad('Relay sent an unreadable amount.');
@@ -131,17 +148,57 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
           if (n > amount) bad('Relay asked to send more than you entered.');
         } else bad('Relay asked for a USDC call Aretia does not expect.');
       } else if (!RELAY_CONTRACTS.has(to)) bad('Relay asked to call a contract Aretia does not recognise.');
-      txs.push({ to, data, value: '0x0', chainId: source.chainId, label });
+      out2.push({ kind: 'tx', to, data, value: '0x0', chainId: source.chainId, label });
     }
   }
-  if (txs.length === 0) bad('Relay sent nothing to sign.');
+  if (out2.length === 0) bad('Relay sent nothing to sign.');
   const fees = rec(o.fees);
   let feeUsd: number | null = null;
   for (const k of ['swap', 'execution', 'platform', 'app', 'relayer', 'gas']) {
     const usd = Number(rec(fees?.[k])?.usd ?? rec(fees?.[k])?.amountUsd);
     if (Number.isFinite(usd)) feeUsd = (feeUsd ?? 0) + usd;
   }
-  return { requestId, txs, expectedOut: expected, minOut: min, feeUsd };
+  return { requestId, steps: out2, gasFree: out2.every((x) => x.kind === 'sign'), expectedOut: expected, minOut: min, feeUsd };
+}
+
+const AUTH_TYPES = new Set(['ReceiveWithAuthorization', 'TransferWithAuthorization']);
+const DOMAIN_FIELDS: [string, string][] = [['name', 'string'], ['version', 'string'], ['chainId', 'uint256'], ['verifyingContract', 'address'], ['salt', 'bytes32']];
+
+/**
+ * A signature step must be an EIP-3009 authorization on this network's USDC, from this wallet, to a Relay contract or Relay's solver,
+ * for no more than the amount entered, and posted to Relay's permit endpoint. Anything else is refused.
+ */
+function checkSign(d: Record<string, unknown>, source: MoveSource, amount: bigint, me: string, bad: (why: string) => never): MoveSign {
+  const sign = rec(d.sign) ?? bad('Relay sent a signature request Aretia cannot read.');
+  const post = rec(d.post) ?? bad('Relay sent a signature with nowhere to go.');
+  const domain = rec(sign.domain) ?? bad('Relay sent a signature without its token.');
+  const types = rec(sign.types) ?? bad('Relay sent a signature without its layout.');
+  const message = rec(sign.value) ?? rec(sign.message) ?? bad('Relay sent an empty signature.');
+  const primaryType = typeof sign.primaryType === 'string' ? sign.primaryType : bad('Relay sent a signature of no kind.');
+  if (sign.signatureKind !== undefined && sign.signatureKind !== 'eip712') bad('Relay asked for a kind of signature Aretia does not support.');
+  if (!AUTH_TYPES.has(primaryType)) bad('Relay asked for a signature that is not a USDC authorization.');
+  if (lower(domain.verifyingContract) !== source.usdc || Number(domain.chainId) !== source.chainId) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
+  if (lower(message.from) !== me) bad('Relay asked to sign for a different wallet.');
+  const to = lower(message.to);
+  if (to !== RELAY_SOLVER && !RELAY_CONTRACTS.has(to)) bad('Relay asked to authorize an address Aretia does not recognise.');
+  const v = typeof message.value === 'string' || typeof message.value === 'number' ? String(message.value) : '';
+  if (!/^\d+$/.test(v) || BigInt(v) > amount) bad('Relay asked to authorize more than you entered.');
+  const endpoint = typeof post.endpoint === 'string' ? post.endpoint : '';
+  if (!/^\/execute\/permits(\/v2)?$/.test(endpoint)) bad('Relay asked to send the signature somewhere unexpected.');
+  const body = rec(post.body) ?? bad('Relay sent a signature with nothing to send.');
+  const t: Record<string, { name: string; type: string }[]> = {};
+  for (const [k, list] of Object.entries(types)) {
+    if (!Array.isArray(list)) bad('Relay sent a signature layout Aretia cannot read.');
+    t[k] = (list as unknown[]).map((f) => {
+      const r = rec(f);
+      if (typeof r?.name !== 'string' || typeof r.type !== 'string') bad('Relay sent a signature layout Aretia cannot read.');
+      return { name: r!.name as string, type: r!.type as string };
+    });
+  }
+  // Wallets want the domain's own layout spelled out.
+  if (!t.EIP712Domain) t.EIP712Domain = DOMAIN_FIELDS.filter(([k]) => domain[k] !== undefined).map(([name, type]) => ({ name, type }));
+  if (!t[primaryType]) bad('Relay sent a signature whose layout is missing.');
+  return { typed: { domain, types: t, primaryType, message }, post: { endpoint, body } };
 }
 
 /** What a Relay status means for the sheet: still going, arrived, or given back. */

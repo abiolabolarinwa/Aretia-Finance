@@ -285,7 +285,7 @@ export function openFunds(o: FundsOptions): void {
 
     if (tab === 'deposit') {
       have.textContent = walletUnits === null ? `Reading your USDC…` : walletUnits === 0n
-            ? // Only when there is nothing to add is the network named, so someone holding USDC elsewhere knows why it reads zero.
+            ? // Nothing to add yet: point to the swap below rather than naming a network.
               'No USDC in this wallet yet. Swap some below, or send USDC to this address.'
             : `${usd(Number(fromUnits(walletUnits)))} USDC in this wallet`;
       max.addEventListener('click', () => {

@@ -40,7 +40,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 }
 const logo = (network: string, cls: string): HTMLImageElement => {
   const img = el('img', cls);
-  img.src = `/assets/chains/${network === 'solana' || CHAINS[network as ChainId] ? network : 'solana'}.png`;
+  // The file name comes from Aretia's own list of networks, never from the page's text.
+  const known = ['solana', ...Object.keys(CHAINS)].find((c) => c === network) ?? 'solana';
+  img.src = `/assets/chains/${known}.png`;
   img.alt = '';
   return img;
 };

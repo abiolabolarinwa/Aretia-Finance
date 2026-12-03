@@ -44,8 +44,8 @@ describe('the wallet page', () => {
     expect(sidebar).not.toContain('data-nav="swap"');
   });
 
-  it('still lets other buttons open the Swap page (for example the dashboard\'s Swap button)', () => {
-    expect(page).toContain('data-nav="swap"');
+  it("Home's Move tile opens the Move page (owner, 2026-12-04), not the Swap page", () => {
+    expect(page).toContain('data-dash-move');
   });
 });
 

@@ -32,7 +32,7 @@ import { fetchMissingCaps } from './walletMarketCap.js';
 import { fetchLivePrices } from './walletMarketPrices.js';
 import { overviewBand } from './walletMarketOverview.js';
 import { fetchMarketIntel, intelNow } from '../swings/market/intel/client.js';
-import { marketLogo, markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiveCells, updateRatingCells, visibleRowKeys, type TableState } from './walletMarketTable.js';
+import { markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiveCells, updateRatingCells, visibleRowKeys, type TableState } from './walletMarketTable.js';
 import { createLiveStream } from './walletLiveStream.js';
 import { applyLive, capAtPrice, type LiveUpdate } from '../swings/market/liveFields.js';
 import { createBoardFeed, poolKey as boardKey } from '../swings/charts/chainBoard.js';
@@ -2343,10 +2343,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     async function load(silent = false): Promise<void> {
       const mine = ++seq;
-      // Perps and Stocks are read alongside the token lists, so choosing either shows them at once instead of a loading state.
+      // Perps are read alongside the token lists, so the Perps tab shows them at once instead of a loading state.
       if (!silent) {
         void preloadPerps().catch(() => undefined);
-        const sc = m.chain;
       }
       clearTimeout(retryTimer);
       if (m.kind === 'new' || m.kind === 'favourites') staleAt = null;

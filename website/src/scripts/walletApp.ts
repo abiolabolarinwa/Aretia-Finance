@@ -7,7 +7,6 @@ import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } fr
 import { mountAddressBook } from './walletAddressBook';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
-import { requestAsset } from './walletMarketKinds';
 import { FACES } from './walletBalanceMood';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';

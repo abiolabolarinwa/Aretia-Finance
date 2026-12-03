@@ -1560,7 +1560,6 @@ export function initWalletApp(): void {
       // The address is also shown as selectable text.
     }
   });
-  const scrollBehavior = (): ScrollBehavior => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   // Receive: bring the person to their address, ready to copy.
   // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
   // Search, as a tab of the bar on phones: the same search the round button opened.
@@ -1640,15 +1639,8 @@ export function initWalletApp(): void {
       }
     });
   }
-  $('[data-receive]')?.addEventListener('click', () => {
-    const card = $('[data-wallet-card]');
-    if (!card) return;
-    card.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-    card.classList.remove('is-nudged');
-    void card.offsetWidth; // restart the highlight if it is already running
-    card.classList.add('is-nudged');
-    $<HTMLElement>('[data-copy]')?.focus({ preventScroll: true });
-  });
+  // Home's Deposit tile opens the same Deposit sheet as the Deposit button above it and in the top bar.
+  $('[data-receive]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
 
   // The sidebar's lock button: an optional, per-wallet lock for this page on a desktop or laptop (set up in its own window).
   // On a phone or tablet it keeps its old job of disconnecting, which is all it can honestly do there.

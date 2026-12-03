@@ -10,6 +10,7 @@ import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
+import { checkMove, formatUnits as moveUnits, moveState, MOVE_SOURCES, parseAmount as moveAmount, toSix, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { openInsight } from './walletInsights';
@@ -28,7 +29,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Puts the wallet on the bridge's network, adding Arbitrum One if the wallet does not know it. */
-async function onNetwork(provider: Eip1193, net: { chainHex: string; name: string; rpc: string; explorer: string }): Promise<void> {
+async function onNetwork(provider: Eip1193, net: { chainHex: string; name: string; rpc: string; explorer: string; native?: string }): Promise<void> {
   const now = String(await provider.request({ method: 'eth_chainId' })).toLowerCase();
   if (now === net.chainHex) return;
   try {
@@ -37,7 +38,7 @@ async function onNetwork(provider: Eip1193, net: { chainHex: string; name: strin
     if ((e as { code?: number } | null)?.code !== 4902) throw e;
     await provider.request({
       method: 'wallet_addEthereumChain',
-      params: [{ chainId: net.chainHex, chainName: net.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [net.rpc], blockExplorerUrls: [net.explorer.replace(/tx\/$/, '')] }],
+      params: [{ chainId: net.chainHex, chainName: net.name, nativeCurrency: { name: net.native ?? 'Ether', symbol: net.native ?? 'ETH', decimals: 18 }, rpcUrls: [net.rpc], blockExplorerUrls: [net.explorer.replace(/tx\/$/, '')] }],
     });
   }
 }
@@ -121,6 +122,196 @@ export function openFunds(o: FundsOptions): void {
     }
   };
   let swapOpen = false;
+  let moveOpen = false;
+
+  /** A JSON-RPC read on a source network's public node. */
+  const rpcOn = async (src: MoveSource, method: string, params: unknown[]): Promise<unknown> => {
+    const r = await fetch(src.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    return ((await r.json()) as { result?: unknown }).result;
+  };
+  const minedOn = async (src: MoveSource, hash: string): Promise<boolean> => {
+    for (let i = 0; i < 90; i++) {
+      try {
+        const res = (await rpcOn(src, 'eth_getTransactionReceipt', [hash])) as { status?: string } | null;
+        if (res?.status) return res.status === '0x1';
+      } catch {
+        // try again
+      }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return false;
+  };
+  const relay = async (payload: unknown): Promise<unknown> => {
+    const res = await fetch('/api/relay-move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+    if (!res.ok) throw new Error(data?.message ?? 'Relay could not be reached. Try again shortly.');
+    return data;
+  };
+
+  /**
+   * Move USDC from BNB Chain, Ethereum, Base or Polygon into this wallet's USDC on the deposit network, through Relay.
+   * Relay's answer is checked by relayMove.ts before anything reaches the wallet. Mainnet only.
+   */
+  function movePanel(): HTMLElement {
+    const wrap = el('div', 'wpp-funds__swap');
+    let source = MOVE_SOURCES[0]!;
+    const balances = new Map<number, bigint | null>();
+    let checked: CheckedMove | null = null;
+    let quoteFor = '';
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let moving = false;
+
+    const chips = el('div', 'wpp-funds__swap-chips');
+    const amountWrap = el('label', 'wpp-funds__swap-amount');
+    const input = el('input', 'wapp__input');
+    input.inputMode = 'decimal';
+    input.placeholder = '0';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', 'USDC to move');
+    const unit = el('span', 'wpp-funds__swap-unit', 'USDC');
+    const maxBtn = el('button', 'wpp-tk__chip', 'Max');
+    maxBtn.type = 'button';
+    amountWrap.append(input, unit, maxBtn);
+    const have = el('p', 'wpp-funds__have');
+    const out = el('p', 'wpp-funds__swap-out');
+    const go = el('button', 'wpp-tk__go is-funds-go');
+    go.type = 'button';
+    const note = el('p', 'wpp-tk__status');
+    note.setAttribute('role', 'status');
+    const small = el('p', 'wpp-funds__have', 'Moved by Relay (relay.link). You pay a small network fee in the other network’s coin.');
+
+    const paintChips = (): void => {
+      chips.replaceChildren(
+        ...MOVE_SOURCES.map((s) => {
+          const b = el('button', 'wpp-tk__chip', s.name);
+          b.type = 'button';
+          b.setAttribute('aria-pressed', String(s === source));
+          b.addEventListener('click', () => {
+            if (moving) return;
+            source = s;
+            input.value = '';
+            paintChips();
+            refresh();
+          });
+          return b;
+        }),
+      );
+    };
+    const refresh = (): void => {
+      const bal = balances.get(source.chainId);
+      have.textContent = bal === undefined ? `Reading your USDC on ${source.name}…` : bal === null ? `Your USDC on ${source.name} could not be read.` : `${moveUnits(bal, source.decimals)} USDC on ${source.name}`;
+      const amount = moveAmount(input.value, source.decimals);
+      let why: string | null = null;
+      if (input.value.trim()) {
+        if (amount === null) why = 'Enter an amount.';
+        else if (bal != null && amount > bal) why = `You have ${moveUnits(bal, source.decimals)} USDC on ${source.name}.`;
+        else if (toSix(amount, source.decimals) < 5_000_000n) why = 'Move at least 5 USDC.';
+      }
+      const key = `${source.chainId}:${amount ?? ''}`;
+      if (key !== quoteFor) {
+        checked = null;
+        out.textContent = '';
+      }
+      if (why) out.textContent = why;
+      go.textContent = moving ? 'Moving…' : checked ? `Move for ${moveUnits(checked.expectedOut, 6)} USDC` : 'Move USDC';
+      go.disabled = moving || !checked || !!why;
+      clearTimeout(timer);
+      if (!why && amount !== null && key !== quoteFor && !moving) {
+        out.textContent = 'Asking Relay…';
+        timer = setTimeout(() => void getQuote(amount, key), 450);
+      }
+    };
+    const getQuote = async (amount: bigint, key: string): Promise<void> => {
+      quoteFor = key;
+      const src = source;
+      try {
+        const data = await relay({ originChainId: src.chainId, amount: amount.toString(), user: o.account });
+        const c = checkMove(data, src, amount, o.account);
+        if (quoteFor !== key) return;
+        checked = c;
+        out.textContent = `You get about ${moveUnits(c.expectedOut, 6)} USDC (at least ${moveUnits(c.minOut, 6)})${c.feeUsd !== null ? `, Relay fee about ${usd(c.feeUsd)}` : ''}.`;
+      } catch (e) {
+        if (quoteFor !== key) return;
+        checked = null;
+        out.textContent = e instanceof Error ? e.message : 'No quote right now.';
+      }
+      refresh();
+    };
+    input.addEventListener('input', refresh);
+    maxBtn.addEventListener('click', () => {
+      const bal = balances.get(source.chainId);
+      if (bal) input.value = moveUnits(bal, source.decimals, 6);
+      refresh();
+    });
+    go.addEventListener('click', () => {
+      const c = checked;
+      const src = source;
+      if (!c || moving) return;
+      moving = true;
+      note.textContent = '';
+      refresh();
+      void (async (): Promise<void> => {
+        await onNetwork(o.provider, { chainHex: '0x' + src.chainId.toString(16), name: src.name, rpc: src.rpc, explorer: src.explorer, native: src.native });
+        for (const [i, tx] of c.txs.entries()) {
+          note.textContent = `${tx.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet (${i + 1} of ${c.txs.length})…`;
+          const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: tx.to, data: tx.data, value: '0x0' }] }));
+          note.textContent = 'Waiting for it to confirm…';
+          if (!(await minedOn(src, h))) throw new Error(i === c.txs.length - 1 ? 'The move did not confirm. Check your wallet before trying again.' : 'The approval did not confirm. Nothing was moved.');
+        }
+        note.textContent = 'Sent. Relay is moving your USDC (usually under a minute)…';
+        for (let i = 0; i < 150; i++) {
+          await new Promise((r) => setTimeout(r, 4000));
+          let st: ReturnType<typeof moveState> = 'pending';
+          try {
+            st = moveState(await relay({ action: 'status', requestId: c.requestId }));
+          } catch {
+            // keep waiting
+          }
+          if (st === 'refunded') throw new Error(`Relay could not finish and gave the USDC back on ${src.name}.`);
+          if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
+          if (st === 'done') {
+            note.textContent = 'Done. Your USDC is ready to add.';
+            input.value = '';
+            quoteFor = '';
+            checked = null;
+            walletUnits = await walletUsdc(balanceNet, o.account);
+            moveOpen = false;
+            draw();
+            return;
+          }
+        }
+        note.textContent = 'Still moving. It will show in this wallet when it arrives; open this sheet again later.';
+      })()
+        .catch((e: unknown) => {
+          const m = e instanceof Error ? e.message : String(e ?? '');
+          note.textContent = /reject|denied|cancel/i.test(m) ? 'Cancelled in your wallet. Nothing was moved.' : `Not moved: ${m.slice(0, 200)}`;
+        })
+        .finally(() => {
+          moving = false;
+          refresh();
+        });
+    });
+
+    paintChips();
+    wrap.append(el('strong', 'wpp-funds__swap-title', 'Move USDC from another network'), chips, amountWrap, have, out, go, note, small);
+    for (const s of MOVE_SOURCES) {
+      void rpcOn(s, 'eth_call', [{ to: s.usdc, data: '0x70a08231' + o.account.slice(2).toLowerCase().padStart(64, '0') }, 'latest'])
+        .then((r) => (typeof r === 'string' && /^0x[0-9a-fA-F]+$/.test(r) ? BigInt(r) : null))
+        .catch(() => null)
+        .then((b) => {
+          balances.set(s.chainId, b);
+          // Open on the network that holds the most.
+          const best = MOVE_SOURCES.map((x) => ({ x, v: toSix(balances.get(x.chainId) ?? 0n, x.decimals) })).sort((a, b2) => (b2.v > a.v ? 1 : -1))[0];
+          if (best && best.v > 0n && !input.value && !moving && best.x !== source) {
+            source = best.x;
+            paintChips();
+          }
+          refresh();
+        });
+    }
+    refresh();
+    return wrap;
+  }
 
   /**
    * Get USDC: swap ETH or USDT this wallet holds on the deposit network into USDC, right here, then add it. Checked by getUsdc.ts.
@@ -312,6 +503,17 @@ export function openFunds(o: FundsOptions): void {
         open.type = 'button';
         open.addEventListener('click', () => {
           swapOpen = true;
+          draw();
+        });
+        body.append(open);
+      }
+      // USDC on BNB Chain, Ethereum, Base or Polygon: move it here through Relay.
+      if (moveOpen) body.append(movePanel());
+      else {
+        const open = el('button', 'wpp-funds__swap-open', 'Have USDC on another network? Move it here');
+        open.type = 'button';
+        open.addEventListener('click', () => {
+          moveOpen = true;
           draw();
         });
         body.append(open);

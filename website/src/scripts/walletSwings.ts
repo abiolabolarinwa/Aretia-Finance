@@ -1988,6 +1988,20 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
      * thrown away the old card (with the island inside) found nothing, and the card stayed empty on Discover.
      */
     let islandEl: HTMLElement | null = null;
+    /** Where the network logos (data-rail) live in the page, so they can go back after sitting under the card on phone Discover. */
+    let railHome: { parent: HTMLElement | null; next: ChildNode | null } | null = null;
+    let railRef: HTMLElement | null = null;
+    const railNode = (): HTMLElement | null => (railRef ??= document.querySelector<HTMLElement>('[data-rail]'));
+    const restoreRail = (): void => {
+      const rail = railNode();
+      if (!rail || !railHome?.parent || rail.parentElement === railHome.parent) return;
+      const next = railHome.next && railHome.next.parentNode === railHome.parent ? railHome.next : null;
+      railHome.parent.insertBefore(rail, next);
+    };
+    // Leaving Discover (another page, or the Swap page that also shows the logos) puts them back in their own place.
+    window.addEventListener('hashchange', () => {
+      if (!/^#\/?swings/.test(location.hash)) restoreRail();
+    });
     /** Stocks read ahead, per network ('' is every network). */
     const stockCache = new Map<'' | ChainId, MarketRow[]>();
     /** The list shown at the last draw, so a change of Tokens / Perps / Stocks fades the new list in (and a plain refresh does not). */
@@ -3110,7 +3124,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
             setTimeout(() => watch.disconnect(), 15_000);
           }
           main.prepend(slot);
-        }
+          // The network logos sit just under the new-tokens card here (they go back to their own place on every other page).
+          const rail = railNode();
+          if (rail) {
+            railHome ??= { parent: rail.parentElement, next: rail.nextSibling };
+            slot.after(rail);
+          }
+        } else restoreRail();
         if (enterAsset()) card.classList.add('is-asset-enter');
         inMain = main;
         card.append(main);

@@ -1,0 +1,184 @@
+/**
+ * Deposit: a sheet that asks how the money is coming in. Crypto shows the wallet's own address for USDC on each network (with a QR
+ * code); Card or PayPal opens the buy-with-cash screen; Exchanges says how to withdraw USDC from one to this wallet. Nothing is sent
+ * anywhere: the addresses are the ones the connected wallet already shared with this page, and Aretia never holds the money.
+ */
+import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
+import { receiveSources } from './walletReceive';
+import { systemShare } from './walletShareButton';
+import './walletDeposit.css';
+
+export interface DepositNetwork {
+  id: string;
+  name: string;
+  address: string;
+  /** Where the USDC ends up, in plain words. */
+  note: string;
+}
+
+/** The networks USDC can be sent to this wallet on, with where it lands. Pure. */
+export function depositNetworks(solana: string | null, evm: string | null): DepositNetwork[] {
+  const out: DepositNetwork[] = [];
+  const wallet = (name: string): string => `Arrives in your wallet on ${name}. To trade perps with it, open Perps and press Add funds.`;
+  if (solana) out.push({ id: 'solana', name: 'Solana', address: solana, note: wallet('Solana') });
+  if (evm) {
+    out.push(
+      { id: 'hyperliquid', name: 'Hyperliquid', address: evm, note: 'Arrives straight in your perps balance, ready to trade. Choose the Hyperliquid network when you send.' },
+      { id: 'arbitrum', name: 'Arbitrum', address: evm, note: 'Arrives in your wallet on Arbitrum, the quickest way into perps: open Perps and press Add funds.' },
+      { id: 'ethereum', name: 'Ethereum', address: evm, note: wallet('Ethereum') },
+      { id: 'base', name: 'Base', address: evm, note: wallet('Base') },
+      { id: 'bnb', name: 'BNB Chain', address: evm, note: wallet('BNB Chain') },
+      { id: 'polygon', name: 'Polygon', address: evm, note: wallet('Polygon') },
+    );
+  }
+  return out;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const ICONS = {
+  crypto: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
+  card: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>',
+  exchange: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',
+};
+
+export interface DepositOptions {
+  /** Opens Pay on one of its choices (Cash: buy with a card, PayPal or bank). */
+  openPay(tab: 'receive' | 'ramp'): void;
+}
+
+/** Opens the Deposit sheet. */
+export function openDeposit(o: DepositOptions): void {
+  const root = el('div', 'wdep');
+  let net = '';
+
+  const option = (icon: string, title: string, sub: string, onPick: () => void): HTMLButtonElement => {
+    const b = el('button', 'wdep__opt');
+    b.type = 'button';
+    const text = el('span', 'wdep__opt-text');
+    text.append(el('strong', '', title), el('span', '', sub));
+    const ic = el('span', 'wdep__opt-icon');
+    ic.innerHTML = icon;
+    b.append(text, ic);
+    b.addEventListener('click', onPick);
+    return b;
+  };
+  const backTo = (label: string, to: () => void): HTMLButtonElement => {
+    const b = el('button', 'wdep__back');
+    b.type = 'button';
+    b.innerHTML = ICONS.back;
+    b.append(document.createTextNode(label));
+    b.addEventListener('click', to);
+    return b;
+  };
+
+  function menu(): void {
+    setInsightTitle('Deposit with');
+    root.replaceChildren(
+      option(ICONS.crypto, 'Crypto', 'Receive USDC from any wallet, on 7 networks', crypto),
+      option(ICONS.card, 'Card or PayPal', 'Buy USDC with a debit card, PayPal or a bank transfer', () => {
+        closeInsight();
+        o.openPay('ramp');
+      }),
+      option(ICONS.exchange, 'Exchanges', 'From Coinbase, Binance, Kraken and others', exchanges),
+    );
+  }
+
+  function exchanges(): void {
+    setInsightTitle('From an exchange');
+    const steps = el('ol', 'wdep__steps');
+    for (const s of ['Open your exchange and choose Withdraw (or Send) USDC.', 'Pick Arbitrum, Solana or Base as the network: their fees are the lowest.', 'Paste your address for that same network from Crypto here.', 'Confirm. It usually arrives in a few minutes.']) steps.append(el('li', '', s));
+    const go = el('button', 'wapp__btn wapp__btn--primary wdep__wide', 'Show my address');
+    go.type = 'button';
+    go.addEventListener('click', crypto);
+    root.replaceChildren(backTo('Back', menu), steps, go, el('p', 'wdep__fine', 'The network you choose on the exchange must be the same one as the address you paste, or the USDC can be lost.'));
+  }
+
+  function crypto(): void {
+    setInsightTitle('Deposit USDC');
+    const src = receiveSources();
+    const nets = depositNetworks(src?.solana() ?? null, src?.evm() ?? null);
+    if (nets.length === 0) {
+      const connect = el('button', 'wapp__btn wapp__btn--primary wdep__wide', 'Connect a wallet');
+      connect.type = 'button';
+      connect.addEventListener('click', () => {
+        closeInsight();
+        document.querySelector<HTMLElement>('[data-connect]')?.click();
+      });
+      root.replaceChildren(backTo('Back', menu), el('p', 'wdep__fine', 'Connect a wallet to see the address to send USDC to.'), connect);
+      return;
+    }
+    if (!nets.some((n) => n.id === net)) net = nets[0]!.id;
+    const pick = nets.find((n) => n.id === net)!;
+    const chips = el('div', 'wdep__nets');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Network');
+    for (const n of nets) {
+      const b = el('button', 'wdep__net');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(n.id === net));
+      const logo = el('img');
+      logo.src = `/assets/chains/${n.id}.png`;
+      logo.alt = '';
+      logo.width = 20;
+      logo.height = 20;
+      b.append(logo, el('span', '', n.name));
+      b.addEventListener('click', () => {
+        if (net === n.id) return;
+        net = n.id;
+        crypto();
+        root.querySelector<HTMLElement>('.wdep__net[aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+      });
+      chips.append(b);
+    }
+    const tile = el('div', 'wdep__tile');
+    const canvas = el('canvas');
+    canvas.width = 200;
+    canvas.height = 200;
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `QR code of your ${pick.name} address`);
+    const mid = el('img', 'wdep__qrlogo');
+    mid.src = `/assets/chains/${pick.id}.png`;
+    mid.alt = '';
+    tile.append(canvas, mid);
+    const addr = el('code', 'wdep__addr', pick.address);
+    const copy = el('button', 'wapp__btn wapp__btn--primary', 'Copy address');
+    copy.type = 'button';
+    copy.addEventListener('click', () => {
+      if (!navigator.clipboard?.writeText) return;
+      void navigator.clipboard.writeText(pick.address).then(() => {
+        copy.textContent = 'Copied';
+        setTimeout(() => (copy.textContent = 'Copy address'), 1500);
+      }, () => undefined);
+    });
+    const share = el('button', 'wapp__btn wapp__btn--ghost', 'Share');
+    share.type = 'button';
+    share.addEventListener('click', async () => {
+      const r = await systemShare({ title: `My ${pick.name} address`, text: `Send only USDC on ${pick.name} to: ${pick.address}` });
+      if (r === 'unavailable') copy.click();
+    });
+    const acts = el('div', 'wdep__acts');
+    acts.append(copy, share);
+    const warn = el('p', 'wdep__warn');
+    warn.append('Send only ', el('b', '', `USDC on ${pick.name}`), '. Anything else, or USDC on another network, can be lost.');
+    root.replaceChildren(backTo('Back', menu), chips, tile, addr, acts, warn, el('p', 'wdep__fine', pick.note));
+    void (async () => {
+      try {
+        const mod = await import('qrcode');
+        const toCanvas = mod.toCanvas ?? mod.default.toCanvas;
+        await toCanvas(canvas, pick.address, { width: 200, margin: 2, errorCorrectionLevel: 'H', color: { dark: '#111114', light: '#ffffff' } });
+      } catch {
+        tile.replaceWith(el('p', 'wdep__fine', 'The QR code could not be drawn here. The address below is still correct.'));
+      }
+    })();
+  }
+
+  openInsight({ label: 'Deposit with', el: root });
+  menu();
+}

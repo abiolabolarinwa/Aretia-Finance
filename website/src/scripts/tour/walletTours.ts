@@ -1,7 +1,7 @@
 import { TourEngine, foreignDialogOpen, isShown } from './engine';
 import { computePosition } from './placement';
 import { injectTourStyles } from './styles';
-import { VIEW_TOUR, WALLET_CONNECT_ID, WALLET_TOURS, WALLET_WELCOME_ID } from './walletTourConfigs';
+import { VIEW_TOUR, WALLET_TOURS, WALLET_WELCOME_ID } from './walletTourConfigs';
 
 /**
  * Hooks the tour engine into the wallet page. It lives apart from walletApp.ts on purpose: it reads the page's own
@@ -152,8 +152,10 @@ export function initWalletTours(): TourEngine | null {
     clearTimeout(timer);
     timer = setTimeout(() => {
       if (engine.running || menu || currentView() !== 'dashboard' || walletBlocked()) return;
-      const id = root()?.dataset.connected === 'true' ? WALLET_WELCOME_ID : WALLET_CONNECT_ID;
-      if (engine.isFresh(id)) void engine.start(id, { auto: true });
+      // Content first: someone who has not connected yet sees the app, not a tour over it. The welcome tour waits until they connect,
+      // and "Take a tour" is always there for anyone who wants it.
+      if (root()?.dataset.connected !== 'true') return;
+      if (engine.isFresh(WALLET_WELCOME_ID)) void engine.start(WALLET_WELCOME_ID, { auto: true });
     }, 1800);
   };
   const w = root();

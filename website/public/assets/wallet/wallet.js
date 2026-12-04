@@ -965,6 +965,15 @@
   // the icon, with the name carried in title/aria-label for accessibility.
   // Always opens the install page -- these are, by construction, wallets
   // Wallet Standard hasn't detected in this browser.
+  // The wallet's name under its logo: most people know a wallet by name, not by its logo.
+  function iconName(name) {
+    var n = document.createElement("span");
+    n.className = "aw-icon-name";
+    n.setAttribute("aria-hidden", "true");
+    n.textContent = name;
+    return n;
+  }
+
   function buildGridItem(known) {
     var li = document.createElement("li");
     var item = document.createElement("button");
@@ -983,6 +992,7 @@
       window.open(inApp || known.installUrl, "_blank", "noopener");
     });
     li.appendChild(item);
+    li.appendChild(iconName(known.name));
     return li;
   }
 
@@ -1054,6 +1064,7 @@
     item.disabled = evm.busy;
     item.addEventListener("click", onClick);
     li.appendChild(item);
+    li.appendChild(iconName(name));
     list.appendChild(li);
   }
 

@@ -4457,13 +4457,14 @@ const sendTips = [
   .wpd-chart .wpp-detail__tfs { display: flex; gap: 4px; justify-content: flex-start; margin-bottom: 6px; }
   .wpd-chart .wpp-detail__tf { flex: 0 0 auto; padding: 6px 12px; }
   .wpd-bottom .wpa-hero, .wpd-bottom [class*='__value'] { font-size: 28px; }
-  .wpd-chart .wpp-detail__chart { height: 560px; border-radius: 8px; }
+  /* The chart takes what the window leaves, so bar, chart and account strip fit on one screen without scrolling. */
+  .wpd-chart .wpp-detail__chart { height: clamp(300px, calc(100dvh - 420px), 560px); border-radius: 8px; }
   .wpd-grid .wpp-book { grid-area: book; padding: 10px; align-content: start; overflow: hidden; max-height: 620px; }
   .wpd-order { grid-area: order; padding: 14px; align-self: start; position: sticky; top: 76px; }
   .wpd-order__title { margin: 0 0 12px; font-size: 16px; }
   .wpd-order__connect { width: 100%; padding: 12px; font: inherit; font-weight: 600; color: #fff; background: var(--color-brand, #5b4cf0); border: 0; border-radius: 999px; cursor: pointer; }
   .wpd-order .wpp-tk.is-docked { padding: 0; }
-  .wpd-bottom { grid-area: bottom; padding: 12px 16px; min-height: 180px; }
+  .wpd-bottom { grid-area: bottom; padding: 12px 16px; }
   /* Desktop: the account as one strip - value, available and in use, then Add funds and Withdraw - with positions underneath. */
   .wpd-grid .wpd-bottom .wpp-acct { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 0; row-gap: 14px; padding: 0; }
   .wpd-grid .wpd-bottom .wpp-acct > :not(.wpp-acct__hero):not(.wpp-acct__facts):not(.wpp-acct__actions) { grid-column: 1 / -1; }
@@ -4936,6 +4937,16 @@ const sendTips = [
   .wpp-funds__body { display: grid; gap: 12px; }
   .wpp-funds__amount { display: flex; align-items: baseline; justify-content: center; gap: 2px; padding: 14px 0 4px; }
   .wpp-funds__amount .wpp-tk__cur, .wpp-funds__amount .wapp__input { font-size: 44px; font-weight: 700; letter-spacing: -0.04em; color: var(--color-strong); }
+  /* Desktop trade screen: a computer has a keyboard, so the order panel drops the phone keypad and takes the amount in a plain field, and
+     the whole screen fits without scrolling. */
+  .wpd-grid .wpd-order .wpp-tk__pad { display: none; }
+  .wpd-grid .wpd-order .wpp-tk__amount { justify-items: stretch; padding: 0; }
+  .wpd-grid .wpd-order .wpp-tk__amountrow { justify-content: flex-start; box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid var(--color-border, rgba(127,127,127,.28)); border-radius: 12px; }
+  .wpd-grid .wpd-order .wpp-tk__amountrow:focus-within { border-color: var(--color-brand); }
+  .wpd-grid .wpd-order .wpp-tk__amountrow .wapp__input, .wpd-grid .wpd-order .wpp-tk__cur { font-size: 24px; font-weight: 700; }
+  .wpd-grid .wpd-order .wpp-tk__amountnote { text-align: left; }
+  /* The order button follows the fields instead of sitting at the foot of a column as tall as the positions list. */
+  .wpd-grid .wpd-order > .wpp-tk.is-docked > :last-child { margin-top: 14px; }
   .wpp-funds__amount .wapp__input { width: auto; field-sizing: content; min-width: 1ch; max-width: 80%; padding: 0; text-align: left; background: none; border: 0; outline: none; box-shadow: none; }
   .wpp-funds__head { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .wpp-funds__have { margin: 0; font-size: 13px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }

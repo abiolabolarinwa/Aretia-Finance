@@ -645,9 +645,16 @@ export function initWalletApp(): void {
     const refresh = $<HTMLElement>('[data-refresh]');
     if (refresh) refresh.hidden = !(address && (view === 'dashboard' || view === 'activity'));
     const addr = $('[data-address]');
-    if (addr) addr.textContent = address ?? '';
+    if (addr) addr.textContent = address ?? evmAccount ?? '';
     const scan = $<HTMLAnchorElement>('[data-solscan]');
-    if (scan && address) scan.href = `https://solscan.io/account/${address}`;
+    if (scan && address) {
+      scan.href = `https://solscan.io/account/${address}`;
+      scan.textContent = 'View on Solscan ↗';
+    } else if (scan && evmAccount) {
+      // An Ethereum-style wallet on its own: its explorer, not Solana's.
+      scan.href = `https://etherscan.io/address/${evmAccount}`;
+      scan.textContent = 'View on Etherscan ↗';
+    }
   }
 
   /** Solana holdings plus the Ethereum-style account's, best value first, for the dashboard only. */
@@ -921,7 +928,11 @@ export function initWalletApp(): void {
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
     total.textContent = pricing ? '…' : counted > 0 ? (amountsHidden ? '••••' : formatUsd(sum)) : '—';
     renderAllocation(pricing ? null : all, sum);
-    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'This wallet holds no tokens yet.' : `${priced.length} of ${all.length} token${all.length === 1 ? '' : 's'} priced${thinLeftOut > 0 ? `; ${thinLeftOut} with a thin price not counted in the total` : ''}`;
+    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'This wallet holds no tokens yet.' : ((): string => {
+            // Plain words: only say something when part of the wallet is left out of the total.
+            const left = all.length - priced.length + thinLeftOut;
+            return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
+          })();
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);

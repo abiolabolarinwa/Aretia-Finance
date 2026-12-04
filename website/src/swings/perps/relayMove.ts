@@ -41,6 +41,8 @@ export const RELAY_CONTRACTS: ReadonlySet<string> = new Set([
   '0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f',
   '0xccc88a9d1b4ed6b0eaba998850414b24f1c315be',
   '0x0000000000002bdbf1bf3279983603ec279cc6df',
+  // Relay protocol v2 depository (chains[].protocol.v2.depository), the same on every network; live quotes use it since 2026-12.
+  '0x4cd00e387622c35bddb9b4c962c136462338bc31',
 ]);
 /** Relay's solver, which a plain USDC transfer may pay (Relay's "deposit" by transfer). */
 export const RELAY_SOLVER = '0xf70da97812cb96acdf810712aa562db8dfa3dbef';
@@ -152,12 +154,9 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
     }
   }
   if (out2.length === 0) bad('Relay sent nothing to sign.');
-  const fees = rec(o.fees);
-  let feeUsd: number | null = null;
-  for (const k of ['swap', 'execution', 'platform', 'app', 'relayer', 'gas']) {
-    const usd = Number(rec(fees?.[k])?.usd ?? rec(fees?.[k])?.amountUsd);
-    if (Number.isFinite(usd)) feeUsd = (feeUsd ?? 0) + usd;
-  }
+  // The cost is simply what goes in less what arrives (USDC to USDC), which is what the person cares about.
+  const gap = toSix(amount, source.decimals) - expected;
+  const feeUsd: number | null = gap >= 0n ? Number(gap) / 1e6 : 0;
   return { requestId, steps: out2, gasFree: out2.every((x) => x.kind === 'sign'), expectedOut: expected, minOut: min, feeUsd };
 }
 

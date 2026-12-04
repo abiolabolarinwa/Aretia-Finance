@@ -30,7 +30,7 @@ describe('relayMove', () => {
     const c = checkMove(quote(), BNB, AMOUNT, ME);
     expect(c.steps.map((t) => t.label)).toEqual(['Approve', 'Move']);
     expect(c.minOut).toBe(9_800_000n);
-    expect(c.feeUsd).toBeCloseTo(0.1);
+    expect(c.feeUsd).toBeCloseTo(0.1);  // 10 in, 9.9 out
   });
 
   it('accepts a plain transfer to Relay’s solver', () => {

@@ -3671,20 +3671,22 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Every network's newest pools, read from the live market lists (the server reads each once a minute and shares it), so the
     // pill is as fresh as the market is and covers every network, not only what Aretia's own registry has found so far.
     async load(): Promise<IslandToken[]> {
+      // Every network at once: asking one after another, with a pause between, left the pill empty for seconds.
       const all: IslandToken[] = [];
       let answered = 0;
-      for (const chain of CHAIN_IDS) {
-        try {
-          const res = await fetch(`/api/swings-market?kind=new&chain=${chain}&window=h24&page=1`);
-          const body = (await res.json().catch(() => null)) as { rows?: MarketRow[] } | null;
-          if (!res.ok || !body || !Array.isArray(body.rows)) continue;
-          answered++;
-          for (const r of body.rows) all.push({ key: watchKey(r.chain, r.address), chain: r.chain, address: r.address, symbol: r.symbol, name: r.name, icon: r.icon, priceUsd: r.priceUsd, liquidityUsd: r.liquidityUsd, capUsd: r.capUsd, ageMs: r.ageMs, rating: r.risk?.label ?? null });
-        } catch {
-          // one network not answering leaves the others
-        }
-        await new Promise<void>((r) => setTimeout(r, 250));
-      }
+      await Promise.all(
+        CHAIN_IDS.map(async (chain) => {
+          try {
+            const res = await fetch(`/api/swings-market?kind=new&chain=${chain}&window=h24&page=1`);
+            const body = (await res.json().catch(() => null)) as { rows?: MarketRow[] } | null;
+            if (!res.ok || !body || !Array.isArray(body.rows)) return;
+            answered++;
+            for (const r of body.rows) all.push({ key: watchKey(r.chain, r.address), chain: r.chain, address: r.address, symbol: r.symbol, name: r.name, icon: r.icon, priceUsd: r.priceUsd, liquidityUsd: r.liquidityUsd, capUsd: r.capUsd, ageMs: r.ageMs, rating: r.risk?.label ?? null });
+          } catch {
+            // one network not answering leaves the others
+          }
+        }),
+      );
       if (answered === 0) throw new Error('unavailable');
       return selectNewest(all);
     },

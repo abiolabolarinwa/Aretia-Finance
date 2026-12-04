@@ -452,7 +452,20 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         accountMessage = null;
         redrawAccount();
       });
-      bar.append(el('span', { class: 'wapp__fine', text: `Saved to ${short(session.address)}: your favourites and swaps follow this wallet on every device.` }), off);
+      const wipe = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Delete my saved data', attrs: { type: 'button' } });
+      wipe.addEventListener('click', () => {
+        if (!window.confirm('Delete everything Aretia has saved for this wallet: favourites, swap history, alerts and price orders? This cannot be undone. Your coins and your wallet are not affected.')) return;
+        wipe.disabled = true;
+        void account
+          .deleteAll(session)
+          .then((failed) => {
+            account.signOut(sg!.family, sg!.address);
+            accountMessage = failed.length ? 'Most of your saved data was deleted; some could not be reached. Try again or contact us.' : 'Deleted. Aretia keeps nothing saved for this wallet now.';
+          })
+          .catch((e: unknown) => (accountMessage = e instanceof Error ? e.message : 'Not deleted. Try again.'))
+          .finally(() => redrawAccount());
+      });
+      bar.append(el('span', { class: 'wapp__fine', text: `Saved to ${short(session.address)}: your favourites and swaps follow this wallet on every device.` }), off, wipe);
     } else if (sg) {
       const on = el('button', { class: 'wapp__btn wapp__btn--ghost', text: accountBusy ? 'Waiting for your wallet…' : 'Save to my wallet', attrs: { type: 'button' } });
       on.disabled = accountBusy;

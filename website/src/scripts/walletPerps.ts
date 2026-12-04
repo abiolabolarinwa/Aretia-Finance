@@ -12,6 +12,7 @@ import { perpsTestnet, tradingMode } from './walletPerpsFlag';
 import { evmProvider } from './walletEvmEvent';
 import { createHlAccountClient } from '../swings/perps/hyperliquid.js';
 import { coinPic } from './walletPerpsPic';
+import { deskTable, isDeskPerps } from './walletPerpsDesk';
 
 import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
 
@@ -177,6 +178,19 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     };
     paintMovers();
     if (!m.keptPerps()) void m.preloadPerps(client).then(paintMovers, () => undefined);
+    if (isDeskPerps()) {
+      // Computer screen: every market in one sortable table, like an exchange's market list.
+      listView.dataset.desk = '1';
+      const table = deskTable({
+        rows: () => m.keptPerps(),
+        open: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
+        priceCell: (coin, cell) => priceCells.set(coin, cell),
+      });
+      if (!m.keptPerps()) void m.preloadPerps(client).then(() => table.redraw(), () => undefined);
+      listView.append(moversHost, el('h2', 'wpp-home__h', 'All markets'), table);
+      return;
+    }
+    delete listView.dataset.desk;
     listView.append(moversHost, el('h2', 'wpp-home__h', 'All markets'), homeBoard);
   }
 
@@ -568,8 +582,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       };
       long.addEventListener('click', () => openSide(true));
       short.addEventListener('click', () => openSide(false));
-      if (pendingSide !== null) openSide(pendingSide);
+      if (pendingSide !== null && !isDeskPerps()) openSide(pendingSide);
     }
+    const pendingSideDesk = pendingSide;
     pendingSide = null;
     const bar = el('div', 'wpp-detail__bar');
     bar.append(long, qtyBox, short);
@@ -614,8 +629,61 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }),
     );
 
-    if (!m) detailView.append(top, el('p', 'wpp__empty', markets === null ? 'Loading the market…' : `${coin} is not a perp market.`));
-    else detailView.append(top, head, mine, tfs, chartHost, stats, bookBox, trade);
+    if (!m) {
+      detailView.append(top, el('p', 'wpp__empty', markets === null ? 'Loading the market…' : `${coin} is not a perp market.`));
+      return;
+    }
+    if (!isDeskPerps()) {
+      detailView.classList.remove('is-desk');
+      detailView.append(top, head, mine, tfs, chartHost, stats, bookBox, trade);
+      return;
+    }
+    // Computer screen, laid out like an exchange: the market's numbers across the top, then the chart, the order book and the order
+    // form side by side, and the account (positions, open orders, trades) underneath.
+    detailView.classList.add('is-desk');
+    const funding = el('div');
+    const fundingDd = el('dd', 'wpd-countdown');
+    funding.append(el('dt', '', 'Next funding'), fundingDd);
+    const tick = (): void => {
+      const left = 3_600_000 - (Date.now() % 3_600_000);
+      const mm = Math.floor(left / 60_000);
+      const ss = Math.floor((left % 60_000) / 1000);
+      fundingDd.textContent = `00:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    };
+    tick();
+    const clockId = setInterval(tick, 1000);
+    stops.push(() => clearInterval(clockId));
+    stats.append(funding);
+    const barTop = el('header', 'wpd-bar');
+    barTop.append(top, head, stats);
+    const chartCol = el('section', 'wpd-chart');
+    chartCol.append(tfs, chartHost);
+    const panel = el('aside', 'wpd-order');
+    const bottom = el('section', 'wpd-bottom');
+    bottom.append(mine, acct.el);
+    const grid = el('div', 'wpd-grid');
+    grid.append(barTop, chartCol, bookBox, panel, bottom);
+    detailView.append(grid);
+    const drawPanel = (isLong: boolean): void => {
+      const a = account();
+      const provider = evmProvider();
+      if (mode === 'off') {
+        panel.replaceChildren(el('h3', 'wpd-order__title', 'Trade'), el('p', 'wpp-detail__note', 'Trading opens soon. These are live prices; nothing here places an order yet.'));
+        return;
+      }
+      if (!a || !provider) {
+        const connect = el('button', 'wpd-order__connect', 'Connect wallet to trade');
+        connect.type = 'button';
+        connect.addEventListener('click', () => document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn')?.click());
+        panel.replaceChildren(el('h3', 'wpd-order__title', 'Trade'), connect, el('p', 'wpp-detail__note', 'Your perps account is your Ethereum-style wallet’s address (MetaMask, Rabby or WalletConnect).'));
+        return;
+      }
+      void import('./walletPerpsTrade').then((t) => {
+        if (ctl.signal.aborted) return;
+        t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: null, onDone: () => acct.refresh(), host: panel });
+      });
+    };
+    drawPanel(pendingSideDesk ?? true);
   }
 
   const startLive = (): void => {

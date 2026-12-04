@@ -229,9 +229,22 @@ export function parseTrades(body: unknown): PerpTrade[] {
   return out;
 }
 
+/** The middle of a `bbo` message's best bid and best ask, or the one side there is; null when neither is a price. Pure. */
+export function bboMid(d: unknown): number | null {
+  const sides = (d as { bbo?: unknown } | null)?.bbo;
+  if (!Array.isArray(sides)) return null;
+  const px = sides.map((x) => pos((x as { px?: unknown } | null)?.px)).filter((n): n is number => n !== null);
+  return px.length === 0 ? null : px.reduce((a, b) => a + b, 0) / px.length;
+}
+
 export interface HlStream {
   /** Live mid prices for every market, as they change. */
   onMids(fn: (mids: Record<string, number>) => void): () => void;
+  /**
+   * Live price of one market: the middle of its best bid and best ask, about ten times a second. Hyperliquid's all-markets feed
+   * (onMids) only sends every few seconds, so a price someone is looking at uses this.
+   */
+  onPrice(coin: string, fn: (px: number) => void): () => void;
   /** Live candles of one market and interval. */
   onCandle(coin: string, interval: string, fn: (c: PerpCandle) => void): () => void;
   /** Live order book of one market. */
@@ -283,6 +296,8 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
           ? 'allMids'
           : m.channel === 'candle'
             ? `candle:${String(one.s)}:${String(one.i)}`
+            : m.channel === 'bbo'
+              ? `bbo:${String(one.coin)}`
             : m.channel === 'l2Book'
               ? `l2Book:${String(one.coin)}`
               : m.channel === 'trades' && Array.isArray(d) && d.length > 0
@@ -332,6 +347,11 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
           if (n !== null) out[k] = n;
         }
         fn(out);
+      }),
+    onPrice: (coin, fn) =>
+      subscribe(`bbo:${coin}`, { type: 'bbo', coin }, (d) => {
+        const px = bboMid(d);
+        if (px !== null) fn(px);
       }),
     onCandle: (coin, interval, fn) => {
       const iv = CANDLE_INTERVALS[interval];

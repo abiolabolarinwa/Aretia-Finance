@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { HlClient, PerpMarket } from '../swings/perps/hyperliquid';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { HlClient, HlStream, PerpMarket } from '../swings/perps/hyperliquid';
 import { filterPerps, perpsBoard, perpSubLine, resetPerpsBoard } from './walletPerpsInline';
 
 const mk = (coin: string, o: Partial<PerpMarket>): PerpMarket => ({
@@ -13,6 +13,7 @@ const rows = [
   mk('SOL', { change24h: 6, fundingHourly: 0.0005, openInterestUsd: 1e9, volume24hUsd: 2e9 }),
   mk('DOGE', { change24h: -1 }),
 ];
+const quiet = { onMids: () => () => undefined, onPrice: () => () => undefined } as unknown as HlStream;
 const coins = (l: PerpMarket[]): string[] => l.map((m) => m.coin);
 
 describe('perps on Markets', () => {
@@ -39,9 +40,9 @@ describe('perps on Markets', () => {
     const opened: string[] = [];
     const sw = document.createElement('div');
     sw.className = 'wapp-asset';
-    const box = perpsBoard({ assets: sw, client, open: (c) => opened.push(c) });
+    const box = perpsBoard({ assets: sw, client, open: (c) => opened.push(c), stream: quiet });
     document.body.append(box);
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(() => expect(box.querySelector('[data-perp-px="BTC"]')).not.toBeNull());
     expect(box.querySelector('.wapp-asset')).toBe(sw);
     const syms = (): string[] => [...box.querySelectorAll('.wapp-bd__sym')].map((e) => e.textContent ?? '');
     expect(syms()).toEqual(['ETH', 'BTC', 'SOL', 'DOGE']);
@@ -63,5 +64,25 @@ describe('top movers', () => {
       mk('D', { change24h: null, volume24hUsd: 5e6 }),
     ];
     expect(topMovers(ms).map((m) => m.coin)).toEqual(['B', 'A']);
+  });
+
+  it('moves the prices on the cards as the live feed sends them', async () => {
+    resetPerpsBoard();
+    let push: ((m: Record<string, number>) => void) | null = null;
+    let stopped = false;
+    const stream = { onMids: (fn: (m: Record<string, number>) => void) => ((push = fn), () => (stopped = true)), onPrice: () => () => undefined } as unknown as HlStream;
+    const client = { markets: async () => rows } as unknown as HlClient;
+    const box = perpsBoard({ assets: document.createElement('div'), client, stream });
+    document.body.append(box);
+    await vi.waitFor(() => expect(box.querySelector('[data-perp-px="BTC"]')).not.toBeNull());
+    const btc = (): string => box.querySelector<HTMLElement>('[data-perp-px="BTC"]')!.textContent ?? '';
+    const before = btc();
+    push!({ BTC: 98765.4 });
+    await vi.waitFor(() => expect(btc()).not.toBe(before));
+    expect(btc()).toContain('98');
+    box.remove();
+    push!({ BTC: 1 });
+    await Promise.resolve();
+    expect(stopped).toBe(true);
   });
 });

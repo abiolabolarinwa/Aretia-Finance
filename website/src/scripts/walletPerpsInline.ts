@@ -3,7 +3,7 @@
  * perpetual markets, drawn as the same cards as the token board, with its own filters (Volume, Gainers, Losers, Funding high and low, Open
  * interest) in place of the token list icons. A card opens that market on the Perpetual Market page.
  */
-import { createHlClient, fundingView, type HlClient, type PerpMarket } from '../swings/perps/hyperliquid.js';
+import { createHlClient, createHlStream, fundingView, type HlClient, type HlStream, type PerpMarket } from '../swings/perps/hyperliquid.js';
 import { compactUsd, formatChange, formatPrice } from '../swings/market/types.js';
 import { coinPic } from './walletPerpsPic.js';
 import { perpsTestnet } from './walletPerpsFlag.js';
@@ -84,6 +84,115 @@ export function perpSubLine(m: PerpMarket, by: PerpFilter): string {
   return `${vol} · ${oi}`;
 }
 
+/** A price that the live feed keeps moving: it carries its coin, so `livePerpPrices` can find it. */
+function pxCell(cls: string, m: PerpMarket): HTMLElement {
+  const s = el('span', cls, formatPrice(m.midPx ?? m.markPx));
+  s.dataset.perpPx = m.coin;
+  return s;
+}
+
+let liveStream: HlStream | null = null;
+/** At most this many markets get the fast per-market feed at once (the ones on screen); the rest move with the all-markets feed. */
+const FAST_MAX = 30;
+
+/**
+ * Live prices for every perp price on the page (the list and the movers). The prices on screen follow each market's best bid and
+ * ask from Hyperliquid, about ten times a second (drawn at most four times a second); every other price follows Hyperliquid's
+ * all-markets feed, which only sends every few seconds. One connection for the page; everything stops once the list is gone.
+ * The kept list takes the new prices too, so a redraw shows them.
+ */
+export function livePerpPrices(root: HTMLElement, stream?: HlStream): void {
+  const s = stream ?? (liveStream ??= createHlStream({ testnet: perpsTestnet() }));
+  const latest = new Map<string, number>();
+  let drawQueued = false;
+  const draw = (): void => {
+    drawQueued = false;
+    if (document.hidden) return;
+    for (const m of kept.markets ?? []) {
+      const p = latest.get(m.coin);
+      if (p !== undefined) m.midPx = p;
+    }
+    for (const cell of document.querySelectorAll<HTMLElement>('[data-perp-px]')) {
+      const p = latest.get(cell.dataset.perpPx ?? '');
+      if (p === undefined) continue;
+      const txt = formatPrice(p);
+      if (cell.textContent !== txt) cell.textContent = txt;
+    }
+  };
+  const fastAt = new Map<string, number>();
+  const put = (coin: string, px: number): void => {
+    latest.set(coin, px);
+    fastAt.set(coin, Date.now());
+    if (drawQueued) return;
+    drawQueued = true;
+    setTimeout(draw, 250);
+  };
+  const fast = new Map<string, () => void>();
+  const onScreen = new Set<string>();
+  const stopAll = (): void => {
+    stopMids();
+    for (const stop of fast.values()) stop();
+    fast.clear();
+    seen?.disconnect();
+    watch.disconnect();
+  };
+  const stopMids = s.onMids((mids) => {
+    if (!root.isConnected) return void Promise.resolve().then(stopAll);
+    // The all-markets price fills in wherever the market's own feed has said nothing for two seconds.
+    const now = Date.now();
+    for (const [coin, px] of Object.entries(mids)) if (now - (fastAt.get(coin) ?? 0) > 2000) latest.set(coin, px);
+    if (!drawQueued) {
+      drawQueued = true;
+      setTimeout(draw, 0);
+    }
+  });
+  const sync = (): void => {
+    if (!root.isConnected) return stopAll();
+    for (const [coin, stop] of fast) {
+      if (onScreen.has(coin)) continue;
+      stop();
+      fast.delete(coin);
+      fastAt.delete(coin);
+    }
+    for (const coin of onScreen) {
+      if (fast.size >= FAST_MAX) break;
+      if (!fast.has(coin)) fast.set(coin, s.onPrice(coin, (px) => put(coin, px)));
+    }
+  };
+  // Which prices are on screen: watched as cards scroll in and out, and as the list is redrawn.
+  const seen =
+    typeof IntersectionObserver === 'undefined'
+      ? null
+      : new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            const coin = (e.target as HTMLElement).dataset.perpPx;
+            if (!coin) continue;
+            if (e.isIntersecting) onScreen.add(coin);
+            else onScreen.delete(coin);
+          }
+          sync();
+        });
+  const observeAll = (): void => {
+    if (!root.isConnected) return;
+    if (!seen) {
+      onScreen.clear();
+      for (const c of root.querySelectorAll<HTMLElement>('[data-perp-px]')) if (c.dataset.perpPx) onScreen.add(c.dataset.perpPx);
+      return sync();
+    }
+    seen.disconnect();
+    onScreen.clear();
+    for (const c of document.querySelectorAll<HTMLElement>('[data-perp-px]')) seen.observe(c);
+  };
+  const watch = new MutationObserver((list) => {
+    if (!root.isConnected) return stopAll();
+    // A price being written is not a redraw.
+    if (list.every((r) => (r.target as HTMLElement).dataset?.perpPx !== undefined)) return;
+    observeAll();
+  });
+  watch.observe(root, { childList: true, subtree: true });
+  observeAll();
+}
+
 const tone = (n: number | null): 'up' | 'down' | 'flat' => (n === null || !Number.isFinite(n) || n === 0 ? 'flat' : n > 0 ? 'up' : 'down');
 const pill = (n: number | null): string => (n === null || n === 0 ? formatChange(n) : n > 0 ? `▲ ${formatChange(n)}` : `▼ ${formatChange(n).replace('-', '')}`);
 
@@ -115,7 +224,7 @@ function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, f
   psub.append(el('span', 'wapp-bd__pcap', sub));
   mid.append(top, subLine, ptitle, psub);
   const right = el('div', 'wapp-bd__right');
-  right.append(el('span', 'wapp-bd__big', formatPrice(m.midPx ?? m.markPx)), el('span', `wapp-bd__chg is-${t}`, pill(m.change24h)));
+  right.append(pxCell('wapp-bd__big', m), el('span', `wapp-bd__chg is-${t}`, pill(m.change24h)));
   const pic = el('span', 'wapp-bd__pic');
   pic.append(coinPic(m.coin, 44));
   c.append(pic, mid, right);
@@ -153,6 +262,8 @@ export interface PerpsBoardOptions {
   open?: (coin: string) => void;
   /** Press and hold on a market: a quick look over the list (the Perps tab gives its own). */
   hold?: (m: PerpMarket, from: HTMLElement) => void;
+  /** The live price feed (tests); by default one shared Hyperliquid WebSocket. */
+  stream?: HlStream;
 }
 
 /**
@@ -206,7 +317,7 @@ export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) =>
     c.setAttribute('aria-label', `${m.coin}, ${formatPrice(m.midPx ?? m.markPx)}, ${formatChange(m.change24h)} in 24 hours`);
     const top = el('span', 'wpp-mover__top');
     top.append(coinPic(m.coin, 28), el('strong', '', m.coin));
-    c.append(top, el('span', 'wpp-mover__px', formatPrice(m.midPx ?? m.markPx)), el('span', 'wpp-mover__chg', pill(m.change24h)));
+    c.append(top, pxCell('wpp-mover__px', m), el('span', 'wpp-mover__chg', pill(m.change24h)));
     c.addEventListener('click', () => open(m.coin));
     if (hold) addHold(c, () => hold(m, c));
     strip.append(c);
@@ -325,7 +436,8 @@ export function perpsBoard(o: PerpsBoardOptions): HTMLElement {
   drawBar();
   drawList();
   void load();
-  // Kept fresh while on screen: read again every 30 seconds, drawn in place without a loading state.
+  livePerpPrices(root, o.stream);
+  // Prices move live (above); the rest (24H change, volume, order) is read again every 30 seconds, drawn in place.
   const tick = setInterval(() => {
     if (!root.isConnected) return clearInterval(tick);
     if (document.hidden) return;

@@ -2906,8 +2906,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
         bar.append(sb);
       }
-      if (m.asset === 'tokens' && (m.kind === 'trending' || m.kind === 'gainers' || m.kind === 'rising')) {
-        // Phones leave the time window out (wallet/index.astro): the list keeps the window last chosen, 24 hours by default.
+      // The 5M / 1H / 6H / 24H time window is not shown (owner, 2026-12-04): lists keep the window last chosen, 24 hours by default.
+      if (false as boolean) {
         const win = el('div', { class: 'wapp__seg wapp-mt__win', attrs: { role: 'group', 'aria-label': 'Time window' } });
         for (const [w, label] of [['m5', '5M'], ['h1', '1H'], ['h6', '6H'], ['h24', '24H']] as [MarketWindow, string][]) {
           win.append(chip(label, m.window === w, () => {

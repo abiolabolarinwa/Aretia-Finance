@@ -22,15 +22,15 @@
     </style>
 
 
-    <!-- The launch screen: plain indigo, no icon, so it runs straight into the indigo opening the page plays (no logo first). -->
+    <!-- The launch screen: white with the Aretia logo in the middle, the same as the opening the page then shows. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@color/aretia_indigo</item>
-        <item name="android:windowBackground">@color/aretia_indigo</item>
-        <item name="windowSplashScreenBackground">@color/aretia_indigo</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/aretia_indigo</item>
-        <item name="android:statusBarColor">@color/aretia_indigo</item>
-        <item name="android:navigationBarColor">@color/aretia_indigo</item>
+        <item name="android:background">@color/aretia_launch</item>
+        <item name="android:windowBackground">@color/aretia_launch</item>
+        <item name="windowSplashScreenBackground">@color/aretia_launch</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/aretia_launch</item>
+        <item name="android:statusBarColor">@color/aretia_launch</item>
+        <item name="android:navigationBarColor">@color/aretia_launch</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

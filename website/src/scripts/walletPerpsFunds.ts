@@ -128,6 +128,15 @@ export function openFunds(o: FundsOptions): void {
     return ((await r.json()) as { result?: unknown }).result;
   };
   let moveOpen = false;
+  /** Pay by card (Crossmint), shown only when the server has its keys. */
+  let cardOpen = false;
+  let cardCfg: Awaited<ReturnType<typeof import('./walletCardBuy').cardConfig>> = null;
+  if (o.mode === 'mainnet') {
+    void import('./walletCardBuy').then((c) => c.cardConfig()).then((cfg) => {
+      cardCfg = cfg;
+      if (cfg && tab === 'deposit' && !busy && !moveOpen && !swapOpen && !cardOpen) draw();
+    });
+  }
   /** The network the suggestion card picked, so the move panel opens on it with the full amount. */
   let movePreset: MoveSource | null = null;
   /** After a move lands, fill the deposit amount so one more tap adds it. */
@@ -552,6 +561,44 @@ export function openFunds(o: FundsOptions): void {
     }
     body.append(amountWrap, head, problem, go, status);
     // Holding ETH or USDT instead of USDC: swap it here, without leaving the sheet.
+    if (tab === 'deposit' && o.mode === 'mainnet' && cardCfg) {
+      // Pay by card: the simplest way in for someone with no crypto yet.
+      if (cardOpen) {
+        const host = el('div');
+        body.replaceChildren(host);
+        const cfg = cardCfg;
+        void import('./walletCardBuy').then((c) =>
+          host.replaceWith(
+            c.cardPanel({
+              account: o.account,
+              provider: o.provider,
+              cfg,
+              onArrived: () => {
+                void walletUsdc(balanceNet, o.account).then((u) => {
+                  walletUnits = u;
+                  cardOpen = false;
+                  prefill = true;
+                  draw();
+                });
+              },
+              onClose: () => {
+                cardOpen = false;
+                draw();
+              },
+            }),
+          ),
+        );
+        return;
+      }
+      const card = el('button', 'wpp-funds__card-open');
+      card.type = 'button';
+      card.append(el('strong', '', 'Pay by card'), el('span', '', 'Debit or credit card, Apple Pay, Google Pay'));
+      card.addEventListener('click', () => {
+        cardOpen = true;
+        draw();
+      });
+      body.prepend(card);
+    }
     if (tab === 'deposit' && o.mode === 'mainnet') {
       if (swapOpen) body.append(swapPanel());
       else {

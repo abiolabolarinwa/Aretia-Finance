@@ -22,7 +22,7 @@ const REWRITES: Record<string, { name: string; query: Record<string, string> }> 
 );
 
 /** The endpoint files in api/ that can run here. */
-export const ENDPOINTS = ['ramp', 'relay-move', 'rpc', 'swings-0x', 'swings-data', 'swings-discover', 'swings-events', 'swings-quote', 'swings-records', 'swings-status', 'swings-submit', 'swings-tokens'] as const;
+export const ENDPOINTS = ['card-buy', 'ramp', 'relay-move', 'rpc', 'swings-0x', 'swings-data', 'swings-discover', 'swings-events', 'swings-quote', 'swings-records', 'swings-status', 'swings-submit', 'swings-tokens'] as const;
 export type Endpoint = (typeof ENDPOINTS)[number];
 
 /** The endpoint a public /api path is served by, and the query its rewrite adds; null when there is none. Pure. */

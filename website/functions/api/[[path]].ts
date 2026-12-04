@@ -9,6 +9,7 @@ import { resolveEndpoint, runLocal, runsHere, type Endpoint } from '../../api/_c
 
 /** The API's own handlers, loaded only when an endpoint runs here (API_LOCAL). */
 const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: never) => unknown }>> = {
+  'card-buy': () => import('../../api/card-buy'),
   ramp: () => import('../../api/ramp'),
   'relay-move': () => import('../../api/relay-move'),
   rpc: () => import('../../api/rpc'),

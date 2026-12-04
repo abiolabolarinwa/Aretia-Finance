@@ -34,8 +34,8 @@ export function drawCandles(canvas: HTMLCanvasElement, candles: readonly Candle[
   const g = canvas.getContext('2d');
   if (!g || candles.length === 0) return;
   g.scale(dpr, dpr);
-  const up = '#16a34a';
-  const down = '#dc2626';
+  const up = '#16c784';
+  const down = '#ea3943';
   const grid = css('--line', 'rgba(128,128,128,.22)');
   const ink = css('--muted', '#6b7280');
   const padR = 62;

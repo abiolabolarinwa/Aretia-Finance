@@ -12,10 +12,10 @@
 /* Amount */
 .wmv__hero { display: grid; justify-items: center; gap: 6px; padding: 10px 0 6px; }
 .wmv__amount-row { display: flex; align-items: baseline; justify-content: center; gap: 8px; max-width: 100%; }
-.wmv__amount { min-width: 1.4ch; max-width: 100%; padding: 0; font: inherit; font-size: 52px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; text-align: center; color: var(--color-strong); background: none; border: 0; outline: none; }
+.wmv__amount { min-width: 1.4ch; max-width: 100%; padding: 0; font: inherit; font-size: 52px; font-weight: 600; letter-spacing: -0.03em; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; text-align: center; color: var(--color-strong); background: none; border: 0; outline: none; }
 .wmv__amount::placeholder { color: var(--color-muted); opacity: 0.5; }
 .wmv__unit { font-size: 22px; font-weight: 600; color: var(--color-muted); }
-.wmv__worth { margin: 0; font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.wmv__worth { margin: 0; font-size: 14px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
 .wmv__shares { display: flex; gap: 6px; margin-top: 4px; }
 .wmv__share { padding: 6px 14px; font-size: 13px; font-weight: 600; background: var(--wmv-fill); border: 0; border-radius: 999px; cursor: pointer; }
 .wmv__share:active { transform: scale(0.96); }
@@ -50,8 +50,8 @@
 .wmv__paste { padding: 8px 12px; font-size: 13px; font-weight: 600; background: var(--wmv-fill); border: 0; border-radius: 10px; cursor: pointer; }
 .wmv__check { margin: 0; font-size: 12.5px; color: var(--color-muted); }
 .wmv__check:empty { display: none; }
-.wmv__check[data-tone='ok'] { color: #16a34a; }
-.wmv__check[data-tone='bad'] { color: #dc2626; }
+.wmv__check[data-tone='ok'] { color: var(--color-up); }
+.wmv__check[data-tone='bad'] { color: var(--color-down); }
 
 .wmv__route { margin: 2px 4px 0; font-size: 12.5px; line-height: 1.45; color: var(--color-muted); }
 .wmv__route:empty { display: none; }

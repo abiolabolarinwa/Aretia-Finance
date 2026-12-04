@@ -366,11 +366,14 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       });
       tfs.append(b);
     }
+    // On a computer the chart is TradingView's full one (its own toolbar with timeframes, chart types, indicators and drawing tools);
+    // on a phone it stays the clean chart with the page's own timeframe buttons.
+    const deskChart = isDeskPerps();
     void import('./walletTvChart').then(({ mountTvChart }) => {
       if (ctl.signal.aborted) return;
       chart = mountTvChart(
         chartHost,
-        { chain: 'ethereum', pool: `hyperliquid-${coin}`, symbol: `${coin}-USD`, interval: '15', minimal: true, priceHint: m?.markPx ?? null, title: `${coin} perpetual chart` },
+        { chain: 'ethereum', pool: `hyperliquid-${coin}`, symbol: `${coin}-USD`, interval: '15', ...(deskChart ? { toolbar: true } : { minimal: true }), priceHint: m?.markPx ?? null, title: `${coin} perpetual chart` },
         (_currency, label) => createPerpDatafeed({ coin, label, markPx: m?.markPx ?? 1, client, stream }),
       );
     });
@@ -657,7 +660,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const barTop = el('header', 'wpd-bar');
     barTop.append(top, head, stats);
     const chartCol = el('section', 'wpd-chart');
-    chartCol.append(tfs, chartHost);
+    chartCol.append(chartHost);
     const panel = el('aside', 'wpd-order');
     const bottom = el('section', 'wpd-bottom');
     bottom.append(mine, acct.el);

@@ -57,7 +57,7 @@ import { preloadChartingLibrary } from './walletTvChart';
 import { isDeadMarket } from '../swings/market/dead.js';
 import { modeRows } from '../swings/market/marketModes.js';
 import { deepSnapshot, fetchDeepRows } from '../swings/market/deepList.js';
-import { fetchIndexPage, loadPageSize, savePageSize, PAGE_SIZE_CHOICES, pageButtons, showingText, serverSort, indexCovers, type IndexPage, type IndexSort, type IndexWindow } from '../swings/market/pagedList.js';
+import { fetchIndexPage, indexPageOrLastGood, loadPageSize, savePageSize, PAGE_SIZE_CHOICES, pageButtons, showingText, serverSort, indexCovers, type IndexPage, type IndexSort, type IndexWindow } from '../swings/market/pagedList.js';
 import { fetchIndexedPages, fetchNativeList, mergeIndexRows, rankIndexRows } from '../swings/mi/clientRows.js';
 import { createRatingQueue } from './walletRatings.js';
 import { marketFactsOf, ratingView, riskMemory } from '../swings/market/rowRisk.js';
@@ -2248,7 +2248,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
 
     /** One page of the index; a page it answered with an error (it does so briefly under load) is asked once more. */
-    const indexPageRetry = async (req: Parameters<typeof fetchIndexPage>[0]): Promise<IndexPage | null> => (await fetchIndexPage(req)) ?? (await new Promise((r) => setTimeout(r, 500)), fetchIndexPage(req));
+    const keptStore = ((): Storage | null => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    })();
+    // A slow or failed index answer falls back to the last good copy of the same list seen in this browser, so a network's column is never emptied by it.
+    const indexPageRetry = async (req: Parameters<typeof fetchIndexPage>[0]): Promise<IndexPage | null> =>
+      indexPageOrLastGood(req, async (r) => (await fetchIndexPage(r)) ?? (await new Promise((w) => setTimeout(w, 500)), fetchIndexPage(r)), keptStore);
     /** The fill that last reached the screen, kept across refreshes. */
     let lastFillRows: MarketRow[] = [];
     /** When the fill was last read: the most liquid pools change slowly, so it is not read again at every half-minute refresh. */
@@ -2439,7 +2448,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         boardFill = new Set();
         if (mine !== seq) return;
         const paged: IndexPage | null = wantsIndex && !boardMode
-          ? await fetchIndexPage({ kind: m.kind as 'trending' | 'top' | 'gainers' | 'new' | 'liquidity', chain: m.chain, window: sorted?.window && m.kind !== 'trending' && m.kind !== 'gainers' ? sorted.window : m.window, sort: sorted?.sort, dir: sorted?.dir, page: pageNo, size: pageSize, minLiquidityUsd: Number(f.liquidity), maxAgeHours: autoAge ? 0 : Number(f.age), bullish: f.bullish })
+          ? await indexPageRetry({ kind: m.kind as 'trending' | 'top' | 'gainers' | 'new' | 'liquidity', chain: m.chain, window: sorted?.window && m.kind !== 'trending' && m.kind !== 'gainers' ? sorted.window : m.window, sort: sorted?.sort, dir: sorted?.dir, page: pageNo, size: pageSize, minLiquidityUsd: Number(f.liquidity), maxAgeHours: autoAge ? 0 : Number(f.age), bullish: f.bullish })
           : null;
         if (mine !== seq) return;
         ix = paged;

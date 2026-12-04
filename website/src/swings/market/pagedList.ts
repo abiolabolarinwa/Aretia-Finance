@@ -134,3 +134,52 @@ export function serverSort(key: string, dir: 'asc' | 'desc'): { sort: IndexSort;
     default: return null;
   }
 }
+
+/** How many lists are kept in this browser (page 1 of each), so a board column is never left empty by one slow answer. */
+const KEPT_PAGES = 16;
+const KEPT_KEY = 'aretia.indexLastGood.v1';
+const KEPT_MAX_AGE_MS = 24 * 3_600_000;
+const keptInMemory = new Map<string, { at: number; page: IndexPage }>();
+
+function readKept(store: StorageLike | null): Record<string, { at: number; page: IndexPage }> {
+  try {
+    const raw = store?.getItem(KEPT_KEY);
+    const v = raw ? (JSON.parse(raw) as unknown) : null;
+    return v && typeof v === 'object' ? (v as Record<string, { at: number; page: IndexPage }>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * The index page, and when the index cannot answer it (too slow, unreachable), the last good copy of that same page seen in this
+ * browser in the past day, so a network's column shows its last tokens instead of "No tokens match". Null only when there was never one.
+ */
+export async function indexPageOrLastGood(r: IndexRequest, load: (r: IndexRequest) => Promise<IndexPage | null>, store: StorageLike | null, now: () => number = Date.now): Promise<IndexPage | null> {
+  const key = indexUrl(r);
+  const got = await load(r);
+  if (got && got.rows.length > 0) {
+    keptInMemory.set(key, { at: now(), page: got });
+    if (keptInMemory.size > 120) keptInMemory.delete(keptInMemory.keys().next().value as string);
+    if (r.page === 1 && store) {
+      try {
+        const all = readKept(store);
+        all[key] = { at: now(), page: got };
+        const keys = Object.keys(all).sort((a, b) => all[b]!.at - all[a]!.at);
+        for (const k of keys.slice(KEPT_PAGES)) delete all[k];
+        store.setItem(KEPT_KEY, JSON.stringify(all));
+      } catch {
+        // storage full or blocked: the copy in memory still serves this visit
+      }
+    }
+    return got;
+  }
+  if (got) return got;
+  const kept = keptInMemory.get(key) ?? readKept(store)[key];
+  return kept && now() - kept.at < KEPT_MAX_AGE_MS && Array.isArray(kept.page?.rows) ? kept.page : null;
+}
+
+/** Test hook: forgets the copies kept in memory. */
+export function forgetKeptIndexPages(): void {
+  keptInMemory.clear();
+}

@@ -2,25 +2,56 @@
 import LegalPage from '../components/typography/LegalPage.astro';
 ---
 
-<LegalPage title="Terms" description="Terms of use for aretiafinance.org and Aretia Wallet, and the risk disclosure for digital assets." updated="29 September 2026">
-  <h2>Using this site</h2>
-  <p>This website provides information about Aretia Finance and its software. <em>[Legal review required: operating entity, governing law, acceptance of terms.]</em></p>
+<LegalPage title="Terms of service" description="The terms for using aretiafinance.org, the Aretia app and Aretia Wallet." updated="4 December 2026">
+  <h2>Agreement</h2>
+  <p>These terms apply when you use aretiafinance.org, the Aretia app or the Aretia Wallet extension (together, "Aretia"). By using Aretia you agree to them. If you do not agree, do not use Aretia. <em>[Legal review required: the legal name and address of the operating entity.]</em></p>
 
-  <h2>Software provided as-is</h2>
-  <p>Aretia Wallet is self-custody software, and parts of it are in development or run on test networks only, as labelled throughout this site. It is provided without warranties. You are solely responsible for your recovery phrase and for every transaction you sign. <em>[Legal review required: warranty disclaimer and limitation of liability.]</em></p>
+  <h2>Who can use Aretia</h2>
+  <p>You must be at least 18 and able to enter a binding agreement. You may not use Aretia if you are subject to sanctions, or from a place where using it, or a feature of it, is against the law. Some features, such as perps or buying with a card, may not be available in your country, and the services behind them may refuse you. It is your responsibility to follow the laws that apply to you. <em>[Legal review required: list of restricted jurisdictions, including whether US persons may use perps.]</em></p>
 
-  <h2>No advice, no offer</h2>
-  <p>Nothing on this site is investment, financial, legal or tax advice, or an offer or solicitation to buy or sell any asset. Nothing here is a promise of value, returns or price.</p>
+  <h2>Self-custody</h2>
+  <p>Aretia is software, not a bank, broker, exchange or custodian. Your funds stay in your own wallet, and only you can approve a transaction. We never hold your funds, recovery phrase or private keys, and cannot reverse, cancel or recover a transaction. If you lose your recovery phrase, nobody can restore your wallet.</p>
 
-  <h2 id="risk">Risk disclosure</h2>
+  <h2>Services run by others</h2>
+  <p>Swaps, moving funds between networks, perps trading and card purchases are carried out by independent services, including 0x, Relay, Circle, Hyperliquid and Onramper and the providers it connects to. Aretia shows you their prices, checks what it can before you sign, and passes on your request. Their own terms apply, they decide whether to serve you, and we are not responsible for their availability, prices, errors or failures.</p>
+
+  <h2>Fees</h2>
+  <p>Before you confirm, Aretia shows every fee it adds: for example its fee on swaps and on perps trades. Networks charge their own gas fees, and the services above may charge theirs, which are shown where they tell us. Fees are paid on-chain as part of the transaction.</p>
+
+  <h2>Refunds and cancellations</h2>
   <ul>
-    <li><strong>Volatility:</strong> digital assets can lose some or all of their value.</li>
-    <li><strong>Irreversibility:</strong> blockchain transactions cannot be reversed. Funds sent to a wrong address are usually lost.</li>
-    <li><strong>Self-custody:</strong> if you lose your recovery phrase, nobody can restore your wallet.</li>
-    <li><strong>Smart-contract and bridge risk:</strong> tokens, bridges and relays can contain bugs or be exploited. Cross-chain features are on testnet today.</li>
-    <li><strong>Regulatory risk:</strong> laws affecting digital assets may change and may restrict availability in your jurisdiction. <em>[Legal review required: jurisdiction-specific disclosures.]</em></li>
+    <li>Blockchain transactions and filled trades are final. Once signed and confirmed, they cannot be cancelled or refunded by anyone, including us, and that includes the fees paid with them.</li>
+    <li>Open perps orders can be cancelled from the app before they fill.</li>
+    <li>If a move between networks cannot finish, the service carrying it out (such as Relay) returns the funds under its own rules; we will help you follow it up.</li>
+    <li>Purchases made with a card or bank through Onramper are handled by the provider you chose, under its refund rules.</li>
+    <li>Aretia itself has no subscriptions or paid accounts, so there is nothing to cancel. You can stop using it at any time and delete your saved data from the app.</li>
   </ul>
 
-  <h2>Contact</h2>
-  <p>Questions about these terms: use the <a href="/contact">contact page</a>.</p>
+  <h2>Risks</h2>
+  <ul>
+    <li><strong>Prices:</strong> digital assets can lose some or all of their value, quickly.</li>
+    <li><strong>Leverage:</strong> perps use borrowed exposure. A small price move can liquidate your position and lose all the margin you put in.</li>
+    <li><strong>Mistakes are permanent:</strong> funds sent to a wrong address or network are usually lost.</li>
+    <li><strong>Code and bridges:</strong> smart contracts, bridges and relays can have bugs or be attacked. Parts of Aretia are new, labelled as test or preview, or not yet audited.</li>
+    <li><strong>New tokens:</strong> tokens listed in Discover are found automatically. A listing is not a recommendation, and many new tokens are scams.</li>
+    <li><strong>Law:</strong> rules for digital assets change and may limit what you can use.</li>
+  </ul>
+
+  <h2>No advice</h2>
+  <p>Nothing in Aretia is investment, financial, legal or tax advice, a recommendation, or an offer to buy or sell anything. Prices, charts, alerts and market figures may be late or wrong. Decide for yourself, and get professional advice if you need it.</p>
+
+  <h2>Acceptable use</h2>
+  <p>Do not use Aretia to break the law, launder money, finance terrorism, avoid sanctions, manipulate markets, attack or overload our systems, or harm others. We may limit or block access that does.</p>
+
+  <h2>Our content and open source</h2>
+  <p>The Aretia name, logo and design belong to Aretia Finance. Parts of Aretia use open-source software under their own licences, which still apply to those parts. Token names, logos and data belong to their owners and providers.</p>
+
+  <h2>No warranty and limits on liability</h2>
+  <p>Aretia is provided "as is" and "as available", without warranties of any kind, as far as the law allows. As far as the law allows, we are not liable for indirect or consequential losses, lost profits or lost digital assets, and our total liability to you is limited to the fees Aretia charged you in the 12 months before the claim. Nothing in these terms limits rights you have under consumer law that cannot be limited. <em>[Legal review required.]</em></p>
+
+  <h2>Changes and ending</h2>
+  <p>We may change Aretia or these terms. We will update the date at the top, and keep using Aretia only if you accept the new terms. We may suspend or end access to protect users, the service, or to follow the law.</p>
+
+  <h2>Law and disputes</h2>
+  <p><em>[Legal review required: governing law, courts or arbitration, and consumer carve-outs.]</em> Before anything formal, please contact us through the <a href="/contact">contact page</a> so we can try to fix it.</p>
 </LegalPage>

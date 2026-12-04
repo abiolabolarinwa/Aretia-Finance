@@ -120,6 +120,15 @@ export class AccountClient {
     this.writeAll(all);
   }
 
+  /** Erases everything saved for this address on Aretia's server and ends every session. Resolves to the tables that could not be cleared. */
+  async deleteAll(session: Session): Promise<string[]> {
+    const r = await this.call<{ ok: boolean; failed?: string[] }>(session, { op: 'delete-all' });
+    const all = this.readAll();
+    delete all[session.owner];
+    this.writeAll(all);
+    return r.failed ?? [];
+  }
+
   get(session: Session): Promise<{ favourites: SavedFavourite[]; trades: HistoryItem[] }> {
     return this.call(session, { op: 'get' });
   }

@@ -254,6 +254,15 @@ describe('the account endpoint', () => {
     expect((await call({ op: 'get' }, `Bearer ${fresh}`)).status).toBe(200);
   });
 
+  it('delete-all erases the saved data of the address and ends its sessions', async () => {
+    const { call, nonce } = setup();
+    const e = evmSignIn({ nonce: await nonce() });
+    const token = (JSON.parse((await call({ op: 'login', message: e.message, signature: e.signature })).body) as { token: string }).token;
+    const out = await call({ op: 'delete-all' }, `Bearer ${token}`);
+    expect([200, 207]).toContain(out.status);
+    expect((await call({ op: 'get' }, `Bearer ${token}`)).status).toBe(401);
+  });
+
   it('cleanTrade keeps a solana address as written and refuses odd values', () => {
     const item = { id: 'a', at: 1, account: 'SoLAddr', chain: 'solana', provider: 'p', fromSymbol: 'A', toSymbol: 'B', amountIn: '1', expectedOut: '1', txId: null, status: 'confirmed' };
     expect(cleanTrade(item, 'SoLAddr')?.id).toBe('a');

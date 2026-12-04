@@ -311,14 +311,61 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.insertBefore(settings, pair);
   const exits = el('details', 'wpp-tk__exits');
   exits.append(el('summary', '', 'Take profit and stop loss'));
-  const [tpWrap, tpIn] = field('Take profit at', 'optional');
-  const [slWrap, slIn] = field('Stop loss at', 'optional');
-  const exitPair = el('div', 'wpp-tk__pair');
-  exitPair.append(tpWrap, slWrap);
-  const tpChips = el('div', 'wpp-tk__chips');
-  const slChips = el('div', 'wpp-tk__chips');
-  const exitChips = el('div', 'wpp-tk__pair');
-  exitChips.append(tpChips, slChips);
+  // Two cards, one per exit: a coloured heading, the trigger price, what it would make or lose, and one-tap choices.
+  const exitCard = (kindName: 'tp' | 'sl', label: string): { card: HTMLElement; input: HTMLInputElement; chips: HTMLElement; result: HTMLElement } => {
+    const card = el('div', `wpp-tk__xcard is-${kindName}`);
+    const top = el('div', 'wpp-tk__xtop');
+    const clear = el('button', 'wpp-tk__xclear', 'Clear');
+    clear.type = 'button';
+    top.append(el('span', 'wpp-tk__xlabel', label), clear);
+    const row = el('label', 'wpp-tk__xrow');
+    const input = el('input', 'wpp-tk__xin');
+    input.inputMode = 'decimal';
+    input.placeholder = 'Price';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', `${label} price`);
+    const result = el('span', 'wpp-tk__xres', 'Off');
+    row.append(el('span', 'wpp-tk__xcur', '$'), input, result);
+    const chips = el('div', 'wpp-tk__xchips');
+    clear.addEventListener('click', () => {
+      input.value = '';
+      update();
+    });
+    input.addEventListener('input', () => update());
+    card.append(top, row, chips);
+    return { card, input, chips, result };
+  };
+  const tpCard = exitCard('tp', 'Take profit');
+  const slCard = exitCard('sl', 'Stop loss');
+  const tpIn = tpCard.input;
+  const slIn = slCard.input;
+  const tpChips = tpCard.chips;
+  const slChips = slCard.chips;
+  /** Each card's line: about how much the position makes or loses if that price is reached (before fees). */
+  function paintExitResults(): void {
+    const entry = kind === 'limit' ? num(priceIn) ?? o.mid() : o.mid();
+    const margin = num(marginIn) ?? 0;
+    for (const [c, isTp] of [[tpCard, true], [slCard, false]] as const) {
+      const px = num(c.input);
+      c.card.classList.toggle('is-on', px !== null);
+      if (px === null) {
+        c.result.textContent = 'Off';
+        c.result.className = 'wpp-tk__xres';
+        continue;
+      }
+      const wrongSide = isTp ? (long ? px <= entry : px >= entry) : long ? px >= entry : px <= entry;
+      if (wrongSide) {
+        c.result.textContent = `Must be ${(isTp ? long : !long) ? 'above' : 'below'} ${formatPrice(entry)}`;
+        c.result.className = 'wpp-tk__xres is-warn';
+        continue;
+      }
+      const roe = ((px - entry) / entry) * (long ? 1 : -1) * leverage * 100;
+      const pnl = (margin * roe) / 100;
+      const r = `${roe >= 0 ? '+' : '−'}${Math.abs(roe).toFixed(0)}%`;
+      c.result.textContent = margin > 0 ? `${pnl >= 0 ? '+' : '−'}$${Math.abs(pnl).toFixed(2)} · ${r}` : r;
+      c.result.className = `wpp-tk__xres ${roe >= 0 ? 'is-up' : 'is-down'}`;
+    }
+  }
   // One-tap exits by return on the margin: the price where the position makes +25% / +50% / +100%, or loses 10% / 25% / 50%.
   function paintExitChips(): void {
     const entry = (): number => (kind === 'limit' ? num(priceIn) ?? o.mid() : o.mid());
@@ -326,7 +373,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     const make = (box2: HTMLElement, input: HTMLInputElement, list: number[]): void => {
       box2.replaceChildren();
       for (const roe of list) {
-        const b = el('button', `wpp-tk__chip ${roe > 0 ? 'is-up' : 'is-down'}`, `${roe > 0 ? '+' : '−'}${Math.abs(roe)}%`);
+        const b = el('button', `wpp-tk__xchip ${roe > 0 ? 'is-up' : 'is-down'}`, `${roe > 0 ? '+' : '−'}${Math.abs(roe)}%`);
         b.type = 'button';
         b.title = roe > 0 ? `Take profit when the position is up ${roe}% on its margin` : `Stop out when the position is down ${-roe}% on its margin`;
         b.addEventListener('click', () => {
@@ -339,7 +386,9 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     make(tpChips, tpIn, [25, 50, 100]);
     make(slChips, slIn, [-10, -25, -50]);
   }
-  exits.append(exitPair, exitChips);
+  const exitCards = el('div', 'wpp-tk__xcards');
+  exitCards.append(tpCard.card, slCard.card);
+  exits.append(exitCards);
 
   // The outlook: where the position would be liquidated, what a move in the price would make or lose, and the most that can be lost.
   const out = el('section', 'wpp-tk__out');
@@ -483,6 +532,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   }
 
   function update(): void {
+    paintExitResults();
     const margin = num(marginIn) ?? 0;
     const px = kind === 'limit' ? num(priceIn) ?? o.mid() : o.mid();
     const notional = margin * leverage;
@@ -713,7 +763,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     if (!exits.open && target !== marginIn && target !== priceIn) markTarget(marginIn);
     paintExitBtn();
   });
-  exits.querySelector('summary')?.remove();
+  // Opened by the TP/SL button; the heading stays (hidden) so the browser does not show its own "Details" label.
+  exits.querySelector('summary')?.setAttribute('hidden', '');
   info.append(liqBox, exitBtn);
 
   // The fee, which opens the details: the order summary and the profit and loss outlook.

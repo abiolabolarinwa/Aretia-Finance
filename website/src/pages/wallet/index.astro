@@ -5018,6 +5018,31 @@ const sendTips = [
   .wpp-tk.is-v2 .wpp-tk__go:disabled { opacity: 1; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: scale(0.98); }
   @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: none; } }
+  /* Phone ticket, redesigned (2026-12-04): a Long / Short switch under the head, an amount that shrinks as it grows, TP/SL cards that
+     stay inside the screen, and a calm empty-account note with Add funds as the button. */
+  .wpp-tk.is-v2 > * { min-width: 0; max-width: 100%; }
+  .wpp-tk.is-v2 { overflow-x: hidden; --side-c: var(--tk-up, #16c784); }
+  .wpp-tk.is-v2.is-short { --side-c: var(--tk-down, #ea3943); }
+  .wpp-tk__sideswitch { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 3px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 12px; }
+  .wpp-tk__sidebtn { position: relative; z-index: 1; min-height: 38px; font: inherit; font-size: 15px; font-weight: 600; color: var(--color-muted); background: none; border: 0; border-radius: 10px; cursor: pointer; transition: color 160ms ease; }
+  .wpp-tk__sidebtn[aria-pressed='true'] { color: #fff; }
+  .wpp-tk__sideswitch::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 10px; background: var(--side-c); transition: transform 220ms cubic-bezier(.2, .8, .2, 1), background-color 220ms ease; }
+  .wpp-tk.is-short .wpp-tk__sideswitch::before { transform: translateX(100%); }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk__sideswitch::before, .wpp-tk__sidebtn { transition: none; } }
+  .wpp-tk.is-v2 .wpp-tk__amount { --amt: var(--color-strong); }
+  .wpp-tk.is-v2 .wpp-tk__amount[data-len='m'] :is(.wapp__input, .wpp-tk__cur) { font-size: clamp(32px, 5.4dvh, 46px); }
+  .wpp-tk.is-v2 .wpp-tk__amount[data-len='l'] :is(.wapp__input, .wpp-tk__cur) { font-size: clamp(28px, 4.4dvh, 38px); }
+  .wpp-tk.is-v2 .wpp-tk__amount[data-len='xl'] :is(.wapp__input, .wpp-tk__cur) { font-size: clamp(24px, 3.6dvh, 30px); }
+  .wpp-tk.is-v2 .wpp-tk__amount .wpp-tk__problem { max-width: 32ch; margin: 6px auto 0; padding: 8px 12px; font-size: 13px; color: var(--color-text, var(--color-strong)); background: var(--ap-fill, var(--color-bg-alt)); border-radius: 10px; }
+  .wpp-tk.is-v2 .wpp-tk__levtoggle { color: var(--side-c); }
+  .wpp-tk.is-v2 .wpp-tk__xcard { min-width: 0; padding: 10px 12px; gap: 8px; border-radius: 14px; }
+  .wpp-tk.is-v2 .wpp-tk__xrow { min-width: 0; min-height: 42px; }
+  .wpp-tk.is-v2 .wpp-tk__xres { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wpp-tk.is-v2 .wpp-tk__xchips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .wpp-tk.is-v2 .wpp-tk__xchip { min-height: 30px; font-size: 13px; }
+  /* With TP/SL open, the share slider steps aside so the keypad stays on screen. */
+  .wpp-tk.is-v2.is-exits .wpp-tk__share { display: none; }
+  .wpp-tk.is-v2 .wpp-tk__go.is-funds { color: #fff; background: var(--color-brand); }
 
   /* Your perps, in the ticket's language: the account value large with the live PnL as a pill, one quiet line of facts, underlined tabs,
      and rows with the coin's picture between hairlines (no card around it all). */

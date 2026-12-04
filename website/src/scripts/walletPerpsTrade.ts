@@ -151,8 +151,12 @@ const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFracti
  * The order ticket, in the bottom sheet: Long or Short, Market or Limit, the margin in dollars and the leverage, an optional take-profit and
  * stop-loss, and everything the order means shown before it is confirmed: size, value, liquidation price and both fees.
  */
-export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void; quantity?: number | null }): void {
+export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void; quantity?: number | null; host?: HTMLElement }): void {
   const m = o.market;
+  // On a wide screen the ticket sits in the page's own order panel (host) instead of a sheet.
+  const retitle = (t: string): void => {
+    if (!o.host) setInsightTitle(t);
+  };
   const session = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
   const builder = builderConfig();
   const builderPct = builder && o.mode === 'mainnet' ? builder.feePct : 0;
@@ -182,8 +186,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   box.append(
     seg(
       [
-        ['↗ Long', long, () => ((long = true), setInsightTitle(`Long ${m.coin}`), paintLimitChips(), paintExitChips())],
-        ['↘ Short', !long, () => ((long = false), setInsightTitle(`Short ${m.coin}`), paintLimitChips(), paintExitChips())],
+        ['↗ Long', long, () => ((long = true), retitle(`Long ${m.coin}`), paintLimitChips(), paintExitChips())],
+        ['↘ Short', !long, () => ((long = false), retitle(`Short ${m.coin}`), paintLimitChips(), paintExitChips())],
       ],
       'is-side',
     ),
@@ -865,11 +869,14 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
   };
 
-  box.replaceChildren(...(net ? [net] : []), backBtn, head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
+  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
 
   paintExitChips();
   setKind('market');
-  openInsight({ label: `${long ? 'Long' : 'Short'} ${m.coin}`, el: box });
+  if (o.host) {
+    box.classList.add('is-docked');
+    o.host.replaceChildren(box);
+  } else openInsight({ label: `${long ? 'Long' : 'Short'} ${m.coin}`, el: box });
 }
 
 /** Closes a whole position at the market price, after the person confirms. Resolves to Hyperliquid's answer in words. */

@@ -4459,6 +4459,55 @@ const sendTips = [
   .wpp-detail__tf[aria-pressed='true'] { opacity: 1; background: var(--color-surface-3, var(--color-bg)); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12); }
   html:not([data-theme='dark']) .wpp-detail__tf[aria-pressed='true'] { background: #fff; }
   .wpp-detail__chart { height: 340px; overflow: hidden; border-radius: 14px; }
+  /* Perps on a computer (walletPerpsDesk.ts): an exchange-style market table, and a trading screen with chart, book and order form. */
+  .wpd-markets { display: grid; gap: 12px; }
+  .wpd-markets__tools { display: flex; gap: 10px; align-items: center; }
+  .wpd-markets__search { max-width: 320px; }
+  .wpd-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .wpd-table th { padding: 10px 14px; font-weight: 500; font-size: 13px; color: var(--color-muted, #8a8f98); text-align: left; border-bottom: 1px solid var(--color-border, rgba(127,127,127,.18)); white-space: nowrap; }
+  .wpd-table th.is-end, .wpd-table td.is-end { text-align: right; }
+  .wpd-table__sort { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .wpd-table__sort.is-on { color: var(--color-text, inherit); font-weight: 600; }
+  .wpd-table__arrow { margin-left: 4px; font-size: 9px; }
+  .wpd-table td { padding: 14px; border-bottom: 1px solid var(--color-border, rgba(127,127,127,.12)); white-space: nowrap; }
+  .wpd-table__row { cursor: pointer; transition: background-color .12s ease; }
+  .wpd-table__row:hover { background: color-mix(in srgb, currentColor 4%, transparent); }
+  .wpd-table__pairin { display: flex; align-items: center; gap: 10px; }
+  .wpd-table__names { display: grid; line-height: 1.2; }
+  .wpd-table__names small { font-size: 12px; color: var(--color-muted, #8a8f98); }
+  .wpd-table__star { font-size: 15px; color: color-mix(in srgb, currentColor 25%, transparent); background: none; border: 0; padding: 0; cursor: pointer; }
+  .wpd-table__star.is-on { color: #f5b301; }
+  .wpd-table__num.is-up { color: var(--ap-green, #20b26c); }
+  .wpd-table__num.is-down { color: var(--ap-red, #ef454a); }
+  .wpd-table__go { display: flex; justify-content: flex-end; align-items: center; gap: 16px; }
+  .wpd-table__details { color: #f7a600; text-decoration: none; font-size: 14px; }
+  .wpd-table__trade { padding: 8px 18px; font: inherit; font-weight: 600; color: #fff; background: #f7a600; border: 0; border-radius: 999px; cursor: pointer; }
+  .wpd-table__trade:hover { filter: brightness(1.06); }
+  .wpd-table__empty { padding: 40px; text-align: center; color: var(--color-muted, #8a8f98); }
+
+  .wpp-detail.is-desk { max-width: none; }
+  .wpd-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px 340px; grid-template-areas: 'bar bar bar' 'chart book order' 'bottom bottom order'; gap: 8px; }
+  .wpd-grid > * { min-width: 0; background: var(--color-surface, color-mix(in srgb, currentColor 3%, transparent)); border-radius: 12px; }
+  .wpd-bar { grid-area: bar; display: flex; align-items: center; gap: 24px; padding: 10px 16px; flex-wrap: wrap; }
+  .wpd-bar .wpp-detail__top { display: flex; align-items: center; gap: 10px; margin: 0; }
+  .wpd-bar .wpp-detail__price { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+  .wpd-bar .wpp-detail__price strong { font-size: 22px; }
+  .wpd-bar .wpp-detail__stats { display: flex; gap: 22px; margin: 0; flex-wrap: wrap; }
+  .wpd-bar .wpp-detail__stats > div { display: grid; gap: 2px; padding: 0; background: none; }
+  .wpd-bar .wpp-detail__stats dt { font-size: 12px; color: var(--color-muted, #8a8f98); }
+  .wpd-bar .wpp-detail__stats dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .wpd-countdown { color: #f7a600; }
+  .wpd-chart { grid-area: chart; display: grid; grid-template-rows: auto 1fr; padding: 8px; }
+  .wpd-chart .wpp-detail__tfs { display: flex; gap: 4px; justify-content: flex-start; margin-bottom: 6px; }
+  .wpd-chart .wpp-detail__tf { flex: 0 0 auto; padding: 6px 12px; }
+  .wpd-bottom .wpa-hero, .wpd-bottom [class*='__value'] { font-size: 28px; }
+  .wpd-chart .wpp-detail__chart { height: 560px; border-radius: 8px; }
+  .wpd-grid .wpp-book { grid-area: book; padding: 10px; align-content: start; overflow: hidden; max-height: 620px; }
+  .wpd-order { grid-area: order; padding: 14px; align-self: start; position: sticky; top: 76px; }
+  .wpd-order__title { margin: 0 0 12px; font-size: 16px; }
+  .wpd-order__connect { width: 100%; padding: 12px; font: inherit; font-weight: 600; color: #fff; background: #f7a600; border: 0; border-radius: 999px; cursor: pointer; }
+  .wpd-order .wpp-tk.is-docked { padding: 0; }
+  .wpd-bottom { grid-area: bottom; padding: 12px 16px; min-height: 180px; }
   .wpp-detail__chart iframe { width: 100%; height: 100%; border: 0; }
   .wpp-detail__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; margin: 0; padding: 4px 14px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
   .wpp-detail__stats > div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 0.5px solid var(--color-border); }

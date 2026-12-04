@@ -92,13 +92,13 @@ describe('live price of one market', () => {
 
   it('subscribes to bbo for the coin and hands over the mid', () => {
     const sent: unknown[] = [];
-    let sock: { onopen?: () => void; onmessage?: (e: { data: string }) => void; readyState: number } | null = null;
     class FakeWs {
       readyState = 1;
       onopen?: () => void;
       onmessage?: (e: { data: string }) => void;
+      static last: FakeWs | null = null;
       constructor() {
-        sock = this;
+        FakeWs.last = this;
       }
       send(m: string) {
         sent.push(JSON.parse(m));
@@ -108,10 +108,11 @@ describe('live price of one market', () => {
     const s = createHlStream({ WebSocketImpl: FakeWs as unknown as typeof WebSocket });
     const got: number[] = [];
     s.onPrice('ETH', (p) => got.push(p));
-    sock!.onopen!();
+    const sock = FakeWs.last!;
+    sock.onopen!();
     expect(sent).toContainEqual({ method: 'subscribe', subscription: { type: 'bbo', coin: 'ETH' } });
-    sock!.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'ETH', time: 1, bbo: [{ px: '10', sz: '1', n: 1 }, { px: '12', sz: '1', n: 1 }] } }) });
-    sock!.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'BTC', time: 1, bbo: [{ px: '1', sz: '1', n: 1 }, null] } }) });
+    sock.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'ETH', time: 1, bbo: [{ px: '10', sz: '1', n: 1 }, { px: '12', sz: '1', n: 1 }] } }) });
+    sock.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'BTC', time: 1, bbo: [{ px: '1', sz: '1', n: 1 }, null] } }) });
     expect(got).toEqual([11]);
     s.close();
   });

@@ -83,6 +83,76 @@ export function bestPools(pairs: readonly Pair[], chain: LaunchChain, addresses:
 
 /** DexScreener's pools for these tokens. Throws if it cannot be asked, so the caller can say "unavailable" instead of "no market". */
 export async function fetchPools(fetchImpl: typeof fetch, chain: LaunchChain, addresses: readonly string[]): Promise<Map<string, MarketInfo>> {
+  try {
+    return await fetchDexPools(fetchImpl, chain, addresses);
+  } catch (dexError) {
+    // DexScreener refuses some server addresses (and rate-limits); GeckoTerminal answers the same question, so the rows keep their numbers.
+    try {
+      return await fetchGeckoPools(fetchImpl, chain, addresses);
+    } catch {
+      throw dexError;
+    }
+  }
+}
+
+const GECKO_NETWORK: Readonly<Record<LaunchChain, string>> = { solana: 'solana', bnb: 'bsc', ethereum: 'eth', polygon: 'polygon_pos' };
+/** GeckoTerminal is asked one token at a time and allows about 30 requests a minute: past this many, the rest wait for the next refresh. */
+const GECKO_MAX = 20;
+
+interface GeckoPool {
+  attributes?: { address?: string; base_token_price_usd?: string; price_change_percentage?: { h24?: string }; volume_usd?: { h24?: string }; reserve_in_usd?: string; market_cap_usd?: string | null; fdv_usd?: string | null };
+  relationships?: { base_token?: { data?: { id?: string } }; quote_token?: { data?: { id?: string } }; dex?: { data?: { id?: string } } };
+}
+const num = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
+/** "solana_<address>" → "<address>". */
+const geckoAddress = (id: unknown, net: string): string | undefined => (typeof id === 'string' && id.startsWith(`${net}_`) ? id.slice(net.length + 1) : undefined);
+
+/** GeckoTerminal's pools for these tokens, in DexScreener's shape so the same pool choice applies. Throws if it cannot be asked. */
+export async function fetchGeckoPools(fetchImpl: typeof fetch, chain: LaunchChain, addresses: readonly string[]): Promise<Map<string, MarketInfo>> {
+  const net = GECKO_NETWORK[chain];
+  const pairs: Pair[] = [];
+  let answered = 0;
+  for (const address of addresses.slice(0, GECKO_MAX)) {
+    const res = await fetchImpl(`https://api.geckoterminal.com/api/v2/networks/${net}/tokens/${encodeURIComponent(address)}/pools?page=1`, { signal: AbortSignal.timeout(8000), headers: { accept: 'application/json' } });
+    // A token GeckoTerminal has never seen is "no pool", not a failure.
+    if (res.status === 404) {
+      answered++;
+      continue;
+    }
+    if (!res.ok) continue;
+    const body = (await res.json().catch(() => null)) as { data?: GeckoPool[] } | null;
+    if (!body || !Array.isArray(body.data)) continue;
+    answered++;
+    for (const g of body.data) {
+      const a = g.attributes;
+      const base = geckoAddress(g.relationships?.base_token?.data?.id, net);
+      const quote = geckoAddress(g.relationships?.quote_token?.data?.id, net);
+      const dex = g.relationships?.dex?.data?.id;
+      if (!a || typeof a.address !== 'string' || !base || typeof dex !== 'string') continue;
+      pairs.push({
+        chainId: DEX_CHAIN[chain],
+        dexId: dex,
+        url: `https://www.geckoterminal.com/${net}/pools/${a.address}`,
+        pairAddress: a.address,
+        baseToken: { address: base },
+        ...(quote ? { quoteToken: { address: quote } } : {}),
+        ...(typeof a.base_token_price_usd === 'string' ? { priceUsd: a.base_token_price_usd } : {}),
+        priceChange: { h24: num(a.price_change_percentage?.h24) },
+        volume: { h24: num(a.volume_usd?.h24) },
+        liquidity: { usd: num(a.reserve_in_usd) },
+        marketCap: num(a.market_cap_usd ?? undefined),
+        fdv: num(a.fdv_usd ?? undefined),
+      });
+    }
+  }
+  if (answered === 0 && addresses.length > 0) throw new Error('GeckoTerminal did not answer.');
+  return bestPools(pairs, chain, addresses);
+}
+
+async function fetchDexPools(fetchImpl: typeof fetch, chain: LaunchChain, addresses: readonly string[]): Promise<Map<string, MarketInfo>> {
   const out = new Map<string, MarketInfo>();
   for (let i = 0; i < addresses.length; i += BATCH) {
     const slice = addresses.slice(i, i + BATCH);

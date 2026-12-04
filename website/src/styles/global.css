@@ -1,5 +1,6 @@
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/inter';
 @import './tokens.css';
 @import './dark.css';
 
@@ -41,8 +42,8 @@ button, input, select, textarea { font: inherit; }
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1;
 }
-/* The large balance stays in Geist (Mono's wide full stop reads badly at hero size), with fixed-width figures so it does not jump. */
-.wapp__total, .nav-balance__value { font-variant-numeric: tabular-nums; }
+/* The large balance uses the number font (Inter) with fixed-width figures, so it does not jump. */
+.wapp__total, .nav-balance__value { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
 .is-up { color: var(--color-up); }
 .is-down { color: var(--color-down); }
 @media (prefers-reduced-motion: reduce) {

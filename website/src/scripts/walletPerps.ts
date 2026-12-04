@@ -348,9 +348,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const chg = el('span', `wpp-row__chg${m?.change24h == null ? '' : m.change24h >= 0 ? ' is-up' : ' is-down'}`, pct(m?.change24h ?? null));
     head.append(big, chg);
     stops.push(
-      stream.onMids((mids) => {
-        const p = mids[coin];
-        if (p !== undefined) big.textContent = formatPrice(p);
+      // Each market's best bid and ask, about ten times a second (the all-markets feed only sends every few seconds).
+      stream.onPrice(coin, (p) => {
+        big.textContent = formatPrice(p);
       }),
     );
 
@@ -623,12 +623,18 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }
     };
     drawMine();
+    let mineQueued = false;
     acct.onChange(() => detail?.coin === coin && drawMine());
     stops.push(
-      stream.onMids((mids) => {
-        if (mids[coin] === undefined) return;
-        markNow = mids[coin]!;
-        if (!mine.hidden) drawMine();
+      stream.onPrice(coin, (p) => {
+        markNow = p;
+        // Your position's figures are redrawn at most four times a second.
+        if (mine.hidden || mineQueued) return;
+        mineQueued = true;
+        setTimeout(() => {
+          mineQueued = false;
+          drawMine();
+        }, 250);
       }),
     );
 

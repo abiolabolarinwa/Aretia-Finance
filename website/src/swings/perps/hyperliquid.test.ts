@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fundingView, parseBook, parseCandles, parseMarkets, sortMarkets } from './hyperliquid';
+import { bboMid, createHlStream, fundingView, parseBook, parseCandles, parseMarkets, sortMarkets } from './hyperliquid';
 
 // The shape Hyperliquid's info API answered on 2026-11-30 (trimmed).
 const META = [
@@ -79,5 +79,40 @@ describe('live trades', () => {
       { side: 'sell', px: 59999, sz: 0.2, time: 2, id: '0xab' },
     ]);
     expect(parseTrades({})).toEqual([]);
+  });
+});
+
+describe('live price of one market', () => {
+  it('is the middle of the best bid and ask, or the one side there is', () => {
+    expect(bboMid({ coin: 'BTC', bbo: [{ px: '100', sz: '1', n: 1 }, { px: '102', sz: '1', n: 1 }] })).toBe(101);
+    expect(bboMid({ coin: 'BTC', bbo: [null, { px: '102', sz: '1', n: 1 }] })).toBe(102);
+    expect(bboMid({ coin: 'BTC', bbo: [null, null] })).toBeNull();
+    expect(bboMid(null)).toBeNull();
+  });
+
+  it('subscribes to bbo for the coin and hands over the mid', () => {
+    const sent: unknown[] = [];
+    let sock: { onopen?: () => void; onmessage?: (e: { data: string }) => void; readyState: number } | null = null;
+    class FakeWs {
+      readyState = 1;
+      onopen?: () => void;
+      onmessage?: (e: { data: string }) => void;
+      constructor() {
+        sock = this;
+      }
+      send(m: string) {
+        sent.push(JSON.parse(m));
+      }
+      close() {}
+    }
+    const s = createHlStream({ WebSocketImpl: FakeWs as unknown as typeof WebSocket });
+    const got: number[] = [];
+    s.onPrice('ETH', (p) => got.push(p));
+    sock!.onopen!();
+    expect(sent).toContainEqual({ method: 'subscribe', subscription: { type: 'bbo', coin: 'ETH' } });
+    sock!.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'ETH', time: 1, bbo: [{ px: '10', sz: '1', n: 1 }, { px: '12', sz: '1', n: 1 }] } }) });
+    sock!.onmessage!({ data: JSON.stringify({ channel: 'bbo', data: { coin: 'BTC', time: 1, bbo: [{ px: '1', sz: '1', n: 1 }, null] } }) });
+    expect(got).toEqual([11]);
+    s.close();
   });
 });

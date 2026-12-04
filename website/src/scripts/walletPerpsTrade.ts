@@ -362,7 +362,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       const roe = ((px - entry) / entry) * (long ? 1 : -1) * leverage * 100;
       const pnl = (margin * roe) / 100;
       const r = `${roe >= 0 ? '+' : '−'}${Math.abs(roe).toFixed(0)}%`;
-      c.result.textContent = margin > 0 ? `${pnl >= 0 ? '+' : '−'}$${Math.abs(pnl).toFixed(2)} · ${r}` : r;
+      c.result.textContent = margin > 0 ? `${pnl >= 0 ? '+' : '−'}${usd(Math.abs(pnl))} · ${r}` : r;
       c.result.className = `wpp-tk__xres ${roe >= 0 ? 'is-up' : 'is-down'}`;
     }
   }
@@ -686,6 +686,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
       else next = v === '0' ? k : v + k;
       // Dollars keep two decimals at most; every field keeps to twelve digits.
       if (target === marginIn && /\.\d{3,}$/.test(next)) return;
+      // Margin: at most nine whole digits (under a billion dollars), so the amount always fits the screen.
+      if (target === marginIn && (next.split('.')[0] ?? '').length > 9) return;
       if (next.replace('.', '').length > 12) return;
       target.value = next;
       update();
@@ -806,12 +808,15 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     const withCommas = groupThousands(marginIn.value);
     if (withCommas !== marginIn.value) marginIn.value = withCommas;
     marginIn.size = Math.max(1, (marginIn.value || marginIn.placeholder).length);
-    const lacking = session.ready && o.available !== null && p.margin > 0 && p.margin > o.available;
+    // Longer amounts get a smaller font, so a big number never runs off the screen.
+    const len = marginIn.value.length;
+    amount.dataset.len = len > 11 ? 'xl' : len > 8 ? 'l' : len > 5 ? 'm' : '';
+    const lacking = o.available !== null && p.margin > 0 && p.margin > o.available;
     if (o.available !== null && p.margin > o.available) {
       problem.textContent =
         o.available > 0
           ? `More than the ${usd(o.available)} in your perps account. Add funds, or lower the amount.`
-          : "Perps trade from USDC in your perps account, not your wallet balance. Add funds once; your wallet still signs every order and the money stays yours.";
+          : 'Your perps account is empty. Add USDC once to start trading.';
     }
     if (lacking) {
       go.dataset.funds = '1';
@@ -837,9 +842,25 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   backBtn.setAttribute('aria-label', 'Close');
   backBtn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
   backBtn.addEventListener('click', () => closeInsight());
-  const sideBadge = el('span', 'wpp-tk__sidebadge', long ? 'Long' : 'Short');
-  sideBadge.classList.add(long ? 'is-long' : 'is-short');
-  nameLine.replaceChildren(nameLine.firstChild!, sideBadge);
+  // Long or Short, switchable right under the head: the same choice as the side buttons built above (which stay out of the layout).
+  const sideSwitch = el('div', 'wpp-tk__sideswitch');
+  sideSwitch.setAttribute('role', 'group');
+  sideSwitch.setAttribute('aria-label', 'Side');
+  const sideBtns = sideSeg.querySelectorAll<HTMLButtonElement>('button');
+  for (const [i, label] of ['Long', 'Short'].entries()) {
+    const b = el('button', `wpp-tk__sidebtn ${i === 0 ? 'is-long' : 'is-short'}`, label);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      // A take profit or stop loss set for the other side would be on the wrong side of the price: start them afresh.
+      if ((i === 0) !== long) {
+        tpIn.value = '';
+        slIn.value = '';
+      }
+      sideBtns[i]?.click();
+    });
+    sideSwitch.append(b);
+  }
+  nameLine.replaceChildren(nameLine.firstChild!);
   const oiLine = el('span', 'wpp-tk__oi', m.openInterestUsd ? `${compactUsd(m.openInterestUsd)} open interest` : 'Perpetual');
   whoText.replaceChildren(nameLine, oiLine);
   const headRight = el('div', 'wpp-tk__headright');
@@ -912,6 +933,9 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   afterUpdate = (p) => {
     v2Paint?.(p);
     levToggle.textContent = `${leverage}x leverage ⇅`;
+    sideSwitch.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === long)));
+    box.classList.toggle('is-short', !long);
+    box.classList.toggle('is-exits', exits.open);
     marginText.textContent = availNow !== null && p.margin > 0 ? `${Math.min(999, Math.round((p.margin / availNow) * 100))}% of available` : 'Share of available';
     if (availNow !== null) {
       const pct = Math.max(0, Math.min(100, Math.round((p.margin / availNow) * 100)));
@@ -920,7 +944,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
   };
 
-  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
+  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, sideSwitch, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
 
   paintExitChips();
   setKind('market');

@@ -622,11 +622,22 @@ export function initLaunch(host: LaunchHost): LaunchApi {
     }
   }
 
+  let picked = false;
+  /** Someone with only an Ethereum-style wallet starts on a network that wallet can use, not on Solana behind a "connect" notice. */
+  function fitWallet(): void {
+    if (picked || network !== 'solana' || host.getAddress() || !host.evm?.getAccount()) return;
+    const first = networks().find((n) => n.key !== 'solana' && n.enabled);
+    if (!first) return;
+    network = first.key;
+    host.onNetwork?.(network);
+  }
+
   return {
     networks,
     getNetwork: () => network,
     setNetwork(next: Network): boolean {
       if (busy || (evm?.isBusy() ?? false)) return false;
+      picked = true;
       network = next;
       error = null;
       host.onNetwork?.(network);
@@ -634,6 +645,7 @@ export function initLaunch(host: LaunchHost): LaunchApi {
       return true;
     },
     onShow(): void {
+      fitWallet();
       draw();
       void checkStored().then(draw);
     },
@@ -648,6 +660,7 @@ export function initLaunch(host: LaunchHost): LaunchApi {
       acknowledged = false;
       error = null;
       notice = null;
+      fitWallet();
       draw();
       void checkStored().then(draw);
     },

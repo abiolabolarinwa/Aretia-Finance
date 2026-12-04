@@ -50,7 +50,7 @@ export function evmTargets(chains: readonly ChainId[]): EvmTarget[] {
   for (const chain of chains) {
     const info = CHAINS[chain];
     if (info.kind !== 'evm') continue;
-    out.push({ chain, address: EVM_NATIVE_ADDRESS, symbol: info.nativeSymbol, name: info.name, decimals: info.nativeDecimals, native: true });
+    out.push({ chain, address: EVM_NATIVE_ADDRESS, symbol: info.nativeSymbol, name: info.nativeSymbol === 'ETH' && chain !== 'ethereum' ? `ETH on ${info.name}` : info.name, decimals: info.nativeDecimals, native: true });
     for (const t of HUB_TOKENS[chain] ?? []) out.push({ chain, address: t.address.toLowerCase(), symbol: t.symbol, name: `${t.symbol} on ${info.name}`, decimals: t.decimals, native: false });
   }
   return out;

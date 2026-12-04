@@ -414,7 +414,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const scen = el('div', 'wpp-tk__scen');
   const worst = el('p', 'wpp-tk__worst');
   out.append(outHead, runway, whatIf, scen, worst);
-  box.append(out, exits);
+  // Owner 2026-12-04: the ticket shows only the entry price and the fee; the outlook card (liquidation bar, what-if slider, scenarios) is not shown.
+  box.append(exits);
 
   const sum = el('dl', 'wpp-tk__sum');
   const problem = el('p', 'wpp-tk__problem');

@@ -31,6 +31,23 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
 }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 3px; }
+
+/* Design system v1.0: money and market figures in Geist Mono with tabular figures, so numbers do not jump as they update. */
+.numeric, .price, .balance, .percentage, .order-book, [data-numeric] {
+  font-family: var(--font-numbers);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1;
+}
+/* The large balance stays in Geist (Mono's wide full stop reads badly at hero size), with fixed-width figures so it does not jump. */
+.wapp__total, .nav-balance__value { font-variant-numeric: tabular-nums; }
+.is-up { color: var(--color-up); }
+.is-down { color: var(--color-down); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 img, svg, video, canvas { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }

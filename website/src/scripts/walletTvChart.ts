@@ -129,10 +129,17 @@ export function themedFallback(url: string, theme: Theme): string {
 
 /** The chart's own colours for the page's light or dark mode: the library's theme plus the pane background, and the notes drawn over the chart. */
 const PALETTE: Record<Theme, { bg: string; text: string; note: string; veil: string; link: string }> = {
-  light: { bg: '#ffffff', text: '#334155', note: '#64748b', veil: 'rgba(255,255,255,.96)', link: 'rgba(255,255,255,.8)' },
-  dark: { bg: '#0b0b0d', text: '#e2e8f0', note: '#94a3b8', veil: 'rgba(11,11,13,.96)', link: 'rgba(11,11,13,.8)' },
+  light: { bg: '#ffffff', text: '#111318', note: '#707582', veil: 'rgba(255,255,255,.96)', link: 'rgba(255,255,255,.8)' },
+  dark: { bg: '#08090d', text: '#ffffff', note: '#9295a3', veil: 'rgba(8,9,13,.96)', link: 'rgba(8,9,13,.8)' },
 };
-const paneOverrides = (t: Theme): Record<string, unknown> => ({ 'paneProperties.background': PALETTE[t].bg, 'paneProperties.backgroundType': 'solid' });
+/** The chart's canvas in Aretia's colours (design system v1.0): the page's background, faint grid lines, readable scales. */
+const paneOverrides = (t: Theme): Record<string, unknown> => ({
+  'paneProperties.background': PALETTE[t].bg,
+  'paneProperties.backgroundType': 'solid',
+  'paneProperties.vertGridProperties.color': t === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(17,19,24,0.05)',
+  'paneProperties.horzGridProperties.color': t === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(17,19,24,0.05)',
+  'scalesProperties.textColor': PALETTE[t].note,
+});
 
 /** What is turned off: the datafeed carries one pool, so there is nothing to search or compare, and nothing is saved to a server. */
 // 'use_localstorage_for_settings': the library must not keep its own copy of the chart's look. It did, and a light background or
@@ -462,11 +469,13 @@ export function mountTvChart(
           timezone: 'Etc/UTC',
           theme: currentTheme(),
           autosize: true,
-          loading_screen: { backgroundColor: PALETTE[currentTheme()].bg, foregroundColor: '#0e5c45' },
+          loading_screen: { backgroundColor: PALETTE[currentTheme()].bg, foregroundColor: '#6366f1' },
+          // Geist, as in the rest of the app (the library falls back to its own font where it cannot use it).
+          custom_font_family: "'Geist Variable', -apple-system, system-ui, sans-serif",
           // Prices on the axis and in the legend: a tiny one is 0.0₅3264, not 3.264e-6.
           custom_formatters: { priceFormatterFactory: (info: { format?: string } | null) => (info?.format === 'price' || !info ? { format: (price: number) => formatAxisPrice(price) } : null) },
           disabled_features: [...DISABLED, ...(o.toolbar ? [] : ['left_toolbar']), ...(o.minimal ? MINIMAL_DISABLED : [])],
-          overrides: { ...paneOverrides(currentTheme()), ...(o.minimal ? minimalOverrides() : {}), 'mainSeriesProperties.candleStyle.upColor': '#16a34a', 'mainSeriesProperties.candleStyle.downColor': '#dc2626', 'mainSeriesProperties.candleStyle.borderUpColor': '#16a34a', 'mainSeriesProperties.candleStyle.borderDownColor': '#dc2626', 'mainSeriesProperties.candleStyle.wickUpColor': '#16a34a', 'mainSeriesProperties.candleStyle.wickDownColor': '#dc2626' },
+          overrides: { ...paneOverrides(currentTheme()), ...(o.minimal ? minimalOverrides() : {}), 'mainSeriesProperties.candleStyle.upColor': '#16c784', 'mainSeriesProperties.candleStyle.downColor': '#ea3943', 'mainSeriesProperties.candleStyle.borderUpColor': '#16c784', 'mainSeriesProperties.candleStyle.borderDownColor': '#ea3943', 'mainSeriesProperties.candleStyle.wickUpColor': '#16c784', 'mainSeriesProperties.candleStyle.wickDownColor': '#ea3943' },
         });
         widget = w;
         currentFeed = feed;

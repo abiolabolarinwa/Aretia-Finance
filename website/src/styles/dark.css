@@ -3,33 +3,36 @@
    set it. Tokens first, then the few surfaces that hard-code a light colour. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --color-bg: #0b0b0d;
-  --color-bg-alt: #131316;
-  --color-offwhite: #101012;
-  --color-surface: #131316;
-  --color-surface-2: #1a1a1e;
-  --color-surface-3: #26262b;
-  --color-strong: #fafafa;
-  --color-text: #e8e8ea;
-  --color-muted: #a6a6ad;
-  --color-faint: #94949b;
-  --color-border: rgba(255, 255, 255, 0.1);
-  --color-border-strong: rgba(255, 255, 255, 0.2);
+  /* Design system v1.0: Obsidian canvas, Surface cards, Charcoal muted areas. */
+  --color-bg: #08090d;
+  --color-bg-alt: #11131b;
+  --color-offwhite: #0d0e14;
+  --color-surface: #181a24;
+  --color-surface-2: #11131b;
+  --color-surface-3: #20232f;
+  --color-strong: #ffffff;
+  --color-text: #ffffff;
+  --color-muted: #9295a3;
+  --color-faint: #9295a3;
+  --color-border: #272a36;
+  --color-border-strong: #353948;
+  --color-up: #16c784;
+  --color-down: #ea3943;
   --color-gold: #d9ad4f;
   --color-gold-bright: #ecc36a;
   --color-gold-soft: rgba(217, 173, 79, 0.14);
   /* Indigo is lightened on the dark canvas so links stay readable; white on
      --color-brand still clears 4.5:1 for buttons. */
-  --color-accent: #8b86ff;
-  --color-ink: #17171b;
-  --color-brand: #5b54ec;
-  --color-brand-bright: #8b86ff;
-  --color-brand-soft: rgba(139, 134, 255, 0.14);
+  --color-accent: #8b8ef5;
+  --color-ink: #181a24;
+  --color-brand: #6366f1;
+  --color-brand-bright: #8b8ef5;
+  --color-brand-soft: rgba(99, 102, 241, 0.16);
   --color-mint: #d4d4d8;
-  --color-mint-soft: #1d1d22;
-  --color-mint-wash: linear-gradient(180deg, #1d1d22 0%, #131316 70%, #0b0b0d 100%);
-  --color-ok: #3fcf82;
-  --color-warn: #f0b84a;
+  --color-mint-soft: #181a24;
+  --color-mint-wash: linear-gradient(180deg, #181a24 0%, #11131b 70%, #08090d 100%);
+  --color-ok: #16c784;
+  --color-warn: #f0b90b;
   --shadow-float: 0 30px 80px -24px rgba(0, 0, 0, 0.6), 0 8px 24px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
   --shadow-soft: 0 12px 40px -16px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
@@ -43,9 +46,9 @@ html[data-theme='dark'] .nav__panel { background: rgba(19, 19, 22, 0.97); }
 html[data-theme='dark'] .nav__trigger:hover, html[data-theme='dark'] .nav__item:hover { background: rgba(255, 255, 255, 0.07); }
 
 /* Wallet app: light-only surfaces */
-html[data-theme='dark'] .wapp { --wapp-indigo: #1a1a1e; --wapp-indigo-line: #303036; --wapp-line: #303036; }
-html[data-theme='dark'] .wapp-mp { --wapp-indigo: #18181b; --wapp-indigo-line: #2c2c32; --color-border-strong: #3a3a41; --color-muted: #b0b0b8; }
-html[data-theme='dark'] :is(.wapp-mt__chart-frame, .wapp-tp__frame, .wapp__chart-frame) { background: #0b0b0d; color-scheme: dark; }
+html[data-theme='dark'] .wapp { --wapp-indigo: #181a24; --wapp-indigo-line: #272a36; --wapp-line: #272a36; }
+html[data-theme='dark'] .wapp-mp { --wapp-indigo: #181a24; --wapp-indigo-line: #272a36; --color-border-strong: #353948; --color-muted: #9295a3; }
+html[data-theme='dark'] :is(.wapp-mt__chart-frame, .wapp-tp__frame, .wapp__chart-frame) { background: #08090d; color-scheme: dark; }
 html[data-theme='dark'] .wapp-mp__tab:hover, html[data-theme='dark'] .wapp-mp__watch:hover { background: #26262b; }
 html[data-theme='dark'] .wapp-mp__lock, html[data-theme='dark'] .wapp-mt__lock { color: #4ade80; }
 html[data-theme='dark'] .wapp-mp__lock.is-timed, html[data-theme='dark'] .wapp-mt__lock.is-timed { color: #fbbf5a; }

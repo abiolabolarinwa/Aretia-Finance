@@ -17,8 +17,6 @@ const date = post.data.date.toLocaleDateString('en-US', { year: 'numeric', month
 <Base title={post.data.title} description={post.data.description}>
   <article>
     <header class="ah">
-    <!-- Satoshi, served by Fontshare (its licence lets a site load it from Fontshare; the font files are not kept in this public repository). -->
-    <link rel="preconnect" href="https://api.fontshare.com" crossorigin /><link rel="preconnect" href="https://cdn.fontshare.com" crossorigin /><link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" />
       <div class="container ah__inner">
         <div class="ah__meta" data-reveal>
           <a href={`/blog/category/${categorySlug(post.data.category)}`} class="ah__cat">{post.data.category}</a>

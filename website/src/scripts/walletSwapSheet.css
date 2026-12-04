@@ -23,7 +23,7 @@ html.wapp-ssh-lock { overflow: hidden; }
 .wapp-ssh__side + .wapp-ssh__arrow + .wapp-ssh__side { border-top: 1px solid var(--color-border, rgba(0, 0, 0, 0.08)); }
 .wapp-ssh__sidetext { display: grid; gap: 4px; min-width: 0; }
 .wapp-ssh__label { font-size: 0.78rem; color: var(--color-muted, #5a5a60); }
-.wapp-ssh__amount { display: block; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wapp-ssh__amount { display: block; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .wapp-ssh__amount.is-good { color: #1b8a4b; }
 .wapp-ssh__sym { color: var(--color-muted, #5a5a60); font-weight: 500; }
 .wapp-ssh__amount.is-good .wapp-ssh__sym { color: inherit; opacity: 0.65; }
@@ -36,7 +36,7 @@ html.wapp-ssh-lock { overflow: hidden; }
 .wapp-ssh__rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid var(--color-border, rgba(0, 0, 0, 0.08)); }
 .wapp-ssh__rows > div:first-child { border-top: 0; }
 .wapp-ssh__rows dt { margin: 0; font-size: 0.9rem; color: var(--color-muted, #5a5a60); }
-.wapp-ssh__rows dd { margin: 0; font-size: 0.9rem; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wapp-ssh__rows dd { margin: 0; font-size: 0.9rem; font-weight: 500; text-align: right; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .wapp-ssh__alert { margin: 0; padding: 10px 12px; font-size: 0.85rem; line-height: 1.45; background: var(--color-brand-soft, rgba(79, 70, 229, 0.08)); border-radius: 12px; }
 .wapp-ssh__alert.is-warn { color: #6b4a00; background: #fff6df; }

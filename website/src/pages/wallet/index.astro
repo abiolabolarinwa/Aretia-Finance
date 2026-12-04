@@ -85,9 +85,12 @@ const sendTips = [
   <script slot="head" is:inline>(function () { try { const c = window.Capacitor; if (!c || !c.isNativePlatform || !c.isNativePlatform()) return; if (sessionStorage.getItem('aretia.intro')) return; sessionStorage.setItem('aretia.intro', '1'); const h = document.documentElement; h.classList.add('app-intro'); const start = Date.now(); let done = false; const out = function () { if (done) return; done = true; const wait = Math.max(0, 900 - (Date.now() - start)); setTimeout(function () { h.classList.add('app-intro--out'); }, wait); setTimeout(function () { h.classList.remove('app-intro', 'app-intro--out'); }, wait + 600); }; if (document.readyState !== 'loading') out(); else document.addEventListener('DOMContentLoaded', out, { once: true }); setTimeout(out, 6000); } catch { /* storage blocked: no opening */ } })();</script>
   <!-- The opening: the Aretia logo in the middle of a plain white screen. Its colour is in the page itself, so it shows the moment
        the page starts to draw, before the main styles arrive. -->
-  <style slot="head" is:inline>html.app-intro, html.app-intro body { background: #ffffff; } html.app-intro .app-opening { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #ffffff; } html.is-app { background: #0b0b0d; } html.is-app[data-theme='light'] { background: #ffffff; }</style>
+  <style slot="head" is:inline>html.app-intro, html.app-intro body { background: #ffffff; } html.app-intro .app-opening { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #ffffff; } .app-intro__mark { display: flex; flex-direction: column; align-items: center; gap: 18px; } .app-intro__name { font: 600 22px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: -0.01em; color: #0070c0; } html.is-app { background: #0b0b0d; } html.is-app[data-theme='light'] { background: #ffffff; }</style>
   <div class="app-opening" aria-hidden="true">
-    <img class="app-intro__logo" src="/assets/logo-mark.svg" alt="" width="120" height="105" />
+    <div class="app-intro__mark">
+      <img class="app-intro__logo" src="/assets/logo-mark.svg" alt="" width="120" height="105" />
+      <span class="app-intro__name">aretia.finance</span>
+    </div>
   </div>
 
 
@@ -3097,16 +3100,18 @@ const sendTips = [
     .wapp-rx__net { flex: none; }
     .wapp-rx__acts .wapp__btn { min-height: 50px; border-radius: 999px; }
   }
-  /* The app's opening (see the inline script at the top of the page): the logo fading in on white, then the whole thing fades
+  /* The app's opening (see the inline script at the top of the page): the logo with aretia.finance under it fading in on white, then the whole thing fades
      into the wallet. Only inside the app; a still frame for reduced motion. */
   .app-opening { display: none; }
   html.app-intro .app-opening { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: #ffffff; }
   html.app-intro--out .app-opening { animation: app-intro-out 500ms ease forwards; }
-  .app-intro__logo { width: 120px; height: auto; opacity: 0; transform: scale(0.94); animation: app-intro-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .app-intro__mark { display: flex; flex-direction: column; align-items: center; gap: 18px; opacity: 0; transform: scale(0.94); animation: app-intro-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .app-intro__logo { width: 120px; height: auto; }
+  .app-intro__name { font: 600 22px/1 var(--font-display); letter-spacing: -0.01em; color: #0070c0; }
   @keyframes app-intro-in { to { opacity: 1; transform: none; } }
   @keyframes app-intro-out { to { opacity: 0; visibility: hidden; } }
   @media (prefers-reduced-motion: reduce) {
-    .app-intro__logo { animation: none; transform: none; opacity: 1; }
+    .app-intro__mark { animation: none; transform: none; opacity: 1; }
   }
   /* Bottom sheets (Sell, Buy and the Markets figures): a grab bar instead of a Close button, a tight head, and the swap card without
      its own frame inside the sheet. */

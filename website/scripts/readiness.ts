@@ -2,7 +2,7 @@
  * Prints whether Aretia Swings is ready for a named first group, and for the public.
  *
  *   npm run readiness                      checks https://aretiafinance.org
- *   npm run readiness -- https://my-preview.vercel.app
+ *   npm run readiness -- https://aretiafinance.org
  *
  * It reads the live /api/swings-status (yes/no and chain ids only) and the attestation file
  * docs/aretia-swings/readiness-attestations.json, where a person records the things only people can do (a real-money

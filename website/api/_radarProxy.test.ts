@@ -6,7 +6,7 @@ const ORIGIN = 'https://aretiafinance.org';
 const PEPE = '0x6982508145454Ce325dDbE47a25d4ec3d2311933';
 const MINT = 'So11111111111111111111111111111111111111112';
 const KEY = 'not-a-real-key';
-const env: RadarEnv = { RADAR_API_URL: 'https://radar.example.com', RADAR_API_KEY: KEY, VERCEL_ENV: 'production' };
+const env: RadarEnv = { RADAR_API_URL: 'https://radar.example.com', RADAR_API_KEY: KEY, APP_ENV: 'production' };
 
 interface Call {
   url: string;
@@ -65,7 +65,7 @@ describe('handleRadar: who may ask, and what', () => {
     }
   });
   it('allows a local http Radar server outside production only', async () => {
-    const local = { ...env, RADAR_API_URL: 'http://127.0.0.1:8787', VERCEL_ENV: 'development' };
+    const local = { ...env, RADAR_API_URL: 'http://127.0.0.1:8787', APP_ENV: 'development' };
     const { calls, out } = run({ env: local, origin: 'http://localhost:4321' });
     expect((await out).status).toBe(200);
     expect(calls[0]!.url).toBe('http://127.0.0.1:8787/api/radar');

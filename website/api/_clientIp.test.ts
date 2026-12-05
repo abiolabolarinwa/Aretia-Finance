@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { clientIp } from './_clientIp';
 
 describe('clientIp', () => {
-  it('trusts the address the platform set, not what the caller put first in x-forwarded-for', () => {
-    expect(clientIp({ 'x-vercel-forwarded-for': '203.0.113.7', 'x-forwarded-for': '1.2.3.4, 203.0.113.7' })).toBe('203.0.113.7');
+  it('trusts the address Cloudflare set, not what the caller put first in x-forwarded-for', () => {
+    expect(clientIp({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '1.2.3.4, 203.0.113.7' })).toBe('203.0.113.7');
   });
   it('falls back to x-real-ip', () => {
     expect(clientIp({ 'x-real-ip': '198.51.100.2', 'x-forwarded-for': '9.9.9.9' })).toBe('198.51.100.2');
@@ -15,7 +15,7 @@ describe('clientIp', () => {
     expect(b).toBe(a);
   });
   it('reads array headers and says unknown when there is nothing', () => {
-    expect(clientIp({ 'x-vercel-forwarded-for': ['203.0.113.9'] })).toBe('203.0.113.9');
+    expect(clientIp({ 'cf-connecting-ip': ['203.0.113.9'] })).toBe('203.0.113.9');
     expect(clientIp({})).toBe('unknown');
   });
 });
@@ -40,21 +40,9 @@ describe('L-14: every public endpoint keys its rate limit on clientIp', () => {
   });
 });
 
-describe('clientIp behind the Cloudflare forwarder', () => {
-  const real = process.env.CF_PROXY_SECRET;
-  afterEach(() => {
-    if (real === undefined) delete process.env.CF_PROXY_SECRET;
-    else process.env.CF_PROXY_SECRET = real;
-  });
-  it('trusts the forwarded address only with the right secret', () => {
-    process.env.CF_PROXY_SECRET = 'shared-secret-1';
-    const base = { 'x-vercel-forwarded-for': '10.0.0.1', 'x-aretia-client-ip': '203.0.113.9' };
-    expect(clientIp({ ...base, 'x-aretia-proxy-secret': 'shared-secret-1' })).toBe('203.0.113.9');
-    expect(clientIp({ ...base, 'x-aretia-proxy-secret': 'wrong-secret-xxx' })).toBe('10.0.0.1');
-    expect(clientIp(base)).toBe('10.0.0.1');
-  });
-  it('ignores the header when no secret is configured', () => {
-    delete process.env.CF_PROXY_SECRET;
-    expect(clientIp({ 'x-vercel-forwarded-for': '10.0.0.1', 'x-aretia-client-ip': '203.0.113.9', 'x-aretia-proxy-secret': '' })).toBe('10.0.0.1');
+describe('clientIp ignores headers a caller can make up', () => {
+  it('does not trust x-vercel-forwarded-for or x-aretia-client-ip (nothing sets them any more)', () => {
+    const h = { 'x-vercel-forwarded-for': '10.0.0.1', 'x-aretia-client-ip': '10.0.0.2', 'cf-connecting-ip': '203.0.113.9' };
+    expect(clientIp(h)).toBe('203.0.113.9');
   });
 });

@@ -51,8 +51,8 @@ const BASE_ORIGINS = ['https://aretiafinance.org', 'https://www.aretiafinance.or
 export interface ProxyEnv {
   SOLANA_RPC_URL?: string;
   RPC_ALLOWED_ORIGINS?: string;
-  /** Vercel sets this to "production", "preview" or "development". */
-  VERCEL_ENV?: string;
+  /** "development" only on a local run: allows localhost. Anything else, or unset, is production. */
+  APP_ENV?: string;
 }
 
 export interface ProxyInput {
@@ -103,7 +103,7 @@ export function isOriginAllowed(origin: string | null, env: ProxyEnv): boolean {
   if (!origin) return false;
   if (allowedOrigins(env).includes(origin)) return true;
   // Local development only, never on the production deployment.
-  return env.VERCEL_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return env.APP_ENV === 'development' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }
 
 function corsHeaders(origin: string | null, env: ProxyEnv): Record<string, string> {

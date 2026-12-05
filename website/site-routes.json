@@ -1,40 +1,9 @@
 {
-  "framework": null,
-  "installCommand": "npm ci",
-  "buildCommand": "node scripts/vercel-api-only.mjs",
-  "ignoreCommand": "node scripts/vercel-ignore-preview.mjs",
-  "outputDirectory": "dist",
-  "functions": { "api/swings-discover.ts": { "maxDuration": 60 }, "api/swings-data.ts": { "maxDuration": 60 } },
-  "crons": [{ "path": "/api/launchbox-run", "schedule": "0 4 * * *" }],
-  "cleanUrls": true,
-  "trailingSlash": false,
   "rewrites": [
-    { "source": "/wallet/:chain/:address", "destination": "/wallet" },
-    { "source": "/api/swings-candles", "destination": "/api/swings-data?route=candles" },
-    { "source": "/api/swings-ohlcv", "destination": "/api/swings-data?route=ohlcv" },
-    { "source": "/api/swings-trades", "destination": "/api/swings-data?route=trades" },
-    { "source": "/api/swings-pools", "destination": "/api/swings-data?route=pools" },
-    { "source": "/api/swings-market", "destination": "/api/swings-data?route=market" },
-    { "source": "/api/swings-account", "destination": "/api/swings-data?route=account" },
-    { "source": "/api/swings-radar", "destination": "/api/swings-data?route=radar" },
-    { "source": "/api/swings-referrals", "destination": "/api/swings-data?route=referrals" },
-    { "source": "/api/swings-notify", "destination": "/api/swings-data?route=notify" },
-    { "source": "/api/swings-alerts-run", "destination": "/api/swings-data?route=alerts-run" },
-    { "source": "/api/swings-beacon", "destination": "/api/swings-data?route=beacon" },
-    { "source": "/api/swings-admin", "destination": "/api/swings-data?route=admin" },
-    { "source": "/api/swings-upload", "destination": "/api/swings-data?route=upload" },
-    { "source": "/api/swings-meta", "destination": "/api/swings-data?route=meta" },
-    { "source": "/api/swings-profiles", "destination": "/api/swings-data?route=profiles" },
-    { "source": "/api/swings-checks", "destination": "/api/swings-data?route=checks" },
-    { "source": "/api/swings-onramp", "destination": "/api/swings-data?route=onramp" },
-    { "source": "/api/swings-transak", "destination": "/api/swings-data?route=transak" },
-    { "source": "/api/card-buy", "destination": "/api/swings-data?route=card-buy" },
-    { "source": "/api/v1", "destination": "/api/swings-data?route=mi" },
-    { "source": "/api/v1/:path*", "destination": "/api/swings-data?route=mi&path=:path*" },
-    { "source": "/api/mi-run", "destination": "/api/swings-data?route=mi-run" },
-    { "source": "/api/swings-mi-admin", "destination": "/api/swings-data?route=mi-admin" },
-    { "source": "/api/launchbox", "destination": "/api/swings-data?route=launchbox" },
-    { "source": "/api/launchbox-run", "destination": "/api/swings-data?route=launchbox-run" }
+    {
+      "source": "/wallet/:chain/:address",
+      "destination": "/wallet"
+    }
   ],
   "redirects": [
     {

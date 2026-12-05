@@ -135,7 +135,7 @@ export async function handleAccount(input: AccountInput): Promise<AccountOutput>
     // The site a message must name comes from the server's configuration, never from the request. A local development host is
     // accepted only off the production deployment, as the origin check does.
     const domains = loginDomains(input.env);
-    if (input.env.VERCEL_ENV !== 'production') {
+    if (input.env.APP_ENV === 'development') {
       const local = /^http:\/\/((?:localhost|127\.0\.0\.1)(?::\d+)?)$/.exec(input.origin ?? '')?.[1];
       if (local) domains.push(local);
     }

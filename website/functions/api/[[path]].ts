@@ -1,13 +1,11 @@
 /**
- * Cloudflare Pages Function: forwards every /api/* request to the API that still runs on Vercel.
- * Set API_ORIGIN (the project's *.vercel.app address, no trailing slash) and CF_PROXY_SECRET in the Pages project settings.
- *
- * Vercel sees this Worker as the caller, so the visitor's real address goes along in a header that Vercel only trusts
- * when it comes with the shared secret (see api/_clientIp.ts). Everything else, Origin and Referer included, passes through.
+ * Cloudflare Pages Function: the whole API. Every /api/* path is mapped to one of the handlers in api/ and run here; a path that maps
+ * to none is answered 404. Shared public reads are kept at Cloudflare's edge, and the last good copy of a list or chart is served
+ * (marked old) when a source fails.
  */
-import { resolveEndpoint, runLocal, runsHere, type Endpoint } from '../../api/_cfLocal';
+import { resolveEndpoint, runLocal, type Endpoint } from '../../api/_cfLocal';
 
-/** The API's own handlers, loaded only when an endpoint runs here (API_LOCAL). */
+/** The API's own handlers, each loaded only when one of its paths is called. */
 const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: never) => unknown }>> = {
   ramp: () => import('../../api/ramp'),
   'relay-move': () => import('../../api/relay-move'),
@@ -23,18 +21,20 @@ const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: neve
   'swings-tokens': () => import('../../api/swings-tokens'),
 };
 
+type Local = NonNullable<ReturnType<typeof resolveEndpoint>>;
+/** Runs one endpoint's handler. Tests swap it for a stand-in API (setApiRunner). */
+let runApi = (request: Request, local: Local): Promise<Response> => runLocal(request, HANDLERS[local.name] as never, local.query, {});
+/** Tests only: answers every API call with `fn` instead of the real handlers. */
+export function setApiRunner(fn: (request: Request) => Promise<Response>): void {
+  runApi = (request) => fn(request);
+}
+
 interface Env {
-  /** Endpoints that run in Cloudflare instead of on Vercel: "all", or a comma-separated list such as "swings-status,rpc" (api/_cfLocal.ts). */
-  API_LOCAL?: string;
-  API_ORIGIN?: string;
-  CF_PROXY_SECRET?: string;
   /** Comma-separated origins of the native apps that may call the API from inside the app (capacitor://localhost, https://localhost). Empty: no cross-origin access. */
   APP_ORIGINS?: string;
 }
 
-const DROP = new Set(['host', 'cf-connecting-ip', 'cf-ray', 'cf-visitor', 'cf-ipcountry', 'x-forwarded-for', 'x-real-ip', 'x-aretia-proxy-secret', 'x-aretia-client-ip']);
-
-/** Public, shared reads that Vercel marks cacheable (s-maxage). Kept at Cloudflare's edge so a visitor is not sent to Vercel in the US for each one. */
+/** Public, shared reads that the API marks cacheable (s-maxage), kept at Cloudflare's edge. */
 const EDGE_CACHED = new Set(['/api/swings-ohlcv', '/api/swings-market', '/api/swings-checks']);
 /** The Marketplace lists also keep a long-lived copy of the last good answer, served (marked old) when the API fails or the source refuses. */
 const LAST_GOOD = '/api/swings-market';
@@ -63,8 +63,8 @@ const candleRows = (body: unknown): CandleRow[] => {
 };
 
 /**
- * How many seconds an answer may be kept at this edge, or 0 for none. Vercel strips s-maxage before an answer leaves it, so the API repeats
- * the number in x-aretia-edge-ttl (api/swings-data.ts); without that header nothing was ever kept here. A no-store answer is never kept.
+ * How many seconds an answer may be kept at this edge, or 0 for none. The API also states the number in x-aretia-edge-ttl
+ * (api/swings-data.ts). A no-store answer is never kept.
  */
 const MAX_EDGE_TTL = 900;
 function edgeTtl(res: Response): number {
@@ -92,16 +92,9 @@ const edgeCacheable = (pathname: string): boolean => EDGE_CACHED.has(pathname) |
 
 async function handle(context: { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }): Promise<Response> {
   const { request, env } = context;
-  if (!env.API_ORIGIN || !env.CF_PROXY_SECRET) return new Response(JSON.stringify({ error: 'API is not configured' }), { status: 503, headers: { 'content-type': 'application/json' } });
   const incoming = new URL(request.url);
-  const target = new URL(incoming.pathname + incoming.search, env.API_ORIGIN);
-  const headers = new Headers();
-  request.headers.forEach((value, key) => {
-    if (!DROP.has(key)) headers.set(key, value);
-  });
-  headers.set('x-aretia-proxy-secret', env.CF_PROXY_SECRET);
-  headers.set('x-aretia-client-ip', request.headers.get('cf-connecting-ip') ?? '');
-  const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
+  const local = resolveEndpoint(incoming.pathname);
+  if (!local) return new Response('{"error":"not-found"}', { status: 404, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   const edge = request.method === 'GET' && edgeCacheable(incoming.pathname) ? (caches as unknown as { default: Cache }).default : null;
   // The cache key is the public URL alone: nothing the visitor sent (cookies, headers) changes a public candle answer.
   const cacheKey = new Request(incoming.toString(), { method: 'GET' });
@@ -146,16 +139,10 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
   };
   let res: Response;
   try {
-    const local = resolveEndpoint(incoming.pathname);
-    if (local && runsHere(local.name, env.API_LOCAL)) {
-      // The handler reads its settings from process.env, as on Vercel: the Pages settings are handed to it (nodejs_compat).
-      const proc = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process;
-      if (proc) for (const [k, v] of Object.entries(env as Record<string, unknown>)) if (typeof v === 'string') proc.env[k] = v;
-      res = await runLocal(request, HANDLERS[local.name] as never, local.query, {
-        'x-aretia-proxy-secret': env.CF_PROXY_SECRET,
-        'x-aretia-client-ip': request.headers.get('cf-connecting-ip') ?? '',
-      });
-    } else res = await fetch(target, { method: request.method, headers, body: hasBody ? request.body : undefined, redirect: 'manual' });
+    // The handler reads its settings from process.env: the Pages settings are handed to it (nodejs_compat).
+    const proc = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process;
+    if (proc) for (const [k, v] of Object.entries(env as Record<string, unknown>)) if (typeof v === 'string') proc.env[k] = v;
+    res = await runApi(request, local);
   } catch (e) {
     const old = await oldCopy();
     if (old) return old;
@@ -205,7 +192,7 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
       // not kept this time
     }
   }
-  // Only an answer Vercel marked as shareable (a stale or refused one says no-store) is kept.
+  // Only an answer the API marked as shareable (a stale or refused one says no-store) is kept.
   const ttl = edge && res.status === 200 ? edgeTtl(res) : 0;
   if (edge && ttl > 0) {
     try {
@@ -226,7 +213,7 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
     // Cloudflare swaps even a re-made 502 or 504 for its own page, so the reason travels as a 503, which it leaves alone.
     return new Response(await res.text(), { status: res.status === 502 || res.status === 504 ? 503 : res.status, headers: out });
   }
-  // A plain-text gateway error (Vercel's or the network's) would reach the page as an anonymous 502: hand on a JSON 503 that says who failed.
+  // A plain-text server error would reach the page as an anonymous 502: hand on a JSON 503 that says who failed.
   if (res.status >= 500) return new Response(JSON.stringify({ error: 'The API answered with an error', upstream: res.status }), { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   return res;
 }

@@ -79,7 +79,7 @@ function upstreamBase(env: RadarEnv): string | null {
   try {
     const u = new URL(raw);
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local && env.VERCEL_ENV !== 'production')) return null;
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local && env.APP_ENV === 'development')) return null;
     return u.origin;
   } catch {
     return null;

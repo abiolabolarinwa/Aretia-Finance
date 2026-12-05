@@ -1,3 +1,4 @@
+import { resolveEndpoint } from '../../api/_cfLocal';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ago, chartPlan, launchStats, tokenHref } from './walletLaunchBox';
@@ -50,14 +51,9 @@ describe('the wallet page has Launch Box', () => {
 });
 
 describe('the server wiring', () => {
-  const config = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8')) as { rewrites: { source: string; destination: string }[]; crons?: { path: string; schedule: string }[] };
-  it('reaches the two Launch Box paths through the shared function, so no new serverless function is needed', () => {
-    const have = new Map(config.rewrites.map((r) => [r.source, r.destination]));
-    expect(have.get('/api/launchbox')).toBe('/api/swings-data?route=launchbox');
-    expect(have.get('/api/launchbox-run')).toBe('/api/swings-data?route=launchbox-run');
-  });
-  it('schedules the indexer once a day (the most the Hobby plan allows)', () => {
-    expect(config.crons).toEqual([{ path: '/api/launchbox-run', schedule: '0 4 * * *' }]);
+  it('reaches the two Launch Box paths through the shared handler', () => {
+    expect(resolveEndpoint('/api/launchbox')).toEqual({ name: 'swings-data', query: { route: 'launchbox' } });
+    expect(resolveEndpoint('/api/launchbox-run')).toEqual({ name: 'swings-data', query: { route: 'launchbox-run' } });
   });
 });
 

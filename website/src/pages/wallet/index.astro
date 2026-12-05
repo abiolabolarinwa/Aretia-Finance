@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import ProductLogo from '../../components/brand/ProductLogo.astro';
 import { CHAINS } from '../../swings/core/types';
 // The browser keeps wallet.js for hours, so its address changes with every build: a fix reaches readers at once, not after the cache runs out.
-const walletJsVersion = process.env.CF_PAGES_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now());
+const walletJsVersion = process.env.CF_PAGES_COMMIT_SHA ?? String(Date.now());
 
 type Tone = 'on' | 'warn' | 'off';
 interface StatusRow { network: string; state: string; tone: Tone }

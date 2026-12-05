@@ -3,7 +3,7 @@
  *
  *   node scripts/make-vapid-keys.ts
  *
- * Then set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in the site's server settings (Vercel), and VAPID_SUBJECT to
+ * Then set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in the site's server settings (Cloudflare Pages), and VAPID_SUBJECT to
  * "mailto:" and a contact address. Keep the private key secret; the public key is shown to browsers.
  */
 const b64u = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

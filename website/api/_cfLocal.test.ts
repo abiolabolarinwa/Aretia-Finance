@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bindGlobalFetch, resolveEndpoint, runLocal, runsHere } from './_cfLocal';
+import { bindGlobalFetch, resolveEndpoint, runLocal } from './_cfLocal';
 
-describe('running the API in Cloudflare, one endpoint at a time', () => {
-  it('maps public paths to the endpoint and query Vercel used (vercel.json rewrites)', () => {
+describe('running the API in Cloudflare', () => {
+  it('maps public paths to the endpoint and query that serve them', () => {
     expect(resolveEndpoint('/api/swings-ohlcv')).toEqual({ name: 'swings-data', query: { route: 'ohlcv' } });
     expect(resolveEndpoint('/api/launchbox-run')).toEqual({ name: 'swings-data', query: { route: 'launchbox-run' } });
     expect(resolveEndpoint('/api/v1')).toEqual({ name: 'swings-data', query: { route: 'mi' } });
@@ -13,15 +13,7 @@ describe('running the API in Cloudflare, one endpoint at a time', () => {
     expect(resolveEndpoint('/api/nope')).toBeNull();
   });
 
-  it('runs an endpoint here only when API_LOCAL lists it (or says all)', () => {
-    expect(runsHere('rpc', undefined)).toBe(false);
-    expect(runsHere('rpc', '')).toBe(false);
-    expect(runsHere('rpc', 'swings-status, rpc')).toBe(true);
-    expect(runsHere('swings-data', 'rpc')).toBe(false);
-    expect(runsHere('swings-data', 'all')).toBe(true);
-  });
-
-  it('hands a handler a Vercel-shaped request and returns what it answered', async () => {
+  it('hands a handler a Node-style request and returns what it answered', async () => {
     let seen: { method?: string; query?: unknown; body?: unknown; headers?: Record<string, unknown> } = {};
     const load = async () => ({
       default: (req: { method: string; query: unknown; body: unknown; headers: Record<string, unknown> }, res: { status(n: number): { json(v: unknown): void }; setHeader(k: string, v: string): void }) => {
@@ -47,8 +39,7 @@ describe('running the API in Cloudflare, one endpoint at a time', () => {
   });
 
   it('runs the real swings-status endpoint through the adapter', async () => {
-    process.env.CF_PROXY_SECRET = 'test-secret';
-    const r = await runLocal(new Request('https://aretiafinance.org/api/swings-status', { headers: { origin: 'https://aretiafinance.org', host: 'aretiafinance.org' } }), () => import('./swings-status') as never, {}, { 'x-aretia-proxy-secret': 'test-secret', 'x-aretia-client-ip': '1.2.3.4' });
+    const r = await runLocal(new Request('https://aretiafinance.org/api/swings-status', { headers: { origin: 'https://aretiafinance.org', host: 'aretiafinance.org', 'cf-connecting-ip': '1.2.3.4' } }), () => import('./swings-status') as never, {}, {});
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type') ?? '').toMatch(/json/);
   });

@@ -175,7 +175,7 @@ const providerLabel = (id: string): string => (id === 'aretia' || id === 'aretia
 type Phase = 'idle' | 'quoting' | 'quoted' | 'preparing' | 'review' | 'signing' | 'tracking' | 'done';
 
 const WC_PROJECT_ID = String(import.meta.env.PUBLIC_WALLETCONNECT_PROJECT_ID ?? '');
-/** Where the Aretia fee goes on EVM networks. Set it in Vercel; until then EVM swaps are paused. */
+/** Where the Aretia fee goes on EVM networks. Set it in Cloudflare (Pages settings); until then EVM swaps are paused. */
 const EVM_FEE_ADDRESS = String(import.meta.env.PUBLIC_ARETIA_EVM_FEE_ADDRESS ?? '');
 
 export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' | 'favourites'): void; onPayShow(): void; onWalletChange(): void; onActivityShow(): void; adoptEvm(name: string | null): void; evmAccount(): string | null; revokeEvm(chain: ChainId, token: string, spender: string, via?: 'permit2'): Promise<string> } {

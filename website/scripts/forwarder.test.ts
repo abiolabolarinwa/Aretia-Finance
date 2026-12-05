@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { onRequest } from '../functions/api/[[path]].js';
+import { onRequest, setApiRunner } from '../functions/api/[[path]].js';
+
+// The API's answers come from whatever each test puts in globalThis.fetch.
+setApiRunner((request) => globalThis.fetch(request));
 
 /** A stand-in for the edge cache: it keeps what is put and gives it back by URL. */
 function fakeCache(): { match(r: Request): Promise<Response | undefined>; put(r: Request, res: Response): Promise<void>; expireFresh(): void } {
@@ -19,7 +22,7 @@ function fakeCache(): { match(r: Request): Promise<Response | undefined>; put(r:
 }
 
 describe('the API forwarder keeps the last good Marketplace list', () => {
-  const env = { API_ORIGIN: 'https://api.example', CF_PROXY_SECRET: 's' };
+  const env = {};
   const good = JSON.stringify({ rows: [{ symbol: 'A' }], stale: false, at: 1 });
   const call = (url: string) => onRequest({ request: new Request(url), env });
 
@@ -147,7 +150,7 @@ describe('the API forwarder keeps the last good Marketplace list', () => {
 });
 
 describe('the API forwarder lets the native apps call it, and only them', () => {
-  const env = { API_ORIGIN: 'https://api.example', CF_PROXY_SECRET: 's', APP_ORIGINS: 'capacitor://localhost, https://localhost' };
+  const env = { APP_ORIGINS: 'capacitor://localhost, https://localhost' };
   const withFetch = async (run: () => Promise<void>): Promise<void> => {
     (globalThis as unknown as { caches: unknown }).caches = { default: { match: async () => undefined, put: async () => undefined } };
     const real = globalThis.fetch;
@@ -175,14 +178,14 @@ describe('the API forwarder lets the native apps call it, and only them', () => 
     await withFetch(async () => {
       const other = await onRequest({ request: new Request('https://x.org/api/swings-market', { headers: { origin: 'https://evil.example' } }), env });
       expect(other.headers.get('access-control-allow-origin')).toBeNull();
-      const none = await onRequest({ request: new Request('https://x.org/api/swings-market', { headers: { origin: 'capacitor://localhost' } }), env: { API_ORIGIN: env.API_ORIGIN, CF_PROXY_SECRET: 's' } });
+      const none = await onRequest({ request: new Request('https://x.org/api/swings-market', { headers: { origin: 'capacitor://localhost' } }), env: {} });
       expect(none.headers.get('access-control-allow-origin')).toBeNull();
     });
   });
 });
 
-describe('the API forwarder keeps shared answers at the edge, even though Vercel removes s-maxage', () => {
-  const env = { API_ORIGIN: 'https://api.example', CF_PROXY_SECRET: 's' };
+describe('the API forwarder keeps shared answers at the edge', () => {
+  const env = {};
   it('keeps an answer by the x-aretia-edge-ttl header and serves the next visitor from the edge, for a few seconds in a browser', async () => {
     const cache = fakeCache();
     (globalThis as unknown as { caches: unknown }).caches = { default: cache };

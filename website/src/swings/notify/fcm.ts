@@ -1,7 +1,7 @@
 /**
  * Phone notifications for the Android (and later iPhone) app, through Firebase Cloud Messaging, without a library.
  *
- * The server proves who it is with the Firebase service account (FCM_SERVICE_ACCOUNT, the JSON key kept in Vercel): it signs a short
+ * The server proves who it is with the Firebase service account (FCM_SERVICE_ACCOUNT, the JSON key kept in Cloudflare): it signs a short
  * token (RS256), swaps it at Google for an access token (kept for most of its hour), and posts the message to the phone's
  * registration token. A message carries only a title, a line and a link back to the site, as every other alert does.
  */

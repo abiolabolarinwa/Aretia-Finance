@@ -41,7 +41,7 @@ export function sessionSecret(env: { SWINGS_SESSION_SECRET?: string; SUPABASE_SE
 
 /**
  * The hosts a sign-in message may name: SWINGS_LOGIN_DOMAINS (comma-separated hosts) when set, otherwise the hosts of the allowed
- * origins (aretiafinance.org, www.aretiafinance.org and RPC_ALLOWED_ORIGINS). Taken from configuration, never from the request.
+ * origins (aretiafinance.com and .org, with and without www, and RPC_ALLOWED_ORIGINS). Taken from configuration, never from the request.
  */
 export function loginDomains(env: ProxyEnv & { SWINGS_LOGIN_DOMAINS?: string }): string[] {
   // Hosts only; a value written as an origin ("https://aretiafinance.org/") is reduced to its host rather than never matching.

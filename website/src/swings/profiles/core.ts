@@ -88,7 +88,7 @@ const BRANDS: Readonly<Record<string, readonly string[]>> = {
   dexscreener: ['dexscreener.com'],
   coinbase: ['coinbase.com'],
   binance: ['binance.com'],
-  aretia: ['aretiafinance.org'],
+  aretia: ['aretiafinance.com', 'aretiafinance.org'],
 };
 /** Words in a host that drainer and fake-airdrop pages use. */
 const BAIT = ['airdrop', 'claim', 'giveaway', 'connectwallet', 'validate', 'rectify', 'synchronize', 'restore', 'recovery', 'migrate', 'migration'];

@@ -146,6 +146,29 @@ const paneOverrides = (t: Theme): Record<string, unknown> => ({
 // theme saved while the app was light came back over the dark theme the page asks for (a white chart in dark mode).
 const DISABLED = ['header_symbol_search', 'symbol_search_hot_key', 'header_compare', 'header_saveload', 'header_screenshot', 'display_market_status', 'popup_hints', 'use_localstorage_for_settings'];
 
+/**
+ * Room for the chart's own windows. The library draws Settings, Indicators and its other windows inside the chart's box, so on a chart
+ * a few hundred pixels tall they were cut off, scrolled at once and lost their section names. While one is open the chart fills the
+ * screen, and goes back when it closes. Watches the library's window layer in the chart's frame. Returns a stop function.
+ */
+export function roomForChartWindows(host: HTMLElement, frameDoc: Document): () => void {
+  const isOpen = (): boolean => frameDoc.querySelector('#overlap-manager-root [data-dialog-name]') !== null;
+  let open = false;
+  const check = (): void => {
+    const now = isOpen();
+    if (now === open) return;
+    open = now;
+    host.classList.toggle('wapp-tv--window', now);
+  };
+  const watch = new MutationObserver(check);
+  watch.observe(frameDoc.body, { childList: true, subtree: true });
+  check();
+  return () => {
+    watch.disconnect();
+    host.classList.remove('wapp-tv--window');
+  };
+}
+
 /** The chart library's own saved look (its theme and chart colours), left from before it was told not to keep one. */
 export const SAVED_CHART_LOOK = ['tradingview.current_theme.name', 'tradingview.chartproperties', 'tradingview.chartproperties.mainSeriesProperties'];
 
@@ -422,6 +445,7 @@ export function mountTvChart(
   }
   /** When the reader switches light / dark, the chart follows without being rebuilt (its drawings stay). */
   let shownTheme: Theme = currentTheme();
+  let stopRoom: (() => void) | null = null;
   const themeWatch = new MutationObserver(() => {
     const t = currentTheme();
     if (t === shownTheme) return;
@@ -485,6 +509,13 @@ export function mountTvChart(
           chartReady = true;
           applyAxis(w);
           try {
+            const frameDoc = host.querySelector('iframe')?.contentDocument;
+            stopRoom?.();
+            if (frameDoc?.body) stopRoom = roomForChartWindows(host, frameDoc);
+          } catch {
+            // The frame is not readable: its windows stay in the chart's box.
+          }
+          try {
             w.activeChart().onIntervalChanged().subscribe(null, (interval) => {
               if (SUPPORTED_RESOLUTIONS.includes(interval)) lastInterval = interval;
             });
@@ -518,6 +549,7 @@ export function mountTvChart(
     dispose() {
       disposed = true;
       themeWatch.disconnect();
+      stopRoom?.();
       if (restartTimer !== null) clearTimeout(restartTimer);
       restartTimer = null;
       try {

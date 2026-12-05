@@ -2298,6 +2298,8 @@ const sendTips = [
   .wapp__chart-frame { display: block; width: 100%; height: clamp(520px, 78vh, 700px); margin-bottom: calc(var(--dex-footer-crop) * -1); border: 0; background: #fff; }
   /* Aretia's own TradingView chart has no third-party footer to crop, so the crop collapses to nothing wherever it is drawn. */
   .wapp-tv { --dex-footer-crop: 0px; }
+  /* While one of the chart's own windows is open (Settings, Indicators), the chart fills the screen so the window has room (walletTvChart.ts). */
+  .wapp-tv.wapp-tv--window { position: fixed !important; inset: 0 !important; z-index: 2147483000; width: auto !important; height: auto !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; }
   .wapp__chart-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
   .wapp__chart-stats:empty { display: none; }
   .wapp__chart-stats > div { display: grid; gap: 2px; padding: 8px 10px; background: var(--color-bg-alt); border-radius: 12px; }

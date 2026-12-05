@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 /**
- * The Android and iPhone apps. They open the live wallet at aretiafinance.org inside a native shell, so the app and the website
+ * The Android and iPhone apps. They open the live wallet at aretiafinance.com inside a native shell, so the app and the website
  * are always the same pages and a web release reaches the app without a store release. Native-only features (device unlock,
  * push, phone wallet connection) are added as Capacitor plugins and only run inside the shell (see src/lib/nativeApp.ts).
  *
@@ -12,7 +12,7 @@ const config: CapacitorConfig = {
   appName: 'Aretia Finance',
   webDir: 'native-www',
   server: {
-    url: 'https://aretiafinance.org/wallet',
+    url: 'https://aretiafinance.com/wallet',
     cleartext: false,
     // Pages of Aretia itself open inside the app; any other address (a block explorer, a token's website) opens in the system browser.
     allowNavigation: ['aretiafinance.com', 'www.aretiafinance.com', 'aretiafinance.org', 'www.aretiafinance.org'],

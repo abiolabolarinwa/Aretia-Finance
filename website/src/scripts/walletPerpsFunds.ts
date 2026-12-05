@@ -13,7 +13,7 @@ import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, qu
 import { checkMove, formatUnits as moveUnits, moveState, MOVE_SOURCES, parseAmount as moveAmount, toSix, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
-import { openInsight } from './walletInsights';
+import { closeInsight, openInsight } from './walletInsights';
 
 interface Eip1193 {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -92,6 +92,10 @@ export function openFunds(o: FundsOptions): void {
     b.type = 'button';
     b.addEventListener('click', () => {
       tab = t;
+      step = 'choose';
+      swapOpen = false;
+      moveOpen = false;
+      cardOpen = false;
       draw();
     });
     seg.append(b);
@@ -141,6 +145,8 @@ export function openFunds(o: FundsOptions): void {
   let movePreset: MoveSource | null = null;
   /** After a move lands, fill the deposit amount so one more tap adds it. */
   let prefill = false;
+  /** Each tab opens on its choices (where the money comes from, or where it goes); "amount" is the transfer between this wallet and perps. */
+  let step: 'choose' | 'amount' = 'choose';
   /** USDC this wallet holds on the other networks, read once when the sheet opens (mainnet only). */
   const otherBal = new Map<number, bigint | null>();
   const readOther = async (src: MoveSource): Promise<void> => {
@@ -496,9 +502,72 @@ export function openFunds(o: FundsOptions): void {
     if (tab === 'deposit' && !busy && !moveOpen && !swapOpen) draw();
   });
 
+  /** One choice in the list: a title, a line under it, and what a tap does. */
+  const option = (title: string, sub: string, onPick: () => void, primary = false): HTMLButtonElement => {
+    const b = el('button', `wpp-funds__opt${primary ? ' is-primary' : ''}`);
+    b.type = 'button';
+    b.append(el('strong', '', title), el('span', '', sub), el('i', '', '›'));
+    b.addEventListener('click', onPick);
+    return b;
+  };
+  /** Leaves this sheet for one of the app's own screens (Deposit's address and QR code, Pay's cash out). */
+  const handOff = (go: () => void): void => {
+    closeInsight();
+    window.setTimeout(go, 60);
+  };
+  const toAmount = (): void => {
+    step = 'amount';
+    draw();
+  };
+
+  function drawChoices(): void {
+    if (tab === 'deposit') {
+      const ready = walletUnits === null ? 'Reading your USDC…' : walletUnits === 0n ? 'No USDC in this wallet yet' : `${usd(Number(fromUnits(walletUnits)))} USDC ready to add`;
+      body.append(el('p', 'wpp-funds__lead', 'How do you want to add money?'));
+      if (o.mode === 'mainnet' && cardCfg) {
+        body.append(
+          option('Pay by card', 'Debit or credit card, Apple Pay, Google Pay', () => {
+            cardOpen = true;
+            step = 'amount';
+            draw();
+          }, true),
+        );
+      }
+      body.append(
+        option('From this wallet', ready, toAmount, !cardCfg),
+        option('From an exchange or another wallet', 'Send USDC to your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click())),
+      );
+      if (o.mode === 'mainnet') {
+        body.append(
+          option('Swap ETH or USDT to USDC', 'Use what this wallet already holds', () => {
+            swapOpen = true;
+            step = 'amount';
+            draw();
+          }),
+          option('Move USDC from another network', 'From BNB Chain, Ethereum, Base or Polygon', () => {
+            moveOpen = true;
+            step = 'amount';
+            draw();
+          }),
+        );
+      }
+      return;
+    }
+    body.append(
+      el('p', 'wpp-funds__lead', 'Where should the money go?'),
+      option('To this wallet', o.available === null ? 'Reading your perps account…' : `${usd(o.available)} you can withdraw`, toAmount, true),
+      option('Cash out to your bank', 'Turn USDC in this wallet into cash', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-withdraw]')?.click())),
+    );
+  }
+
   function draw(): void {
     tabs.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 0) === (tab === 'deposit'))));
     body.replaceChildren();
+    if (prefill) step = 'amount';
+    if (step === 'choose' && !busy) {
+      drawChoices();
+      return;
+    }
     const amountWrap = el('label', 'wpp-funds__amount');
     const cur = el('span', 'wpp-tk__cur', '$');
     const input = el('input', 'wapp__input');
@@ -560,6 +629,18 @@ export function openFunds(o: FundsOptions): void {
       }
     }
     body.append(amountWrap, head, problem, go, status);
+    if (!busy) {
+      const back = el('button', 'wpp-funds__back', '‹ Other ways');
+      back.type = 'button';
+      back.addEventListener('click', () => {
+        step = 'choose';
+        swapOpen = false;
+        moveOpen = false;
+        cardOpen = false;
+        draw();
+      });
+      body.prepend(back);
+    }
     // Holding ETH or USDT instead of USDC: swap it here, without leaving the sheet.
     if (tab === 'deposit' && o.mode === 'mainnet' && cardCfg) {
       // Pay by card: the simplest way in for someone with no crypto yet.

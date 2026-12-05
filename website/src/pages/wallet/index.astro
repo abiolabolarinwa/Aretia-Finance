@@ -2427,7 +2427,7 @@ const sendTips = [
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='launch'] { order: 4; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
     /* When the current section lives under More, More is the pill */
-    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='launch'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
+    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='launch'], [data-nav='perps'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
     /* More open: every section as a grid sheet, icons with names */
     .wapp[data-more-open] .wapp__side { padding: 16px 10px 10px; border-radius: 24px; }
     .wapp[data-more-open] .wapp__nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -4954,6 +4954,14 @@ const sendTips = [
   .wpp-funds__suggest { display: grid; gap: 2px; width: 100%; padding: 14px 16px; text-align: left; font: inherit; color: inherit; background: color-mix(in srgb, var(--color-brand) 12%, transparent); border: 1px solid color-mix(in srgb, var(--color-brand) 35%, transparent); border-radius: 14px; cursor: pointer; }
   .wpp-funds__suggest strong { font-size: 16px; }
   .wpp-funds__suggest span { font-size: 13px; opacity: .8; }
+  .wpp-funds__lead { margin: 2px 0 4px; font-size: 15px; font-weight: 600; color: var(--color-strong); }
+  .wpp-funds__opt { position: relative; display: grid; gap: 2px; width: 100%; padding: 13px 40px 13px 16px; text-align: left; font: inherit; color: var(--color-strong); background: color-mix(in srgb, currentColor 6%, transparent); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); border-radius: 14px; cursor: pointer; }
+  .wpp-funds__opt + .wpp-funds__opt { margin-top: 8px; }
+  .wpp-funds__opt strong { font-size: 15px; }
+  .wpp-funds__opt span { font-size: 13px; color: var(--color-muted); }
+  .wpp-funds__opt i { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 22px; color: var(--color-muted); }
+  .wpp-funds__opt.is-primary { border-color: color-mix(in srgb, var(--color-brand) 55%, transparent); background: color-mix(in srgb, var(--color-brand) 14%, transparent); }
+  .wpp-funds__back { align-self: flex-start; padding: 4px 0; font: inherit; font-size: 13px; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
   .wpp-funds__card-open { display: grid; gap: 2px; width: 100%; padding: 14px 16px; text-align: left; font: inherit; color: #fff; background: linear-gradient(135deg, var(--color-brand), color-mix(in srgb, var(--color-brand) 70%, #000)); border: 0; border-radius: 14px; cursor: pointer; }
   .wpp-funds__card-open strong { font-size: 16px; }
   .wpp-funds__card-open span { font-size: 13px; opacity: .85; }

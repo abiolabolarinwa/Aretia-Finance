@@ -136,7 +136,11 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     } catch {
       failed = markets === null;
     }
-    if (visible && !detail && root.dataset.perpsView === 'home') void drawHome();
+    if (visible && !detail && root.dataset.perpsView === 'home') {
+      // Already on screen: refresh what changed in place. Drawing the page again every 15 seconds made it flash (every logo reloaded).
+      if (homeRefresh && listView.isConnected && listView.childElementCount > 0) homeRefresh();
+      else void drawHome();
+    }
   };
 
   const listView = el('div', 'wpp');
@@ -147,7 +151,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
 
   /** The Perps tab: the title, a line to your account, and every market with its filters (walletPerpsInline.ts). */
   let homeBoard: HTMLElement | null = null;
+  /** Set while the Perps tab is drawn: updates it in place on the 15-second refresh. */
+  let homeRefresh: (() => void) | null = null;
   async function drawHome(): Promise<void> {
+    homeRefresh = null;
     priceCells.clear();
     listView.replaceChildren();
     const head = el('header', 'wpp-home__head');
@@ -170,8 +177,13 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     // Top movers first (once the markets are in), then every market under its own heading.
     const m = await import('./walletPerpsInline');
     const moversHost = el('section', 'wpp-home__sec');
+    let moversKey = '';
     const paintMovers = (): void => {
       const rows = m.keptPerps();
+      // The same movers in the same order: leave the cards as they are rather than rebuild them (no flash).
+      const key = rows ? m.topMovers(rows).map((r) => `${r.coin}:${r.change24h?.toFixed(1) ?? ''}`).join('|') : '';
+      if (key === moversKey && moversHost.childElementCount > 0) return;
+      moversKey = key;
       moversHost.replaceChildren();
       if (!rows || m.topMovers(rows).length === 0) return;
       moversHost.append(el('h2', 'wpp-home__h', 'Top movers'), m.moversStrip(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`), (mk, from) => peekMarket(mk, from)));
@@ -188,14 +200,20 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       });
       if (!m.keptPerps()) void m.preloadPerps(client).then(() => table.redraw(), () => undefined);
       listView.append(moversHost, el('h2', 'wpp-home__h', 'All markets'), table);
+      homeRefresh = (): void => {
+        paintMovers();
+        table.redraw();
+      };
       return;
     }
     delete listView.dataset.desk;
     listView.append(moversHost, el('h2', 'wpp-home__h', 'All markets'), homeBoard);
+    homeRefresh = paintMovers;
   }
 
   /** "Your perps": the account (positions, open orders, recent trades), the one part of the old list page that Markets does not show. */
   function drawAccount(): void {
+    homeRefresh = null;
     priceCells.clear();
     listView.replaceChildren();
     // No header: the page starts with the account value (back is the phone's own gesture or the bottom bar).

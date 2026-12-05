@@ -27,7 +27,7 @@ export interface LoginFields {
   family: WalletFamily;
   /** As the wallet reports it. EVM addresses are written in their EIP-55 form and compared lower-case. */
   address: string;
-  /** The site's host (RFC 3986 authority), e.g. "aretiafinance.org". */
+  /** The site's host (RFC 3986 authority), e.g. "aretiafinance.com". */
   domain: string;
   issuedAt: number;
   /** The single-use value the server issued for this sign-in. */

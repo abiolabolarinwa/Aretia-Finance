@@ -54,7 +54,7 @@ import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmi
 import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, type AccountSnapshot } from './walletTools';
 
 /**
- * Aretia web wallet (aretiafinance.org/wallet).
+ * Aretia web wallet (aretiafinance.com/wallet).
  *
  * A non-custodial page: the visitor connects a wallet they already own
  * (Phantom, Solflare, Backpack, the Aretia extension, ...) through

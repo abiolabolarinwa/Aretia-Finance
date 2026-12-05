@@ -11,7 +11,7 @@ const cfg: ReferralConfig = { ...REFERRAL_CONFIG };
 describe('the referral share', () => {
   it('carries the link, says what Aretia is, and makes no claim about earnings or returns', () => {
     const s = referralShare(referralLink('0xabc'));
-    expect(s.url).toBe('https://aretiafinance.org/?ref=0xabc');
+    expect(s.url).toBe('https://aretiafinance.com/?ref=0xabc');
     expect(s.text).toMatch(/Markets and a wallet/);
     expect(s.text).not.toMatch(/earn|profit|return|gain|free|guarantee|passive|income|%/i);
   });
@@ -139,6 +139,6 @@ describe('the visitor link', () => {
     expect(captureFromSearch(`?ref=${EVM_A}`, { getItem: () => { throw new Error('x'); }, setItem: () => { throw new Error('x'); } }, NOW)).toBeNull();
   });
   it('builds the link a referrer shares', () => {
-    expect(referralLink(EVM_A)).toBe(`https://aretiafinance.org/?ref=${EVM_A}`);
+    expect(referralLink(EVM_A)).toBe(`https://aretiafinance.com/?ref=${EVM_A}`);
   });
 });

@@ -92,7 +92,7 @@ export function sortPositions(list: readonly PoolPosition[]): PoolPosition[] {
 // ---------------------------------------------------------------- the creator rewards headline
 
 const LAMPORTS = 10n ** 9n;
-export const SHARE_ORIGIN = 'https://aretiafinance.org';
+export const SHARE_ORIGIN = 'https://aretiafinance.com';
 
 /** SOL earned by one position: waiting to be claimed, and (when the program's counters were read) already claimed. Non-SOL fees are left out. */
 export function positionSol(p: PoolPosition): { waiting: bigint; claimed: bigint | null } {

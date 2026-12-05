@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const cfg = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8')) as { headers: { source: string; headers: { key: string; value: string }[] }[] };
+const cfg = JSON.parse(readFileSync(join(process.cwd(), 'site-routes.json'), 'utf8')) as { headers: { source: string; headers: { key: string; value: string }[] }[] };
 const header = (k: string): string => cfg.headers.flatMap((h) => h.headers).find((h) => h.key === k)?.value ?? '';
 const directive = (policy: string, name: string): string[] => (policy.split(';').map((d) => d.trim().split(/\s+/)).find((d) => d[0] === name) ?? []).slice(1);
 

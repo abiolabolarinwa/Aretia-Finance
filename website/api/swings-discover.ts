@@ -1,10 +1,9 @@
 /**
  * GET /api/swings-discover: runs the token-discovery workers once. Protected by CRON_SECRET
- * (Vercel Cron sends it as a bearer token). See _swingsTokens.ts.
+ * (the scheduled jobs send it as a bearer token). See _swingsTokens.ts.
  */
 import { handleDiscover } from './_swingsTokens.js';
 import { requestOrigin } from './_rpcProxy.js';
-import { refuse, viaCloudflare } from './_proxyGuard.js';
 
 interface Req {
   method?: string;
@@ -20,7 +19,6 @@ interface Res {
 const one = (v: string | string[] | undefined): string | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
 
 export default async function handler(req: Req, res: Res): Promise<void> {
-  if (!viaCloudflare(req.headers)) return void refuse(res);
   const out = await handleDiscover({
     method: req.method ?? 'GET',
     origin: requestOrigin(req.headers),

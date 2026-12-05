@@ -35,7 +35,7 @@ export interface GameInput {
   body: unknown;
   /** The game's database (Cloudflare D1, through `d1Rest`). */
   db: Rest;
-  env: ProxyEnv & { SWINGS_SESSION_SECRET?: string; SWINGS_LOGIN_DOMAINS?: string; VERCEL_ENV?: string; GAME_ANSWER_SECRET?: string; GAME_PRIZES_ENABLED?: string; ADMIN_WALLETS?: string };
+  env: ProxyEnv & { SWINGS_SESSION_SECRET?: string; SWINGS_LOGIN_DOMAINS?: string; APP_ENV?: string; GAME_ANSWER_SECRET?: string; GAME_PRIZES_ENABLED?: string; ADMIN_WALLETS?: string };
   now: number;
 }
 export interface GameOutput {
@@ -328,7 +328,7 @@ export async function handleGame(input: GameInput): Promise<GameOutput> {
     const signature = typeof body.signature === 'string' ? body.signature : '';
     if (!message || message.length > 1000 || !signature || signature.length > 400) return json(400, { error: 'bad-request' }, headers);
     const domains = loginDomains(input.env);
-    if (input.env.VERCEL_ENV !== 'production') {
+    if (input.env.APP_ENV === 'development') {
       const local = /^http:\/\/((?:localhost|127\.0\.0\.1)(?::\d+)?)$/.exec(input.origin ?? '')?.[1];
       if (local) domains.push(local);
     }

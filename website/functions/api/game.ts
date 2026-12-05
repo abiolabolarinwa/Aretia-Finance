@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function for /api/game: Ultimate City Search. It runs on Cloudflare, next to the site, and keeps all game data in
  * a Cloudflare D1 database (binding GAME_DB). It is more specific than the catch-all in [[path]].ts, so /api/game is answered here and
- * never forwarded to Vercel.
+ * run by this function of its own.
  *
  * Needs, in the Pages project: a D1 binding named GAME_DB, the compatibility flag nodejs_compat, and the secrets GAME_SESSION_SECRET,
  * GAME_ANSWER_SECRET and (for administrators) ADMIN_WALLETS. See docs/ULTIMATE_CITY_SEARCH_LAUNCH.md.
@@ -50,7 +50,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
       SWINGS_LOGIN_DOMAINS: env.SWINGS_LOGIN_DOMAINS,
       RPC_ALLOWED_ORIGINS: env.RPC_ALLOWED_ORIGINS,
       // The shared origin check treats anything but "production" as a place that may accept localhost; here that is opt-in.
-      VERCEL_ENV: env.GAME_ENV === 'development' ? 'development' : 'production',
+      APP_ENV: env.GAME_ENV === 'development' ? 'development' : 'production',
     },
     now: Date.now(),
   });

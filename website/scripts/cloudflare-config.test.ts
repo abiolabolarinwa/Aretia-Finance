@@ -5,8 +5,8 @@ import { cloudflareFiles } from './cloudflare-config';
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 describe('Cloudflare Pages config', () => {
-  const out = cloudflareFiles(JSON.parse(read('../vercel.json')));
-  it('public/_headers and _redirects match vercel.json (run node scripts/cloudflare-config.ts)', () => {
+  const out = cloudflareFiles(JSON.parse(read('../site-routes.json')));
+  it('public/_headers and _redirects match site-routes.json (run node scripts/cloudflare-config.ts)', () => {
     expect(read('../public/_headers')).toBe(out.headers);
     expect(read('../public/_redirects')).toBe(out.redirects);
   });

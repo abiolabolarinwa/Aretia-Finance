@@ -20,7 +20,7 @@
  *   /api/swings-mi-admin Market Indexer owner controls with an audit log (POST; 404 for anyone but ADMIN_WALLETS)
  *   /api/swings-beacon   anonymous visit and outcome counters (POST)
  *   /api/swings-admin    the owner's private numbers (POST; 404 for anyone but the wallets in ADMIN_WALLETS)
- * vercel.json rewrites each path here with `?route=`. The handlers themselves live in the _swings*.ts files.
+ * The Cloudflare forwarder (api/_cfLocal.ts) sends each path here with `?route=`. The handlers themselves live in the _swings*.ts files.
  */
 import { handleAdmin, handleBeacon } from './_adminStats.js';
 import { handleAccount } from './_swingsAccount.js';
@@ -42,7 +42,6 @@ import { handlePools } from './_swingsPools.js';
 import { handleRadar } from './_radarProxy.js';
 import { requestOrigin } from './_rpcProxy.js';
 import { clientIp } from './_clientIp.js';
-import { refuse, viaCloudflare } from './_proxyGuard.js';
 
 interface Req {
   method?: string;
@@ -57,15 +56,11 @@ interface Res {
 }
 
 const one = (v: string | string[] | undefined): string | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
-/** Routes that platform schedulers call without going through Cloudflare. */
-const DIRECT_ROUTES: ReadonlySet<string> = new Set(['alerts-run', 'launchbox-run']);
 
 export default async function handler(req: Req, res: Res): Promise<void> {
   const query: Record<string, string | undefined> = {};
   for (const [k, v] of Object.entries(req.query ?? {})) query[k] = one(v) ?? undefined;
   const route = query.route;
-  // Vercel's own cron calls alerts-run and launchbox-run directly; each has its own secret.
-  if (!viaCloudflare(req.headers, process.env, route !== undefined && DIRECT_ROUTES.has(route))) return void refuse(res);
   delete query.route;
   const common = {
     method: req.method ?? 'GET',
@@ -97,7 +92,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'market') out = await handleMarket({ ...common, query });
   else if (route === 'ohlcv') out = await handleOhlcv({ ...common, query });
   else if (route === 'trades') out = await handleTrades({ ...common, query });
-  else if (route === 'beacon') out = await handleBeacon({ ...common, body, country: one(req.headers['x-vercel-ip-country']) });
+  else if (route === 'beacon') out = await handleBeacon({ ...common, body, country: one(req.headers['cf-ipcountry']) });
   else if (route === 'admin') out = await handleAdmin({ ...common, body });
   else if (route === 'upload') out = await handleUpload({ ...common, query, body });
   else if (route === 'meta') out = await handleMeta({ ...common, query, body });
@@ -113,7 +108,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'launchbox-run') out = await handleLaunchboxRun(common);
   else out = { status: 404, body: '{"error":"not-found"}', headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } };
   for (const [name, value] of Object.entries(out.headers)) res.setHeader(name, value);
-  // Vercel removes s-maxage from what it sends on, so the Cloudflare forwarder is told the shared lifetime in a header of its own.
+  // The forwarder's edge cache reads the shared lifetime from this header.
   const shared = /s-maxage=(\d+)/.exec(out.headers['cache-control'] ?? '')?.[1];
   if (shared) res.setHeader('x-aretia-edge-ttl', shared);
   res.status(out.status).send(out.body);

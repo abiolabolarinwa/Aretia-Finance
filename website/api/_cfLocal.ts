@@ -1,14 +1,11 @@
 /**
- * Runs the API's own handlers inside Cloudflare (the Pages Function in functions/api/[[path]].ts), so the API can move off Vercel one
- * endpoint at a time. Each handler in api/ takes a small Vercel-shaped request (method, headers, query, body) and response (status,
- * setHeader, json, send); this builds those from a Fetch Request and turns what the handler wrote back into a Response.
- *
- * Which endpoints run here is the Pages setting API_LOCAL: a comma-separated list of endpoint names (e.g. "swings-status,rpc"), or
- * "all". Anything not listed is still forwarded to Vercel, so moving an endpoint, or moving it back, is a settings change.
- * The handlers read process.env: the Pages project needs the nodejs_compat flag, and the same secrets as Vercel.
+ * Runs the API's handlers inside Cloudflare (the Pages Function in functions/api/[[path]].ts). Each handler in api/ takes a small
+ * Node-style request (method, headers, query, body) and response (status, setHeader, json, send); this builds those from a Fetch
+ * Request and turns what the handler wrote back into a Response. The handlers read process.env: the Pages project needs the
+ * nodejs_compat flag.
  */
 
-/** Vercel's rewrites (vercel.json), as the endpoint name and the query each public path adds. */
+/** Public paths served by swings-data, as the endpoint name and the query each path adds. */
 const REWRITES: Record<string, { name: string; query: Record<string, string> }> = Object.fromEntries(
   (
     [
@@ -35,12 +32,6 @@ export function resolveEndpoint(pathname: string): { name: Endpoint; query: Reco
   return m && (ENDPOINTS as readonly string[]).includes(m[1]!) ? { name: m[1] as Endpoint, query: {} } : null;
 }
 
-/** Whether the endpoint runs here, from API_LOCAL ("all" or a comma-separated list). Pure. */
-export function runsHere(name: string, setting: string | undefined): boolean {
-  const list = (setting ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return list.includes('all') || list.includes(name);
-}
-
 type HeaderBag = Record<string, string | string[] | undefined>;
 interface LocalReq {
   method: string;
@@ -61,7 +52,7 @@ export function bindGlobalFetch(): void {
   globalThis.fetch = wrapped;
 }
 
-/** Calls one handler with a Vercel-shaped request built from `request`, and returns what it answered. */
+/** Calls one handler with a Node-style request built from `request`, and returns what it answered. */
 export async function runLocal(
   request: Request,
   load: () => Promise<{ default: Handler }>,
@@ -81,7 +72,7 @@ export async function runLocal(
   let body: unknown;
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     const text = await request.text();
-    // As on Vercel: a JSON body arrives parsed, anything else as text.
+    // A JSON body arrives parsed, anything else as text.
     const type = request.headers.get('content-type') ?? '';
     if (/application\/json/i.test(type) && text) {
       try {

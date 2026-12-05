@@ -87,7 +87,7 @@ export class MoonPayRampProvider implements RampProvider {
       };
     }
     if (status?.enabled !== true) {
-      return { state: 'off', summary: 'Buying and selling is switched off on the server.', steps: ['In Vercel (Runtime environment), set RAMP_ENABLED=1 and redeploy.'] };
+      return { state: 'off', summary: 'Buying and selling is switched off on the server.', steps: ['In Cloudflare (Pages settings, Variables and secrets), set RAMP_ENABLED=1 and redeploy.'] };
     }
     const kc = status.keyCheck;
     const suspect: string[] = [];
@@ -104,7 +104,7 @@ export class MoonPayRampProvider implements RampProvider {
       return {
         state: 'not-configured',
         summary: 'MoonPay has no keys on the server, so it is not offered.',
-        steps: ['In Vercel (Runtime environment), set MoonPay\'s publishable key and its secret key (the variable names are in docs/ramp.md; mark the secret one Sensitive) and redeploy.', ...suspect],
+        steps: ['In Cloudflare (Pages settings, Variables and secrets), set MoonPay\'s publishable key and its secret key (the variable names are in docs/ramp.md; mark the secret one Sensitive) and redeploy.', ...suspect],
       };
     }
     try {

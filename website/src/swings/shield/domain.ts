@@ -13,7 +13,7 @@ export interface Brand {
 
 /** Sites people are impersonated as. Each domain is the brand's own, as it publishes it. */
 export const BRANDS: readonly Brand[] = [
-  { name: 'Aretia Finance', domains: ['aretiafinance.org'] },
+  { name: 'Aretia Finance', domains: ['aretiafinance.com', 'aretiafinance.org'] },
   { name: 'Phantom', domains: ['phantom.app', 'phantom.com'] },
   { name: 'Solflare', domains: ['solflare.com'] },
   { name: 'Backpack', domains: ['backpack.app', 'backpack.exchange'] },

@@ -46,7 +46,7 @@ export const RATE_LIMIT = { perMinute: 120 };
 /** The RPC proxy alone gets more: a quote reads pools and simulates swaps, a few dozen calls even with the pool cache, and the screen asks again every few seconds. */
 export const RPC_RATE_LIMIT = { perMinute: 600 };
 /** Public production origins; extra ones (previews, staging) come from RPC_ALLOWED_ORIGINS. */
-const BASE_ORIGINS = ['https://aretiafinance.org', 'https://www.aretiafinance.org'];
+const BASE_ORIGINS = ['https://aretiafinance.com', 'https://www.aretiafinance.com', 'https://aretiafinance.org', 'https://www.aretiafinance.org'];
 
 export interface ProxyEnv {
   SOLANA_RPC_URL?: string;

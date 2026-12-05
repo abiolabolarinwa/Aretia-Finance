@@ -66,7 +66,7 @@ function getPending(w: DeeplinkWallet): DappKeys | null {
 }
 
 function open(url: string): void {
-  // Inside the app, an address outside aretiafinance.org is handed to the phone, which opens the wallet app.
+  // Inside the app, an address outside aretiafinance.com is handed to the phone, which opens the wallet app.
   window.location.href = url;
 }
 
@@ -94,7 +94,7 @@ function createWallet(wallet: DeeplinkWallet) {
     if (input?.silent) return { accounts: [] };
     const keys = newDappKeys();
     setPending(wallet, keys);
-    const answer = await ask(wallet, 'connect', connectUrl(wallet, keys, 'https://aretiafinance.org'));
+    const answer = await ask(wallet, 'connect', connectUrl(wallet, keys, 'https://aretiafinance.com'));
     const s = load(wallet);
     if (!s) throw new Error(answer.error ?? 'The wallet did not connect.');
     account = accountOf(s.address);

@@ -227,4 +227,4 @@ export const referralShare = (link: string): { title: string; text: string; url:
   url: link,
 });
 
-export const referralLink = (address: string, origin = 'https://aretiafinance.org'): string => `${origin}/?ref=${encodeURIComponent(address)}`;
+export const referralLink = (address: string, origin = 'https://aretiafinance.com'): string => `${origin}/?ref=${encodeURIComponent(address)}`;

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://aretiafinance.org/sitemap.xml
+Sitemap: https://aretiafinance.com/sitemap.xml

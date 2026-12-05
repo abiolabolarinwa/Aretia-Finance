@@ -19,7 +19,7 @@ import { evmPriceText, type EvmCurveState } from './walletCurveEvmCore.js';
 export const TOKEN_PAGE_CHAINS = ['solana', 'bnb', 'ethereum', 'polygon'] as const satisfies readonly ChainId[];
 export type TokenPageChain = (typeof TOKEN_PAGE_CHAINS)[number];
 
-export const TOKEN_PAGE_ORIGIN = 'https://aretiafinance.org';
+export const TOKEN_PAGE_ORIGIN = 'https://aretiafinance.com';
 
 export interface TokenPageRef {
   chain: TokenPageChain;

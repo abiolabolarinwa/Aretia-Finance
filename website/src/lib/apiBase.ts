@@ -1,6 +1,6 @@
 /**
  * The native apps (Android and iPhone) load this site from inside the app, so a relative "/api/..." call would go to the
- * app instead of Aretia. When the app is built with PUBLIC_API_BASE set (for example https://aretiafinance.org), this
+ * app instead of Aretia. When the app is built with PUBLIC_API_BASE set (for example https://aretiafinance.com), this
  * small script, placed in the page head, sends every same-origin "/api/..." fetch to that address instead. On the website
  * the variable is empty and the script is not added at all.
  *
@@ -29,6 +29,6 @@ export const API_SHIM_SOURCE = `(function (base) {
 export function apiShimScript(base: string | undefined): string | null {
   const b = (base ?? '').trim().replace(/\/+$/, '');
   if (!b) return null;
-  if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b)) throw new Error('PUBLIC_API_BASE must be an https origin such as https://aretiafinance.org');
+  if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b)) throw new Error('PUBLIC_API_BASE must be an https origin such as https://aretiafinance.com');
   return `${API_SHIM_SOURCE}(${JSON.stringify(b)});`;
 }

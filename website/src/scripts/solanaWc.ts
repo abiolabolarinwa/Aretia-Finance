@@ -20,7 +20,7 @@ function loadProvider(): Promise<WcSolanaProvider> {
     const UniversalProvider = (m.default ?? (m as unknown as { UniversalProvider: typeof m.default }).UniversalProvider) as unknown as { init(o: unknown): Promise<WcSolanaProvider> };
     return UniversalProvider.init({
       projectId: PROJECT_ID,
-      metadata: { name: 'Aretia Finance', description: 'Markets, Pay, Launch and more from your own wallet. Aretia never holds your keys.', url: 'https://aretiafinance.org', icons: ['https://aretiafinance.org/assets/icons/icon-192.png'] },
+      metadata: { name: 'Aretia Finance', description: 'Markets, Pay, Launch and more from your own wallet. Aretia never holds your keys.', url: 'https://aretiafinance.com', icons: ['https://aretiafinance.com/assets/icons/icon-192.png'] },
     });
   });
   // A failed load must be retried next time, not remembered.

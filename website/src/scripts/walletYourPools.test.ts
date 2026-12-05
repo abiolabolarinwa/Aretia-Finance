@@ -260,12 +260,12 @@ describe('the creator rewards headline', () => {
   it('builds a share text and a public-address-only link', () => {
     const p = position({ feeB: 250_000_000n, claimedB: 100_000_000n, claimedA: 0n });
     expect(shareText(p)).toBe('I launched $ALC on Aretia and it has earned 0.35 SOL in fees');
-    expect(shareLink(p)).toBe(`https://aretiafinance.org/token#/solana/${p.a.mint}`);
+    expect(shareLink(p)).toBe(`https://aretiafinance.com/token#/solana/${p.a.mint}`);
     expect(shareText(position({ feeB: 250_000_000n }))).toBe('I launched $ALC on Aretia and it has 0.25 SOL in fees waiting for me');
     expect(shareText(position({ a: { ...position().a, symbol: '<b>x</b>' }, feeB: 1n }))).toMatch(/my token/);
     // SOL as the first token: the link is still about the other token.
     const flipped = position({ a: position().b, b: position().a, feeA: 12n, feeB: 0n });
-    expect(shareLink(flipped)).toBe(`https://aretiafinance.org/token#/solana/${flipped.b.mint}`);
+    expect(shareLink(flipped)).toBe(`https://aretiafinance.com/token#/solana/${flipped.b.mint}`);
     expect(headlineShareText(rewardsFor([p]))).toBe('I have earned 0.35 SOL in trading fees from the tokens I launched on Aretia');
   });
 });

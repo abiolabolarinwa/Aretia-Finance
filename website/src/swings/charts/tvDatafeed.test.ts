@@ -256,7 +256,7 @@ describe('the datafeed', () => {
       const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD', ...o }, { fetchImpl: reply(body(LIST)) });
       return new Promise<{ exchange: string; listed_exchange: string }>((r) => feed.resolveSymbol('x', r, () => undefined));
     };
-    expect(await resolve()).toMatchObject({ exchange: 'aretiafinance.org', listed_exchange: 'aretiafinance.org' });
+    expect(await resolve()).toMatchObject({ exchange: 'aretiafinance.com', listed_exchange: 'aretiafinance.com' });
     expect(await resolve({ exchange: 'Uniswap' })).toMatchObject({ exchange: 'Uniswap' });
   });
 

@@ -16,7 +16,7 @@
  *     chain: 'solana',                       // 'solana' | 'bnb' | 'ethereum' | 'polygon'
  *     date: '2026-11-02',                    // the day the checks were run
  *     checked: ['supply-fixed', 'powers-given-up', 'identity-matches', 'pool-locked'],
- *     evidence: 'https://aretiafinance.org/docs/verified/example.txt',
+ *     evidence: 'https://aretiafinance.com/docs/verified/example.txt',
  *     label: 'EXAMPLE',                      // optional
  *   },
  */

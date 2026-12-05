@@ -433,4 +433,4 @@ export function viewLaunches(rows: readonly LaunchView[], f: Filter, sort: Sort 
 }
 
 /** The token page for a row. */
-export const tokenPageUrl = (chain: LaunchChain, address: string, origin = 'https://aretiafinance.org'): string => `${origin}/token#/${chain}/${chain === 'solana' ? address : address.toLowerCase()}`;
+export const tokenPageUrl = (chain: LaunchChain, address: string, origin = 'https://aretiafinance.com'): string => `${origin}/token#/${chain}/${chain === 'solana' ? address : address.toLowerCase()}`;

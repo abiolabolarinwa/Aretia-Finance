@@ -25,8 +25,8 @@ const apiShim = apiShimScript(import.meta.env.PUBLIC_API_BASE);
 const imageUrl = new URL(image, Astro.site);
 // What search engines read about the site: who publishes it and where it lives. Nothing here claims more than the pages themselves say.
 const structured = JSON.stringify([
-  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Aretia Finance', url: 'https://aretiafinance.org', logo: 'https://aretiafinance.org/assets/icons/icon-512.png' },
-  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Aretia Finance', url: 'https://aretiafinance.org' },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Aretia Finance', url: 'https://aretiafinance.com', logo: 'https://aretiafinance.com/assets/icons/icon-512.png' },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Aretia Finance', url: 'https://aretiafinance.com' },
 ]).replace(/</g, '\\u003c');
 ---
 

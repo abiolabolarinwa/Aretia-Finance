@@ -1,8 +1,8 @@
 /**
  * Prints whether Aretia Swings is ready for a named first group, and for the public.
  *
- *   npm run readiness                      checks https://aretiafinance.org
- *   npm run readiness -- https://aretiafinance.org
+ *   npm run readiness                      checks https://aretiafinance.com
+ *   npm run readiness -- https://aretiafinance.com
  *
  * It reads the live /api/swings-status (yes/no and chain ids only) and the attestation file
  * docs/aretia-swings/readiness-attestations.json, where a person records the things only people can do (a real-money
@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluate, render, type Attestations, type StatusFacts } from '../src/swings/readiness.ts';
 
-const base = (process.argv.slice(2).find((a) => a.startsWith('http')) ?? 'https://aretiafinance.org').replace(/\/$/, '');
+const base = (process.argv.slice(2).find((a) => a.startsWith('http')) ?? 'https://aretiafinance.com').replace(/\/$/, '');
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 async function status(): Promise<StatusFacts> {

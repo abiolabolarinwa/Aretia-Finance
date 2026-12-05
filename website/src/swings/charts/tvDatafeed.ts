@@ -385,8 +385,8 @@ export function createPoolDatafeed(
   /** The side GeckoTerminal's own answer says holds the target token (see `target`); starts as the side asked for. */
   let geckoSide: 'base' | 'quote' = side;
   const currency = o.currency ?? 'usd';
-  /** Shown beside the symbol in the chart's legend, like "DOPE / USD · 15 · aretiafinance.org". */
-  const exchange = o.exchange ?? 'aretiafinance.org';
+  /** Shown beside the symbol in the chart's legend, like "DOPE / USD · 15 · aretiafinance.com". */
+  const exchange = o.exchange ?? 'aretiafinance.com';
   const hedgeMs = deps.hedgeMs ?? HEDGE_MS;
   const timers = new Map<string, ReturnType<typeof setInterval>>();
   /** Where the newest read came from (see `candles`). */

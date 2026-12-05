@@ -84,7 +84,7 @@ export function asEip1193(wc: WcProvider): WcProvider {
   };
 }
 
-const metadata = (): WcConfig['metadata'] => ({ name: 'Aretia Wallet', description: 'Aretia Swings: swap, move and buy crypto from your own wallet.', url: 'https://aretiafinance.org', icons: [] });
+const metadata = (): WcConfig['metadata'] => ({ name: 'Aretia Wallet', description: 'Aretia Swings: swap, move and buy crypto from your own wallet.', url: 'https://aretiafinance.com', icons: [] });
 
 /** Starts a WalletConnect session (QR code) and connects it as the page's EVM wallet. Resolves to the account. */
 export async function connectWalletConnect(evm: EvmSession, projectId: string, loader: WcLoader = defaultLoader): Promise<string> {

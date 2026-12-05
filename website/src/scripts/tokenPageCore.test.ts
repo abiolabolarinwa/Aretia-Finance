@@ -12,8 +12,8 @@ const EVM = '0x4e85bc5bd6f08fa87ceb749372e34226556837e8';
 describe('the token share', () => {
   it('is the clean link that opens the token in Markets, on every network, with words that only describe the page', () => {
     const evm = tokenShare('bnb', '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01', 'MEME');
-    expect(evm.url).toBe('https://aretiafinance.org/wallet/bnb/0xabcdef0123456789abcdef0123456789abcdef01');
-    expect(tokenShare('solana', 'So11111111111111111111111111111111111111112', 'SOL').url).toBe('https://aretiafinance.org/wallet/solana/So11111111111111111111111111111111111111112');
+    expect(evm.url).toBe('https://aretiafinance.com/wallet/bnb/0xabcdef0123456789abcdef0123456789abcdef01');
+    expect(tokenShare('solana', 'So11111111111111111111111111111111111111112', 'SOL').url).toBe('https://aretiafinance.com/wallet/solana/So11111111111111111111111111111111111111112');
     expect(tokenShare('robinhood', '0x' + 'ab'.repeat(20), 'HOOD').url).toContain('/wallet/robinhood/0x');
     expect(evm.title).toBe('MEME on Aretia');
     expect(evm.text).toMatch(/price, supply and the facts/);
@@ -35,7 +35,7 @@ describe('token page address scheme', () => {
     expect(parseTokenPageHash('')).toBeNull();
   });
   it('builds links that parse back', () => {
-    expect(tokenPageUrl('solana', MINT)).toBe(`https://aretiafinance.org/token#/solana/${MINT}`);
+    expect(tokenPageUrl('solana', MINT)).toBe(`https://aretiafinance.com/token#/solana/${MINT}`);
     expect(parseTokenPageHash(tokenPageHash('ethereum', EVM))).toEqual({ chain: 'ethereum', address: EVM });
   });
   it('swap links round-trip and open in swap-page mode', () => {

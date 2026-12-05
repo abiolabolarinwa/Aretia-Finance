@@ -179,9 +179,9 @@ export class LockStore {
 export interface DeviceDeps {
   credentials: Pick<CredentialsContainer, 'create' | 'get'>;
   subtle: SubtleCrypto;
-  /** The site's name for the credential, e.g. "aretiafinance.org". */
+  /** The site's name for the credential, e.g. "aretiafinance.com". */
   rpId: string;
-  /** The page's origin, e.g. "https://aretiafinance.org". */
+  /** The page's origin, e.g. "https://aretiafinance.com". */
   origin: string;
 }
 

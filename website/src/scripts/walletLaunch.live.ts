@@ -39,7 +39,7 @@ async function simulate(tx: web3.Transaction): Promise<{ err: unknown; logs: str
 }
 
 describe('Solana token creation, on mainnet (simulated)', () => {
-  const valid = validateLaunch({ ...DEFAULT_FORM, name: 'Aretia Live Check', symbol: 'ALC', metadataUri: 'https://aretiafinance.org/live-check.json' }, CREATOR);
+  const valid = validateLaunch({ ...DEFAULT_FORM, name: 'Aretia Live Check', symbol: 'ALC', metadataUri: 'https://aretiafinance.com/live-check.json' }, CREATOR);
   if (!valid.ok) throw new Error(JSON.stringify(valid.issues));
   const config = valid.config;
 

@@ -339,7 +339,7 @@ describe('sorting', () => {
 
 describe('token page links', () => {
   it('uses the public token page scheme, lower-casing EVM addresses and keeping Solana ones exact', () => {
-    expect(tokenPageUrl('bnb', '0xABCDEF0000000000000000000000000000000001')).toBe('https://aretiafinance.org/token#/bnb/0xabcdef0000000000000000000000000000000001');
-    expect(tokenPageUrl('solana', 'AbCdEfGh')).toBe('https://aretiafinance.org/token#/solana/AbCdEfGh');
+    expect(tokenPageUrl('bnb', '0xABCDEF0000000000000000000000000000000001')).toBe('https://aretiafinance.com/token#/bnb/0xabcdef0000000000000000000000000000000001');
+    expect(tokenPageUrl('solana', 'AbCdEfGh')).toBe('https://aretiafinance.com/token#/solana/AbCdEfGh');
   });
 });

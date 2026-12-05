@@ -1156,6 +1156,27 @@
     sub.textContent = "Choose a wallet to continue.";
     body.appendChild(sub);
 
+    // Email sign-in (src/scripts/walletEmail.ts), only when it is set up: a wallet made for you, nothing to install.
+    var emailLogin = window.AretiaEmailLogin;
+    if (emailLogin && typeof emailLogin.open === "function") {
+      var mail = document.createElement("button");
+      mail.type = "button";
+      mail.className = "aw-email-btn";
+      mail.setAttribute("data-autofocus", "");
+      mail.innerHTML =
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="M4 7l8 6 8-6"/></svg>' +
+        "<span>Continue with email</span>";
+      mail.addEventListener("click", function () {
+        closeModal();
+        emailLogin.open();
+      });
+      body.appendChild(mail);
+      var or = document.createElement("p");
+      or.className = "aw-sheet-sub aw-email-or";
+      or.textContent = "or connect a wallet you already have";
+      body.appendChild(or);
+    }
+
     var errorBox = document.createElement("div");
     errorBox.className = "aw-error";
     errorBox.hidden = true;

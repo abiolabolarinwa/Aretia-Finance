@@ -1,4 +1,5 @@
 import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
+import { initEmailWallet } from './walletEmail';
 import { initEvmConnect } from './walletEvmConnect';
 import { routeHash } from './walletRoute';
 import type { initSwings } from './walletSwings';
@@ -1689,6 +1690,8 @@ export function initWalletApp(): void {
     },
   });
   void evmConnect.resume();
+  // "Continue with email" in the Connect picker (Privy embedded wallets); off until PUBLIC_PRIVY_APP_ID is set.
+  initEmailWallet(import.meta.env.PUBLIC_PRIVY_APP_ID);
   initMoreSheet();
   initLaunchSteps();
   initInsights();

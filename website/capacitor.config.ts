@@ -15,7 +15,7 @@ const config: CapacitorConfig = {
     url: 'https://aretiafinance.org/wallet',
     cleartext: false,
     // Pages of Aretia itself open inside the app; any other address (a block explorer, a token's website) opens in the system browser.
-    allowNavigation: ['aretiafinance.org', 'www.aretiafinance.org'],
+    allowNavigation: ['aretiafinance.com', 'www.aretiafinance.com', 'aretiafinance.org', 'www.aretiafinance.org'],
     errorPath: 'index.html',
   },
   android: {

@@ -16,7 +16,7 @@ const int = (v: string | undefined, fallback: number, min: number, max: number):
   const n = Number(v);
   return v !== undefined && v !== '' && Number.isInteger(n) && n >= min && n <= max ? n : fallback;
 };
-const origins = (env.STREAM_ORIGINS || 'https://aretiafinance.org,https://www.aretiafinance.org').split(',').map((s) => s.trim()).filter(Boolean);
+const origins = (env.STREAM_ORIGINS || 'https://aretiafinance.com,https://www.aretiafinance.com,https://aretiafinance.org,https://www.aretiafinance.org').split(',').map((s) => s.trim()).filter(Boolean);
 const port = int(env.STREAM_PORT, 8090, 1, 65_535);
 const hub = new StreamHub({ maxClients: int(env.STREAM_MAX_CLIENTS, 2000, 1, 20_000) });
 const server = createStreamServer({ hub, secret, origins, maxPerIp: int(env.STREAM_MAX_PER_IP, 20, 1, 1000) });

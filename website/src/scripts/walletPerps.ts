@@ -646,13 +646,13 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     stops.push(
       stream.onPrice(coin, (p) => {
         markNow = p;
-        // Your position's figures are redrawn at most four times a second.
+        // Your position's figures are redrawn at most ten times a second.
         if (mine.hidden || mineQueued) return;
         mineQueued = true;
         setTimeout(() => {
           mineQueued = false;
           drawMine();
-        }, 250);
+        }, 100);
       }),
     );
 

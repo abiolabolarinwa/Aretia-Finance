@@ -2103,7 +2103,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let chainRows = new Map<string, MarketRow>();
     const chainLast = new Map<string, { at: number; usd: number }>();
     void loadAretiaChecks();
+    // Read as often as Solana makes a block (0.4 s); each network is read at most once per block of its own (BLOCK_MS in chainBoard.ts).
     const chainBoard = createBoardFeed({
+      everyMs: 400,
       onPrices: (list) => {
         const changed: MarketRow[] = [];
         const before = new Map<string, MarketRow>();

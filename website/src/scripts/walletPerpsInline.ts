@@ -97,7 +97,7 @@ const FAST_MAX = 30;
 
 /**
  * Live prices for every perp price on the page (the list and the movers). The prices on screen follow each market's best bid and
- * ask from Hyperliquid, about ten times a second (drawn at most four times a second); every other price follows Hyperliquid's
+ * ask from Hyperliquid, about ten times a second, each drawn within a tenth of a second; every other price follows Hyperliquid's
  * all-markets feed, which only sends every few seconds. One connection for the page; everything stops once the list is gone.
  * The kept list takes the new prices too, so a redraw shows them.
  */
@@ -125,7 +125,7 @@ export function livePerpPrices(root: HTMLElement, stream?: HlStream): void {
     fastAt.set(coin, Date.now());
     if (drawQueued) return;
     drawQueued = true;
-    setTimeout(draw, 250);
+    setTimeout(draw, 100);
   };
   const fast = new Map<string, () => void>();
   const onScreen = new Set<string>();

@@ -64,6 +64,12 @@ export const BOARD_CHAIN_MAX = 50;
 const DESCRIBE_TRIES = 3;
 const DESCRIBE_RETRY_MS = 3_000;
 
+/**
+ * About how often each network makes a new block, so how often a pool's price there can change at all. A board that reads faster than
+ * this (everyMs) still reads each network at most this often: reading Ethereum ten times between two blocks only costs the public node.
+ */
+export const BLOCK_MS: Readonly<Record<ChainId, number>> = { solana: 400, bnb: 750, base: 2000, polygon: 2000, robinhood: 1000, ethereum: 12000 };
+
 export function createBoardFeed(env: Partial<BoardEnv> & { onPrices: (list: BoardPrice[]) => void }): { setPools: (pools: readonly BoardPool[]) => void; stop: () => void; stats: () => { readable: number; unreadable: number; waiting: number } } {
   const rpcs = new Map<ChainId, Rpc>();
   const e: BoardEnv = {
@@ -231,12 +237,16 @@ export function createBoardFeed(env: Partial<BoardEnv> & { onPrices: (list: Boar
   }
 
   let lastChanged = true;
+  /** When each network was last read. */
+  const readAt = new Map<ChainId, number>();
   async function tick(): Promise<void> {
     if (stopped) return;
     let failed = false;
     if (!e.isHidden()) {
       const byChain = new Map<ChainId, string[]>();
+      const now = Date.now();
       for (const p of wanted) {
+        if (now - (readAt.get(p.chain) ?? 0) < BLOCK_MS[p.chain] - e.everyMs / 2) continue;
         const k = poolKey(p.chain, p.pool);
         if (!plans.get(k)) continue;
         const list = byChain.get(p.chain) ?? [];
@@ -246,6 +256,7 @@ export function createBoardFeed(env: Partial<BoardEnv> & { onPrices: (list: Boar
       const changed: BoardPrice[] = [];
       await Promise.all(
         [...byChain].map(async ([chain, keys]) => {
+          readAt.set(chain, now);
           try {
             for (const r of await readChain(chain, keys)) {
               if (lastSent.get(r.key) !== r.usd) {

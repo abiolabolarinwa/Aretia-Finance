@@ -124,7 +124,7 @@ export const WALLET_TOURS: TourConfig[] = [
       { target: '[data-hub-rail]', title: 'Three steps', body: 'Create your token, give it a market, then it is live and anyone can buy it. You can see where you are at any time.', placement: 'bottom' },
       { target: '[data-launch-root]', title: 'Create your token', body: 'Fill in the name, symbol and supply. Your wallet signs the creation. Aretia never holds your keys.', placement: 'right' },
       { target: '[data-hub-rail] .lh-step:nth-child(2)', title: 'Give it a market', body: 'A market, a pool or a bonding curve, lets people buy and sell it. The cost is shown before you sign.', placement: 'bottom' },
-      { target: '[data-hub-open-pools]', title: 'Your pools and fees', body: 'Come back here to see the pools you made and any fees you can collect.', placement: 'top' },
+      { target: '[data-open-pools]', title: 'Your pools and fees', body: 'Find the pools you made and any fees you can collect here in the sidebar.', placement: 'right' },
       { target: '[data-promote-open]', title: 'Promote it', body: 'Optional. Request a featured spot so more people see your token.', placement: 'top' },
     ],
   },

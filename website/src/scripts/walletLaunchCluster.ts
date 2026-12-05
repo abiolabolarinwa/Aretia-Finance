@@ -66,6 +66,17 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
       },
     },
   });
+  // "Your pools and fees" sits in the sidebar: open Launch, then its Your pools stage once the hub is there.
+  document.querySelector('[data-open-pools]')?.addEventListener('click', () => {
+    location.hash = '#/launch';
+    let tries = 0;
+    const open = (): void => {
+      const btn = document.querySelector<HTMLElement>('[data-wapp][data-page="launch"] [data-hub-open-pools]');
+      if (btn) btn.click();
+      else if (++tries < 40) setTimeout(open, 50);
+    };
+    setTimeout(open, 0);
+  });
   const launchBox = initLaunchBox({ goLaunch: () => (location.hash = '#/launch') });
 
   return {

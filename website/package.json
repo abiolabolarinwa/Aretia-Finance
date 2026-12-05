@@ -54,7 +54,7 @@
     "qrcode": "^1.5.3",
     "three": "0.186.1",
     "tweetnacl": "^1.0.3",
-    "viem": "2.57.3"
+    "viem": "2.58.10"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",

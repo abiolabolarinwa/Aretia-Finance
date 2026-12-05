@@ -28,7 +28,7 @@ const config: CapacitorConfig = {
   plugins: {
     SafeArea: { statusBarStyle: 'DARK', navigationBarStyle: 'DARK' },
     // Alerts shown by the app itself: the Aretia mark in the status bar (res/drawable/ic_stat_aretia.xml), not Android's blank default.
-    LocalNotifications: { smallIcon: 'ic_stat_aretia', iconColor: '#3730A3' },
+    LocalNotifications: { smallIcon: 'ic_stat_aretia', iconColor: '#0070C0' },
   },
   ios: {
     contentInset: 'automatic',

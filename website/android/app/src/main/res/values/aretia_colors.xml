@@ -4,4 +4,6 @@
     <bool name="aretia_light_bars">false</bool>
     <color name="aretia_indigo">#3730A3</color>
     <color name="aretia_launch">#FFFFFF</color>
+    <!-- The logo blue, for the notification icon tint. -->
+    <color name="aretia_brand">#0070C0</color>
 </resources>

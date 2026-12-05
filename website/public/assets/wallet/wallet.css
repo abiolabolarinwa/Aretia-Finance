@@ -269,3 +269,9 @@
 .aw-evm .aw-icon-btn:disabled:not([data-connecting="true"]) { opacity: .45; }
 @keyframes aw-evm-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .aw-evm .aw-icon-btn[data-connecting="true"] { animation: none; opacity: .6; } }
+
+/* "Continue with email" (src/scripts/walletEmail.ts) */
+.aw-email-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 13px 16px; font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: #0070C0; border: 0; border-radius: 12px; cursor: pointer; }
+.aw-email-btn:hover { background: #005fa3; }
+.aw-email-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.aw-email-or { margin: 12px 0 14px !important; }

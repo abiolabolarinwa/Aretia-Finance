@@ -14,9 +14,9 @@
         android:theme="@style/AppTheme">
         <!-- Pay > Send QR scanning: Google Play adds the ML Kit code scanner (no camera permission needed for it). -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
-        <!-- Push notifications (Firebase): the Aretia mark in the status bar instead of Android's blank default, tinted indigo in the shade. -->
+        <!-- Push notifications (Firebase): the Aretia mark in the status bar instead of Android's blank default, tinted the logo blue in the shade. -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_aretia" />
-        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/aretia_indigo" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/aretia_brand" />
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:name=".MainActivity"

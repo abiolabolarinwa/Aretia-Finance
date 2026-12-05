@@ -128,6 +128,10 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3c3 2.3 5 5.2 5 9l-2.2 3.2H9.2L7 12c0-3.8 2-6.7 5-9zM9.2 15.2L7 19l3.2-1.2M14.8 15.2L17 19l-3.2-1.2M12 9.5v.01" /></svg>
           <span class="wapp__label">Launch</span>
         </button>
+        <button type="button" data-open-pools data-sub="Pools you made and fees to collect">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.6 5.5 9.8a5.5 5.5 0 0 1-11 0c0-3.2 2.5-6.2 5.5-9.8zM9.5 14.5a2.5 2.5 0 0 0 2.5 2.3" /></svg>
+          <span class="wapp__label">Your pools and fees</span>
+        </button>
         <button type="button" data-nav="launchbox" data-sub="Every token launched with Aretia">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg>
           <span class="wapp__label">Launch Box</span>
@@ -447,7 +451,7 @@ const sendTips = [
             </div>
           </header>
           <div class="wapp-feat" data-featured-launch hidden></div>
-          <p class="lh__pools-link"><button type="button" class="lh-linkbtn" data-hub-open-pools>Your pools and fees</button><span class="lh__promote"> · <button type="button" class="lh-linkbtn" data-promote-open>Promote your token</button></span></p>
+          <p class="lh__pools-link"><button type="button" class="lh-linkbtn" data-hub-open-pools hidden>Your pools and fees</button><span class="lh__promote"><button type="button" class="lh-linkbtn" data-promote-open>Promote your token</button></span></p>
           <ol class="lh__rail" data-hub-rail aria-label="Progress"></ol>
           <div class="lh__bar" data-hub-bar aria-hidden="true"><span></span></div>
           <div class="lh__grid">

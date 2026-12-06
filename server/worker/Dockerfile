@@ -11,9 +11,10 @@ COPY website/supabase/migrations supabase/migrations
 USER node
 
 # The worker: the repo's own TypeScript bundled into one file (esbuild), run with plain node. No node_modules at run time.
+# Packages the bundled code imports are installed here for esbuild to bundle (versions as in website/package.json).
 FROM node:24-bookworm-slim AS build
 WORKDIR /src
-RUN npm init -y >/dev/null && npm install --no-audit --no-fund esbuild@0.28.2
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund esbuild@0.28.2 @noble/hashes@1.8.0
 COPY website/src website/src
 RUN npx esbuild website/src/swings/mi/worker/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=/out/worker.mjs \
   && npx esbuild website/src/swings/mi/stream/main.ts --bundle --platform=node --format=esm --target=node24 --outfile=/out/stream.mjs

@@ -29,6 +29,11 @@ export interface EvmHolding {
   thin: boolean;
   /** Found from a list of named tokens (the scan, the outside list, the swap history), not one of the network's own coin and well-known tokens. */
   named: boolean;
+  /**
+   * Whether the account has ever sent a transaction on this network (its transaction count is above zero); undefined when that could not be
+   * read. An account that never sent one cannot have bought anything there: whatever it holds was sent to it by someone else.
+   */
+  sentAny?: boolean;
 }
 
 export const isEvmNativeMint = (mint: string): boolean => mint.endsWith(':native');
@@ -238,13 +243,21 @@ export async function loadEvmHoldings(account: string, chains: readonly ChainId[
       );
     }),
   );
+  // Whether the account ever sent a transaction on each network that holds a named token (one read per network).
+  const sent = new Map<ChainId, boolean>();
+  await Promise.allSettled(
+    [...new Set(held.filter((h) => h.named).map((h) => h.t.chain))].map(async (chain) => {
+      const n = await read(chain)('eth_getTransactionCount', [account, 'latest']);
+      if (typeof n === 'string' && /^0x[0-9a-f]+$/i.test(n)) sent.set(chain, BigInt(n) > 0n);
+    }),
+  );
   return held
     .map(({ t, raw, named }): EvmHolding => {
       const key = t.native ? WRAPPED_NATIVE[t.chain as keyof typeof WRAPPED_NATIVE].toLowerCase() : t.address;
       const found = prices.get(`${t.chain}:${key}`) ?? null;
       const price = found?.price ?? null;
       const amount = unitsToNumber(raw, t.decimals);
-      return { chain: t.chain, mint: t.native ? `${t.chain}:native` : `${t.chain}:${t.address}`, address: t.address, symbol: t.symbol, name: t.name, amount, raw: raw.toString(), decimals: t.decimals, price, value: price === null ? null : amount * price, thin: found !== null && found.liq < THIN_LIQUIDITY_USD, named: named === true };
+      return { chain: t.chain, mint: t.native ? `${t.chain}:native` : `${t.chain}:${t.address}`, address: t.address, symbol: t.symbol, name: t.name, amount, raw: raw.toString(), decimals: t.decimals, price, value: price === null ? null : amount * price, thin: found !== null && found.liq < THIN_LIQUIDITY_USD, named: named === true, ...(sent.has(t.chain) ? { sentAny: sent.get(t.chain) } : {}) };
     })
     .sort((a, b) => (b.value ?? -1) - (a.value ?? -1) || b.amount - a.amount);
 }

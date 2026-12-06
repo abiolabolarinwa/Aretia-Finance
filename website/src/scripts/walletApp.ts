@@ -671,7 +671,10 @@ export function initWalletApp(): void {
       const key = `${e.chain}:${e.address.toLowerCase()}`;
       if (e.named && !tradedHere.has(key) && !isMine(mineTokens, e.chain, e.address)) {
         const check = { chain: e.chain, address: e.address, symbol: e.symbol, name: e.name, amount: e.amount, raw: e.raw, decimals: e.decimals, thin: e.thin || e.price === null };
-        if (looksLikeAirdrop(check)) {
+        if (e.sentAny === false) {
+          row.suspect = `This address has never sent a transaction on ${CHAINS[e.chain as ChainId].name}, so it did not buy this token: someone else sent it here. It is not counted in your total.`;
+          row.suspectTag = 'Sent to you';
+        } else if (looksLikeAirdrop(check)) {
           row.suspect = airdropExplanation(airdropReasons(check));
           row.suspectTag = 'Possible airdrop';
         } else if (e.price === null) {

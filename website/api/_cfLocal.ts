@@ -10,7 +10,7 @@ const REWRITES: Record<string, { name: string; query: Record<string, string> }> 
   (
     [
       ['swings-candles', 'candles'], ['swings-ohlcv', 'ohlcv'], ['swings-trades', 'trades'], ['swings-pools', 'pools'], ['swings-market', 'market'],
-      ['swings-account', 'account'], ['swings-radar', 'radar'], ['swings-referrals', 'referrals'], ['swings-notify', 'notify'],
+      ['swings-account', 'account'], ['swings-referrals', 'referrals'], ['swings-notify', 'notify'],
       ['swings-alerts-run', 'alerts-run'], ['swings-beacon', 'beacon'], ['swings-admin', 'admin'], ['swings-upload', 'upload'], ['swings-meta', 'meta'],
       ['swings-profiles', 'profiles'], ['swings-checks', 'checks'], ['swings-onramp', 'onramp'], ['swings-transak', 'transak'], ['card-buy', 'card-buy'], ['mi-run', 'mi-run'],
       ['swings-mi-admin', 'mi-admin'], ['launchbox', 'launchbox'], ['launchbox-run', 'launchbox-run'],

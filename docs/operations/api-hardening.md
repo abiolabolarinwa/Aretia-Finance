@@ -17,13 +17,12 @@ Exempt on purpose, because the platform calls them directly and each has its own
 
 ## 2. Rate limits that hold across instances
 
-The limits in `website/api/_limits.ts`, `_rpcProxy.ts` and `_radarProxy.ts` live in one serverless instance's memory. Add edge rules at Cloudflare, which run before any instance and are shared:
+The limits in `website/api/_limits.ts` and `_rpcProxy.ts` live in one serverless instance's memory. Add edge rules at Cloudflare, which run before any instance and are shared:
 
 | Rule (Security, Rate limiting) | Match | Limit | Action |
 |---|---|---|---|
 | RPC proxy | URI path equals `/api/rpc` | 60 requests per minute per IP | Block for 1 minute |
 | Sign-in nonces | URI path equals `/api/swings-account` and method POST | 30 per minute per IP | Block for 1 minute |
-| Radar analysis | URI path equals `/api/swings-radar` and query contains `op=analyze` | 6 per minute per IP | Block for 10 minutes |
 | Uploads | URI path equals `/api/swings-upload` | 20 per minute per IP | Block for 10 minutes |
 | General | URI path starts with `/api/` | 300 per minute per IP | Managed challenge |
 

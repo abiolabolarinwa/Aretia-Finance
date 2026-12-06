@@ -3,7 +3,7 @@
  * the address is the one the wallet already shared with this page, and the QR code is drawn in the browser.
  */
 import { CHAINS, type ChainId } from '../swings/core/types.js';
-import { systemShare } from './walletShareButton';
+import { addressRow } from './walletAddressRow';
 
 export interface ReceiveSources {
   /** The Solana address of the connected wallet, or null. */
@@ -106,25 +106,8 @@ export function initReceive(panel: HTMLElement, src: ReceiveSources): { draw(): 
     mid.alt = '';
     tile.append(canvas, mid);
     const addr = el('code', 'wapp-rx__addr', pick.address);
-    const copy = el('button', 'wapp__btn wapp__btn--primary', 'Copy address');
-    copy.type = 'button';
-    copy.addEventListener('click', () => {
-      const done = (): void => {
-        copy.textContent = 'Copied';
-        setTimeout(() => (copy.textContent = 'Copy address'), 1500);
-      };
-      if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(pick.address).then(done, () => undefined);
-    });
-    // Share: the phone's share sheet (WhatsApp, Telegram, mail, Copy...) with the address and its network.
-    const share = el('button', 'wapp__btn wapp__btn--ghost', 'Share');
-    share.type = 'button';
-    share.addEventListener('click', async () => {
-      const r = await systemShare({ title: `My ${pick.name} address`, text: `My ${pick.name} address (send only ${pick.name} assets): ${pick.address}` });
-      if (r === 'unavailable') copy.click();
-    });
-    const acts = el('div', 'wapp-rx__acts');
-    acts.append(copy, share);
-    card.append(nets, tile, el('span', 'wapp__eyebrow wapp-rx__addrlabel', `Your ${pick.name} address`), addr, acts, el('p', 'wapp__fine wapp-rx__note', pick.note));
+    const acts = addressRow(addr, pick.address, { title: `My ${pick.name} address`, text: `My ${pick.name} address (send only ${pick.name} assets): ${pick.address}` });
+    card.append(nets, tile, el('span', 'wapp__eyebrow wapp-rx__addrlabel', `Your ${pick.name} address`), acts, el('p', 'wapp__fine wapp-rx__note', pick.note));
     panel.append(card);
     void qr(canvas, pick.address);
   }

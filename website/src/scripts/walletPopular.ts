@@ -24,8 +24,6 @@ export const POPULAR: readonly Popular[] = [
   { symbol: 'SOL', name: 'Solana', chain: 'solana', address: 'So11111111111111111111111111111111111111112', decimals: 9, pic: 'SOL', network: 'Solana' },
   { symbol: 'BNB', name: 'BNB', chain: 'bnb', address: EVM_NATIVE_ADDRESS, decimals: 18, pic: 'BNB', network: 'BNB Chain' },
   { symbol: 'POL', name: 'Polygon', chain: 'polygon', address: EVM_NATIVE_ADDRESS, decimals: 18, pic: 'POL', network: 'Polygon' },
-  { symbol: 'USDC', name: 'USD Coin', chain: 'ethereum', address: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', decimals: 6, pic: 'USDC', network: 'Ethereum', stable: true },
-  { symbol: 'USDT', name: 'Tether', chain: 'ethereum', address: '0xdac17f958d2ee523a42c955bbe6ccc77d2a3ae2b', decimals: 6, pic: 'USDT', network: 'Ethereum', stable: true },
   { symbol: 'LINK', name: 'Chainlink', chain: 'ethereum', address: '0x514910771af9ca656af840dff83e8264ecf986ca', decimals: 18, pic: 'LINK', network: 'Ethereum' },
 ];
 

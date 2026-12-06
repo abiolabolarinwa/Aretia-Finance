@@ -5,7 +5,7 @@
  */
 import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
 import { receiveSources } from './walletReceive';
-import { systemShare } from './walletShareButton';
+import { addressRow } from './walletAddressRow';
 import './walletDeposit.css';
 
 export interface DepositNetwork {
@@ -148,26 +148,10 @@ export function openDeposit(o: DepositOptions): void {
     mid.alt = '';
     tile.append(canvas, mid);
     const addr = el('code', 'wdep__addr', pick.address);
-    const copy = el('button', 'wapp__btn wapp__btn--primary', 'Copy address');
-    copy.type = 'button';
-    copy.addEventListener('click', () => {
-      if (!navigator.clipboard?.writeText) return;
-      void navigator.clipboard.writeText(pick.address).then(() => {
-        copy.textContent = 'Copied';
-        setTimeout(() => (copy.textContent = 'Copy address'), 1500);
-      }, () => undefined);
-    });
-    const share = el('button', 'wapp__btn wapp__btn--ghost', 'Share');
-    share.type = 'button';
-    share.addEventListener('click', async () => {
-      const r = await systemShare({ title: `My ${pick.name} address`, text: `Send only USDC on ${pick.name} to: ${pick.address}` });
-      if (r === 'unavailable') copy.click();
-    });
-    const acts = el('div', 'wdep__acts');
-    acts.append(copy, share);
+    const acts = addressRow(addr, pick.address, { title: `My ${pick.name} address`, text: `Send only USDC on ${pick.name} to: ${pick.address}` });
     const warn = el('p', 'wdep__warn');
     warn.append('Send only ', el('b', '', `USDC on ${pick.name}`), '. Anything else, or USDC on another network, can be lost.');
-    root.replaceChildren(backTo('Back', menu), chips, tile, addr, acts, warn, el('p', 'wdep__fine', pick.note));
+    root.replaceChildren(backTo('Back', menu), chips, tile, acts, warn, el('p', 'wdep__fine', pick.note));
     void (async () => {
       try {
         const mod = await import('qrcode');

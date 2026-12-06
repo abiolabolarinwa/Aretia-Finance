@@ -3672,7 +3672,7 @@ const sendTips = [
        plain black or white, as Stocks does. */
     .wapp { background: var(--ap-grouped) !important; }
     html:root[data-theme='dark'] { --ap-grouped: #000000; }
-    html:root:not([data-theme='dark']) { --ap-grouped: #ffffff; } html:root:not([data-theme='dark']) :is(.wapp__card:not(.wapp-mt__card, .wapp-lb, .wapp__card--wash), .wapp__gate:not([data-welcome])) { background: #f2f2f2; border-color: transparent; box-shadow: none; border-radius: 20px; overflow: hidden; } html:root:not([data-theme='dark']) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) { background-color: #ffffff !important; }
+    html:root:not([data-theme='dark']) { --ap-grouped: #ffffff; } html:root:not([data-theme='dark']) :is(.wapp__card:not(.wapp-mt__card, .wapp-lb, .wapp__card--wash), .wapp__gate:not([data-welcome])) { background: #f2f2f2; border-color: transparent; box-shadow: none; border-radius: 20px; overflow: hidden; } html:root:not([data-theme='dark']) .wapp-dash__holdings.wapp__card { padding: 16px 14px 8px !important; } html:root:not([data-theme='dark']) :is(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) { background-color: #ffffff !important; }
     .wapp:is([data-view='swings'], [data-view='favourites'], [data-view='launchbox']) { background: var(--color-bg) !important; }
     .wapp-bd__col { background: transparent; border: 0; border-radius: 0; }
 
@@ -4259,7 +4259,7 @@ const sendTips = [
     .wapp-dash__main .wapp-home__promo:not([hidden]) { margin-top: 24px; }
     .wapp-home__rows > .wapp-home__row { position: relative; --tile: var(--color-brand); min-height: 128px; padding: 14px 12px 12px; overflow: hidden; background: linear-gradient(160deg, color-mix(in srgb, var(--tile) 16%, var(--color-bg)) 0%, color-mix(in srgb, var(--tile) 6%, var(--color-bg)) 100%); border: 1px solid color-mix(in srgb, var(--tile) 18%, transparent); }
     .wapp-home__rows > .wapp-home__row:nth-child(2) { --tile: var(--color-up); }
-    .wapp-dash__main .wapp-home__rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .wapp-dash__main .wapp-home__rows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .wapp-dash__main .wapp-home__rows > .wapp-home__row { min-height: 112px; padding: 12px 10px 10px; } .wapp-dash__main .wapp-home__rows .wapp-home__row-s { display: none; } .wapp-dash__main .wapp-home__rows .wapp-home__row-t { font-size: 15px; }
     .wapp-home__rows > .wapp-home__row:nth-child(3) { --tile: #f59e0b; }
     /* The same fill as Send, Receive, Move and Cash: one family of tiles. */
     .wapp-home__rows > .wapp-home__row { background: var(--ap-fill, var(--color-bg-alt)); border: 0; }

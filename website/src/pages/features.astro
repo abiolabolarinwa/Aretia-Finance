@@ -3,19 +3,18 @@ import Base from '../layouts/Base.astro';
 import PageHero from '../components/typography/PageHero.astro';
 import ProductSection from '../components/product/ProductSection.astro';
 import WalletMock from '../components/wallet/WalletMock.astro';
-import ShieldVisual from '../components/shield/ShieldVisual.astro';
 import PayVisual from '../components/pay/PayVisual.astro';
 import InfoGrid from '../components/cards/InfoGrid.astro';
 import { PRODUCTS, SECURITY } from '../data/site';
 
 const p = Object.fromEntries(PRODUCTS.map((x) => [x.slug, x]));
 const index = [
-  ['#wallet', 'Multichain Wallet'], ['#pay', 'Pay'], ['#shield', 'Shield'],
+  ['#wallet', 'Multichain Wallet'], ['#pay', 'Pay'],
   ['#security', 'Security'],
 ];
 ---
 
-<Base title="Features" description="Everything Aretia does today, and what is on the roadmap: multichain wallet, Pay, Shield and security.">
+<Base title="Features" description="Everything Aretia does today, and what is on the roadmap: multichain wallet, Pay and security.">
   <PageHero
     eyebrow="Features"
     title="Everything Aretia does, in one place."
@@ -43,9 +42,6 @@ const index = [
     <PayVisual />
   </ProductSection>
 
-  <ProductSection id="shield" photo={{ src: '/images/people/man-beard-phone.webp', alt: 'A smiling bearded man holding his phone', position: '50% 8%' }} eyebrow="Aretia Shield" title="Know before<br />you sign." lead={p.shield!.summary} status={p.shield!.status} points={p.shield!.today} roadmap={p.shield!.roadmap} statusNote={p.shield!.statusNote} reverse>
-    <ShieldVisual />
-  </ProductSection>
 
 
   <section class="section" id="security" aria-labelledby="security-title">

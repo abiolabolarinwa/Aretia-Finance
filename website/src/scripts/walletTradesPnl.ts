@@ -41,10 +41,11 @@ export interface Position {
 const DUST_USD = 0.01;
 
 export function positions(rows: readonly TradeRow[], held: ReadonlyMap<string, HeldNow>): Position[] {
-  const by = new Map<string, { symbol: string; cost: number; sold: number; priced: boolean; last: number | null }>();
+  const by = new Map<string, { symbol: string; cost: number; sold: number; priced: boolean; bought: boolean; last: number | null }>();
   for (const r of rows) {
     if (!r.ok || !r.token || (r.kind !== 'bought' && r.kind !== 'sold')) continue;
-    const p = by.get(r.token.mint) ?? { symbol: r.token.symbol, cost: 0, sold: 0, priced: true, last: null };
+    const p = by.get(r.token.mint) ?? { symbol: r.token.symbol, cost: 0, sold: 0, priced: true, bought: false, last: null };
+    if (r.kind === 'bought') p.bought = true;
     const v = r.price.valueUsd;
     if (v == null || !Number.isFinite(v)) p.priced = false;
     else if (r.kind === 'bought') p.cost += v;
@@ -54,7 +55,7 @@ export function positions(rows: readonly TradeRow[], held: ReadonlyMap<string, H
   }
   const out: Position[] = [];
   for (const [mint, p] of by) {
-    if (p.cost <= 0 && p.priced) continue; // sold only: bought elsewhere before the history we read
+    if (!p.bought) continue; // sold only: bought elsewhere, or before the history we read
     const h = held.get(mint);
     const amount = h?.amount ?? 0;
     const price = h?.price ?? null;
@@ -86,4 +87,50 @@ export function totals(list: readonly Position[]): { pnl: number; cost: number }
   let cost = 0;
   for (const p of list) if (p.pnl != null) { pnl += p.pnl; cost += p.cost; }
   return { pnl, cost };
+}
+
+/** A swap made through Aretia on BNB, Ethereum or Polygon, as this device (or a signed-in account) recorded it. */
+export interface EvmSwap {
+  id: string;
+  at: number;
+  chain: string;
+  status: string;
+  fromSymbol: string;
+  toSymbol: string;
+  amountIn: string;
+  expectedOut: string;
+  fromAddress?: string;
+  toAddress?: string;
+}
+
+const STABLE = /^(usdc|usdt|dai|busd|fdusd|usd1|usdc\.e|usdt0|pyusd)$/i;
+const NATIVE = /^0x(e{40}|0{40})$/i;
+
+/** The key a held token has in the balances list: `${chain}:native` for the coin itself, else `${chain}:${contract}` in lower case. */
+export const evmKey = (chain: string, address: string): string => (NATIVE.test(address) ? `${chain}:native` : `${chain}:${address.toLowerCase()}`);
+
+/**
+ * Turns Aretia swaps into buys and sells. Paying with a dollar coin is a buy at that many dollars; getting a dollar coin is a sell. Between two other
+ * tokens there is no dollar figure: the token got is a buy and the token given a sell, without a value. The amount out is the quoted one.
+ */
+export function evmTradeRows(swaps: readonly EvmSwap[]): TradeRow[] {
+  const out: TradeRow[] = [];
+  for (const s of swaps) {
+    if (s.chain === 'solana' || s.status !== 'confirmed' || !s.fromAddress || !s.toAddress) continue;
+    const inAmt = Number(s.amountIn);
+    const outAmt = Number(s.expectedOut);
+    if (!(inAmt > 0) || !(outAmt > 0)) continue;
+    const base = { time: Math.floor(s.at / 1000), ok: true, read: true, quote: null, gained: [], spent: [] };
+    const fromStable = STABLE.test(s.fromSymbol);
+    const toStable = STABLE.test(s.toSymbol);
+    if (!toStable) {
+      const v = fromStable ? inAmt : null;
+      out.push({ ...base, signature: `${s.id}:b`, kind: 'bought', token: { mint: evmKey(s.chain, s.toAddress), symbol: s.toSymbol, amount: outAmt }, price: { usd: v == null ? null : v / outAmt, inQuote: null, valueUsd: v } });
+    }
+    if (!fromStable) {
+      const v = toStable ? outAmt : null;
+      out.push({ ...base, signature: `${s.id}:s`, kind: 'sold', token: { mint: evmKey(s.chain, s.fromAddress), symbol: s.fromSymbol, amount: inAmt }, price: { usd: v == null ? null : v / inAmt, inQuote: null, valueUsd: v } });
+    }
+  }
+  return out;
 }

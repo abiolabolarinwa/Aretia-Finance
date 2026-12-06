@@ -6,7 +6,6 @@
  *   /api/swings-pools    Solana pools of a token      (GET)
  *   /api/swings-market   the shared Marketplace lists (GET)
  *   /api/swings-account  favourites and saved swaps   (POST)
- *   /api/swings-radar    the Aretia Radar server       (GET, POST)
  *   /api/swings-referrals referral credits and a referrer's own numbers (POST)
  *   /api/swings-notify   alerts to a phone: app and browser push (GET, POST)
  *   /api/swings-alerts-run the scheduled alert check   (GET, with the cron secret)
@@ -39,7 +38,6 @@ import { handleMi, handleMiAdmin, handleMiRun } from './_marketIndexer.js';
 import { handleOhlcv } from './_swingsOhlcv.js';
 import { handleTrades } from './_swingsTrades.js';
 import { handlePools } from './_swingsPools.js';
-import { handleRadar } from './_radarProxy.js';
 import { requestOrigin } from './_rpcProxy.js';
 import { clientIp } from './_clientIp.js';
 
@@ -84,7 +82,6 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
   if (route === 'account') out = await handleAccount({ ...common, body });
   else if (route === 'referrals') out = await handleReferrals({ ...common, body });
-  else if (route === 'radar') out = await handleRadar({ ...common, query, body });
   else if (route === 'notify') out = await handleNotify({ ...common, query, body, inboxSecret: one(req.headers['x-inbox-secret']) });
   else if (route === 'alerts-run') out = await handleAlertsRun({ ...common, query, body });
   else if (route === 'candles') out = await handleCandles({ ...common, query });

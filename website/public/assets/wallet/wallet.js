@@ -1028,7 +1028,7 @@
   }
 
   function repaintEvm() {
-    if (evmBox && evmBox.isConnected) fillEvm(evmBox);
+    if (evmBox && evmBox.isConnected) renderWalletList();
   }
 
   function evmItem(list, icon, name, stateText, onClick) {
@@ -1079,10 +1079,6 @@
 
   function fillEvm(box) {
     box.innerHTML = "";
-    var label = document.createElement("div");
-    label.className = "aw-grid-label";
-    label.textContent = "Ethereum wallets";
-    box.appendChild(label);
     var list = document.createElement("ul");
     list.className = "aw-list";
     box.appendChild(list);
@@ -1189,99 +1185,64 @@
       note.style.marginTop = "-10px";
       note.textContent = isPhone()
         ? "Wallet apps cannot connect to this page directly on a phone. Pick yours below: Aretia opens inside it and your wallet connects there."
-        : "No Solana wallet was detected in this browser yet. If you just installed one, reload this page.";
+        : "If you just installed a wallet, reload this page.";
       body.appendChild(note);
       if (isPhone()) body.appendChild(buildOpenInApp());
     }
 
-    var searchInput = null;
-    var showSearch = wallets.length > SEARCH_THRESHOLD;
-    if (showSearch) {
-      var searchWrap = document.createElement("div");
-      searchWrap.className = "aw-search-wrap";
-      searchInput = document.createElement("input");
-      searchInput.type = "search";
-      searchInput.className = "aw-search";
-      searchInput.placeholder = "Search wallets";
-      searchInput.setAttribute("aria-label", "Search Solana wallets");
-      searchInput.setAttribute("data-autofocus", "");
-      searchWrap.appendChild(searchInput);
-      body.appendChild(searchWrap);
+    // Every wallet in one logo grid, no headings: MetaMask first, then Phantom and the other wallets found here, then the rest.
+    discoverEvm();
+    if (evm.address) {
+      var connected = document.createElement("div");
+      connected.className = "aw-evm";
+      fillEvm(connected);
+      body.appendChild(connected);
     }
-
-    var list = document.createElement("ul");
-    list.className = "aw-list";
-    body.appendChild(list);
-
-    var moreToggle = document.createElement("button");
-    moreToggle.type = "button";
-    moreToggle.className = "aw-more-toggle";
-    moreToggle.hidden = true;
-    var emptyMsg = document.createElement("p");
-    emptyMsg.className = "aw-sheet-sub";
-    emptyMsg.textContent = "No wallets match your search.";
-    emptyMsg.hidden = true;
-
-    var expanded = false;
-
-    function paint(filterText) {
-      list.innerHTML = "";
-      var query = (filterText || "").trim().toLowerCase();
-      var matches = query ? wallets.filter(function (w) { return w.name.toLowerCase().indexOf(query) !== -1; }) : wallets;
-
-      // Only a real, empty-handed search should show "no matches" -- an
-      // empty list with no query just means nothing's been detected yet,
-      // already covered by the note above and the popular-wallets grid.
-      emptyMsg.hidden = matches.length > 0 || !query;
-
-      var shown = query || expanded ? matches : matches.slice(0, VISIBLE);
-      shown.forEach(function (display, index) {
-        list.appendChild(buildItem(display, errorBox, index === 0 && !searchInput));
-      });
-
-      var hiddenCount = query ? 0 : matches.length - shown.length;
-      if (hiddenCount > 0) {
-        moreToggle.hidden = false;
-        moreToggle.textContent = "More wallets (" + hiddenCount + ")";
-      } else if (!query && expanded && matches.length > VISIBLE) {
-        moreToggle.hidden = false;
-        moreToggle.textContent = "Show fewer wallets";
-      } else {
-        moreToggle.hidden = true;
-      }
+    var grid = document.createElement("ul");
+    grid.className = "aw-icon-grid";
+    evmBox = grid;
+    var phone = isPhone();
+    var found = evm.address ? [] : (evm.injected || []);
+    var solNames = {};
+    wallets.forEach(function (w) { solNames[w.name.toLowerCase()] = true; });
+    if (!evm.address) {
+      var mm = found.filter(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); })[0];
+      if (mm) evmTile(grid, mm.icon, mm.name, evm.picked === mm.uuid, function () { requestEvm({ uuid: mm.uuid, rdns: mm.rdns }); });
+      else evmTile(grid, METAMASK_ICON, "MetaMask", evm.picked === "metamask", phone
+        ? function () { requestEvm({ via: "metamask" }); }
+        : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
     }
-
-    moreToggle.addEventListener("click", function () {
-      expanded = !expanded;
-      paint(searchInput ? searchInput.value : "");
+    wallets.slice().sort(function (a, b) { return (/phantom/i.test(b.name) ? 1 : 0) - (/phantom/i.test(a.name) ? 1 : 0); }).forEach(function (display) {
+      var li = document.createElement("li");
+      var item = document.createElement("button");
+      item.type = "button";
+      item.className = "aw-icon-btn";
+      item.title = display.name;
+      item.setAttribute("aria-label", display.name);
+      item.innerHTML = display.icon ? '<img src="' + display.icon + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">' + escapeHtml(display.name.charAt(0)) + "</span>";
+      item.addEventListener("click", function () { handleWalletSelect(display.wallet, item, errorBox); });
+      li.appendChild(item);
+      li.appendChild(iconName(display.name));
+      grid.appendChild(li);
     });
-
-    if (searchInput) {
-      searchInput.addEventListener("input", function () {
-        paint(searchInput.value);
-      });
+    found.forEach(function (w) {
+      if (/metamask/i.test(w.rdns) || /metamask/i.test(w.name)) return;
+      if (solNames[w.name.toLowerCase()]) return; // the same wallet is already shown once
+      evmTile(grid, w.icon, w.name, evm.picked === w.uuid, function () { requestEvm({ uuid: w.uuid, rdns: w.rdns }); });
+    });
+    getKnownWalletsGrid().forEach(function (known) {
+      if (solNames[known.name.toLowerCase()]) return;
+      grid.appendChild(buildGridItem(known));
+    });
+    if (!evm.address && (phone || found.length === 0)) {
+      evmTile(grid, WALLETCONNECT_ICON, "WalletConnect", evm.picked === "walletconnect", function () { requestEvm({ via: "walletconnect" }); });
     }
-
-    paint("");
-    body.appendChild(emptyMsg);
-    body.appendChild(moreToggle);
-
-    // MetaMask and the other Ethereum-style wallets, right here (see buildEvmSection).
-    body.appendChild(buildEvmSection());
-
-    var knownGrid = getKnownWalletsGrid();
-    if (knownGrid.length > 0) {
-      var gridLabel = document.createElement("div");
-      gridLabel.className = "aw-grid-label";
-      gridLabel.textContent = "Popular wallets";
-      body.appendChild(gridLabel);
-
-      var grid = document.createElement("ul");
-      grid.className = "aw-icon-grid";
-      knownGrid.forEach(function (known) {
-        grid.appendChild(buildGridItem(known));
-      });
-      body.appendChild(grid);
+    body.appendChild(grid);
+    if (evm.error) {
+      var evmErr = document.createElement("div");
+      evmErr.className = "aw-error";
+      evmErr.textContent = evm.error;
+      body.appendChild(evmErr);
     }
 
     appendFoot(body);
@@ -1289,8 +1250,9 @@
 
   function handleWalletSelect(wallet, itemEl, errorBox) {
     var stateEl = itemEl.querySelector(".aw-item-state");
-    var allItems = els.sheetBody.querySelectorAll(".aw-item");
+    var allItems = els.sheetBody.querySelectorAll(".aw-item, .aw-icon-btn");
     allItems.forEach(function (el) { el.disabled = true; });
+    itemEl.dataset.connecting = "true";
     if (stateEl) { stateEl.textContent = "Connecting…"; stateEl.dataset.connecting = "true"; }
     errorBox.hidden = true;
 
@@ -1300,6 +1262,7 @@
       })
       .catch(function (err) {
         allItems.forEach(function (el) { el.disabled = false; });
+        delete itemEl.dataset.connecting;
         if (stateEl) { stateEl.textContent = ""; stateEl.dataset.connecting = "false"; }
         errorBox.textContent = formatWalletError(err);
         errorBox.hidden = false;

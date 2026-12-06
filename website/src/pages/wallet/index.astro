@@ -5179,6 +5179,9 @@ const sendTips = [
     .wapp .wapp-tp__chart { padding: 8px; }
     .wapp .wapp-tp__side { position: static; max-height: none; padding: 14px; }
     /* The chart takes the window's height below the header strip. */
-    .wapp .wapp-tp__frame { height: calc(max(520px, calc(100dvh - var(--nav-height) - 110px)) + var(--dex-footer-crop)); }
+    /* ...and grows further to fill its whole box when the trade panel beside it is taller, so no space is left under it. */
+    .wapp .wapp-tp__chart { display: flex; flex-direction: column; }
+    .wapp .wapp-tp__chart > :not(.wapp-tp__frame) { flex: none; }
+    .wapp .wapp-tp__frame { flex: 1 1 auto; height: auto; min-height: calc(max(520px, calc(100dvh - var(--nav-height) - 110px)) + var(--dex-footer-crop)); }
   }
 </style>

@@ -535,7 +535,7 @@ const CSS = `
 html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-screen{display:none}
 @media (max-width:720px){
-  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 22%,transparent),transparent 70%),var(--color-bg,#fff);color:var(--color-strong,#0f172a);overflow:auto}
+  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:#000;color:#fff;overflow:auto}
   html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:8vh}
   html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}

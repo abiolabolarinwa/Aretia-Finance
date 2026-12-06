@@ -311,7 +311,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       timer = undefined;
       if (!on) return;
       void load();
-      timer = setInterval(() => void load(), ACCOUNT_REFRESH_MS);
+      timer = setInterval(() => { if (!document.hidden) void load(); }, ACCOUNT_REFRESH_MS);
     },
     setMids(m) {
       mids = { ...mids, ...m };

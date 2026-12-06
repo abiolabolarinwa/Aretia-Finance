@@ -267,6 +267,7 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
   let timer: ReturnType<typeof setTimeout> | undefined;
   let ping: ReturnType<typeof setInterval> | undefined;
   let closed = false;
+  let lastMsg = 0;
 
   const send = (m: unknown): void => {
     if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
@@ -277,11 +278,13 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
     ws = sock;
     sock.onopen = () => {
       retry = 0;
+      lastMsg = Date.now();
       for (const s of subs.values()) send({ method: 'subscribe', subscription: s.msg });
       // Hyperliquid closes an idle connection after a minute: a ping keeps it open.
       ping = setInterval(() => send({ method: 'ping' }), 50_000);
     };
     sock.onmessage = (ev) => {
+      lastMsg = Date.now();
       let m: { channel?: string; data?: Record<string, unknown> | Record<string, unknown>[] };
       try {
         m = JSON.parse(String(ev.data)) as typeof m;
@@ -308,6 +311,7 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
     };
     sock.onclose = () => {
       clearInterval(ping);
+      if (ws !== sock) return; // an old socket dropped on purpose: a new one is already open
       ws = null;
       if (closed || subs.size === 0) return;
       const wait = Math.min(30_000, 1000 * 2 ** retry++);
@@ -315,6 +319,25 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
     };
     sock.onerror = () => sock.close();
   };
+  // Back in the app after a while: a phone often kills the connection without telling the page, or a reconnect is waiting out a long
+  // back-off. Either way prices would stand still, so a quiet or closed connection is replaced at once.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || closed || subs.size === 0) return;
+      const open1 = ws && ws.readyState === 1;
+      if (open1 && Date.now() - lastMsg < 5_000) return;
+      clearTimeout(timer);
+      clearInterval(ping);
+      const old = ws;
+      ws = null;
+      retry = 0;
+      if (old) {
+        old.onmessage = null;
+        try { old.close(); } catch { /* already gone */ }
+      }
+      open();
+    });
+  }
   const subscribe = (key: string, msg: Record<string, unknown>, fn: (data: unknown) => void): (() => void) => {
     let s = subs.get(key);
     if (!s) {

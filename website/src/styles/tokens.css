@@ -1,23 +1,23 @@
 :root {
-  /* Color (Aretia design system v1.0, light theme): black, white and indigo. Indigo is the one interaction
+  /* Color (Aretia design system v1.0, light theme): white, true black and soft greys, with deeper green and red that read easily on white, and indigo. Indigo is the one interaction
      colour; green and red only ever mean market movement. Dark is the default theme (dark.css).
      The --color-mint-* names are historical: they are neutral greys. */
-  --color-bg: #f7f8fa;
-  --color-bg-alt: #f0f1f4;
+  --color-bg: #ffffff;
+  --color-bg-alt: #f3f3f3;
   --color-offwhite: #fbfbfc;
   --color-surface: #ffffff;
-  --color-surface-2: #f2f3f6;
-  --color-surface-3: #e6e8ed;
-  --color-strong: #111318;
-  --color-text: #111318;
-  --color-muted: #707582;
+  --color-surface-2: #f2f2f2;
+  --color-surface-3: #e7e7e7;
+  --color-strong: #000000;
+  --color-text: #0a0a0a;
+  --color-muted: #6b6b6b;
   /* Clears 4.5:1 on white and on --color-bg-alt, where disclosure/status copy lives. */
-  --color-faint: #6a6f7c;
-  --color-border: #e6e8ed;
-  --color-border-strong: #d3d6de;
+  --color-faint: #666666;
+  --color-border: #e7e7e7;
+  --color-border-strong: #d4d4d4;
   /* Market movement, and the buy / sell actions. */
-  --color-up: #16c784;
-  --color-down: #ea3943;
+  --color-up: #2f8a3c;
+  --color-down: #d2333d;
   --color-gold: #a07a2c;
   --color-gold-bright: #8a6620;
   --color-gold-soft: rgba(160, 122, 44, 0.09);

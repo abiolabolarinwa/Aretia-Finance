@@ -332,7 +332,7 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   logo.width = 72;
   logo.height = 63;
   brand.append(logo, el('span', 'aew__name', 'aretiafinance.com'));
-  const title = el('h2', 'aew__title', 'Trade, launch and earn on-chain');
+  const title = el('h2', 'aew__title', 'Create. Launch. Trade. Earn');
   const actions = el('div', 'aew__actions');
   const google = el('button', 'aew__btn aew__btn--google');
   google.type = 'button';
@@ -351,7 +351,7 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   mail.innerHTML = `${MAIL_ICON}<span>Continue with email</span>`;
   mail.addEventListener('click', openSheet);
   actions.append(google, mail);
-  const wallet = el('button', 'aew__link', 'I already have a wallet');
+  const wallet = el('button', 'aew__link', 'Import existing wallet');
   wallet.type = 'button';
   wallet.addEventListener('click', connectWallet);
   const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
@@ -547,8 +547,8 @@ const CSS = `
 
 .aew-screen{display:none}
 @media (max-width:720px){
-  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:grid;justify-items:center;align-content:end;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 22%,transparent),transparent 70%),var(--color-bg,#fff);color:var(--color-strong,#0f172a);overflow:auto}
-  html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:14vh}
+  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 22%,transparent),transparent 70%),var(--color-bg,#fff);color:var(--color-strong,#0f172a);overflow:auto}
+  html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:8vh}
   html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
   html[data-signin] body{overflow:hidden}

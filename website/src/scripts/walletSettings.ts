@@ -68,6 +68,13 @@ function toggle(on: boolean, label: string, flip: () => void): HTMLButtonElement
   return b;
 }
 
+interface EmailLogin {
+  signedIn(): boolean;
+  signOut(): void;
+  exportKeys(): void;
+}
+const emailLogin = (): EmailLogin | undefined => (window as unknown as { AretiaEmailLogin?: EmailLogin }).AretiaEmailLogin;
+
 /** Builds the page fresh each time it opens, so every value is the current one. */
 export function settingsPage(): HTMLElement {
   const page = el('div', 'wst');
@@ -151,6 +158,13 @@ export function settingsPage(): HTMLElement {
     section('Wallet and security', [
       row(connected ? 'Connected wallet' : 'Connect a wallet', connected ? 'Switch or disconnect' : 'Phantom, Solflare and others', null, then(() => press('header.nav .aw-connect-btn'))),
       row('Lock wallet', 'Protect this wallet on this device', null, then(() => press('[data-lock]'))),
+      // Signed in with email or Google (walletEmail.ts): the keys can be exported, and signing out ends the session on this device.
+      ...(emailLogin()?.signedIn()
+        ? [
+            row('Export wallet keys', 'See your private keys, to use your wallets in another app', null, then(() => emailLogin()?.exportKeys())),
+            row('Sign out', 'Sign out of your email or Google wallet on this device', null, then(() => emailLogin()?.signOut())),
+          ]
+        : []),
       row('Shield', 'Check a token or an address before you trust it', null, () => go('#/shield')),
     ]),
   );

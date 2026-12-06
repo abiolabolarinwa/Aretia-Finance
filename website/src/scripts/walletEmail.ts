@@ -32,7 +32,7 @@ type User = any;
 
 const ICON =
   'data:image/svg+xml;base64,' +
-  btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#0070C0"/><path d="M9 13h22v14H9z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M9.5 13.5 20 21l10.5-7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>');
+  btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#4f46e5"/><path d="M9 13h22v14H9z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M9.5 13.5 20 21l10.5-7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>');
 
 interface WalletApi {
   connect(name: string, o?: { silent?: boolean }): Promise<unknown>;
@@ -323,13 +323,8 @@ const MAIL_ICON =
  * The not-connected screen becomes a welcome: the logo, one line, Google and email first, and a quiet link for people who already
  * have a wallet.
  */
-function drawWelcome(): void {
-  const gate = document.querySelector<HTMLElement>('[data-gate]');
-  if (!gate || gate.hasAttribute('data-welcome')) return;
-  injectCss();
-  const oldConnect = gate.querySelector<HTMLElement>('[data-connect]');
-  gate.setAttribute('data-welcome', '');
-  gate.textContent = '';
+/** Fills a box with the welcome: logo, one line, Google and email, and a quiet link for people who already have a wallet. */
+function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   const brand = el('div', 'aew__brand');
   const logo = el('img');
   logo.src = '/assets/logo-mark.svg';
@@ -338,7 +333,6 @@ function drawWelcome(): void {
   logo.height = 63;
   brand.append(logo, el('span', 'aew__name', 'aretiafinance.com'));
   const title = el('h2', 'aew__title', 'Trade, launch and earn on-chain');
-  const lead = el('p', 'aew__lead', 'Sign in and a wallet is made for you. Nothing to install, no recovery phrase.');
   const actions = el('div', 'aew__actions');
   const google = el('button', 'aew__btn aew__btn--google');
   google.type = 'button';
@@ -359,14 +353,163 @@ function drawWelcome(): void {
   actions.append(google, mail);
   const wallet = el('button', 'aew__link', 'I already have a wallet');
   wallet.type = 'button';
+  wallet.addEventListener('click', connectWallet);
+  const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
+  box.append(brand, title, actions, wallet, fine);
+}
+
+/** Someone may be coming back already signed in: a wallet or an email session is remembered on this device. */
+function mayRestore(): boolean {
+  try {
+    return store.get() || !!localStorage.getItem('aretia:lastWalletName') || !!localStorage.getItem('aretia-evm-wallet');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The not-connected screen becomes a welcome. On computers it sits in the page where "Connect your wallet" was. On phones and in the
+ * app it is the whole screen, over the page and its bottom bar, as soon as the opening logo has gone; it leaves when a wallet connects.
+ */
+function drawWelcome(): void {
+  const gate = document.querySelector<HTMLElement>('[data-gate]');
+  const root = document.querySelector<HTMLElement>('[data-wapp]');
+  if (!gate || !root || gate.hasAttribute('data-welcome')) return;
+  injectCss();
+  const oldConnect = gate.querySelector<HTMLElement>('[data-connect]');
+  const connectWallet = (): void => (oldConnect ?? document.querySelector<HTMLElement>('.aw-connect-btn'))?.click();
+  gate.setAttribute('data-welcome', '');
+  gate.textContent = '';
   // The page's own Connect button is kept (hidden) so everything listening to it still works.
   if (oldConnect) {
     oldConnect.hidden = true;
     gate.append(oldConnect);
-    wallet.addEventListener('click', () => oldConnect.click());
-  } else wallet.addEventListener('click', () => document.querySelector<HTMLElement>('.aw-connect-btn')?.click());
-  const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
-  gate.append(brand, title, lead, actions, wallet, fine);
+  }
+  fillWelcome(gate, connectWallet);
+
+  const screen = el('div', 'aew-screen');
+  screen.setAttribute('role', 'dialog');
+  screen.setAttribute('aria-label', 'Sign in to Aretia');
+  fillWelcome(screen, connectWallet);
+  document.body.append(screen);
+
+  const html = document.documentElement;
+  // A returning visitor is given a few seconds to be signed back in before the welcome shows.
+  let waiting = mayRestore();
+  if (waiting) setTimeout(() => ((waiting = false), sync()), 8000);
+  const sync = (): void => {
+    const show = root.dataset.connected !== 'true' && !waiting;
+    html.toggleAttribute('data-signin', show);
+  };
+  new MutationObserver(() => {
+    if (root.dataset.connected === 'true') waiting = false;
+    sync();
+  }).observe(root, { attributes: true, attributeFilter: ['data-connected'] });
+  sync();
+}
+
+// ---------------------------------------------------------------- export keys
+
+/**
+ * Shows a wallet's private key in Privy's own secure page (the same page Privy's React library opens), inside a sheet here. The page
+ * gets the signed-in session's token in its address fragment and shows the key itself: the key never reaches Aretia's code.
+ */
+async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
+  const { mod, privy } = await loadPrivy();
+  const { user } = await privy.user.get();
+  if (!user) throw new Error('signed out');
+  const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as
+    | { id?: string | null; address: string; wallet_index?: number; walletIndex?: number }
+    | null;
+  if (!wallet) throw new Error('no wallet');
+  const token = await privy.getAccessToken();
+  if (!token) throw new Error('signed out');
+  const origin = new URL(privy.embeddedWallet.getURL()).origin;
+  const url = new URL(`/apps/${appId}/embedded-wallets/export`, origin);
+  const q = url.searchParams;
+  if (wallet.id) {
+    q.set('v', '1-unified');
+    q.set('wallet_id', wallet.id);
+  } else {
+    const ent = mod.getEntropyDetailsFromUser(user);
+    if (!ent) throw new Error('no wallet');
+    q.set('v', '1');
+    q.set('entropy_id', ent.entropyId);
+    q.set('entropy_id_verifier', String(ent.entropyIdVerifier));
+    q.set('hd_wallet_index', String(wallet.wallet_index ?? wallet.walletIndex ?? 0));
+  }
+  q.set('chain_type', chain);
+  q.set('width', `${Math.min(400, window.innerWidth - 40)}px`);
+  url.hash = new URLSearchParams({ token }).toString();
+  showExport(chain, wallet.address, url.href);
+}
+
+function showExport(chain: 'ethereum' | 'solana', address: string, src: string): void {
+  injectCss();
+  const wrap = el('div', 'aem');
+  const box = el('div', 'aem__box');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Export private key');
+  const head = el('div', 'aem__head');
+  const x = el('button', 'aem__x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  head.append(el('h2', '', chain === 'ethereum' ? 'Ethereum wallet key' : 'Solana wallet key'), x);
+  const warn = el('p', 'aem__warn', 'Anyone with this key controls the wallet and everything in it. Never share it or paste it into a website. Aretia will never ask for it.');
+  const addr = el('p', 'aem__fine', address);
+  addr.style.wordBreak = 'break-all';
+  const frame = el('iframe', 'aem__frame');
+  frame.src = src;
+  frame.title = 'Privy secure key export';
+  frame.setAttribute('allow', 'clipboard-write');
+  box.append(head, warn, addr, frame);
+  wrap.append(box);
+  const close = (): void => wrap.remove();
+  x.addEventListener('click', close);
+  wrap.addEventListener('mousedown', (e) => {
+    if (e.target === wrap) close();
+  });
+  document.body.append(wrap);
+}
+
+/** The Export keys sheet: one button per wallet. */
+function openExport(): void {
+  injectCss();
+  const wrap = el('div', 'aem');
+  const box = el('div', 'aem__box');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Export wallet keys');
+  const head = el('div', 'aem__head');
+  const x = el('button', 'aem__x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  head.append(el('h2', '', 'Export wallet keys'), x);
+  const p = el('p', '', 'See the private key of your email or Google wallet, to use it in another wallet app.');
+  const err = el('div', 'aem__err');
+  const btn = (label: string, chain: 'ethereum' | 'solana'): HTMLButtonElement => {
+    const b = el('button', 'aem__go', label);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      err.textContent = '';
+      void exportKey(chain)
+        .then(() => wrap.remove())
+        .catch((e) => {
+          b.disabled = false;
+          err.textContent = /signed out/.test(String((e as Error)?.message)) ? 'Sign in again to export your keys.' : 'The export could not be opened. Please try again.';
+        });
+    });
+    return b;
+  };
+  box.append(head, p, btn('Ethereum wallet key', 'ethereum'), btn('Solana wallet key', 'solana'), err);
+  wrap.append(box);
+  x.addEventListener('click', () => wrap.remove());
+  wrap.addEventListener('mousedown', (e) => {
+    if (e.target === wrap) wrap.remove();
+  });
+  document.body.append(wrap);
 }
 
 // ---------------------------------------------------------------- the sign-in sheet
@@ -380,26 +523,36 @@ const CSS = `
 .aem p{margin:0;font-size:14px;color:var(--color-muted,#475569)}
 .aem input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--color-border,#cbd5e1);border-radius:12px;background:transparent;color:inherit}
 .aem input[data-code]{letter-spacing:.4em;text-align:center;font-size:22px}
-.aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#0070C0);color:#fff;cursor:pointer}
+.aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#4f46e5);color:#fff;cursor:pointer}
 .aem__go[disabled]{opacity:.6;cursor:default}
-.aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#0070C0);cursor:pointer;padding:0;justify-self:start}
+.aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
+.aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
+.aem__frame{width:100%;height:340px;border:0;border-radius:12px;background:transparent}
 .aem__fine{font-size:12px!important}
 .aem-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;max-width:min(92vw,420px);padding:12px 16px;border-radius:12px;background:#0f172a;color:#fff;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
 .aem-toast--err{background:#991b1b}
 .wapp__gate[data-welcome]{justify-items:center;gap:14px;text-align:center}
 .aew__brand{display:grid;justify-items:center;gap:10px;margin-bottom:4px}
-.aew__name{font-weight:600;font-size:15px;color:#0070C0}
+.aew__name{font-weight:600;font-size:15px;color:var(--color-brand,#4f46e5)}
 .aew__title{margin:0;font-size:22px;line-height:1.2}
-.aew__lead{margin:0;max-width:34ch;font-size:14px;color:var(--color-muted,#64748b)}
 .aew__actions{display:grid;gap:10px;width:min(360px,100%);margin-top:6px}
 .aew__btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;padding:0 18px;font:inherit;font-size:16px;font-weight:600;border-radius:14px;cursor:pointer}
 .aew__btn[disabled]{opacity:.7;cursor:default}
 .aew__btn--google{background:#fff;color:#1f2937;border:1px solid #dadce0}
-.aew__btn--mail{background:#0070C0;color:#fff;border:0}
-.aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#0070C0);cursor:pointer;padding:6px}
+.aew__btn--mail{background:var(--color-brand,#4f46e5);color:#fff;border:0}
+.aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:6px}
 .aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
-.wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,rgba(0,112,192,.16),transparent 70%),var(--color-bg)}
+.wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 16%,transparent),transparent 70%),var(--color-bg)}
+
+.aew-screen{display:none}
+@media (max-width:720px){
+  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:grid;justify-items:center;align-content:end;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 22%,transparent),transparent 70%),var(--color-bg,#fff);color:var(--color-strong,#0f172a);overflow:auto}
+  html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:14vh}
+  html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
+  html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
+  html[data-signin] body{overflow:hidden}
+}
 @media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}}
 }
 @media (max-width:720px){.aem{place-items:end center;padding:0}.aem__box{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
@@ -565,7 +718,7 @@ export function initEmailWallet(id: unknown): void {
   if (!isPrivyAppId(id)) return;
   appId = id.trim();
   // The Connect picker shows "Continue with email" when this is here (public/assets/wallet/wallet.js).
-  (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut() };
+  (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut(), signedIn: () => store.get(), exportKeys: openExport };
   drawWelcome();
   listenForAppAnswer();
   if (new URLSearchParams(location.search).get('privy_oauth_code')) return takeGoogleAnswer();

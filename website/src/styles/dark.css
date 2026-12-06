@@ -25,9 +25,9 @@
      --color-brand still clears 4.5:1 for buttons. */
   --color-accent: #8b8ef5;
   --color-ink: #181a24;
-  --color-brand: #6366f1;
+  --color-brand: #1e8ad6;
   --color-brand-bright: #8b8ef5;
-  --color-brand-soft: rgba(99, 102, 241, 0.16);
+  --color-brand-soft: rgba(30, 138, 214, 0.16);
   --color-mint: #d4d4d8;
   --color-mint-soft: #181a24;
   --color-mint-wash: linear-gradient(180deg, #181a24 0%, #11131b 70%, #08090d 100%);

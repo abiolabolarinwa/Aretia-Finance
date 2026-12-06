@@ -488,20 +488,122 @@ function showExport(chain: 'ethereum' | 'solana', address: string, src: string):
   document.body.append(wrap);
 }
 
-/** The Export keys sheet: one button per wallet. */
-function openExport(): void {
+/** A sheet frame shared by the export steps. */
+function exportFrame(title: string): { wrap: HTMLDivElement; box: HTMLDivElement; close: () => void } {
   injectCss();
   const wrap = el('div', 'aem');
   const box = el('div', 'aem__box');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
-  box.setAttribute('aria-label', 'Export wallet keys');
+  box.setAttribute('aria-label', title);
   const head = el('div', 'aem__head');
   const x = el('button', 'aem__x', '×');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
-  head.append(el('h2', '', 'Export wallet keys'), x);
-  const p = el('p', '', 'See the private key of your email or Google wallet, to use it in another wallet app.');
+  head.append(el('h2', '', title), x);
+  box.append(head);
+  wrap.append(box);
+  const close = (): void => wrap.remove();
+  x.addEventListener('click', close);
+  wrap.addEventListener('mousedown', (e) => {
+    if (e.target === wrap) close();
+  });
+  document.body.append(wrap);
+  return { wrap, box, close };
+}
+
+/** Export keys, step 1: the warnings, two boxes to tick, then Acknowledge. */
+function openExport(): void {
+  const { box, close } = exportFrame('Export keys');
+  const intro = el('p', '', 'Your private key is an unchangeable password for your wallet. If someone gets it, they can take everything in it.');
+  const loud = el('p', 'aem__loud', 'DO NOT GIVE YOUR PRIVATE KEY TO ANYONE. Aretia will never ask for it.');
+  const note = el('p', 'aem__note', 'Anything you do with this key in another app is not tracked by Aretia, so your portfolio and trades here may become incomplete.');
+  const tick = (text: string): [HTMLLabelElement, HTMLInputElement] => {
+    const l = el('label', 'aem__tick');
+    const c = el('input');
+    c.type = 'checkbox';
+    l.append(el('span', '', text), c);
+    return [l, c];
+  };
+  const [l1, c1] = tick('I understand that there is a high level of risk in exporting my private key');
+  const [l2, c2] = tick('I understand that sharing my private key could result in permanent loss of funds');
+  const go = el('button', 'aem__go', 'Acknowledge');
+  go.type = 'button';
+  go.disabled = true;
+  const sync = (): void => void (go.disabled = !(c1.checked && c2.checked));
+  c1.addEventListener('change', sync);
+  c2.addEventListener('change', sync);
+  go.addEventListener('click', () => {
+    close();
+    void confirmIdentity();
+  });
+  box.append(intro, loud, note, l1, l2, go);
+}
+
+/** Export keys, step 2: a fresh code to the person's email proves it is really them before a key is shown. */
+async function confirmIdentity(): Promise<void> {
+  const { box, close } = exportFrame('Confirm it is you');
+  const msg = el('p', '', 'Getting ready…');
+  const err = el('div', 'aem__err');
+  box.append(msg, err);
+  let email: string | null = null;
+  let userId = '';
+  try {
+    const { privy } = await loadPrivy();
+    const { user } = await privy.user.get();
+    if (!user) throw new Error('signed out');
+    userId = user.id;
+    email = (user as { email?: { address?: string } | null }).email?.address ?? null;
+    if (!email) {
+      // Signed in with Google only: Google already confirmed the person when they signed in, so go straight to the keys.
+      close();
+      chooseKey();
+      return;
+    }
+    await privy.auth.email.sendCode(email);
+  } catch (e) {
+    msg.textContent = '';
+    err.textContent = /signed out/.test(String((e as Error)?.message)) ? 'Sign in again to export your keys.' : 'The code could not be sent. Please try again.';
+    return;
+  }
+  msg.textContent = `We sent a 6-digit code to ${email}. Enter it to see your keys.`;
+  const input = el('input');
+  input.inputMode = 'numeric';
+  input.autocomplete = 'one-time-code';
+  input.maxLength = 6;
+  input.dataset.code = '';
+  input.placeholder = '••••••';
+  const go = el('button', 'aem__go', 'Confirm');
+  go.type = 'button';
+  const submit = async (): Promise<void> => {
+    const code = cleanCode(input.value);
+    if (code.length !== 6) return void (err.textContent = 'Enter the 6-digit code.');
+    go.disabled = true;
+    err.textContent = '';
+    try {
+      const { privy } = await loadPrivy();
+      const session = await privy.auth.email.loginWithCode(email as string, code);
+      if (session.user.id !== userId) throw new Error('other account');
+      close();
+      chooseKey();
+    } catch {
+      go.disabled = false;
+      err.textContent = 'That code did not work. Check it and try again.';
+    }
+  };
+  go.addEventListener('click', () => void submit());
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') void submit();
+  });
+  box.insertBefore(input, err);
+  box.insertBefore(go, err);
+  input.focus();
+}
+
+/** Export keys, step 3: one button per wallet. */
+function chooseKey(): void {
+  const { box, close } = exportFrame('Export keys');
+  const p = el('p', '', 'Choose which wallet key to see.');
   const err = el('div', 'aem__err');
   const btn = (label: string, chain: 'ethereum' | 'solana'): HTMLButtonElement => {
     const b = el('button', 'aem__go', label);
@@ -510,7 +612,7 @@ function openExport(): void {
       b.disabled = true;
       err.textContent = '';
       void exportKey(chain)
-        .then(() => wrap.remove())
+        .then(close)
         .catch((e) => {
           b.disabled = false;
           err.textContent = /signed out/.test(String((e as Error)?.message)) ? 'Sign in again to export your keys.' : 'The export could not be opened. Please try again.';
@@ -518,13 +620,7 @@ function openExport(): void {
     });
     return b;
   };
-  box.append(head, p, btn('Ethereum wallet key', 'ethereum'), btn('Solana wallet key', 'solana'), err);
-  wrap.append(box);
-  x.addEventListener('click', () => wrap.remove());
-  wrap.addEventListener('mousedown', (e) => {
-    if (e.target === wrap) wrap.remove();
-  });
-  document.body.append(wrap);
+  box.append(p, btn('Ethereum wallet key', 'ethereum'), btn('Solana wallet key', 'solana'), err);
 }
 
 // ---------------------------------------------------------------- the sign-in sheet
@@ -547,6 +643,10 @@ const CSS = `
 .aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
 .aem__frame{width:100%;height:340px;border:0;border-radius:12px;background:transparent}
 .aem__fine{font-size:12px!important}
+.aem p.aem__loud{color:#ef4444;font-weight:700}
+.aem p.aem__note{color:#d97706}
+.aem__tick{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:14px;cursor:pointer}
+.aem__tick input{flex:none;width:22px;height:22px;padding:0;accent-color:var(--color-brand,#4f46e5);cursor:pointer}
 .aem-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;max-width:min(92vw,420px);padding:12px 16px;border-radius:12px;background:#0f172a;color:#fff;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
 .aem-toast--err{background:#991b1b}
 .wapp__gate[data-welcome]{justify-items:center;gap:14px;text-align:center}

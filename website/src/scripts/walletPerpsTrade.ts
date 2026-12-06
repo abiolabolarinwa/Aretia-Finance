@@ -773,7 +773,8 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   // The fee, which opens the details: the order summary and the profit and loss outlook.
   const more = el('details', 'wpp-tk__more');
   const feeLine = el('summary', 'wpp-tk__fee', 'Fee and details');
-  more.append(feeLine, sum, out);
+  // Owner 2026-12-06: the outlook card (liquidation bar, what-if slider, scenarios) is not shown here either.
+  more.append(feeLine, sum);
 
   // Not enough on Hyperliquid: the button offers to add funds there instead of failing.
   // Add funds happens inside the app (walletPerpsFunds.ts): the wallet sends USDC to Hyperliquid's bridge on Arbitrum.

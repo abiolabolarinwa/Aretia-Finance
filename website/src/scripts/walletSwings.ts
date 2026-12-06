@@ -2104,8 +2104,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const chainLast = new Map<string, { at: number; usd: number }>();
     void loadAretiaChecks();
     // Read as often as Solana makes a block (0.4 s); each network is read at most once per block of its own (BLOCK_MS in chainBoard.ts).
+    // The list is drawn early, while another page is on screen, so it is ready when opened; nothing is read for it until then.
+    const offscreen = (): boolean => document.hidden || !target.isConnected || target.offsetParent === null || !!page;
     const chainBoard = createBoardFeed({
       everyMs: 400,
+      isHidden: offscreen,
       onPrices: (list) => {
         const changed: MarketRow[] = [];
         const before = new Map<string, MarketRow>();
@@ -2739,7 +2742,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           statsTimer = undefined;
           return;
         }
-        if (!document.hidden) void loadStats();
+        if (!offscreen()) void loadStats();
       }, 20_000);
     }
 
@@ -3054,7 +3057,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           const vis = observeVisibleCards(body);
           let busy = false;
           const tick = setInterval(() => {
-            if (busy || document.hidden || !body.isConnected) return;
+            if (busy || offscreen() || !body.isConnected) return;
             const want = vis.keys().map((k) => rowsAt.get(k)).filter((r): r is MarketRow => r !== undefined);
             if (want.length === 0) return;
             busy = true;
@@ -3109,7 +3112,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           const rowsAt = new Map(shownRows.map((r) => [tableRowKey(r), r]));
           let busy = false;
           const tick = setInterval(() => {
-            if (busy || document.hidden || !tableEl?.isConnected) return;
+            if (busy || offscreen() || !tableEl?.isConnected) return;
             const want = visibleRowKeys(tableEl).map((k) => rowsAt.get(k)).filter((r): r is MarketRow => r !== undefined);
             if (want.length === 0) return;
             busy = true;
@@ -3308,7 +3311,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
     // The list refreshes by itself every half minute while it is on screen and no token page is open.
     setInterval(() => {
-      if (!target.hidden && !document.hidden && rows !== null && !loading && !page) void load(true);
+      if (!offscreen() && rows !== null && !loading) void load(true);
     }, 30_000);
 
     return {

@@ -33,7 +33,7 @@ export async function findReferencePool(store: MiStore, chain: MiChain, quote: s
 export async function findReferencePools(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string }[]> {
   const cfg = chainConfig(chain);
   const asked = quote === NATIVE_ADDRESS ? (chain === 'solana' ? quote : (WRAPPED_NATIVE as Record<string, string | undefined>)[chain] ?? quote) : quote;
-  const found = await store.listPools({ chain, tokenKey: `${chain}:${asked}`, sort: 'liquidity', limit: 25 });
+  const found = await store.listPools({ chain, tokenKey: `${chain}:${asked}`, sort: 'liquidity', limit: 200 });
   const out: { pool: MiPool; inverted: boolean; label: string }[] = [];
   const symbolOf = (a: string): string => cfg.quoteTokens.find((x) => x.address === a)?.symbol ?? 'USD';
   for (const p of found.pools) {
@@ -50,7 +50,11 @@ export async function findReferencePools(store: MiStore, chain: MiChain, quote: 
 /** Reference trades to price candles between `fromSec` and `toSec`, with the last trade before the window as the starting point. */
 export async function loadQuoteReference(store: MiStore, chain: MiChain, quote: string, fromSec: number, toSec: number): Promise<QuoteReference | null> {
   // The deepest pool is not always one whose trades are kept: the first, deepest first, with trades in the window is used.
-  for (const ref of (await findReferencePools(store, chain, quote)).slice(0, 5)) {
+  // Pools with a trade in or shortly before the window first (a pool just added has trades but no liquidity figure yet), then the deepest.
+  const all = await findReferencePools(store, chain, quote);
+  const recent = (r: { pool: MiPool }): boolean => r.pool.lastTradeAt !== null && r.pool.lastTradeAt >= (fromSec - MAX_REFERENCE_AGE_S) * 1000;
+  const ordered = [...all.filter(recent), ...all.filter((r) => !recent(r))];
+  for (const ref of ordered.slice(0, 8)) {
     const got = await referenceFrom(store, chain, ref, fromSec, toSec);
     if (got) return got;
   }

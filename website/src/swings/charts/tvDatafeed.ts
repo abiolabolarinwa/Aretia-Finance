@@ -12,6 +12,7 @@ import { DEXSCREENER_CHAIN, GECKO_NETWORK } from './pool.js';
 import { CancelledRead, spaced } from './geckoGate.js';
 import { fetchTrades, type Trade } from './trades.js';
 import { markRouteDown, markRouteUp, routeIsDown } from './upstreamHealth.js';
+import { trackMarket } from '../mi/clientRows.js';
 
 /** The name Aretia's candle route is remembered under while it is failing. */
 const CANDLES_ROUTE = 'candles';
@@ -369,6 +370,8 @@ export function createPoolDatafeed(
     tradesImpl?: typeof fetchTrades;
     /** How long Aretia's endpoint has to answer before GeckoTerminal is also read directly, in milliseconds. */
     hedgeMs?: number;
+    /** Ask the index to follow a pool it does not know (default true). */
+    trackUnknown?: boolean;
     /** Wait before asking Aretia's route once more when every source failed. */
     serverRetryMs?: number;
     /** How long Aretia's own index is waited for before the outside sources are also read (default 600). */
@@ -435,6 +438,9 @@ export function createPoolDatafeed(
       const response = await fetchImpl(`${deps.viaServer}?${q}`, { headers: { accept: 'application/json' } });
       if (response.status === 404) {
         indexerUnknown.set(unknownKey, now() + INDEXER_UNKNOWN_MS);
+        // The index does not follow this pool: ask it to, so this chart (kept current by the index while it is open) gets Aretia's
+        // own candles from now on instead of depending on an outside service.
+        if (deps.trackUnknown !== false) trackMarket({ chain: o.chain, pool: o.pool, indexed: undefined, ...(o.target ? { address: o.target } : {}) }, fetchImpl);
         return null;
       }
       if (!response.ok) return null;

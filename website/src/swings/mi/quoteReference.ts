@@ -26,25 +26,38 @@ export interface QuoteReference {
 
 /** The reference pool for a quote token: the most liquid followed pool pairing it with a dollar stablecoin. Null when there is none. */
 export async function findReferencePool(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string } | null> {
+  return (await findReferencePools(store, chain, quote))[0] ?? null;
+}
+
+/** Every pool that can serve as the reference, the most liquid first. */
+export async function findReferencePools(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string }[]> {
   const cfg = chainConfig(chain);
   const asked = quote === NATIVE_ADDRESS ? (chain === 'solana' ? quote : (WRAPPED_NATIVE as Record<string, string | undefined>)[chain] ?? quote) : quote;
   const found = await store.listPools({ chain, tokenKey: `${chain}:${asked}`, sort: 'liquidity', limit: 25 });
+  const out: { pool: MiPool; inverted: boolean; label: string }[] = [];
   const symbolOf = (a: string): string => cfg.quoteTokens.find((x) => x.address === a)?.symbol ?? 'USD';
   for (const p of found.pools) {
     if (p.paused) continue;
     const isUsd = (a: string): boolean => cfg.quoteTokens.some((x) => x.address === a && x.role === 'usd');
     // The quote token is the pool's base and a dollar stablecoin its quote: the price is already dollars per token.
-    if (p.base === asked && isUsd(p.quote)) return { pool: p, inverted: false, label: `${symbolOf(p.base)} / ${symbolOf(p.quote)}` };
+    if (p.base === asked && isUsd(p.quote)) out.push({ pool: p, inverted: false, label: `${symbolOf(p.base)} / ${symbolOf(p.quote)}` });
     // Priced the other way round (stablecoin as base, the token as quote): dollars per token is one over the price.
-    if (p.quote === asked && isUsd(p.base)) return { pool: p, inverted: true, label: `${symbolOf(p.quote)} / ${symbolOf(p.base)}` };
+    else if (p.quote === asked && isUsd(p.base)) out.push({ pool: p, inverted: true, label: `${symbolOf(p.quote)} / ${symbolOf(p.base)}` });
   }
-  return null;
+  return out;
 }
 
 /** Reference trades to price candles between `fromSec` and `toSec`, with the last trade before the window as the starting point. */
 export async function loadQuoteReference(store: MiStore, chain: MiChain, quote: string, fromSec: number, toSec: number): Promise<QuoteReference | null> {
-  const ref = await findReferencePool(store, chain, quote);
-  if (!ref) return null;
+  // The deepest pool is not always one whose trades are kept: the first, deepest first, with trades in the window is used.
+  for (const ref of (await findReferencePools(store, chain, quote)).slice(0, 5)) {
+    const got = await referenceFrom(store, chain, ref, fromSec, toSec);
+    if (got) return got;
+  }
+  return null;
+}
+
+async function referenceFrom(store: MiStore, chain: MiChain, ref: { pool: MiPool; inverted: boolean; label: string }, fromSec: number, toSec: number): Promise<QuoteReference | null> {
   const start = fromSec - MAX_REFERENCE_AGE_S;
   const [seed, inside] = await Promise.all([store.lastTradeBefore(chain, ref.pool.address, start), store.tradesSince(chain, ref.pool.address, start, 10_000)]);
   const trades: MiTrade[] = [...(seed ? [seed] : []), ...inside].filter((t) => t.time < toSec);

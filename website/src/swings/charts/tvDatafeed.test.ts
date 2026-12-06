@@ -808,3 +808,24 @@ describe('a chart nobody can see', () => {
     }
   });
 });
+
+describe('a pool the index does not know', () => {
+  it('asks the index to follow it, once', async () => {
+    const { createPoolDatafeed, resetCandleStore } = await import('./tvDatafeed');
+    resetCandleStore();
+    const posts: string[] = [];
+    const f = (async (url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      if (u === '/api/v1/track') {
+        posts.push(String(init?.body));
+        return new Response('{}');
+      }
+      if (u.includes('source=aretia')) return new Response('{}', { status: 404 });
+      return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 1, 1, 1, 1, 1]] } } }));
+    }) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', label: 'PEPE / USD', target: '0x6982508145454ce325ddbe47a25d4ec3d2311933' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, tradesFallback: false });
+    await new Promise<void>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, () => resolve(), () => resolve()));
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0])).toMatchObject({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', token: '0x6982508145454ce325ddbe47a25d4ec3d2311933' });
+  });
+});

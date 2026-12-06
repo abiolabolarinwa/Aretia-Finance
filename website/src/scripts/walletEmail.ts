@@ -452,6 +452,7 @@ async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
     frame.src = url.href;
     const done = (): void => {
       clearTimeout(timer);
+      clearInterval(ask);
       window.removeEventListener('message', onMsg);
       frame.remove();
     };
@@ -467,9 +468,19 @@ async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
         no(new Error(d.error || 'export failed'));
       }
     };
+    // Privy's page may still be starting when it reports loaded, so the request is repeated until it answers.
+    let asks = 0;
+    let ask: ReturnType<typeof setInterval> | undefined;
     const timer = setTimeout(() => (done(), no(new Error('timeout'))), 30_000);
     window.addEventListener('message', onMsg);
-    frame.onload = () => frame.contentWindow?.postMessage({ type: 'CLIENT_EXPORT_REQUEST', recipientPublicKey: me.publicKey }, origin);
+    frame.onload = () => {
+      const send = (): void => {
+        if (++asks > 10) return clearInterval(ask);
+        frame.contentWindow?.postMessage({ type: 'CLIENT_EXPORT_REQUEST', recipientPublicKey: me.publicKey }, origin);
+      };
+      send();
+      ask = setInterval(send, 1500);
+    };
     document.body.append(frame);
   });
   showExport(chain, wallet.address, hpke.open(me, sealed.encapsulatedKey, sealed.ciphertext));
@@ -627,7 +638,9 @@ function chooseKey(): void {
         .then(close)
         .catch((e) => {
           b.disabled = false;
-          err.textContent = /signed out/.test(String((e as Error)?.message)) ? 'Sign in again to export your keys.' : 'The export could not be opened. Please try again.';
+          const why = String((e as Error)?.message ?? e);
+          console.warn('[email wallet] export failed', e);
+          err.textContent = /signed out/.test(why) ? 'Sign in again to export your keys.' : `The export could not be opened (${why}). Please try again.`;
         });
     });
     return b;

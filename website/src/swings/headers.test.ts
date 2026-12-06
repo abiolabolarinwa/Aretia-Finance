@@ -31,5 +31,11 @@ describe('security headers', () => {
     expect(p).not.toMatch(/\bhttp:\/\//);
     expect(directive(p, 'connect-src')).toContain('https://iris-api.circle.com');
     expect(directive(p, 'frame-src')).toContain('https://buy.moonpay.com');
+    expect(directive(p, 'frame-src')).toContain('https://auth.privy.io');
+    expect(directive(p, 'connect-src')).toContain('https://auth.privy.io');
+  });
+
+  it('also send X-Frame-Options for browsers that ignore frame-ancestors', () => {
+    expect(header('X-Frame-Options')).toBe('SAMEORIGIN');
   });
 });

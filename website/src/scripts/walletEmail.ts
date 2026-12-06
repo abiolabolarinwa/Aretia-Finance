@@ -395,14 +395,19 @@ function drawWelcome(): void {
 
   const html = document.documentElement;
   // A returning visitor is given a few seconds to be signed back in before the welcome shows.
-  let waiting = mayRestore();
-  if (waiting) setTimeout(() => ((waiting = false), sync()), 8000);
+  // Someone who was signed in on this device and refreshes stays on the page they were on while their wallet reconnects: the
+  // full-screen sign-in is only for a device with nothing remembered, or right after signing out.
+  let remembered = mayRestore();
+  let wasConnected = root.dataset.connected === 'true';
   const sync = (): void => {
-    const show = root.dataset.connected !== 'true' && !waiting;
+    const show = root.dataset.connected !== 'true' && !remembered;
     html.toggleAttribute('data-signin', show);
   };
   new MutationObserver(() => {
-    if (root.dataset.connected === 'true') waiting = false;
+    const now = root.dataset.connected === 'true';
+    // Connected, then not: signed out (or the wallet was disconnected), so the sign-in shows again.
+    if (wasConnected && !now) remembered = false;
+    wasConnected = now;
     sync();
   }).observe(root, { attributes: true, attributeFilter: ['data-connected'] });
   sync();

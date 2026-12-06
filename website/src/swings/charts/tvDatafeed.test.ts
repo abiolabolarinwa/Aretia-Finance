@@ -216,6 +216,20 @@ describe('the datafeed', () => {
     }
   });
 
+  it('asks the shared endpoint once more when it failed once and GeckoTerminal is blocked, instead of showing an error', async () => {
+    resetCandleStore();
+    resetUpstreamHealth();
+    let serverCalls = 0;
+    const f = vi.fn(async (url: unknown) => {
+      if (String(url).startsWith('/api/swings-ohlcv')) return ++serverCalls === 1 ? new Response('{}', { status: 503 }) : new Response(JSON.stringify(body(LIST)));
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, serverRetryMs: 0, tradesFallback: false });
+    const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, firstDataRequest: true });
+    expect('bars' in r && r.bars).toHaveLength(3);
+    expect(serverCalls).toBe(2);
+  });
+
   it('stops asking a failing shared endpoint for a minute and goes straight to GeckoTerminal, then tries the endpoint again', async () => {
     let clock = 1_700_000_000_000;
     const f = vi.fn(async (url: unknown) => (String(url).startsWith('/api/swings-ohlcv') ? new Response('{}', { status: 502 }) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;

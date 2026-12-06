@@ -1,4 +1,4 @@
-import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
+import { EVM_ACCOUNT_EVENT, setEvmProvider, setEvmProviderFallback, type Eip1193Like } from './walletEvmEvent';
 import { initEmailWallet } from './walletEmail';
 import { initEvmConnect } from './walletEvmConnect';
 import { routeHash } from './walletRoute';

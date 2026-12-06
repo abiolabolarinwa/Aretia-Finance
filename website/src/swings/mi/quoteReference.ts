@@ -29,6 +29,31 @@ export async function findReferencePool(store: MiStore, chain: MiChain, quote: s
   return (await findReferencePools(store, chain, quote))[0] ?? null;
 }
 
+/** The deepest dollar pools of each chain's native token (Uniswap, PancakeSwap, QuickSwap), tried before any other. */
+export const REFERENCE_POOLS: Readonly<Partial<Record<MiChain, readonly string[]>>> = {
+  ethereum: ['0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640', '0x11b815efb8f581194ae79006d24e0d814b7697f6', '0xb4e16d0168e52d35cacd2c6185b44281ec28c9dc', '0x0d4a11d5eeaac28ec3f61d100daf4d40471f1852'],
+  bnb: ['0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae', '0x36696169c63e42cd08ce11f5deebbcebae652050', '0x58f876857a02d6762e0101bb5c46a8c1ed44dc16'],
+  polygon: ['0xa374094527e1673a86de625aa59517c5de346d32', '0x6e7a5fafcec6bb1e78bae2a1f0b612012bf14827'],
+};
+
+async function pinnedReferences(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string }[]> {
+  const keys = (REFERENCE_POOLS[chain] ?? []).map((a) => `${chain}:${a}`);
+  if (keys.length === 0) return [];
+  const cfg = chainConfig(chain);
+  const asked = quote === NATIVE_ADDRESS ? ((WRAPPED_NATIVE as Record<string, string | undefined>)[chain] ?? quote) : quote;
+  const isUsd = (a: string): boolean => cfg.quoteTokens.some((x) => x.address === a && x.role === 'usd');
+  const symbolOf = (a: string): string => cfg.quoteTokens.find((x) => x.address === a)?.symbol ?? 'USD';
+  const got = await store.getPools(keys);
+  const out: { pool: MiPool; inverted: boolean; label: string }[] = [];
+  for (const k of keys) {
+    const p = got.get(k);
+    if (!p || p.paused) continue;
+    if (p.base === asked && isUsd(p.quote)) out.push({ pool: p, inverted: false, label: `${symbolOf(p.base)} / ${symbolOf(p.quote)}` });
+    else if (p.quote === asked && isUsd(p.base)) out.push({ pool: p, inverted: true, label: `${symbolOf(p.quote)} / ${symbolOf(p.base)}` });
+  }
+  return out;
+}
+
 /** Every pool that can serve as the reference, the most liquid first. */
 export async function findReferencePools(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string }[]> {
   const cfg = chainConfig(chain);
@@ -51,10 +76,13 @@ export async function findReferencePools(store: MiStore, chain: MiChain, quote: 
 export async function loadQuoteReference(store: MiStore, chain: MiChain, quote: string, fromSec: number, toSec: number): Promise<QuoteReference | null> {
   // The deepest pool is not always one whose trades are kept: the first, deepest first, with trades in the window is used.
   // Pools with a trade in or shortly before the window first (a pool just added has trades but no liquidity figure yet), then the deepest.
-  const all = await findReferencePools(store, chain, quote);
+  const listed = await findReferencePools(store, chain, quote);
+  // The chain's main dollar pools first, whatever the index's ranking says (a pool just added may be marked inactive, with no liquidity yet).
+  const pinned = await pinnedReferences(store, chain, quote);
+  const all = [...pinned, ...listed.filter((r) => !pinned.some((x) => x.pool.key === r.pool.key))];
   const recent = (r: { pool: MiPool }): boolean => r.pool.lastTradeAt !== null && r.pool.lastTradeAt >= (fromSec - MAX_REFERENCE_AGE_S) * 1000;
   const ordered = [...all.filter(recent), ...all.filter((r) => !recent(r))];
-  for (const ref of ordered.slice(0, 8)) {
+  for (const ref of [...pinned, ...ordered.filter((r) => !pinned.includes(r))].slice(0, 10)) {
     const got = await referenceFrom(store, chain, ref, fromSec, toSec);
     if (got) return got;
   }

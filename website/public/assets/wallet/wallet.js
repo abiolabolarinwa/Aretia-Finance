@@ -81,6 +81,8 @@
   var WEB3_SRC = "/assets/vendor/solana-web3-1.95.3.iife.min.js";
   var WEB3_SRI = "sha384-xo1g+ODR6i1cxIVZeALc/apXFHeaJHO1j1whMO3dhtdBChWeaihnDs7UnXs9ch78";
   var web3Promise = null;
+  // Set up once the library first arrives, however it was asked for (set in init).
+  var afterWeb3 = null;
   function ensureWeb3() {
     if (window.solanaWeb3 && window.solanaWeb3.PublicKey) return Promise.resolve(window.solanaWeb3);
     if (web3Promise) return web3Promise;
@@ -96,8 +98,10 @@
         document.head.appendChild(s);
       }
       var done = function () {
-        if (window.solanaWeb3 && window.solanaWeb3.PublicKey) resolve(window.solanaWeb3);
-        else { web3Promise = null; reject(new Error("rpc unavailable")); }
+        if (window.solanaWeb3 && window.solanaWeb3.PublicKey) {
+          if (afterWeb3) { var f = afterWeb3; afterWeb3 = null; try { f(); } catch (e) { /* the next read tries again */ } }
+          resolve(window.solanaWeb3);
+        } else { web3Promise = null; reject(new Error("rpc unavailable")); }
       };
       if (window.solanaWeb3) return done();
       s.addEventListener("load", done, { once: true });
@@ -1507,16 +1511,22 @@
   function init() {
     // The ACT mint is a fixed constant; it is checked once the Solana library is in (until then it is taken as valid). The library is
     // fetched when the page is idle after its first screen, unless a balance read or a signature needs it sooner.
-    var warm = function () {
-      ensureWeb3().then(function () {
-        mintIsValid = isValidBase58Pubkey(ACT_MINT_ADDRESS);
-        if (window.AretiaWallet) window.AretiaWallet.config.mintIsValid = mintIsValid;
-        // The swap widget's view of the wallet gains its public key now that it can be built.
-        syncJupiterPassthrough();
-      }, function () { /* not reachable now: the next read tries again */ });
+    afterWeb3 = function () {
+      mintIsValid = isValidBase58Pubkey(ACT_MINT_ADDRESS);
+      if (window.AretiaWallet) window.AretiaWallet.config.mintIsValid = mintIsValid;
+      // The swap widget's view of the wallet gains its public key now that it can be built.
+      syncJupiterPassthrough();
     };
-    if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 3000 });
-    else setTimeout(warm, 1500);
+    var warm = function () {
+      ensureWeb3().then(function () {}, function () { /* not reachable now: the next read tries again */ });
+    };
+    // Only for someone with a Solana wallet remembered on this device; otherwise it is fetched when first needed (connecting, a balance).
+    var remembered = false;
+    try { remembered = !!localStorage.getItem("aretia:lastWalletName"); } catch (e) { /* storage blocked */ }
+    if (remembered) {
+      if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 3000 });
+      else setTimeout(warm, 1500);
+    }
     var mount = document.querySelector("[data-aretia-wallet-mount]");
     if (!mount || els.mount) return;
     buildDom(mount);

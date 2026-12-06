@@ -156,6 +156,8 @@ export function createBoardFeed(env: Partial<BoardEnv> & { onPrices: (list: Boar
   };
 
   function pump(): void {
+    // Pools are described only while their list is on screen; the next tick after it is shown carries on.
+    if (e.isHidden()) return;
     if (queue.some((p) => p.chain === 'solana') && !prefetching) prefetch();
     // Solana pools wait for their accounts to arrive.
     while (!stopped && describing < e.describeAtOnce && queue.length > 0 && !(prefetching && queue[0]!.chain === 'solana' && !known.has(queue[0]!.pool))) {
@@ -243,6 +245,7 @@ export function createBoardFeed(env: Partial<BoardEnv> & { onPrices: (list: Boar
     if (stopped) return;
     let failed = false;
     if (!e.isHidden()) {
+      if (queue.length > 0 && describing < e.describeAtOnce) pump();
       const byChain = new Map<ChainId, string[]>();
       const now = Date.now();
       for (const p of wanted) {

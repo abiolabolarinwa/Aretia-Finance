@@ -95,6 +95,23 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     }
   };
 
+  /**
+   * Every ten minutes, one line per Solana venue: runs, new pools found, trades kept and time used. The worker otherwise logs only
+   * failures, so a venue that runs "ok" while keeping no trades (its time all spent on creations, say) could not be seen.
+   */
+  const sums = new Map<string, { since: number; runs: number; creations: number; poolsNew: number; trades: number; ms: number }>();
+  const summarise = (id: string, a: { creations: number; poolsNew: number; tradesNew: number; durationMs: number }, now: number, log: (line: string) => void): void => {
+    const s = sums.get(id) ?? { since: now, runs: 0, creations: 0, poolsNew: 0, trades: 0, ms: 0 };
+    s.runs++;
+    s.creations += a.creations;
+    s.poolsNew += a.poolsNew;
+    s.trades += a.tradesNew;
+    s.ms += a.durationMs;
+    sums.set(id, s);
+    if (now - s.since < 600_000) return;
+    log(`[${id}] last ${Math.round((now - s.since) / 60_000)} min: ${s.runs} run(s), ${s.creations} creation(s), ${s.poolsNew} new pool(s), ${s.trades} trade(s) kept, ${Math.round(s.ms / Math.max(1, s.runs) / 1000)} s a run`);
+    sums.delete(id);
+  };
   const live = (id: string, chain: DexAdapterSpec['chain'] | 'solana'): WorkerTask => ({
     id,
     chain,
@@ -105,6 +122,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       const report = await runAll({ env: { ...d.env, MI_ADAPTERS: id, MI_SOLANA_GATE: d.env.MI_SOLANA_GATE === '0' ? '0' : '1' }, store: d.store, fetchImpl: d.fetchImpl, now: d.now, budgetMs, launch: d.launch ?? null, extraPools: d.watched && chain !== 'solana' ? async (aid) => watch.byAdapter.get(aid) ?? [] : undefined });
       const a = report.adapters[0];
       if (!a) return { ok: true, caughtUp: true };
+      if (chain === 'solana' && d.log) summarise(id, a, d.now(), d.log);
       const maxRange = chain === 'solana' ? 0 : chainConfig(chain, d.env).maxRange;
       return { ok: a.ok, error: a.error, caughtUp: a.skipped !== null || (a.lagBlocks ?? 0) < Math.max(1, maxRange) };
     },

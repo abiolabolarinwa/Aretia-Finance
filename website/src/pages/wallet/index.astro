@@ -720,7 +720,7 @@ const sendTips = [
   .wapp-ln__steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 12px; color: var(--color-muted); }
   .wapp-ln__steps li { padding: 8px 12px; border-radius: var(--radius-md); background: var(--color-bg); border: 1px solid var(--color-border); }
   .wapp-ln__steps li.is-done { color: var(--color-strong); }
-  .wapp-ln__steps li.is-done::before { content: '✓ '; color: #005a9c; }
+  .wapp-ln__steps li.is-done::before { content: '✓ '; color: #3730a3; }
   .wapp-ln__steps li.is-now { color: var(--color-strong); font-weight: 600; border-color: var(--color-brand); }
   .wapp-ln__notice { padding: 12px 14px; font-size: 12px; line-height: 1.5; border-radius: var(--radius-md); background: var(--color-brand-soft); color: var(--color-strong); display: grid; gap: 10px; }
   @media (max-width: 520px) { .wapp-ln__row { grid-template-columns: 1fr; } }
@@ -749,7 +749,7 @@ const sendTips = [
   .lh-step__text { display: grid; gap: 2px; min-width: 0; }
   .lh-step__text strong { font-size: 12.5px; color: var(--color-strong); }
   .lh-step__text small { font-size: 12px; color: var(--color-muted); }
-  .lh-step.is-current, .lh-step.is-busy { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(0, 112, 192, 0.12); }
+  .lh-step.is-current, .lh-step.is-busy { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
   .lh-step.is-current .lh-step__mark, .lh-step.is-busy .lh-step__mark { color: #fff; background: var(--color-brand); }
   .lh-step.is-done .lh-step__mark { color: #fff; background: #1f7a46; animation: lh-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
   @keyframes lh-pop { from { transform: scale(0.6); } to { transform: scale(1); } }
@@ -840,7 +840,7 @@ const sendTips = [
   .lh-side__h { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted); }
   .lh-side__fine { margin: 0; font-size: 12px; line-height: 1.5; color: var(--color-muted); }
   .lh-token__top { display: flex; align-items: center; gap: 14px; }
-  .lh-token__avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; font-size: 14px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #0070c0 0%, #005a9c 100%); border-radius: 50%; }
+  .lh-token__avatar { flex: none; display: grid; place-items: center; width: 56px; height: 56px; font-size: 14px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%); border-radius: 50%; }
   [data-hub-preview][data-empty='1'] .lh-token__avatar { background: var(--wapp-indigo, #f1f1f3); color: var(--color-brand); }
   [data-hub-preview][data-empty='1'] .lh-token__name { color: var(--color-muted); }
   .lh-token__head { display: grid; gap: 2px; min-width: 0; }
@@ -875,13 +875,13 @@ const sendTips = [
   .lh-step__btn { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 14px 16px; border-radius: 16px; cursor: pointer; }
   .lh-step__btn:disabled { cursor: not-allowed; opacity: 0.55; }
   .lh-step__btn:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  .lh-step.is-here { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(0, 112, 192, 0.12); }
+  .lh-step.is-here { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
   .lh-step.is-current:not(.is-here), .lh-step.is-busy:not(.is-here) { border-color: var(--color-border); box-shadow: none; }
 
   .lh-chip { color: var(--color-muted); }
   .lh-chip:not(.is-on) .lh-chip__logo { filter: grayscale(1); opacity: 0.65; }
   .lh-chip:hover:not(:disabled):not(.is-on) .lh-chip__logo { filter: none; opacity: 1; }
-  .lh-chip.is-on { color: #fff; background: var(--color-brand); border-color: var(--color-brand); padding-right: 12px; box-shadow: 0 8px 20px -8px rgba(0, 112, 192, 0.7), 0 0 0 3px rgba(0, 112, 192, 0.2); }
+  .lh-chip.is-on { color: #fff; background: var(--color-brand); border-color: var(--color-brand); padding-right: 12px; box-shadow: 0 8px 20px -8px rgba(79, 70, 229, 0.7), 0 0 0 3px rgba(79, 70, 229, 0.2); }
   .lh-chip__check { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; font-size: 11px; font-weight: 800; color: var(--color-brand); background: #fff; border-radius: 50%; }
 
   .lh-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding-top: 4px; }
@@ -910,7 +910,7 @@ const sendTips = [
 
   /* Motion: a progress bar that fills, stages that slide in from the side they are reached from, results that rise in, and a working step that pulses. */
   .lh__bar { width: 100%; max-width: 780px; height: 4px; margin: -8px auto 0; overflow: hidden; background: var(--color-border); border-radius: 999px; }
-  .lh__bar > span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--color-brand), #0070c0); border-radius: inherit; transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .lh__bar > span { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--color-brand), #4f46e5); border-radius: inherit; transition: width 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
   .lh .lh__step.lh-enter { animation: lh-in-fwd 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   .lh[data-dir='back'] .lh__step.lh-enter { animation-name: lh-in-back; }
   @keyframes lh-in-fwd { from { opacity: 0; transform: translateX(28px) scale(0.985); } to { opacity: 1; transform: none; } }
@@ -923,7 +923,7 @@ const sendTips = [
   .lh [data-stage='review'] .wapp-ln > :nth-child(5), .lh [data-stage='done'] .wapp-ln > :nth-child(5) { animation-delay: 200ms; }
   .lh [data-stage='review'] .wapp-ln > :nth-child(n + 6), .lh [data-stage='done'] .wapp-ln > :nth-child(n + 6) { animation-delay: 250ms; }
   .lh [data-stage='working'] .wapp-ln__steps li.is-now { position: relative; overflow: hidden; }
-  .lh [data-stage='working'] .wapp-ln__steps li.is-now::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(0, 112, 192, 0.14), transparent); animation: lh-sweep 1.4s ease-in-out infinite; }
+  .lh [data-stage='working'] .wapp-ln__steps li.is-now::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 35%; background: linear-gradient(90deg, transparent, rgba(79, 70, 229, 0.14), transparent); animation: lh-sweep 1.4s ease-in-out infinite; }
   @keyframes lh-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
   .lh [data-stage='working'] .wapp-ln__steps li.is-done::before { display: inline-block; animation: lh-pop 320ms cubic-bezier(0.2, 0.9, 0.3, 1.4); }
   .lh-live > * { animation: lh-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -950,7 +950,7 @@ const sendTips = [
   .lh-yp__none { margin: 0; padding: 18px; font-size: 14.5px; line-height: 1.55; color: var(--color-muted); background: var(--color-bg-alt); border-radius: 14px; }
   .lh-yp__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
   .lh-pos { display: grid; gap: 12px; padding: 16px; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 16px; }
-  .lh-pos.has-fees { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(0, 112, 192, 0.1); }
+  .lh-pos.has-fees { border-color: var(--color-brand); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
   .lh-pos__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
   .lh-pos__name { margin: 0; font-size: 14px; font-weight: 700; color: var(--color-strong); }
   .lh-pos__lock { padding: 3px 10px; font-size: 12px; font-weight: 700; color: #14532d; background: #e3f6ea; border-radius: 999px; }
@@ -983,7 +983,7 @@ const sendTips = [
   .wapp[data-view='launchbox'] [data-refresh] { display: none; }
   .wapp[data-view='carbon'] [data-refresh], .wapp[data-view='launch'] [data-refresh] { display: none; }
   .wapp__state { display: inline-block; padding: 3px 10px; font-size: 12px; font-weight: 600; border-radius: var(--radius-pill); }
-  .wapp__state--on { color: #005a9c; background: rgba(55, 48, 163, 0.08); }
+  .wapp__state--on { color: #3730a3; background: rgba(55, 48, 163, 0.08); }
   .wapp__state--warn { color: #19191c; background: rgba(55, 48, 163, 0.08); }
   .wapp__state--off { color: var(--color-muted); background: var(--color-bg-alt); }
   .wapp__state--bad { color: #8a1c14; background: rgba(179, 38, 30, 0.12); }
@@ -1130,7 +1130,7 @@ const sendTips = [
   .wapp-txc__sell { stroke: var(--tx-down); }
   .wapp-txc__buy-fill { fill: var(--tx-up); }
   .wapp-txc__sell-fill { fill: var(--tx-down); }
-  .wapp-txc__c0 { stroke: #1e8ad6; } .wapp-txc__c1 { stroke: #d4a017; } .wapp-txc__c2 { stroke: #14b8a6; } .wapp-txc__c3 { stroke: #ec4899; } .wapp-txc__c4 { stroke: #38bdf8; }
+  .wapp-txc__c0 { stroke: #6366f1; } .wapp-txc__c1 { stroke: #d4a017; } .wapp-txc__c2 { stroke: #14b8a6; } .wapp-txc__c3 { stroke: #ec4899; } .wapp-txc__c4 { stroke: #38bdf8; }
   .wapp-txc__c-rest { stroke: var(--color-faint); }
   .wapp-txc__bars { display: block; width: 100%; height: 118px; }
   .wapp-txc__axis { stroke: var(--color-border-strong); stroke-width: 1; }
@@ -1140,7 +1140,7 @@ const sendTips = [
   .wapp-txc__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--color-faint); stroke: none; }
   .wapp-txc__dot.wapp-txc__buy { background: var(--tx-up); }
   .wapp-txc__dot.wapp-txc__sell { background: var(--tx-down); }
-  .wapp-txc__dot.wapp-txc__c0 { background: #1e8ad6; } .wapp-txc__dot.wapp-txc__c1 { background: #d4a017; } .wapp-txc__dot.wapp-txc__c2 { background: #14b8a6; } .wapp-txc__dot.wapp-txc__c3 { background: #ec4899; } .wapp-txc__dot.wapp-txc__c4 { background: #38bdf8; }
+  .wapp-txc__dot.wapp-txc__c0 { background: #6366f1; } .wapp-txc__dot.wapp-txc__c1 { background: #d4a017; } .wapp-txc__dot.wapp-txc__c2 { background: #14b8a6; } .wapp-txc__dot.wapp-txc__c3 { background: #ec4899; } .wapp-txc__dot.wapp-txc__c4 { background: #38bdf8; }
   .wapp-txc__link { color: var(--color-accent); text-decoration: none; }
   .wapp-txc__link:hover { text-decoration: underline; }
   .wapp-tx__scroll { max-height: 340px; overflow: auto; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); }
@@ -1180,7 +1180,7 @@ const sendTips = [
   .wapp-mp__group { display: grid; gap: 6px; }
   .wapp-mp__lock { display: inline-flex; vertical-align: -2px; margin-right: 5px; color: var(--color-up); cursor: help; }
   /* A burn is permanent (green). A time lock ends, so it is in the brand colour. */
-  .wapp-mp__lock.is-timed, .wapp-mt__lock.is-timed { color: #005a9c; }
+  .wapp-mp__lock.is-timed, .wapp-mt__lock.is-timed { color: #3730a3; }
   .wapp-mp__icon { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; color: var(--color-brand); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 8px; cursor: pointer; }
   .wapp-mp__icon:hover { background: var(--wapp-indigo-line); }
   .wapp-mp__icon--link { width: 36px; height: 36px; border-radius: 10px; text-decoration: none; }
@@ -1356,7 +1356,7 @@ const sendTips = [
   .wapp-sh__action:disabled { opacity: 0.6; cursor: progress; }
   .wapp-sh__action--primary { color: #fff; background: var(--color-brand); }
   .wapp-sh__action--primary:hover { background: var(--color-brand-bright); }
-  .wapp-sh__action[aria-pressed='true'] { color: #fff; background: #0070c0; }
+  .wapp-sh__action[aria-pressed='true'] { color: #fff; background: #4f46e5; }
   .wapp-sh__name { width: 200px; padding: 8px 12px !important; border-radius: 999px !important; }
   .wapp-sh__stamp { padding-block: 0 18px !important; font-size: 12px; color: var(--color-muted); }
   .wapp-sh__watchlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
@@ -1386,9 +1386,9 @@ const sendTips = [
 
   /* ---- Notification bell (sidebar) and its list ---- */
   .wapp__lock { position: relative; }
-  .wapp__bell-count { position: absolute; top: 4px; left: 28px; min-width: 17px; padding: 1px 5px; box-sizing: border-box; font-size: 10.5px; font-weight: 700; line-height: 15px; text-align: center; color: #fff; background: #e5484d; border-radius: 999px; box-shadow: 0 0 0 2px #005a9c; }
+  .wapp__bell-count { position: absolute; top: 4px; left: 28px; min-width: 17px; padding: 1px 5px; box-sizing: border-box; font-size: 10.5px; font-weight: 700; line-height: 15px; text-align: center; color: #fff; background: #e5484d; border-radius: 999px; box-shadow: 0 0 0 2px #3730a3; }
   .wapp__bell-count[hidden] { display: none; }
-  .wapp__lock[data-lock-on='true']::after { content: ''; position: absolute; top: 9px; left: 26px; width: 8px; height: 8px; background: #3ddc84; border-radius: 50%; box-shadow: 0 0 0 2px #005a9c; }
+  .wapp__lock[data-lock-on='true']::after { content: ''; position: absolute; top: 9px; left: 26px; width: 8px; height: 8px; background: #3ddc84; border-radius: 50%; box-shadow: 0 0 0 2px #3730a3; }
   .wapp-bell-pop { position: fixed; left: 258px; bottom: 16px; z-index: 90; display: flex; flex-direction: column; box-sizing: border-box; width: min(380px, calc(100vw - 280px)); max-height: min(600px, calc(100vh - 32px)); overflow: hidden; background: var(--color-bg); border: 1px solid var(--wapp-indigo-line, var(--color-border)); border-radius: 16px; box-shadow: 0 24px 60px -12px rgba(17, 17, 20, 0.45); }
   .wapp-bell-pop[hidden] { display: none; }
   .wapp-bell__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px 10px; }
@@ -1463,7 +1463,7 @@ const sendTips = [
 
   /* ---- Price-alert pop-up (two seconds, then gone) and the Favourites page's alert list ---- */
   .wapp-toasts { position: fixed; right: 20px; bottom: 20px; z-index: 300; display: grid; justify-items: end; pointer-events: none; }
-  .wapp-toast { display: flex; align-items: center; gap: 10px; min-width: 220px; max-width: min(360px, calc(100vw - 40px)); padding: 12px 16px; color: #fff; background: var(--color-strong); border-radius: 14px; border-left: 4px solid #0070c0; box-shadow: 0 18px 50px -12px rgba(17, 17, 20, 0.55); animation: wapp-toast-in 160ms ease-out; }
+  .wapp-toast { display: flex; align-items: center; gap: 10px; min-width: 220px; max-width: min(360px, calc(100vw - 40px)); padding: 12px 16px; color: #fff; background: var(--color-strong); border-radius: 14px; border-left: 4px solid #4f46e5; box-shadow: 0 18px 50px -12px rgba(17, 17, 20, 0.55); animation: wapp-toast-in 160ms ease-out; }
   .wapp-toast--up { border-left-color: #2fbf71; }
   .wapp-toast--down { border-left-color: #ef5b50; }
   .wapp-toast img { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; object-fit: cover; }
@@ -1530,7 +1530,7 @@ const sendTips = [
   .wapp__result code { font-size: 12px; overflow-wrap: anywhere; }
   .wapp__banner { margin: 0; padding: 10px 12px; font-size: 12px; line-height: 1.5; border-radius: var(--radius-md); }
   .wapp__banner--warn { color: #19191c; background: rgba(55, 48, 163, 0.08); }
-  .wapp__banner--info { color: #005a9c; background: rgba(55, 48, 163, 0.08); }
+  .wapp__banner--info { color: #3730a3; background: rgba(55, 48, 163, 0.08); }
   .wapp__banner--ok { color: #14663a; background: rgba(27, 138, 75, 0.1); }
   .wapp__banner[hidden] { display: none; }
   .wapp__pick { display: grid; gap: 6px; font-size: 12px; }
@@ -1543,7 +1543,7 @@ const sendTips = [
   .wapp-dash__side { position: sticky; top: calc(var(--nav-height) + 16px); }
   .wapp-dash__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
   .wapp-dash__hero { position: relative; overflow: hidden; isolation: isolate; display: grid; gap: 20px; padding: 28px; color: #fff; background: linear-gradient(135deg, #2a2a2f 0%, #111114 100%); border-radius: var(--radius-xl); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25); }
-  .wapp-dash__hero::before { content: ''; position: absolute; z-index: -1; inset: -40% -10% auto auto; width: 420px; height: 420px; background: radial-gradient(circle, rgba(0, 112, 192, 0.28), rgba(0, 112, 192, 0) 65%); pointer-events: none; }
+  .wapp-dash__hero::before { content: ''; position: absolute; z-index: -1; inset: -40% -10% auto auto; width: 420px; height: 420px; background: radial-gradient(circle, rgba(79, 70, 229, 0.28), rgba(79, 70, 229, 0) 65%); pointer-events: none; }
   .wapp-dash__hero::after { content: ''; position: absolute; z-index: -1; inset: auto auto -50% -8%; width: 360px; height: 360px; background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 65%); pointer-events: none; }
   .wapp-dash__hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
   .wapp-dash__hero .wapp__eyebrow, .wapp-dash__hero .wapp__sub { color: rgba(255, 255, 255, 0.78); }
@@ -1560,7 +1560,7 @@ const sendTips = [
   .wapp-dash__alloc-legend b { font-weight: 600; color: #fff; }
   .wapp-dash__actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .wapp-dash__action { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 18px; cursor: pointer; transition: background-color 160ms ease, transform 160ms ease; }
-  .wapp-dash__action span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: #005a9c; background: #fff; border-radius: 50%; }
+  .wapp-dash__action span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; color: #3730a3; background: #fff; border-radius: 50%; }
   .wapp-dash__action:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
   .wapp-dash__holdings { padding: 22px 22px 16px; }
   .wapp-dash__holdings .wapp-weight { display: flex; width: 100%; max-width: 220px; }
@@ -1792,7 +1792,7 @@ const sendTips = [
   .wapp-island__body { position: absolute; top: 0; left: 50%; display: grid; width: 250px; overflow: hidden; color: #fff; background: #0f0f12; border-radius: 20px; box-shadow: 0 6px 22px -8px rgba(17, 17, 20, 0.55); transform: translateX(-50%); transition: width 0.42s cubic-bezier(0.22, 1.2, 0.36, 1), border-radius 0.42s cubic-bezier(0.22, 1.2, 0.36, 1), box-shadow 0.3s ease; }
   .wapp-island.is-open .wapp-island__body { width: 392px; border-radius: 24px; box-shadow: 0 24px 60px -14px rgba(17, 17, 20, 0.6); }
   .wapp-island.is-ping .wapp-island__body { animation: wapp-island-ping 0.9s ease-out 1; }
-  @keyframes wapp-island-ping { 0% { box-shadow: 0 0 0 0 rgba(0, 112, 192, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(0, 112, 192, 0); } }
+  @keyframes wapp-island-ping { 0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(79, 70, 229, 0); } }
   .wapp-island__head { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 100%; height: 40px; padding: 0 14px 0 14px; font: inherit; font-size: 12px; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
   .wapp-island__head:focus-visible { outline: 2px solid #ceced0; outline-offset: -3px; border-radius: 20px; }
   .wapp-island__head.is-swap > :not(.wapp-island__dot) { animation: wapp-island-in 0.4s ease both; }
@@ -1800,7 +1800,7 @@ const sendTips = [
   .wapp-island__dot { flex: none; width: 8px; height: 8px; background: #4ade80; border-radius: 50%; box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); animation: wapp-island-pulse 1.8s ease-out infinite; }
   @keyframes wapp-island-pulse { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); } 70%, 100% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); } }
   .wapp-island__idle { overflow: hidden; color: #d7d7d9; text-overflow: ellipsis; white-space: nowrap; }
-  .wapp-island__pic, .wapp-island__big { flex: none; display: grid; place-items: center; object-fit: cover; font-size: 9px; font-weight: 700; color: #fff; background: #0070c0; border-radius: 50%; }
+  .wapp-island__pic, .wapp-island__big { flex: none; display: grid; place-items: center; object-fit: cover; font-size: 9px; font-weight: 700; color: #fff; background: #4f46e5; border-radius: 50%; }
   .wapp-island__pic { width: 22px; height: 22px; }
   .wapp-island__big { width: 40px; height: 40px; font-size: 12px; }
   .wapp-island__label { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
@@ -1823,8 +1823,8 @@ const sendTips = [
   .wapp-island__stat span { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #c8c8ca; }
   .wapp-island__stat strong { font-size: 12.5px; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wapp-island__actions { display: flex; align-items: center; gap: 8px; }
-  .wapp-island__buy { flex: 1; height: 38px; font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; background: #0070c0; border: 0; border-radius: 999px; cursor: pointer; transition: background 0.2s ease, transform 0.15s ease; }
-  .wapp-island__buy:hover { background: #0070c0; }
+  .wapp-island__buy { flex: 1; height: 38px; font: inherit; font-size: 12.5px; font-weight: 700; color: #fff; background: #4f46e5; border: 0; border-radius: 999px; cursor: pointer; transition: background 0.2s ease, transform 0.15s ease; }
+  .wapp-island__buy:hover { background: #4f46e5; }
   .wapp-island__buy:active { transform: scale(0.98); }
   .wapp-island__view { height: 38px; padding: 0 16px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 999px; cursor: pointer; }
   .wapp-island__view:hover { background: rgba(255, 255, 255, 0.2); }
@@ -1953,7 +1953,7 @@ const sendTips = [
   .wapp-mt__lockchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; border-radius: 99px; cursor: help; color: var(--color-muted); background: var(--color-bg-alt); }
   .wapp-mt__lockicon { display: inline-flex; }
   .wapp-mt__lockchip.is-locked { color: #166534; background: rgba(27, 138, 75, 0.12); }
-  .wapp-mt__lockchip.is-timed { color: #005a9c; background: rgba(0, 112, 192, 0.12); }
+  .wapp-mt__lockchip.is-timed { color: #3730a3; background: rgba(79, 70, 229, 0.12); }
   .wapp-mt__lockchip.is-guarded { color: #92400e; background: rgba(245, 165, 36, 0.18); }
   .wapp-mt__lockchip.is-open { color: #9a3412; background: rgba(229, 72, 77, 0.12); }
   .wapp-mt__lockchip.is-checking { font-style: italic; opacity: 0.7; }
@@ -2882,7 +2882,7 @@ const sendTips = [
     .nav--wallet .aw-connect-btn[data-connected='true'] .aw-icon { display: block; width: 18px; height: 18px; }
   }
   /* Dark mode: the new-token island in indigo instead of black. */
-  html[data-theme='dark'] .wapp-island__body { background: #005a9c; }
+  html[data-theme='dark'] .wapp-island__body { background: #3730a3; }
 
   /* Phones: Pay redesigned. The four choices as one segmented bar; the amount in an ink card (big figure, Max, and the asset and
      network as chips inside it); who it goes to in its own card; Review full width. */
@@ -3052,7 +3052,7 @@ const sendTips = [
     .wapp[data-view='dashboard'][data-connected='true'] .wapp__main { padding-top: 0; }
     .wapp[data-connected='true'] .wapp-dash, .wapp[data-connected='true'] .wapp-dash__main { gap: 0; }
 
-    .wapp-dash__hero { margin: 0 -14px; gap: 18px; padding: 18px 18px 46px; text-align: center; background: linear-gradient(180deg, #3f37c9 0%, #005a9c 100%); border-radius: 0; box-shadow: none; }
+    .wapp-dash__hero { margin: 0 -14px; gap: 18px; padding: 18px 18px 46px; text-align: center; background: linear-gradient(180deg, #3f37c9 0%, #3730a3 100%); border-radius: 0; box-shadow: none; }
     .wapp-dash__hero::before, .wapp-dash__hero::after { content: none; }
     .wapp-dash__hero-top { justify-content: center; position: relative; }
     .wapp-dash__hero-top { padding: 0 40px; }
@@ -3623,10 +3623,10 @@ const sendTips = [
       --color-faint: #9295a3;
       --color-border: #272a36;
       --color-border-strong: #353948;
-      --color-brand: #1e8ad6;
+      --color-brand: #6366f1;
       --color-brand-bright: #8b8ef5;
       --color-accent: #8b8ef5;
-      --color-brand-soft: rgba(30, 138, 214, 0.18);
+      --color-brand-soft: rgba(99, 102, 241, 0.18);
       --color-ok: #16c784;
       --color-warn: #f0b90b;
       --ap-green: #16c784;
@@ -3649,10 +3649,10 @@ const sendTips = [
       --color-faint: #6a6f7c;
       --color-border: #e6e8ed;
       --color-border-strong: #d3d6de;
-      --color-brand: #0070c0;
-      --color-brand-bright: #1e8ad6;
-      --color-accent: #0070c0;
-      --color-brand-soft: rgba(30, 138, 214, 0.1);
+      --color-brand: #5558e8;
+      --color-brand-bright: #6366f1;
+      --color-accent: #5558e8;
+      --color-brand-soft: rgba(99, 102, 241, 0.1);
       --color-ok: #0f9d68;
       --ap-green: #16c784;
       --ap-red: #ea3943;

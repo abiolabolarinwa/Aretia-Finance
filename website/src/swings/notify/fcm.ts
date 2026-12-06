@@ -101,7 +101,7 @@ export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, devic
         notification: { title: m.title.slice(0, 120), body: m.body.slice(0, 240) },
         data: { url: m.url },
         // 'alerts' is the channel the app creates when phone alerts are turned on (walletAppPush.ts).
-        android: { priority: 'HIGH', notification: { channel_id: 'alerts', default_sound: true, color: '#005a9c' } },
+        android: { priority: 'HIGH', notification: { channel_id: 'alerts', default_sound: true, color: '#3730A3' } },
         apns: { payload: { aps: { sound: 'default' } } },
       },
     }),

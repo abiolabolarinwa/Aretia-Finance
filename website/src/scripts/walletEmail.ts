@@ -405,16 +405,23 @@ export function initEmailWallet(id: unknown): void {
   // The Connect picker shows "Continue with email" when this is here (public/assets/wallet/wallet.js).
   (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut() };
   if (!store.get()) return;
-  // A returning visitor: bring the wallets back without asking again.
+  // A returning visitor: bring the wallets back without asking again. Each step is logged, so a restore that fails can be read in the console.
+  const t0 = performance.now();
+  const log = (step: string, detail?: unknown): void => console.info(`[email wallet] ${step} +${Math.round(performance.now() - t0)}ms`, detail ?? '');
   void (async () => {
     try {
+      log('restoring');
       const { mod, privy } = await loadPrivy();
+      log('privy ready');
       const { user } = await privy.user.get();
+      log(user ? 'session found' : 'no session');
       if (!user) return store.set(false);
       await exposeWallets(mod, privy, user);
+      log('wallets ready');
       connectBoth();
-    } catch {
-      // stays signed out on this visit; the picker still offers email
+      log('connected');
+    } catch (e) {
+      console.warn('[email wallet] restore failed', e);
     }
   })();
 }

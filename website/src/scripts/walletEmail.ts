@@ -538,6 +538,7 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
   html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:#000;color:#fff;overflow:auto}
   html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:8vh}
   html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
+  html[data-signin] .aew-screen .aew__name{color:#fff}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
   html[data-signin] body{overflow:hidden}
 }

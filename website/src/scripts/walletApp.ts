@@ -14,6 +14,7 @@ import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
 import { requestSwap, swapRequestFor } from './walletHoldingActions';
+import { popularList } from './walletPopular';
 import { discoverEvmTokens } from './walletTokenDiscovery';
 import { scanKnownTokens } from './walletHoldingsScan';
 import { EvmSession, publicRead } from '../swings/chains/evmSession.js';
@@ -930,13 +931,15 @@ export function initWalletApp(): void {
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
-    total.textContent = pricing ? '…' : counted > 0 ? (amountsHidden ? '••••' : formatUsd(sum)) : '—';
+    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd(counted > 0 ? sum : 0);
     renderAllocation(pricing ? null : all, sum);
-    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'This wallet holds no tokens yet.' : ((): string => {
+    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
             // Plain words: only say something when part of the wallet is left out of the total.
             const left = all.length - priced.length + thinLeftOut;
             return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
           })();
+    // A new, empty wallet: the best-known coins to buy instead of an empty list.
+    if (all.length === 0) body.append(popularList());
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);

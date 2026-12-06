@@ -24,7 +24,7 @@ export function tokenOpenMode(hash: string): TokenOpenMode {
 /** The page a person was last on, kept in this browser only so that opening the wallet again lands there. */
 export const LAST_VIEW_KEY = 'aretia.wallet.lastView';
 /** Pages worth coming back to. The dashboard is the default anyway, and a game page or a shared check is only ever opened by a link. */
-const RESUMABLE = new Set(['send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'referrals']);
+const RESUMABLE = new Set(['send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals']);
 type KeyValueStore = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 
 /** Remembers the page, or forgets it when it is not one to come back to. Never throws: storage may be blocked. */

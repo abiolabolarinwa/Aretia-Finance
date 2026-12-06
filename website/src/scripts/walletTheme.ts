@@ -28,7 +28,7 @@ export const currentTheme = (): Theme => (document.documentElement.dataset.theme
 
 export function applyTheme(t: Theme): void {
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#08090d' : '#f7f8fa');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#000000' : '#f7f8fa');
 }
 
 /** Wires the header button. The page's <head> has already applied the theme, so there is no flash. */

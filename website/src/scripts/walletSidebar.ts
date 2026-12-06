@@ -92,9 +92,7 @@ export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
       { title: 'Launch a token', sub: 'Make your own token and give it a market', icon: ICONS.launch, go: nav('launch'), view: 'launch' },
       { title: 'Promote your token', sub: 'Ask for a featured spot on Aretia', icon: ICONS.promote, go: () => openPromote('featured') },
     ]],
-    ['Safety and history', [
-      { title: 'Shield', sub: 'Check a token or an address before you trust it', icon: ICONS.shield, go: nav('shield'), view: 'shield' },
-      { title: 'Radar', sub: 'Look up any token: market, contract and holders', icon: ICONS.radar, go: nav('radar'), view: 'radar' },
+    ['History', [
       { title: 'Activity', sub: 'What this wallet has sent and received', icon: ICONS.activity, go: nav('activity'), view: 'activity' },
       { title: 'Referrals', sub: 'Invite people and see what you have earned', icon: ICONS.referrals, go: nav('referrals'), view: 'referrals' },
     ]],

@@ -40,7 +40,6 @@ import { initSidebar as initPhoneSidebar } from './walletSidebar';
 import { initBalanceMood } from './walletBalanceMood';
 import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
-import type { initShield } from './walletShield';
 import { AddressBook } from '../swings/shield/addressBook.js';
 import { loadTrades, type TradeRow } from './walletTrades';
 import { evmKey, evmTradeRows, positions, totals, type HeldNow } from './walletTradesPnl';
@@ -415,9 +414,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search', 'perps', 'trades'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades' };
+type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades';
+const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades'];
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', activity: 'Activity', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -525,11 +524,7 @@ export function initWalletApp(): void {
   };
   let showUnpriced = readShowUnpriced();
   let loadToken = 0;
-  // The Radar and Referrals tabs are downloaded after the first screen is drawn (or when their tab is opened first), not with the page.
-  const radarLoad = lazyApi<boolean>(async () => {
-    (await import('./walletRadar')).initRadar();
-    return true;
-  });
+  // The Referrals tab is downloaded when it is first opened, not with the page.
   const referralsLoad = lazyApi<ReturnType<typeof initReferrals>>(async () => {
     const root = document.querySelector<HTMLElement>('[data-referrals]');
     if (!root) return { onShow() {} };
@@ -581,22 +576,8 @@ export function initWalletApp(): void {
     onShowLaunchBox: () => void launchLoad.run((c) => c.onShowLaunchBox()),
     onWalletChange: () => launchLoad.get()?.onWalletChange(),
   };
-  // Shield pulls in the whole swap engine (it checks tokens through it), so like the swap page it is downloaded right after the first screen is
-  // drawn, not with the first script. Its watcher then starts as before. The address book it uses is small and read here directly.
-  const shieldLoad = lazyApi<ReturnType<typeof initShield>>(async () => {
-    const api = (await import('./walletShield')).initShield({
-      getAddress: () => address,
-      getHoldings: () => (holdings ?? []).map((x) => ({ mint: x.mint, symbol: x.symbol, value: x.value, amount: x.amount })),
-      evmAccount: () => swings.evmAccount(),
-      revokeEvm: (chain, token, spender) => swings.revokeEvm(chain, token, spender),
-      refreshWallet: () => void refresh(),
-    });
-    api.onWalletChange();
-    return api;
-  });
+  // Saved and sent-to addresses, read by the recipient check on Pay.
   const shield = {
-    onShow: (hash: string) => void shieldLoad.run((s) => s.onShow(hash)),
-    onWalletChange: () => shieldLoad.get()?.onWalletChange(),
     book: (): AddressBook => new AddressBook(browserStorage(), address ?? swings.evmAccount()),
   };
 
@@ -1551,11 +1532,6 @@ export function initWalletApp(): void {
     renderChrome();
     const view = currentView();
     if (view === 'swings' || view === 'swap' || view === 'favourites') swings.onShow(view);
-    if (view === 'dashboard') {
-      const strip = document.querySelector<HTMLElement>('[data-rising]');
-      if (strip) void import('./walletDashRising').then((m) => m.loadRising(strip));
-    }
-    if (view === 'radar') radarLoad.warm();
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
     if (view === 'activity') {
@@ -1566,7 +1542,6 @@ export function initWalletApp(): void {
     }
     if (view === 'trades') renderTradesPage();
     if (view === 'launchbox') launchTools.onShowLaunchBox();
-    if (view === 'shield') shield.onShow(routeHash(location.pathname, location.hash));
     if (view === 'launch') launchTools.onShowLaunch();
     // Perps (Hyperliquid) is loaded the first time it is opened, and stops its live reads when left.
     if (view === 'perps') void perpsPage().then((p) => p?.show(location.hash));
@@ -1805,7 +1780,6 @@ export function initWalletApp(): void {
     lock.onWallet(next);
     clearSessionOutputs();
     swings.onWalletChange();
-    shield.onWalletChange();
     launchTools.onWalletChange();
     renderChrome();
     // The Referrals page shows the connected wallet's own link and numbers, so it is drawn again for the new one.

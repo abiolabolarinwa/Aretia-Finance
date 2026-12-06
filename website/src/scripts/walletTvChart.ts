@@ -131,7 +131,7 @@ export function themedFallback(url: string, theme: Theme): string {
 /** The chart's own colours for the page's light or dark mode: the library's theme plus the pane background, and the notes drawn over the chart. */
 const PALETTE: Record<Theme, { bg: string; text: string; note: string; veil: string; link: string }> = {
   light: { bg: '#ffffff', text: '#111318', note: '#707582', veil: 'rgba(255,255,255,.96)', link: 'rgba(255,255,255,.8)' },
-  dark: { bg: '#08090d', text: '#ffffff', note: '#9295a3', veil: 'rgba(8,9,13,.96)', link: 'rgba(8,9,13,.8)' },
+  dark: { bg: '#000000', text: '#ffffff', note: '#9a9aa0', veil: 'rgba(0,0,0,.96)', link: 'rgba(0,0,0,.8)' },
 };
 /** The chart's canvas in Aretia's colours (design system v1.0): the page's background, faint grid lines, readable scales. */
 const paneOverrides = (t: Theme): Record<string, unknown> => ({

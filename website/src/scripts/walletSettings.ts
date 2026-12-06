@@ -75,6 +75,15 @@ interface EmailLogin {
 }
 const emailLogin = (): EmailLogin | undefined => (window as unknown as { AretiaEmailLogin?: EmailLogin }).AretiaEmailLogin;
 
+/** Signs out whatever is connected, then shows the sign-in screen. */
+function signOutAll(): void {
+  const email = emailLogin();
+  if (email?.signedIn()) return email.signOut(); // ends the session, disconnects both wallets and reloads
+  void (window as unknown as { AretiaWallet?: { disconnect(): Promise<unknown> } }).AretiaWallet?.disconnect();
+  window.dispatchEvent(new Event('aretia:disconnect-evm'));
+  location.hash = '#/dashboard';
+}
+
 /** Builds the page fresh each time it opens, so every value is the current one. */
 export function settingsPage(): HTMLElement {
   const page = el('div', 'wst');
@@ -162,12 +171,19 @@ export function settingsPage(): HTMLElement {
       ...(emailLogin()?.signedIn()
         ? [
             row('Export wallet keys', 'See your private keys, to use your wallets in another app', null, then(() => emailLogin()?.exportKeys())),
-            row('Sign out', 'Sign out of your email or Google wallet on this device', null, then(() => emailLogin()?.signOut())),
           ]
         : []),
       row('Shield', 'Check a token or an address before you trust it', null, () => go('#/shield')),
     ]),
   );
+
+  // Sign out: for everyone who is connected. Email and Google sign-ins end their session; wallets (Phantom, MetaMask...) disconnect.
+  const signedIn = document.querySelector<HTMLElement>('[data-wapp]')?.dataset.connected === 'true' || !!emailLogin()?.signedIn();
+  if (signedIn) {
+    const out = row('Sign out', emailLogin()?.signedIn() ? 'Sign out of your email or Google wallet on this device' : 'Disconnect your wallets from Aretia on this device', null, then(() => signOutAll()));
+    out.classList.add('wst__row--danger');
+    page.append(section('Account', [out]));
+  }
 
   // On this device
   const recent = loadRecent().length;

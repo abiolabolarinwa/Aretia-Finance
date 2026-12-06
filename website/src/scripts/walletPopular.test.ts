@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { POPULAR, formatPrice } from './walletPopular';
 
 describe('popular tokens', () => {
-  it('lists at least 7 tokens', () => expect(POPULAR.length).toBeGreaterThanOrEqual(7));
+  it('lists at least 6 tokens, no dollar coins', () => { expect(POPULAR.length).toBeGreaterThanOrEqual(6); expect(POPULAR.some((p) => /^USD[CT]$/.test(p.symbol))).toBe(false); });
   it('formats prices for big and small coins', () => {
     expect(formatPrice(44748)).toBe('$44,748');
     expect(formatPrice(1409.9)).toBe('$1,410');

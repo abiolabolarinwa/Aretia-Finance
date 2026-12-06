@@ -3,7 +3,7 @@
  * See walletEmail.ts for how they are used.
  */
 
-export const EMAIL_WALLET_NAME = 'Email wallet';
+export const EMAIL_WALLET_NAME = 'Aretia';
 export const EMAIL_WALLET_RDNS = 'com.aretiafinance.email';
 /** Set while a Privy session may exist on this device, so a returning visitor's wallet is restored without loading Privy for everyone. */
 export const EMAIL_SESSION_KEY = 'aretia-email-session';

@@ -4329,6 +4329,34 @@ const sendTips = [
   .wapp-pop__px small { font-size: 12.5px; color: var(--color-muted); }
   .wapp-pop__px small.is-up { color: var(--color-ok, #16a34a); }
   .wapp-pop__px small.is-down { color: var(--color-danger, #dc2626); }
+
+  /* Desktop dashboard, refreshed: an indigo balance card with round actions, quieter cards, roomier token rows. */
+  @media (min-width: 1025px) {
+    .wapp-dash { gap: 24px; }
+    .wapp-dash__hero { gap: 26px; padding: 32px 34px; border-radius: 28px; background: radial-gradient(120% 140% at 100% 0%, #6366f1 0%, #4338ca 38%, #1e1b4b 100%); box-shadow: 0 24px 60px -20px rgba(67, 56, 202, 0.55); }
+    .wapp-dash__hero::before { inset: -55% -15% auto auto; width: 520px; height: 520px; background: radial-gradient(circle, rgba(165, 180, 252, 0.35), rgba(165, 180, 252, 0) 62%); }
+    .wapp-dash__hero .wapp__eyebrow { font-size: 12px; letter-spacing: 0.08em; color: rgba(224, 231, 255, 0.8); }
+    .wapp-dash__hero .wapp__total { margin: 10px 0 6px; font-size: 3.2rem; font-weight: 700; letter-spacing: -0.04em; }
+    .wapp-dash__hero .wapp__sub { color: rgba(224, 231, 255, 0.85); }
+    .wapp .wapp-dash__hero .wapp-dash__actions { display: flex; gap: 28px; justify-content: flex-start; }
+    .wapp .wapp-dash__hero .wapp-dash__action { flex-direction: column; gap: 8px; padding: 0; min-width: 64px; font-size: 13px; font-weight: 600; color: #fff; background: none; border: 0; border-radius: 0; }
+    .wapp .wapp-dash__hero .wapp-dash__action > span { width: 52px; height: 52px; color: #3730a3; background: #fff; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.45); transition: transform 160ms ease, box-shadow 160ms ease; }
+    .wapp .wapp-dash__hero .wapp-dash__action > span svg { width: 22px; height: 22px; }
+    .wapp .wapp-dash__hero .wapp-dash__action:hover { background: none; transform: none; }
+    .wapp .wapp-dash__hero .wapp-dash__action:hover > span { transform: translateY(-2px); box-shadow: 0 12px 26px -8px rgba(0, 0, 0, 0.55); }
+    .wapp-dash .wapp__card { padding: 24px; border-radius: 24px; box-shadow: none; }
+    .wapp-dash__holdings .wapp__h2 { font-size: 1.25rem; }
+    .wapp-pop__list { gap: 0; }
+    .wapp-pop__row { gap: 14px; padding: 14px 12px; border-radius: 16px; transition: background-color 140ms ease; }
+    .wapp-pop__pic { width: 40px; height: 40px; }
+    .wapp-pop__text strong { font-size: 15px; }
+    .wapp-pop__px { min-width: 96px; }
+    .wapp-pop__row button, .wapp-pop__row > :last-child { padding: 8px 18px; font-weight: 600; color: #fff; background: #4f46e5; border: 0; border-radius: 999px; }
+    .wapp-pop__row:hover > :last-child { background: #4338ca; }
+    .wapp-dash__side { gap: 18px; }
+    .wapp-dash__wallet code { font-size: 12.5px; word-break: break-all; }
+    .wapp-svc__tile { min-height: 96px; border-radius: 18px; }
+  }
   .wapp-hrow { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; background: none; }
   .wapp-hrow__text { display: grid; gap: 2px; min-width: 0; }
   .wapp-hrow__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -5145,4 +5173,10 @@ const sendTips = [
   /* Tokens: a heading on the black like "Perps", not a grey band, when there is nothing under it yet. */
   html[data-theme='dark'] [data-pane='dashboard'] .wapp-dash__holdings { background: transparent; box-shadow: none; }
   html[data-theme='dark'] [data-pane='dashboard'] :is(.wapp-dash__holdings .wapp__h2, .wapp-home__perps-h) { font-size: 22px; font-weight: 700; letter-spacing: -0.022em; }
+  /* Desktop: the round white action buttons on the indigo balance card, in both themes. */
+  @media (min-width: 1025px) {
+    html[data-theme] [data-pane='dashboard'] .wapp-dash__hero .wapp-dash__action { color: #fff; background: none; border: 0; box-shadow: none; }
+    html[data-theme] [data-pane='dashboard'] .wapp-dash__hero .wapp-dash__action > span { color: #3730a3; background: #fff; }
+    html[data-theme] [data-pane='dashboard'] .wapp-dash__hero-top .wapp__icon { color: #fff; background: rgba(255, 255, 255, 0.16); box-shadow: none; }
+  }
 </style>

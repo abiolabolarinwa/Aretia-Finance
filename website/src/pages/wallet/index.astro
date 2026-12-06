@@ -4465,7 +4465,11 @@ const sendTips = [
   .wpd-bar .wpp-detail__top { display: flex; align-items: center; gap: 10px; margin: 0; }
   .wpd-bar .wpp-detail__price { display: flex; align-items: baseline; gap: 10px; margin: 0; }
   .wpd-bar .wpp-detail__price strong { font-size: 22px; }
-  .wpd-bar .wpp-detail__stats { display: flex; gap: 22px; margin: 0; flex-wrap: wrap; }
+  /* Market facts sit at the far right, and the price has a fixed-width slot, so a ticking price never pushes them about. */
+  .wpd-bar .wpp-detail__stats { display: flex; gap: 22px; margin: 0 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
+  .wpd-bar .wpp-detail__price strong { display: inline-block; min-width: 7.5em; font-variant-numeric: tabular-nums; }
+  .wpd-bar .wpp-detail__price > :not(strong) { min-width: 5.5em; text-align: center; }
+  .wpd-bar .wpp-detail__stats dd { min-width: 6ch; text-align: right; }
   .wpd-bar .wpp-detail__stats > div { display: grid; gap: 2px; padding: 0; background: none; }
   .wpd-bar .wpp-detail__stats dt { font-size: 12px; color: var(--color-muted, #8a8f98); }
   .wpd-bar .wpp-detail__stats dd { margin: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -4475,7 +4479,9 @@ const sendTips = [
   .wpd-chart .wpp-detail__tf { flex: 0 0 auto; padding: 6px 12px; }
   .wpd-bottom .wpa-hero, .wpd-bottom [class*='__value'] { font-size: 28px; }
   /* The chart takes what the window leaves, so bar, chart and account strip fit on one screen without scrolling. */
-  .wpd-chart .wpp-detail__chart { height: clamp(300px, calc(100dvh - 420px), 560px); border-radius: 8px; }
+  /* The chart fills its row (as tall as the order book beside it) and grows with the window, so no empty space sits under it. */
+  .wpd-chart .wpp-detail__chart { height: 100%; min-height: clamp(460px, calc(100dvh - 300px), 820px); border-radius: 8px; }
+  .wpd-grid .wpp-book { max-height: none; }
   .wpd-grid .wpp-book { grid-area: book; padding: 10px; align-content: start; overflow: hidden; max-height: 620px; }
   .wpd-order { grid-area: order; padding: 14px; align-self: start; position: sticky; top: 76px; }
   .wpd-order__title { margin: 0 0 12px; font-size: 16px; }

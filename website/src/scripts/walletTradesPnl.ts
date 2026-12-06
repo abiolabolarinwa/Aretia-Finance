@@ -35,20 +35,30 @@ export interface Position {
   pnl: number | null;
   pnlPct: number | null;
   lastTime: number | null;
+  /** Dollars paid per token, across the buys that had a dollar figure; null when none had. */
+  avgEntry: number | null;
+  /** When each buy happened, in seconds. */
+  buys: number[];
 }
 
 /** Ignore dust left after a full sell. */
 const DUST_USD = 0.01;
 
 export function positions(rows: readonly TradeRow[], held: ReadonlyMap<string, HeldNow>): Position[] {
-  const by = new Map<string, { symbol: string; cost: number; sold: number; priced: boolean; bought: boolean; last: number | null }>();
+  const by = new Map<string, { symbol: string; cost: number; sold: number; priced: boolean; bought: boolean; last: number | null; got: number; buys: number[] }>();
   for (const r of rows) {
     if (!r.ok || !r.token || (r.kind !== 'bought' && r.kind !== 'sold')) continue;
-    const p = by.get(r.token.mint) ?? { symbol: r.token.symbol, cost: 0, sold: 0, priced: true, bought: false, last: null };
-    if (r.kind === 'bought') p.bought = true;
+    const p = by.get(r.token.mint) ?? { symbol: r.token.symbol, cost: 0, sold: 0, priced: true, bought: false, last: null, got: 0, buys: [] };
+    if (r.kind === 'bought') {
+      p.bought = true;
+      if (r.time != null) p.buys.push(r.time);
+    }
     const v = r.price.valueUsd;
     if (v == null || !Number.isFinite(v)) p.priced = false;
-    else if (r.kind === 'bought') p.cost += v;
+    else if (r.kind === 'bought') {
+      p.cost += v;
+      p.got += r.token.amount;
+    }
     else p.sold += v;
     if (r.time != null && (p.last == null || r.time > p.last)) p.last = r.time;
     by.set(r.token.mint, p);
@@ -76,6 +86,8 @@ export function positions(rows: readonly TradeRow[], held: ReadonlyMap<string, H
       pnl,
       pnlPct: pnl != null ? (pnl / p.cost) * 100 : null,
       lastTime: p.last,
+      avgEntry: p.got > 0 && p.cost > 0 ? p.cost / p.got : null,
+      buys: p.buys.sort((a, b) => a - b),
     });
   }
   // Open first, then the latest traded.

@@ -53,3 +53,12 @@ describe('Aretia swaps on BNB, Ethereum and Polygon', () => {
     expect(cake).toMatchObject({ open: true, valueNow: 18, pnl: 10 });
   });
 });
+
+describe('average entry', () => {
+  it('is dollars paid over tokens got, across priced buys, with buy times kept', () => {
+    const r = (t: number, v: number, amt: number): TradeRow => ({ ...row('bought', 'eee', v, t), token: { mint: 'eee', symbol: 'EEE', amount: amt } });
+    const [p] = positions([r(5, 100, 10), r(2, 200, 10)], new Map());
+    expect(p.avgEntry).toBe(15);
+    expect(p.buys).toEqual([2, 5]);
+  });
+});

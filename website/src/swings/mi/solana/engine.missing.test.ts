@@ -99,4 +99,19 @@ describe('signaturesFor', () => {
     await expect(signaturesFor(down, 'addr', { limit: 5, until: SIG(7) })).rejects.toThrow('every node is down');
     await expect(signaturesFor(rpc, 'addr', { limit: 5, until: SIG(7), before: SIG(1) }).then(() => 'ok')).resolves.toBe('ok');
   });
+
+  it('reads the newest window when the page position (`before`) is the signature the nodes do not know', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const rpc = (async (_m: string, p: unknown[]) => {
+      const params = p[1] as Record<string, unknown>;
+      calls.push(params);
+      if (params.before || params.until) throw new RpcError(`Transaction ${SIG(1)} not found`, 'node-error');
+      return [{ signature: SIG(8), slot: 1, err: null }];
+    }) as unknown as Read;
+    expect(await signaturesFor(rpc, 'addr', { limit: 5, until: SIG(7), before: SIG(1) })).toHaveLength(1);
+    expect(calls.map((c) => Object.keys(c).sort().join())).toEqual(['before,limit,until', 'before,limit', 'limit']);
+    calls.length = 0;
+    expect(await signaturesFor(rpc, 'addr', { limit: 5, before: SIG(1) })).toHaveLength(1);
+    expect(calls).toHaveLength(2);
+  });
 });

@@ -104,10 +104,21 @@ export async function signaturesFor(rpc: Read, address: string, params: Record<s
   try {
     return (await rpc('getSignaturesForAddress', [address, params])) as SigInfo[];
   } catch (e) {
-    if (!params.until || !(e instanceof Error) || !/not found/i.test(e.message)) throw e;
+    if ((!params.until && !params.before) || !(e instanceof Error) || !/not found/i.test(e.message)) throw e;
+    // Either marker may be the one the node does not know (`before` too: the nodes behind the pool do not all hold the same history).
+    // First without `until`, keeping the page position; if that still fails, the newest window with neither.
     const { until: _lost, ...rest } = params;
     void _lost;
-    return (await rpc('getSignaturesForAddress', [address, rest])) as SigInfo[];
+    if (params.until) {
+      try {
+        return (await rpc('getSignaturesForAddress', [address, rest])) as SigInfo[];
+      } catch (again) {
+        if (!rest.before || !(again instanceof Error) || !/not found/i.test(again.message)) throw again;
+      }
+    }
+    const { before: _gone, ...newest } = rest;
+    void _gone;
+    return (await rpc('getSignaturesForAddress', [address, newest])) as SigInfo[];
   }
 }
 

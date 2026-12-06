@@ -97,6 +97,15 @@ describe('tokens named besides the well-known ones', () => {
     expect(rows[0]?.value).toBeCloseTo(1, 9);
   });
 
+  it('says whether the account ever sent a transaction on the network, so tokens on a never-used address read as sent to it', async () => {
+    const withCount = (count: string) => async (method: string, params: unknown[]): Promise<string> => (method === 'eth_getTransactionCount' ? count : read(method, params));
+    const opts = (count: string) => ({ read: (() => withCount(count)) as never, extra: [{ chain: 'bnb' as const, address: BOUGHT }], fetchPairs: async () => [] });
+    expect((await loadEvmHoldings(ACCOUNT, ['bnb'], opts('0x0')))[0]?.sentAny).toBe(false);
+    expect((await loadEvmHoldings(ACCOUNT, ['bnb'], opts('0x3')))[0]?.sentAny).toBe(true);
+    // Not readable: nothing is claimed either way.
+    expect((await loadEvmHoldings(ACCOUNT, ['bnb'], { read: (() => read) as never, extra: [{ chain: 'bnb', address: BOUGHT }], fetchPairs: async () => [] }))[0]?.sentAny).toBeUndefined();
+  });
+
   it('leaves out a named address that is not a token, and keeps going when the contract will not answer', async () => {
     const odd = async (method: string, params: unknown[]): Promise<string> => {
       const call = params[0] as { data: string } | undefined;

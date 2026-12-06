@@ -59,6 +59,8 @@ export interface CandleMeta {
   source: CandleSource;
   /** A sentence about how the numbers were made, when that matters (converted to dollars, built from trades). */
   note?: string;
+  /** Shown on the chart when the candles are not in the unit asked for, such as "Price in WBNB". */
+  badge?: string;
 }
 interface Read {
   bars: TvBar[];
@@ -70,6 +72,7 @@ export interface ChartStatus {
   kind: 'ok' | 'empty' | 'failed';
   source?: CandleSource;
   note?: string;
+  badge?: string;
   /** The candles span more than a thousandfold in price (a pool that rugged or just launched): a log axis keeps them readable. */
   wideRange?: boolean;
   message?: string;
@@ -446,7 +449,18 @@ export function createPoolDatafeed(
       if (!response.ok) return null;
       const json: unknown = await response.json();
       const bars = parseBars(json);
-      return bars.length > 0 ? { bars, meta: metaFromBody(json, 'aretia-index') } : null;
+      if (bars.length > 0) return { bars, meta: metaFromBody(json, 'aretia-index') };
+      // No dollar candles (the index has no dollar price for the pool's other token yet): the candles in that token are better than an
+      // empty chart, labelled with the unit so nobody reads them as dollars.
+      if (currency !== 'usd') return null;
+      q.set('currency', 'token');
+      const inQuote = await fetchImpl(`${deps.viaServer}?${q}`, { headers: { accept: 'application/json' } });
+      if (!inQuote.ok) return null;
+      const body: unknown = await inQuote.json();
+      const quoteBars = parseBars(body);
+      const unit = (body as { quoteSymbol?: unknown } | null)?.quoteSymbol;
+      const sym = typeof unit === 'string' && unit ? unit : 'the paired token';
+      return quoteBars.length > 0 ? { bars: quoteBars, meta: { source: 'aretia-index', badge: `Price in ${sym}`, note: `Aretia's index has no dollar price for this market yet, so the candles are priced in ${sym}.` } } : null;
     } catch {
       return null;
     }
@@ -748,7 +762,7 @@ export function createPoolDatafeed(
           if (params.firstDataRequest) {
             deps.onStatus?.(
               inRange.length > 0
-                ? { kind: 'ok', ...(lastMeta ? { source: lastMeta.source, ...(lastMeta.note ? { note: lastMeta.note } : {}) } : {}), wideRange: hasWideRange(inRange) }
+                ? { kind: 'ok', ...(lastMeta ? { source: lastMeta.source, ...(lastMeta.note ? { note: lastMeta.note } : {}), ...(lastMeta.badge ? { badge: lastMeta.badge } : {}) } : {}), wideRange: hasWideRange(inRange) }
                 : { kind: 'empty', message: 'No candles yet for this market. It may be only minutes old, or no price source has trades for it. They appear here as soon as one does.' },
             );
           }
@@ -786,7 +800,8 @@ export function createPoolDatafeed(
 
       // Every few seconds: the pool's price right now moves the last candle's close (and its high or low).
       const price = (): void => {
-        if (hidden()) return;
+        // Candles priced in the other token (no dollar price yet) must not take a dollar price as their close.
+        if (hidden() || lastMeta?.badge) return;
         fetchLivePrice()
           .then((p) => {
             if (p === null) return;
@@ -801,7 +816,7 @@ export function createPoolDatafeed(
       // A pushed price (the live stream) moves the candle at once; the one-second poll below then stays quiet while the stream is delivering.
       let streamAt = 0;
       const onStreamPrice = (p: number): void => {
-        if (hidden() || !(p > 0)) return;
+        if (hidden() || !(p > 0) || lastMeta?.badge) return;
         const slot = Math.floor(now() / 1000 / res.seconds) * res.seconds * 1000;
         const bar = applyLivePrice(current, p, slot);
         // A price the candle takes (even an unchanged one) shows the source is delivering, so the slower poll stays quiet.
@@ -824,7 +839,7 @@ export function createPoolDatafeed(
             // A market that had no candles when the chart opened (minutes old) gets its first ones here: the chart is told, so it drops its message.
             if (bars.length > 0 && !newest.has(resolution)) {
               newest.set(resolution, bars[bars.length - 1]!);
-              deps.onStatus?.({ kind: 'ok', ...(lastMeta ? { source: lastMeta.source, ...(lastMeta.note ? { note: lastMeta.note } : {}) } : {}), wideRange: hasWideRange(bars) });
+              deps.onStatus?.({ kind: 'ok', ...(lastMeta ? { source: lastMeta.source, ...(lastMeta.note ? { note: lastMeta.note } : {}), ...(lastMeta.badge ? { badge: lastMeta.badge } : {}) } : {}), wideRange: hasWideRange(bars) });
             }
             for (const b of bars) {
               // A candle the live price has just moved keeps that price until the candle data catches up.

@@ -455,6 +455,12 @@ async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
   }
   q.set('chain_type', chain);
   q.set('width', `${Math.min(400, window.innerWidth - 40)}px`);
+  // Privy's page is just a "Copy key" button drawn in the colours it is given; without them it can vanish on a dark sheet.
+  const dark = document.documentElement.dataset.theme !== 'light';
+  const palette: Record<string, string> = dark
+    ? { background: '#111114', background2: '#1c1c22', foreground3: '#a1a1aa', foregroundAccent: '#ffffff', accent: '#4f46e5', accentDark: '#4338ca', success: '#16a34a', colorScheme: 'dark' }
+    : { background: '#ffffff', background2: '#f4f4f5', foreground3: '#52525b', foregroundAccent: '#ffffff', accent: '#4f46e5', accentDark: '#4338ca', success: '#16a34a', colorScheme: 'light' };
+  for (const [k, v] of Object.entries(palette)) q.set(k, v);
   url.hash = new URLSearchParams({ token }).toString();
   showExport(chain, wallet.address, url.href);
 }
@@ -471,7 +477,7 @@ function showExport(chain: 'ethereum' | 'solana', address: string, src: string):
   x.type = 'button';
   x.setAttribute('aria-label', 'Close');
   head.append(el('h2', '', chain === 'ethereum' ? 'Ethereum wallet key' : 'Solana wallet key'), x);
-  const warn = el('p', 'aem__warn', 'Anyone with this key controls the wallet and everything in it. Never share it or paste it into a website. Aretia will never ask for it.');
+  const warn = el('p', 'aem__warn', 'Press Copy key below: the key is copied, not shown, so nobody can read it off your screen. Paste it only into the wallet app you are moving to.');
   const addr = el('p', 'aem__fine', address);
   addr.style.wordBreak = 'break-all';
   const frame = el('iframe', 'aem__frame');
@@ -641,7 +647,7 @@ const CSS = `
 .aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
 .aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
-.aem__frame{width:100%;height:340px;border:0;border-radius:12px;background:transparent}
+.aem__frame{width:100%;height:64px;border:0;border-radius:12px;background:transparent;color-scheme:normal}
 .aem__fine{font-size:12px!important}
 .aem p.aem__loud{color:#ef4444;font-weight:700}
 .aem p.aem__note{color:#d97706}

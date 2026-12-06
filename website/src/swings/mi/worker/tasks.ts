@@ -356,17 +356,28 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
           return { ok: rep.ok, error: rep.error, caughtUp: rep.complete };
         },
       });
-      if (d.env.MI_REFRESH !== '0') {
-        tasks.push({
-          id: `${id}:refresh`,
-          chain: 'solana',
-          idleMs: int(d.env.MI_REFRESH_EVERY_SECONDS, 60, 10, 86_400) * 1000,
-          run: async (budgetMs) => {
-            const rep = await refreshSolanaReserves({ spec, chain, rpc, store: d.store, rules, now: d.now, launch: d.launch ?? null, nativeUsd, budgetMs, limit: int(d.env.MI_REFRESH_LIMIT, 1_500, 10, 20_000) });
-            return { ok: rep.ok, error: rep.error, caughtUp: true };
-          },
-        });
-      }
+    }
+  }
+
+  // Liquidity, price and reserves of every stored pool of each Solana venue that is discovered or followed. Without it a pool added by the
+  // seed or on request has no liquidity figure, so the follow-by-liquidity list (MI_FOLLOW_DEEP) never reaches it and no trades are kept.
+  const refreshIds = [...new Set([...solana, ...enabledSolana(d.env).map((s) => s.id)])];
+  if (d.env.MI_REFRESH !== '0' && refreshIds.length > 0) {
+    const chain = chainConfig('solana', d.env);
+    const rpc = d.readFor ? d.readFor(chain) : makeRead(chain.rpcUrls, { fetchImpl: d.fetchImpl, concurrency: 3 });
+    const nativeUsd = solUsdReader(rpc, d.now);
+    for (const id of refreshIds) {
+      const spec = SOLANA_SPECS.find((s) => s.id === id);
+      if (!spec) continue;
+      tasks.push({
+        id: `${id}:refresh`,
+        chain: 'solana',
+        idleMs: int(d.env.MI_REFRESH_EVERY_SECONDS, 60, 10, 86_400) * 1000,
+        run: async (budgetMs) => {
+          const rep = await refreshSolanaReserves({ spec, chain, rpc, store: d.store, rules, now: d.now, launch: d.launch ?? null, nativeUsd, budgetMs, limit: int(d.env.MI_REFRESH_LIMIT, 1_500, 10, 20_000) });
+          return { ok: rep.ok, error: rep.error, caughtUp: true };
+        },
+      });
     }
   }
 

@@ -222,6 +222,153 @@ async function signOut(): Promise<void> {
   location.reload();
 }
 
+/** What happens once someone is signed in, by email or Google: both wallets made, connected, and Add money shown first. */
+async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User): Promise<void> {
+  const user = await ensureWallets(mod, privy, signedIn);
+  await exposeWallets(mod, privy, user);
+  store.set(true);
+  connectBoth();
+  // A new wallet is empty: show how to add money first.
+  setTimeout(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click(), 900);
+}
+
+// ---------------------------------------------------------------- Google
+
+const isNative = (): boolean => {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  try {
+    return !!cap?.isNativePlatform?.();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Google sign-in. On the website Google sends the person back to this page. Google refuses to sign in inside apps, so in the Aretia
+ * app the sign-in opens in the phone's browser and comes back through /oauth-return, which hands the answer to the app on
+ * aretia://wallet/oauth (the same kind of link Phantom and Solflare use).
+ */
+async function startGoogle(): Promise<void> {
+  const { privy } = await loadPrivy();
+  const back = isNative() ? `${location.origin}/oauth-return?app=1` : `${location.origin}${location.pathname}`;
+  const { url } = await privy.auth.oauth.generateURL('google', back);
+  location.href = url;
+}
+
+function toast(text: string, kind: 'info' | 'error' = 'info'): () => void {
+  injectCss();
+  const t = el('div', `aem-toast${kind === 'error' ? ' aem-toast--err' : ''}`, text);
+  t.setAttribute('role', 'status');
+  document.body.append(t);
+  const timer = kind === 'error' ? setTimeout(() => t.remove(), 7000) : undefined;
+  return () => {
+    clearTimeout(timer);
+    t.remove();
+  };
+}
+
+/** Finishes a Google sign-in from the answer Google sent back (on the page's own address, or through the app link). */
+async function finishGoogle(params: URLSearchParams): Promise<void> {
+  const code = params.get('privy_oauth_code');
+  const state = params.get('privy_oauth_state');
+  if (!code || !state) return;
+  const done = toast('Signing you in…');
+  try {
+    const { mod, privy } = await loadPrivy();
+    const session = await privy.auth.oauth.loginWithCode(code, state, 'google');
+    await afterSignIn(mod, privy, session.user);
+    done();
+  } catch (e) {
+    done();
+    console.warn('[email wallet] Google sign-in failed', e);
+    toast('Google sign-in did not work. Please try again.', 'error');
+  }
+}
+
+/** The answer from Google, on this page's address: taken off the address bar straight away so a refresh does not reuse it. */
+function takeGoogleAnswer(): void {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('privy_oauth_code')) return;
+  const clean = new URL(location.href);
+  for (const k of ['privy_oauth_code', 'privy_oauth_state', 'privy_oauth_provider']) clean.searchParams.delete(k);
+  history.replaceState(history.state, '', clean.pathname + clean.search + clean.hash);
+  void finishGoogle(q);
+}
+
+interface AppPlugin {
+  addListener(event: 'appUrlOpen', cb: (e: { url: string }) => void): unknown;
+  getLaunchUrl?(): Promise<{ url?: string } | undefined>;
+}
+
+/** In the app: the answer arrives on aretia://wallet/oauth?... */
+function listenForAppAnswer(): void {
+  if (!isNative()) return;
+  const app = (window as unknown as { Capacitor?: { Plugins?: { App?: AppPlugin } } }).Capacitor?.Plugins?.App;
+  const take = (url?: string): void => {
+    if (!url || !/^aretia:\/\/wallet\/oauth\b/.test(url)) return;
+    void finishGoogle(new URL(url.replace(/^aretia:/, 'https:')).searchParams);
+  };
+  app?.addListener('appUrlOpen', (e) => take(e.url));
+  void app?.getLaunchUrl?.().then((r) => take(r?.url)).catch(() => undefined);
+}
+
+// ---------------------------------------------------------------- the welcome screen
+
+const GOOGLE_ICON =
+  '<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const MAIL_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h17v11h-17z"/><path d="M4 7l8 6 8-6"/></svg>';
+
+/**
+ * The not-connected screen becomes a welcome: the logo, one line, Google and email first, and a quiet link for people who already
+ * have a wallet.
+ */
+function drawWelcome(): void {
+  const gate = document.querySelector<HTMLElement>('[data-gate]');
+  if (!gate || gate.hasAttribute('data-welcome')) return;
+  injectCss();
+  const oldConnect = gate.querySelector<HTMLElement>('[data-connect]');
+  gate.setAttribute('data-welcome', '');
+  gate.textContent = '';
+  const brand = el('div', 'aew__brand');
+  const logo = el('img');
+  logo.src = '/assets/logo-mark.svg';
+  logo.alt = '';
+  logo.width = 72;
+  logo.height = 63;
+  brand.append(logo, el('span', 'aew__name', 'aretiafinance.com'));
+  const title = el('h2', 'aew__title', 'Trade, launch and earn on-chain');
+  const lead = el('p', 'aew__lead', 'Sign in and a wallet is made for you. Nothing to install, no recovery phrase.');
+  const actions = el('div', 'aew__actions');
+  const google = el('button', 'aew__btn aew__btn--google');
+  google.type = 'button';
+  google.innerHTML = `${GOOGLE_ICON}<span>Continue with Google</span>`;
+  google.addEventListener('click', () => {
+    google.disabled = true;
+    google.querySelector('span')!.textContent = 'Opening Google…';
+    void startGoogle().catch((e) => {
+      google.disabled = false;
+      google.querySelector('span')!.textContent = 'Continue with Google';
+      toast(emailError(e), 'error');
+    });
+  });
+  const mail = el('button', 'aew__btn aew__btn--mail');
+  mail.type = 'button';
+  mail.innerHTML = `${MAIL_ICON}<span>Continue with email</span>`;
+  mail.addEventListener('click', openSheet);
+  actions.append(google, mail);
+  const wallet = el('button', 'aew__link', 'I already have a wallet');
+  wallet.type = 'button';
+  // The page's own Connect button is kept (hidden) so everything listening to it still works.
+  if (oldConnect) {
+    oldConnect.hidden = true;
+    gate.append(oldConnect);
+    wallet.addEventListener('click', () => oldConnect.click());
+  } else wallet.addEventListener('click', () => document.querySelector<HTMLElement>('.aw-connect-btn')?.click());
+  const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
+  gate.append(brand, title, lead, actions, wallet, fine);
+}
+
 // ---------------------------------------------------------------- the sign-in sheet
 
 const CSS = `
@@ -238,8 +385,33 @@ const CSS = `
 .aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#0070C0);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
 .aem__fine{font-size:12px!important}
+.aem-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;max-width:min(92vw,420px);padding:12px 16px;border-radius:12px;background:#0f172a;color:#fff;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
+.aem-toast--err{background:#991b1b}
+.wapp__gate[data-welcome]{justify-items:center;gap:14px;text-align:center}
+.aew__brand{display:grid;justify-items:center;gap:10px;margin-bottom:4px}
+.aew__name{font-weight:600;font-size:15px;color:#0070C0}
+.aew__title{margin:0;font-size:22px;line-height:1.2}
+.aew__lead{margin:0;max-width:34ch;font-size:14px;color:var(--color-muted,#64748b)}
+.aew__actions{display:grid;gap:10px;width:min(360px,100%);margin-top:6px}
+.aew__btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;padding:0 18px;font:inherit;font-size:16px;font-weight:600;border-radius:14px;cursor:pointer}
+.aew__btn[disabled]{opacity:.7;cursor:default}
+.aew__btn--google{background:#fff;color:#1f2937;border:1px solid #dadce0}
+.aew__btn--mail{background:#0070C0;color:#fff;border:0}
+.aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#0070C0);cursor:pointer;padding:6px}
+.aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
+.wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,rgba(0,112,192,.16),transparent 70%),var(--color-bg)}
+@media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}}
+}
 @media (max-width:720px){.aem{place-items:end center;padding:0}.aem__box{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
 `;
+
+function injectCss(): void {
+  if (document.getElementById('aem-css')) return;
+  const st = document.createElement('style');
+  st.id = 'aem-css';
+  st.textContent = CSS;
+  document.head.append(st);
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -250,12 +422,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 
 function openSheet(): void {
   if (document.querySelector('.aem')) return;
-  if (!document.getElementById('aem-css')) {
-    const s = el('style');
-    s.id = 'aem-css';
-    s.textContent = CSS;
-    document.head.append(s);
-  }
+  injectCss();
   // Start loading Privy while the person types.
   void loadPrivy().catch(() => undefined);
 
@@ -377,13 +544,8 @@ function openSheet(): void {
           const { mod, privy } = await loadPrivy();
           const session = await privy.auth.email.loginWithCode(email, code);
           go.textContent = 'Setting up your wallet…';
-          const user = await ensureWallets(mod, privy, session.user);
-          await exposeWallets(mod, privy, user);
-          store.set(true);
+          await afterSignIn(mod, privy, session.user);
           close();
-          connectBoth();
-          // A new wallet is empty: show how to add money first.
-          setTimeout(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click(), 900);
         } catch (x) {
           go.disabled = false;
           go.textContent = 'Continue';
@@ -404,6 +566,9 @@ export function initEmailWallet(id: unknown): void {
   appId = id.trim();
   // The Connect picker shows "Continue with email" when this is here (public/assets/wallet/wallet.js).
   (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut() };
+  drawWelcome();
+  listenForAppAnswer();
+  if (new URLSearchParams(location.search).get('privy_oauth_code')) return takeGoogleAnswer();
   if (!store.get()) return;
   // A returning visitor: bring the wallets back without asking again. Each step is logged, so a restore that fails can be read in the console.
   const t0 = performance.now();

@@ -71,6 +71,15 @@ describe('the quote token reference price', () => {
     expect(ref?.latest).toEqual({ price: 2100, at: T0 + 900 });
     expect(await loadQuoteReference(await seeded({ refTrades: false }), 'base', WETH, T0, T0 + 1800)).toBeNull();
   });
+
+  it('uses the next dollar pool when the deepest one has no kept trades', async () => {
+    const store = await seeded({ refTrades: false });
+    const DEEP = '0x' + 'de'.repeat(20);
+    await store.insertPool(pool(DEEP, WETH, USDC, { stats: { liquidityUsd: 9e9 } }));
+    await store.putTrades('uniswap-v2-base', [trade(ETH_POOL, 3, T0 - 600, '2000.000000000000000000', '2000000000')]);
+    const ref = await loadQuoteReference(store, 'base', WETH, T0, T0 + 1800);
+    expect(ref?.pool).toBe(ETH_POOL);
+  });
 });
 
 describe('dollar candles for a WETH-quoted pool (the chart asking the index)', () => {

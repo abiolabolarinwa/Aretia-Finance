@@ -182,8 +182,22 @@ export function createChartPanel(finder: PoolFinder = new DexScreenerPoolFinder(
     framedKind = 'own';
   }
 
+  /** Set while a load waits for the panel to be shown: a chart is not drawn (or its library fetched) for a panel no one can see. */
+  let waiting = false;
   function load(): void {
     if (!current) return;
+    if (element.getClientRects().length === 0) {
+      if (waiting) return;
+      waiting = true;
+      const again = setInterval(() => {
+        if (!element.isConnected) return void clearInterval(again);
+        if (element.getClientRects().length === 0) return;
+        clearInterval(again);
+        waiting = false;
+        load();
+      }, 1_000);
+      return;
+    }
     const mine = ++seq;
     const { chain, address } = current;
     renderHeader(null);

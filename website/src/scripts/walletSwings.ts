@@ -2077,8 +2077,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       },
       { passive: true, capture: true },
     );
-    // The chart library is a few hundred kilobytes; fetch it in the background so the first chart opens without waiting for it.
-    preloadChartingLibrary();
+    // The chart library is a few hundred kilobytes: it is fetched in the background once a page with charts is opened (Markets, a token,
+    // Swap), not on Home, so it does not slow the first screen.
+    const warmChart = (): void => {
+      if (/^#\/(swings|favourites|swap|token|perps)/.test(location.hash)) {
+        preloadChartingLibrary();
+        window.removeEventListener('hashchange', warmChart);
+      }
+    };
+    warmChart();
+    window.addEventListener('hashchange', warmChart);
     let seq = 0;
     const rowKey = (chain: ChainId, address: string): string => `${chain}:${chain === 'solana' ? address : address.toLowerCase()}`;
     let tableEl: HTMLElement | null = null;
@@ -2105,7 +2113,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     void loadAretiaChecks();
     // Read as often as Solana makes a block (0.4 s); each network is read at most once per block of its own (BLOCK_MS in chainBoard.ts).
     // The list is drawn early, while another page is on screen, so it is ready when opened; nothing is read for it until then.
-    const offscreen = (): boolean => document.hidden || !target.isConnected || target.offsetParent === null || !!page;
+    const offscreen = (): boolean => document.hidden || !target.isConnected || target.getClientRects().length === 0 || !!page;
     const chainBoard = createBoardFeed({
       everyMs: 400,
       isHidden: offscreen,
@@ -2184,9 +2192,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       return risk;
     }
 
+    /** The list's own checks wait while it is off screen, so they do not compete with the page that is (Home, at start-up). */
+    const whenShown = async (): Promise<void> => {
+      while (offscreen()) await new Promise((w) => setTimeout(w, 1_000));
+    };
     // Every row shows a rating at once (its market reading) and gets the full on-chain one as each check finishes.
     const ratings = createRatingQueue({
-      assess: assessRow,
+      assess: async (row) => {
+        await whenShown();
+        return assessRow(row);
+      },
       onChange: () => {
         const current = rows ?? [];
         const changed = ratings.sync(current);
@@ -2210,6 +2225,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const locks = createLockQueue({
       storage: browserStorage(),
       check: async (row) => {
+        await whenShown();
         const lock = await checkLock(row.chain, row.pool, { ...(CHAINS[row.chain].kind === 'evm' ? { evm: publicRead(row.chain) } : { sol: rpcCall }) }, Date.now());
         // Under the bar is still an answer ("no lock found", with the share burned); only a pool of a kind Aretia cannot read gives none.
         if (!lock) return null;

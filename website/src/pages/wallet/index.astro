@@ -4176,6 +4176,19 @@ const sendTips = [
     .wapp-tr__pnl.is-up { color: var(--ap-green, var(--color-up)); }
     .wapp-tr__pnl.is-down { color: var(--ap-red, var(--color-down)); }
     .wapp-tr__how { margin-top: 12px; font-size: 12px; }
+    .wapp-tr__list li { display: flex; align-items: center; gap: 6px; }
+    .wapp-tr__list li > .wapp-tr__row { flex: 1; min-width: 0; }
+    .wapp-tr__share { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--color-surface-2); color: inherit; cursor: pointer; }
+    .wapp-share { width: min(440px, 94vw); max-height: 94vh; padding: 20px; border: 0; border-radius: 20px; background: var(--color-surface, #fff); color: inherit; overflow: auto; }
+    .wapp-share::backdrop { background: rgba(0,0,0,0.6); }
+    .wapp-share h2 { margin: 0 0 12px; font-size: 18px; text-align: center; }
+    .wapp-share__x { position: absolute; top: 10px; right: 14px; border: 0; background: none; color: inherit; font-size: 28px; cursor: pointer; }
+    .wapp-share__img { min-height: 200px; border-radius: 14px; overflow: hidden; background: #0b0b14; }
+    .wapp-share__img img { display: block; width: 100%; height: auto; }
+    .wapp-share__toggle { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 4px; font-size: 14px; }
+    .wapp-share__acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+    .wapp-share__act { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border: 0; border-radius: 14px; background: var(--color-surface-2); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+    .wapp-share__note { min-height: 1em; margin: 8px 0 0; text-align: center; }
     .wapp-home__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 14px 2px; text-decoration: none; border-bottom: 0.5px solid var(--color-border); }
     .wapp-home__row-t { font-size: 17px; font-weight: 600; color: var(--color-strong); }
     .wapp-home__row-s { overflow: hidden; font-size: 13px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }

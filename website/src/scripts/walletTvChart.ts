@@ -27,6 +27,7 @@ interface TvWidget {
   changeTheme?(theme: string): Promise<void>;
   applyOverrides?(overrides: Record<string, unknown>): void;
   createButton(): HTMLElement;
+  takeClientScreenshot?(): Promise<HTMLCanvasElement>;
 }
 interface TvGlobal {
   widget: new (options: Record<string, unknown>) => TvWidget;
@@ -276,6 +277,23 @@ export function mountTvChart(
     host.replaceChildren(frame);
   };
 
+  /** A share button in the chart's toolbar: the chart as a picture framed with Aretia Finance's name and link, to share, copy or save. */
+  function addShare(w: TvWidget): void {
+    if (!w.takeClientScreenshot) return;
+    void w.headerReady().then(() => {
+      if (disposed || widget !== w) return;
+      const button = w.createButton();
+      button.title = 'Share this chart as a picture';
+      button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share';
+      button.addEventListener('click', () => {
+        const label = `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol ?? ''}`;
+        void import('./walletShareCard').then(({ openShareSheet, drawChartCard }) =>
+          openShareSheet({ title: 'Share this chart', name: o.symbol, text: `${o.symbol} on Aretia Finance`, alt: `${label} chart`, render: async () => drawChartCard(await w.takeClientScreenshot!(), label) }),
+        );
+      });
+    }).catch(() => undefined);
+  }
+
   /** The "USD / SOL" switch in the chart's own toolbar, with the unit in use highlighted. Flipping it redraws the chart in the other unit. */
   function addSwitch(w: TvWidget, TradingView: TvGlobal): void {
     void w.headerReady().then(() => {
@@ -508,6 +526,7 @@ export function mountTvChart(
         w.onChartReady(() => {
           chartReady = true;
           applyAxis(w);
+          addShare(w);
           try {
             const frameDoc = host.querySelector('iframe')?.contentDocument;
             stopRoom?.();

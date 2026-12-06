@@ -2411,7 +2411,7 @@ const sendTips = [
   .wapp__nav .wapp__more, .wapp__more-scrim, .wapp__nav .wapp__nav-search { display: none; }
   @media (max-width: 720px) {
     .wapp__side { position: fixed; inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px; z-index: 80; display: block; height: auto; padding: 6px; overflow: visible; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06); }
-    /* Discover: swiping up slides the bottom bar down out of sight; swiping down brings it straight back (walletNavHide.ts). */
+    /* Discover: reading down the list (finger swiping up) slides the bottom bar out of sight; swiping down brings it straight back (walletNavHide.ts). */
     .wapp__side { transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1), opacity 220ms ease; }
     html.is-nav-away .wapp:not([data-more-open]) .wapp__side { transform: translate3d(0, calc(100% + 24px + env(safe-area-inset-bottom)), 0); opacity: 0; pointer-events: none; }
     @media (prefers-reduced-motion: reduce) { .wapp__side { transition: opacity 150ms ease; } html.is-nav-away .wapp:not([data-more-open]) .wapp__side { transform: none; } }

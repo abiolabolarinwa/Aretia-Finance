@@ -505,6 +505,8 @@ export function initWalletApp(): void {
   let showSuspects = false;
   let evmToken = 0;
   const evmSession = new EvmSession();
+  // Perps signs with whichever Ethereum account the page has connected, the Aretia wallet's own included.
+  setEvmProviderFallback(() => (evmSession.account && evmSession.provider ? (evmSession.provider as Eip1193Like) : null));
   /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), when one is; see walletEvmConnect.ts. */
   let evmWalletName: string | null = null;
   /** The Ethereum-style holdings have been read once for the current account (so an empty list means empty, not loading). */
@@ -1727,6 +1729,8 @@ export function initWalletApp(): void {
       renderChrome();
       // The swap uses the same wallet without asking again.
       swingsLoad.get()?.adoptEvm(name);
+      // An open Perps page swaps "Connect wallet to trade" for the order form at once.
+      if (perpsLoaded && currentView() === 'perps') void perpsLoaded.then((p) => p?.show(location.hash));
     },
   });
   void evmConnect.resume();

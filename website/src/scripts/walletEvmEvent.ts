@@ -9,4 +9,9 @@ let currentProvider: Eip1193Like | null = null;
 export const setEvmProvider = (p: Eip1193Like | null): void => {
   currentProvider = p;
 };
-export const evmProvider = (): Eip1193Like | null => currentProvider;
+/** The wallet page's own Ethereum session, used when a later step (the swap's separate session) has cleared the provider above. */
+let fallback: (() => Eip1193Like | null) | null = null;
+export const setEvmProviderFallback = (f: (() => Eip1193Like | null) | null): void => {
+  fallback = f;
+};
+export const evmProvider = (): Eip1193Like | null => currentProvider ?? fallback?.() ?? null;

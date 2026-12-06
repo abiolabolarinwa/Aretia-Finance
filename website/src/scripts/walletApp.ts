@@ -43,7 +43,7 @@ import type { initReferrals } from './walletReferrals';
 import type { initShield } from './walletShield';
 import { AddressBook } from '../swings/shield/addressBook.js';
 import { loadTrades, type TradeRow } from './walletTrades';
-import { positions, totals, type HeldNow } from './walletTradesPnl';
+import { evmKey, evmTradeRows, positions, totals, type HeldNow } from './walletTradesPnl';
 import { activityFeed } from './walletActivityFeed';
 import { SHOW_MARKET_EVENT } from './walletNotifications';
 import { listSkeleton } from '../lib/loader';
@@ -703,6 +703,7 @@ export function initWalletApp(): void {
       evmLoaded = false;
       evmHoldings = [];
       renderSendAssets();
+      renderTradesPage();
       return renderDashboard();
     }
     // What is already on screen for this account (a quiet re-read), or the list kept on this device from last time, is shown at once;
@@ -713,6 +714,7 @@ export function initWalletApp(): void {
       evmLoaded = true;
       if (!same) {
         renderDashboard();
+        renderTradesPage();
         renderSendAssets();
       }
     } else evmLoaded = false;
@@ -735,6 +737,7 @@ export function initWalletApp(): void {
         evmLoaded = true;
         drawn = true;
         renderDashboard();
+        renderTradesPage();
         renderSendAssets();
         return true;
       };
@@ -1015,11 +1018,15 @@ export function initWalletApp(): void {
     const body = $('[data-trades]');
     if (!body) return;
     body.textContent = '';
-    if (!address) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a Solana wallet to see your trades.' }));
-    if (trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
+    if (!address && !evmAccount) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a wallet to see your trades.' }));
+    if (address && trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
     const held = new Map<string, HeldNow>();
     for (const h of holdings ?? []) held.set(h.mint, { amount: h.amount, price: h.price, icon: h.icon, symbol: h.symbol, name: h.name });
-    const list = positions(trades, held);
+    for (const e of evmHoldings) held.set(e.mint.endsWith(':native') ? e.mint : evmKey(e.chain, e.address), { amount: e.amount, price: e.price, icon: null, symbol: e.symbol, name: e.name });
+    // BNB, Ethereum and Polygon: the swaps made through Aretia (free nodes cannot give a wallet's full history on these chains).
+    const evmRows = evmAccount ? evmTradeRows(new SwapHistory(browserStorage()).list(evmAccount)) : [];
+    const solRows = address ? (trades ?? []) : [];
+    const list = positions([...solRows, ...evmRows], held);
     if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No buys or sells found for this wallet yet.' }));
     const sign = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '');
     const tone = (n: number | null): string => (n == null || n === 0 ? '' : n > 0 ? 'is-up' : 'is-down');
@@ -1046,12 +1053,13 @@ export function initWalletApp(): void {
           el('span', { class: `wapp-tr__pnl ${tone(p.pnl)}`, text: p.pnl != null && p.pnlPct != null ? `${sign(p.pnl)}${formatUsd(Math.abs(p.pnl))} (${sign(p.pnlPct)}${Math.abs(p.pnlPct).toFixed(2)}%)` : 'No dollar price' }),
         ]);
         const li = el('li', {}, [el('button', { class: 'wapp-tr__row', attrs: { type: 'button' } }, [icon, left, right])]);
-        li.querySelector('button')!.addEventListener('click', () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: 'solana', address: p.mint, symbol: p.symbol, name: p.name, icon: p.icon, page: 'swings' } })));
+        const [ch, ad] = p.mint.includes(':') ? p.mint.split(':') : ['solana', p.mint];
+        if (ad !== 'native') li.querySelector('button')!.addEventListener('click', () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: ch, address: ad, symbol: p.symbol, name: p.name, icon: p.icon, page: 'swings' } })));
         ul.append(li);
       }
       body.append(ul);
     }
-    body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `From this wallet's latest ${trades.length} Solana transactions. Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
+    body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `Solana: from this wallet's latest ${solRows.length} transactions. BNB, Ethereum and Polygon: from swaps made through Aretia (on this device, or saved to your account). Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
   }
 
   function renderActivity(error?: string): void {

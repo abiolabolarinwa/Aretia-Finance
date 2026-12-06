@@ -31,3 +31,25 @@ describe('trade positions', () => {
     expect(list[0].pnl).toBeNull();
   });
 });
+
+describe('Aretia swaps on BNB, Ethereum and Polygon', () => {
+  const swap = (over: Partial<import('./walletTradesPnl').EvmSwap>) => ({ id: 'x', at: 1_700_000_000_000, chain: 'bnb', status: 'confirmed', fromSymbol: 'USDT', toSymbol: 'CAKE', amountIn: '20', expectedOut: '10', fromAddress: '0x55d398326f99059fF775485246999027B3197955', toAddress: '0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82', ...over });
+  it('a dollar-coin buy and sell give dollar values; a coin-to-token swap has none', async () => {
+    const { evmTradeRows, positions: pos } = await import('./walletTradesPnl');
+    const rows = evmTradeRows([
+      swap({ id: 'a' }),
+      swap({ id: 'b', fromSymbol: 'CAKE', toSymbol: 'USDT', amountIn: '4', expectedOut: '12', fromAddress: '0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82', toAddress: '0x55d398326f99059fF775485246999027B3197955' }),
+      swap({ id: 'c', fromSymbol: 'BNB', toSymbol: 'ETH', fromAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE', toAddress: '0x2170Ed0880ac9A755fd29B2688956BD959F933F8' }),
+      swap({ id: 'd', status: 'failed' }),
+    ]);
+    expect(rows.map((r) => [r.kind, r.token?.mint, r.price.valueUsd])).toEqual([
+      ['bought', 'bnb:0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', 20],
+      ['sold', 'bnb:0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', 12],
+      ['bought', 'bnb:0x2170ed0880ac9a755fd29b2688956bd959f933f8', null],
+      ['sold', 'bnb:native', null],
+    ]);
+    const held = new Map([['bnb:0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', { amount: 6, price: 3, icon: null, symbol: 'CAKE', name: 'Cake' }]]);
+    const cake = pos(rows, held).find((p) => p.symbol === 'CAKE')!;
+    expect(cake).toMatchObject({ open: true, valueNow: 18, pnl: 10 });
+  });
+});

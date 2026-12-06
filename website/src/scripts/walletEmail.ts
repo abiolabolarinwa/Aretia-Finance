@@ -76,19 +76,22 @@ function loadPrivy(): Promise<{ mod: PrivyMod; privy: PrivyClient }> {
     frame.style.display = 'none';
     frame.setAttribute('aria-hidden', 'true');
     frame.title = 'Email wallet';
-    const loaded = new Promise<void>((r) => (frame.onload = () => r()));
-    document.body.append(frame);
-    await loaded;
-    if (frame.contentWindow) privy.setMessagePoster(frame.contentWindow as never);
+    // Listen before the frame exists: its first "ready" message can arrive before onload fires, and a missed one left a
+    // refresh waiting until the timeout.
     window.addEventListener('message', (e) => {
-      if (e.source !== frame.contentWindow) return;
+      if (!frame.contentWindow || e.source !== frame.contentWindow) return;
       try {
         privy.embeddedWallet.onMessage(typeof e.data === 'string' ? JSON.parse(e.data) : e.data);
       } catch {
         // not one of Privy's messages
       }
     });
+    frame.onload = () => console.info('[email wallet] secure frame loaded');
+    document.body.append(frame);
+    if (frame.contentWindow) privy.setMessagePoster(frame.contentWindow as never);
+    console.info('[email wallet] starting privy');
     await privy.initialize();
+    console.info('[email wallet] privy initialised');
     return { mod, privy };
   })();
   // A sign-in service that never answers must not leave the person waiting forever.

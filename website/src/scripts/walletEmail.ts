@@ -426,72 +426,76 @@ function drawWelcome(): void {
 // ---------------------------------------------------------------- export keys
 
 /**
- * Shows a wallet's private key in Privy's own secure page (the same page Privy's React library opens), inside a sheet here. The page
- * gets the signed-in session's token in its address fragment and shows the key itself: the key never reaches Aretia's code.
+ * Gets a wallet's private key the way Privy's own React library does ("client export"): a one-time key pair is made on this
+ * device, Privy's secure page (hidden) is given its public half, and Privy returns the wallet key encrypted to it. Only this
+ * device can open it; it is shown in the sheet and never sent anywhere.
  */
 async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
   const { mod, privy } = await loadPrivy();
   const { user } = await privy.user.get();
   if (!user) throw new Error('signed out');
-  const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as
-    | { id?: string | null; address: string; wallet_index?: number; walletIndex?: number }
-    | null;
-  if (!wallet) throw new Error('no wallet');
+  const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as { id?: string | null; address: string } | null;
+  if (!wallet?.id) throw new Error('no wallet');
   const token = await privy.getAccessToken();
   if (!token) throw new Error('signed out');
   const origin = new URL(privy.embeddedWallet.getURL()).origin;
   const url = new URL(`/apps/${appId}/embedded-wallets/export`, origin);
-  const q = url.searchParams;
-  if (wallet.id) {
-    q.set('v', '1-unified');
-    q.set('wallet_id', wallet.id);
-  } else {
-    const ent = mod.getEntropyDetailsFromUser(user);
-    if (!ent) throw new Error('no wallet');
-    q.set('v', '1');
-    q.set('entropy_id', ent.entropyId);
-    q.set('entropy_id_verifier', String(ent.entropyIdVerifier));
-    q.set('hd_wallet_index', String(wallet.wallet_index ?? wallet.walletIndex ?? 0));
-  }
-  q.set('chain_type', chain);
-  q.set('width', `${Math.min(400, window.innerWidth - 40)}px`);
-  // Privy's page is just a "Copy key" button drawn in the colours it is given; without them it can vanish on a dark sheet.
-  const dark = document.documentElement.dataset.theme !== 'light';
-  const palette: Record<string, string> = dark
-    ? { background: '#111114', background2: '#1c1c22', foreground3: '#a1a1aa', foregroundAccent: '#ffffff', accent: '#4f46e5', accentDark: '#4338ca', success: '#16a34a', colorScheme: 'dark' }
-    : { background: '#ffffff', background2: '#f4f4f5', foreground3: '#52525b', foregroundAccent: '#ffffff', accent: '#4f46e5', accentDark: '#4338ca', success: '#16a34a', colorScheme: 'light' };
-  for (const [k, v] of Object.entries(palette)) q.set(k, v);
+  url.searchParams.set('v', '1-unified');
+  url.searchParams.set('wallet_id', wallet.id);
+  url.searchParams.set('mode', 'client-export');
   url.hash = new URLSearchParams({ token }).toString();
-  showExport(chain, wallet.address, url.href);
+  const hpke = await import('./walletHpke');
+  const me = hpke.newRecipient();
+  const sealed = await new Promise<{ ciphertext: string; encapsulatedKey: string }>((ok, no) => {
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = url.href;
+    const done = (): void => {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      frame.remove();
+    };
+    const onMsg = (e: MessageEvent): void => {
+      const d = e.data as { type?: string; ciphertext?: string; encapsulatedKey?: string; error?: string } | null;
+      if (e.origin !== origin || !d || typeof d !== 'object') return;
+      if (d.type === 'CLIENT_EXPORT_RESPONSE' && d.ciphertext && d.encapsulatedKey) {
+        done();
+        ok({ ciphertext: d.ciphertext, encapsulatedKey: d.encapsulatedKey });
+      } else if (d.type === 'CLIENT_EXPORT_ERROR') {
+        done();
+        console.warn('[email wallet] export error', d.error);
+        no(new Error(d.error || 'export failed'));
+      }
+    };
+    const timer = setTimeout(() => (done(), no(new Error('timeout'))), 30_000);
+    window.addEventListener('message', onMsg);
+    frame.onload = () => frame.contentWindow?.postMessage({ type: 'CLIENT_EXPORT_REQUEST', recipientPublicKey: me.publicKey }, origin);
+    document.body.append(frame);
+  });
+  showExport(chain, wallet.address, hpke.open(me, sealed.encapsulatedKey, sealed.ciphertext));
 }
 
-function showExport(chain: 'ethereum' | 'solana', address: string, src: string): void {
-  injectCss();
-  const wrap = el('div', 'aem');
-  const box = el('div', 'aem__box');
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-modal', 'true');
-  box.setAttribute('aria-label', 'Export private key');
-  const head = el('div', 'aem__head');
-  const x = el('button', 'aem__x', '×');
-  x.type = 'button';
-  x.setAttribute('aria-label', 'Close');
-  head.append(el('h2', '', chain === 'ethereum' ? 'Ethereum wallet key' : 'Solana wallet key'), x);
-  const warn = el('p', 'aem__warn', 'Press Copy key below: the key is copied, not shown, so nobody can read it off your screen. Paste it only into the wallet app you are moving to.');
-  const addr = el('p', 'aem__fine', address);
-  addr.style.wordBreak = 'break-all';
-  const frame = el('iframe', 'aem__frame');
-  frame.src = src;
-  frame.title = 'Privy secure key export';
-  frame.setAttribute('allow', 'clipboard-write');
-  box.append(head, warn, addr, frame);
-  wrap.append(box);
-  const close = (): void => wrap.remove();
-  x.addEventListener('click', close);
-  wrap.addEventListener('mousedown', (e) => {
-    if (e.target === wrap) close();
+function showExport(chain: 'ethereum' | 'solana', address: string, key: string): void {
+  const { box } = exportFrame(chain === 'ethereum' ? 'Ethereum wallet key' : 'Solana wallet key');
+  box.append(el('p', 'aem__warn', 'This is your private key. Anyone who sees it can take everything in this wallet. Never share it or paste it into a website.'));
+  box.append(el('p', 'aem__fine', `Wallet address (not the key): ${address}`));
+  const k = el('button', 'aem__key', 'Tap to reveal your private key');
+  k.type = 'button';
+  let shown = false;
+  k.addEventListener('click', () => {
+    shown = !shown;
+    k.textContent = shown ? key : 'Tap to reveal your private key';
+    k.classList.toggle('is-shown', shown);
   });
-  document.body.append(wrap);
+  const copy = el('button', 'aem__go', 'Copy private key');
+  copy.type = 'button';
+  copy.addEventListener('click', () => {
+    void navigator.clipboard.writeText(key).then(
+      () => (copy.textContent = 'Copied'),
+      () => (copy.textContent = 'Could not copy: reveal it and copy by hand'),
+    );
+  });
+  box.append(k, copy);
 }
 
 /** A sheet frame shared by the export steps. */
@@ -559,7 +563,9 @@ async function confirmIdentity(): Promise<void> {
     const { user } = await privy.user.get();
     if (!user) throw new Error('signed out');
     userId = user.id;
-    email = (user as { email?: { address?: string } | null }).email?.address ?? null;
+    const accounts = (user as { linked_accounts?: { type: string; address?: string }[] }).linked_accounts ?? [];
+    email = (user as { email?: { address?: string } | null }).email?.address ?? accounts.find((x) => x.type === 'email')?.address ?? null;
+    console.info('[email wallet] export: confirm by', email ? 'email code' : 'google');
     if (!email) {
       // Signed in with Google only: Google already confirmed the person when they signed in, so go straight to the keys.
       close();
@@ -647,7 +653,8 @@ const CSS = `
 .aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
 .aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
-.aem__frame{width:100%;height:64px;border:0;border-radius:12px;background:transparent;color-scheme:normal}
+.aem__key{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;text-align:center;word-break:break-all;padding:16px;border:1px dashed var(--color-border,#cbd5e1);border-radius:12px;background:var(--color-bg-alt,#f4f4f5);color:var(--color-muted,#64748b);cursor:pointer}
+.aem__key.is-shown{color:inherit;text-align:left;border-style:solid}
 .aem__fine{font-size:12px!important}
 .aem p.aem__loud{color:#ef4444;font-weight:700}
 .aem p.aem__note{color:#d97706}

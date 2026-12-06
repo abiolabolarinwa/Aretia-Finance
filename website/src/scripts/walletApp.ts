@@ -1053,6 +1053,10 @@ export function initWalletApp(): void {
           el('span', { class: `wapp-tr__pnl ${tone(p.pnl)}`, text: p.pnl != null && p.pnlPct != null ? `${sign(p.pnl)}${formatUsd(Math.abs(p.pnl))} (${sign(p.pnlPct)}${Math.abs(p.pnlPct).toFixed(2)}%)` : 'No dollar price' }),
         ]);
         const li = el('li', {}, [el('button', { class: 'wapp-tr__row', attrs: { type: 'button' } }, [icon, left, right])]);
+        const share = el('button', { class: 'wapp-tr__share', attrs: { type: 'button', 'aria-label': `Share your ${p.symbol} trade`, title: 'Share as a picture' } });
+        share.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>';
+        share.addEventListener('click', () => void import('./walletShareCard').then((m) => m.openShareCard(p)));
+        li.append(share);
         const [ch, ad] = p.mint.includes(':') ? p.mint.split(':') : ['solana', p.mint];
         if (ad !== 'native') li.querySelector('button')!.addEventListener('click', () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: ch, address: ad, symbol: p.symbol, name: p.name, icon: p.icon, page: 'swings' } })));
         ul.append(li);

@@ -21,12 +21,12 @@
   --color-gold: #a07a2c;
   --color-gold-bright: #8a6620;
   --color-gold-soft: rgba(160, 122, 44, 0.09);
-  --color-accent: #5558e8;
+  --color-accent: #0070c0;
   /* Inverse surface for big bands and cards: near-black in both themes. */
   --color-ink: #111318;
-  --color-brand: #5558e8;
-  --color-brand-bright: #6366f1;
-  --color-brand-soft: rgba(99, 102, 241, 0.08);
+  --color-brand: #0070c0;
+  --color-brand-bright: #1e8ad6;
+  --color-brand-soft: rgba(30, 138, 214, 0.08);
   --color-mint: #d4d4d8;
   --color-mint-soft: #f1f1f3;
   --color-mint-wash: linear-gradient(180deg, #ececee 0%, #f7f7f8 70%, #ffffff 100%);

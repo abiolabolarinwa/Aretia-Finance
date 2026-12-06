@@ -114,7 +114,7 @@ export async function mountExplore(host: HTMLElement, city: City, api: ExploreAp
     return d;
   };
   const me: Marker = new maplibre.Marker({ element: dot('#c9a227') }).setLngLat(state.position ?? city.center).addTo(map);
-  const target: Marker = new maplibre.Marker({ element: dot('#4f46e5') });
+  const target: Marker = new maplibre.Marker({ element: dot('#0070c0') });
   const prize: Marker = new maplibre.Marker({ element: dot('#16a34a') });
   const showZone = (e: Event): void => {
     const z = (e as CustomEvent<{ lng: number; lat: number; radiusM: number }>).detail;

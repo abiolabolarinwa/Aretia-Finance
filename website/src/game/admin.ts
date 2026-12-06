@@ -277,7 +277,7 @@ export function mountAdmin(host: HTMLElement, call: Call): { destroy(): void } {
       const z = x.zone as { lng: number; lat: number } | null;
       if (z && x.status !== 'withdrawn') markers.push(new ml.Marker({ element: dot(x.status === 'found' ? '#888' : '#16a34a') }).setLngLat([z.lng, z.lat]).addTo(map));
     }
-    const pick = new ml.Marker({ element: dot('#4f46e5') });
+    const pick = new ml.Marker({ element: dot('#0070c0') });
     map.on('click', (ev) => {
       state.pick = [ev.lngLat.lng, ev.lngLat.lat];
       pick.setLngLat(state.pick).addTo(map!);

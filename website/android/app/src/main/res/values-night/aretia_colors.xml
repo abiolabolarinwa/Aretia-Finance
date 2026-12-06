@@ -2,6 +2,6 @@
 <resources>
     <color name="aretia_bars">#0B0B0D</color>
     <bool name="aretia_light_bars">false</bool>
-    <color name="aretia_indigo">#3730A3</color>
+    <color name="aretia_indigo">#005a9c</color>
     <color name="aretia_launch">#FFFFFF</color>
 </resources>

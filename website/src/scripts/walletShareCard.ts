@@ -94,6 +94,11 @@ export async function fetchCardSeries(p: Position, fetchImpl: typeof fetch = fet
   }
 }
 
+/** A logo's address for the card: the site's own pictures as they are, any other https picture through /api/card-icon. */
+export function cardIconSrc(src: string): string {
+  return /^https:\/\//i.test(src) && !src.startsWith(location.origin) ? `/api/card-icon?u=${encodeURIComponent(src)}` : src;
+}
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -265,7 +270,8 @@ export async function drawShareCard(p: Position, showUsd: boolean, series: Price
   c.fillText(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), W - M, 105);
 
   // Token.
-  const icon = p.icon ? await loadImage(p.icon) : null;
+  // Through Aretia's own address: a logo from another host would stop the picture being saved. The direct address is the fallback.
+  const icon = p.icon ? ((await loadImage(cardIconSrc(p.icon))) ?? (await loadImage(p.icon))) : null;
   const iy = 232;
   c.save();
   c.beginPath();

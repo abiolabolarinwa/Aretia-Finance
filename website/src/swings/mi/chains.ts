@@ -63,6 +63,10 @@ const quotesOf = (chain: EvmMiChain): QuoteToken[] => [
 ];
 
 /** Reorg-safety depth per chain. Conservative; an operator can raise it with MI_CONFIRMATIONS_<CHAIN>. */
+const rpsOf = (v: string | undefined): number => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0.5 && n <= 100 ? n : 20;
+};
 const CONFIRMATIONS: Readonly<Record<EvmMiChain, number>> = { ethereum: 12, bnb: 15, polygon: 64, base: 10, robinhood: 20 };
 const MAX_RANGE: Readonly<Record<EvmMiChain, number>> = { ethereum: 500, bnb: 1000, polygon: 1000, base: 1000, robinhood: 4000 }; // Robinhood: 0.25 s blocks, and its node allows 30,000 blocks per getLogs (10,000,000 with an address filter)
 
@@ -97,7 +101,11 @@ export function chainConfig(chain: MiChain, env: Record<string, string | undefin
     lookback: 300,
     quoteTokens: quotesOf(chain),
     // A configured node comes first (server-side secret, may carry a key); the public ones are the fallback.
-    rpcUrls: [...(override && /^https:\/\/[^\s]+$/.test(override) ? [{ url: override, weight: 4, rps: 20 }] : []), ...FREE_EVM_RPC[chain]],
+    // MI_RPC_RPS_<CHAIN> caps how fast the configured node is asked (default 20 a second); a free node named there is not listed twice.
+    rpcUrls: [
+      ...(override && /^https:\/\/[^\s]+$/.test(override) ? [{ url: override, weight: 4, rps: rpsOf(env[`MI_RPC_RPS_${upper}`]) }] : []),
+      ...FREE_EVM_RPC[chain].filter((e) => (typeof e === 'string' ? e : e.url) !== override),
+    ],
     maxLagBlocks: Number.isInteger(lagCap) && lagCap >= 100 ? lagCap : MAX_LAG[chain],
   };
 }

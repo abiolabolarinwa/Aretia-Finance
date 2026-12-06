@@ -829,3 +829,21 @@ describe('a pool the index does not know', () => {
     expect(JSON.parse(posts[0])).toMatchObject({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', token: '0x6982508145454ce325ddbe47a25d4ec3d2311933' });
   });
 });
+
+describe('no dollar candles in the index', () => {
+  it('shows the candles priced in the paired token, labelled with its symbol', async () => {
+    const { createPoolDatafeed, resetCandleStore } = await import('./tvDatafeed');
+    resetCandleStore();
+    const statuses: unknown[] = [];
+    const f = (async (url: unknown) => {
+      const u = String(url);
+      if (u.includes('source=aretia') && u.includes('currency=usd')) return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WBNB' }));
+      if (u.includes('source=aretia') && u.includes('currency=token')) return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 0.003, 0.003, 0.003, 0.003, 1]] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WBNB' }));
+      return new Response('{}', { status: 429 });
+    }) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x0ed7e52944161450477ee417de9cd3a859b14fd0', label: 'CAKE / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, tradesFallback: false, livePriceMs: 0, onStatus: (s) => statuses.push(s) });
+    const bars = await new Promise<unknown[]>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, (b: unknown[]) => resolve(b), () => resolve([])));
+    expect(bars).toHaveLength(1);
+    expect(statuses.at(-1)).toMatchObject({ kind: 'ok', badge: 'Price in WBNB' });
+  });
+});

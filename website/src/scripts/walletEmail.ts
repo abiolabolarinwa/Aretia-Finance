@@ -361,6 +361,9 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   box.append(brand, title, actions, wallet, fine);
 }
 
+/** How long a remembered wallet is given to reconnect before the welcome shows. */
+const RESTORE_WAIT_MS = 10_000;
+
 /** Someone may be coming back already signed in: a wallet or an email session is remembered on this device. */
 function mayRestore(): boolean {
   try {
@@ -405,7 +408,11 @@ function drawWelcome(): void {
   const sync = (): void => {
     const show = root.dataset.connected !== 'true' && !remembered;
     html.toggleAttribute('data-signin', show);
+    // While a remembered wallet reconnects (a refresh, a pull to refresh), the welcome in the page stays out of sight too.
+    html.toggleAttribute('data-restoring', root.dataset.connected !== 'true' && remembered);
   };
+  // A wallet that has not come back after a while is not coming back on its own: the welcome shows then.
+  if (remembered) setTimeout(() => { if (root.dataset.connected !== 'true') { remembered = false; sync(); } }, RESTORE_WAIT_MS);
   new MutationObserver(() => {
     const now = root.dataset.connected === 'true';
     // Connected, then not: signed out (or the wallet was disconnected), so the sign-in shows again.
@@ -529,6 +536,8 @@ const CSS = `
 .aem__head h2{margin:0;font-size:18px}
 .aem__x{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:inherit;padding:4px 8px}
 .aem p{margin:0;font-size:14px;color:var(--color-muted,#475569)}
+.aem p.aem__sent{font-size:clamp(11px,3.3vw,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aem__link.aem__link--center{justify-self:center}
 .aem input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--color-border,#cbd5e1);border-radius:12px;background:transparent;color:inherit}
 .aem input[data-code]{letter-spacing:.4em;text-align:center;font-size:22px}
 .aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#4f46e5);color:#fff;cursor:pointer}
@@ -553,6 +562,7 @@ const CSS = `
 .aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
 .wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 16%,transparent),transparent 70%),var(--color-bg)}
 
+html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-screen{display:none}
 @media (max-width:720px){
   html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:radial-gradient(100% 60% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 22%,transparent),transparent 70%),var(--color-bg,#fff);color:var(--color-strong,#0f172a);overflow:auto}
@@ -668,7 +678,8 @@ function openSheet(): void {
 
   const askCode = (): void => {
     head('Enter your code');
-    const p = el('p', '', `We sent a 6-digit code to ${email}.`);
+    const p = el('p', 'aem__sent', `6-digit code sent to ${email}`);
+    p.title = email;
     const form = el('form');
     form.style.display = 'grid';
     form.style.gap = '12px';
@@ -681,7 +692,7 @@ function openSheet(): void {
     const err = el('div', 'aem__err');
     const go = el('button', 'aem__go', 'Continue');
     go.type = 'submit';
-    const again = el('button', 'aem__link', 'Use a different email');
+    const again = el('button', 'aem__link aem__link--center', 'Use a different email');
     again.type = 'button';
     again.addEventListener('click', () => askEmail());
     form.append(input, err, go);

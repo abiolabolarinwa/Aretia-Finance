@@ -4299,6 +4299,7 @@ const sendTips = [
   .wapp-hpic > .wapp-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
   .wapp-hpic__net { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 2px var(--color-bg); }
   /* An empty wallet's popular tokens (walletPopular.ts) */
+  .wst__row--danger strong { color: var(--color-danger, #dc2626); }
   .wapp-pop__note { margin: 4px 0 8px; }
   .wapp-pop__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .wapp-pop__row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 12px; cursor: pointer; }
@@ -4307,6 +4308,11 @@ const sendTips = [
   .wapp-pop__pic--txt { display: grid; place-items: center; font-weight: 700; color: var(--color-muted); }
   .wapp-pop__text { display: grid; flex: 1; min-width: 0; }
   .wapp-pop__text small { color: var(--color-muted); font-size: 12.5px; }
+  .wapp-pop__px { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+  .wapp-pop__px strong { font-size: 14.5px; }
+  .wapp-pop__px small { font-size: 12.5px; color: var(--color-muted); }
+  .wapp-pop__px small.is-up { color: var(--color-ok, #16a34a); }
+  .wapp-pop__px small.is-down { color: var(--color-danger, #dc2626); }
   .wapp-hrow { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; background: none; }
   .wapp-hrow__text { display: grid; gap: 2px; min-width: 0; }
   .wapp-hrow__name { display: flex; align-items: center; gap: 6px; min-width: 0; }

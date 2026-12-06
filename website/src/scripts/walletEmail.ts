@@ -436,7 +436,14 @@ async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
   if (!user) throw new Error('signed out');
   const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as { id?: string | null; address: string } | null;
   if (!wallet?.id) throw new Error('no wallet');
-  const token = await privy.getAccessToken();
+  const token = freshToken ?? (await privy.getAccessToken());
+  try {
+    // Which session and how long it lasts, never the token itself: helps tell an old or expired token from another problem.
+    const c = JSON.parse(atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sid?: string; exp?: number };
+    console.info('[email wallet] export token', { fresh: !!freshToken, sid: c.sid, expiresInS: c.exp ? c.exp - Math.floor(Date.now() / 1000) : null });
+  } catch {
+    // not readable; the export page will say so
+  }
   if (!token) throw new Error('signed out');
   const origin = new URL(privy.embeddedWallet.getURL()).origin;
   const url = new URL(`/apps/${appId}/embedded-wallets/export`, origin);
@@ -508,6 +515,9 @@ function showExport(chain: 'ethereum' | 'solana', address: string, key: string):
   });
   box.append(k, copy);
 }
+
+/** The token from the email code confirmation, used for the export straight after it. */
+let freshToken: string | null = null;
 
 /** A sheet frame shared by the export steps. */
 function exportFrame(title: string): { wrap: HTMLDivElement; box: HTMLDivElement; close: () => void } {
@@ -607,6 +617,8 @@ async function confirmIdentity(): Promise<void> {
       const { privy } = await loadPrivy();
       const session = await privy.auth.email.loginWithCode(email as string, code);
       if (session.user.id !== userId) throw new Error('other account');
+      // Confirming the code starts a new Privy session; the export must use that session's token, not the one before it.
+      freshToken = (session as { token?: string }).token ?? null;
       close();
       chooseKey();
     } catch {

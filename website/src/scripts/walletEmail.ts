@@ -425,102 +425,6 @@ function drawWelcome(): void {
 
 // ---------------------------------------------------------------- export keys
 
-/**
- * Gets a wallet's private key the way Privy's own React library does ("client export"): a one-time key pair is made on this
- * device, Privy's secure page (hidden) is given its public half, and Privy returns the wallet key encrypted to it. Only this
- * device can open it; it is shown in the sheet and never sent anywhere.
- */
-async function exportKey(chain: 'ethereum' | 'solana', tokenOverride?: string): Promise<void> {
-  const { mod, privy } = await loadPrivy();
-  const { user } = await privy.user.get();
-  if (!user) throw new Error('signed out');
-  const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as { id?: string | null; address: string } | null;
-  if (!wallet?.id) throw new Error('no wallet');
-  const token = tokenOverride ?? freshToken ?? (await privy.getAccessToken());
-  try {
-    // Which session and how long it lasts, never the token itself: helps tell an old or expired token from another problem.
-    const c = JSON.parse(atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sid?: string; exp?: number };
-    console.info('[email wallet] export token', { kind: tokenOverride ? 'identity' : 'access', fresh: !!freshToken, sid: c.sid, expiresInS: c.exp ? c.exp - Math.floor(Date.now() / 1000) : null });
-  } catch {
-    // not readable; the export page will say so
-  }
-  if (!token) throw new Error('signed out');
-  const origin = new URL(privy.embeddedWallet.getURL()).origin;
-  const url = new URL(`/apps/${appId}/embedded-wallets/export`, origin);
-  url.searchParams.set('v', '1-unified');
-  url.searchParams.set('wallet_id', wallet.id);
-  url.searchParams.set('mode', 'client-export');
-  url.hash = new URLSearchParams({ token }).toString();
-  const hpke = await import('./walletHpke');
-  const me = hpke.newRecipient();
-  const sealed = await new Promise<{ ciphertext: string; encapsulatedKey: string }>((ok, no) => {
-    const frame = document.createElement('iframe');
-    frame.style.display = 'none';
-    frame.src = url.href;
-    const done = (): void => {
-      clearTimeout(timer);
-      clearInterval(ask);
-      window.removeEventListener('message', onMsg);
-      frame.remove();
-    };
-    const onMsg = (e: MessageEvent): void => {
-      const d = e.data as { type?: string; ciphertext?: string; encapsulatedKey?: string; error?: string } | null;
-      if (e.origin !== origin || !d || typeof d !== 'object') return;
-      if (d.type === 'CLIENT_EXPORT_RESPONSE' && d.ciphertext && d.encapsulatedKey) {
-        done();
-        ok({ ciphertext: d.ciphertext, encapsulatedKey: d.encapsulatedKey });
-      } else if (d.type === 'CLIENT_EXPORT_ERROR') {
-        done();
-        console.warn('[email wallet] export error', d.error);
-        no(new Error(d.error || 'export failed'));
-      }
-    };
-    // Privy's page may still be starting when it reports loaded, so the request is repeated until it answers.
-    let asks = 0;
-    let ask: ReturnType<typeof setInterval> | undefined;
-    const timer = setTimeout(() => (done(), no(new Error('timeout'))), 30_000);
-    window.addEventListener('message', onMsg);
-    frame.onload = () => {
-      const send = (): void => {
-        if (++asks > 10) return clearInterval(ask);
-        frame.contentWindow?.postMessage({ type: 'CLIENT_EXPORT_REQUEST', recipientPublicKey: me.publicKey }, origin);
-      };
-      send();
-      ask = setInterval(send, 1500);
-    };
-    document.body.append(frame);
-  });
-  showExport(chain, wallet.address, hpke.open(me, sealed.encapsulatedKey, sealed.ciphertext));
-}
-
-function showExport(chain: 'ethereum' | 'solana', address: string, key: string): void {
-  const { box } = exportFrame(chain === 'ethereum' ? 'Ethereum wallet key' : 'Solana wallet key');
-  box.append(el('p', 'aem__warn', 'This is your private key. Anyone who sees it can take everything in this wallet. Never share it or paste it into a website.'));
-  box.append(el('p', 'aem__fine', `Wallet address (not the key): ${address}`));
-  const k = el('button', 'aem__key', 'Tap to reveal your private key');
-  k.type = 'button';
-  let shown = false;
-  k.addEventListener('click', () => {
-    shown = !shown;
-    k.textContent = shown ? key : 'Tap to reveal your private key';
-    k.classList.toggle('is-shown', shown);
-  });
-  const copy = el('button', 'aem__go', 'Copy private key');
-  copy.type = 'button';
-  copy.addEventListener('click', () => {
-    void navigator.clipboard.writeText(key).then(
-      () => (copy.textContent = 'Copied'),
-      () => (copy.textContent = 'Could not copy: reveal it and copy by hand'),
-    );
-  });
-  box.append(k, copy);
-}
-
-/** The token from the email code confirmation, used for the export straight after it. */
-let freshToken: string | null = null;
-/** Its identity token, tried when Privy refuses the access token ("Invalid JWT token provided"). */
-let freshIdentity: string | null = null;
-
 /** A sheet frame shared by the export steps. */
 function exportFrame(title: string): { wrap: HTMLDivElement; box: HTMLDivElement; close: () => void } {
   injectCss();
@@ -619,9 +523,6 @@ async function confirmIdentity(): Promise<void> {
       const { privy } = await loadPrivy();
       const session = await privy.auth.email.loginWithCode(email as string, code);
       if (session.user.id !== userId) throw new Error('other account');
-      // Confirming the code starts a new Privy session; the export must use that session's token, not the one before it.
-      freshToken = (session as { token?: string }).token ?? null;
-      freshIdentity = (session as { identity_token?: string }).identity_token ?? null;
       close();
       chooseKey();
     } catch {
@@ -640,32 +541,17 @@ async function confirmIdentity(): Promise<void> {
 
 /** Export keys, step 3: one button per wallet. */
 function chooseKey(): void {
-  const { box, close } = exportFrame('Export keys');
-  const p = el('p', '', 'Choose which wallet key to see.');
-  const err = el('div', 'aem__err');
-  const btn = (label: string, chain: 'ethereum' | 'solana'): HTMLButtonElement => {
-    const b = el('button', 'aem__go', label);
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      b.disabled = true;
-      err.textContent = '';
-      void exportKey(chain)
-        .catch((e) => {
-          if (!/Invalid JWT/i.test(String((e as Error)?.message)) || !freshIdentity) throw e;
-          console.info('[email wallet] access token refused, trying the identity token');
-          return exportKey(chain, freshIdentity);
-        })
-        .then(close)
-        .catch((e) => {
-          b.disabled = false;
-          const why = String((e as Error)?.message ?? e);
-          console.warn('[email wallet] export failed', e);
-          err.textContent = /signed out/.test(why) ? 'Sign in again to export your keys.' : `The export could not be opened (${why}). Please try again.`;
-        });
-    });
+  // Privy only allows key export through its React library, so the keys are shown on Aretia's small /keys page, which uses it.
+  const { box } = exportFrame('Export keys');
+  const p = el('p', '', 'Choose which wallet key to see. It opens on a secure Aretia page, where Privy shows the key with a copy button.');
+  const btn = (label: string, chain: 'ethereum' | 'solana'): HTMLAnchorElement => {
+    const b = el('a', 'aem__go', label);
+    b.href = `/keys/?chain=${chain}`;
+    b.style.textAlign = 'center';
+    b.style.textDecoration = 'none';
     return b;
   };
-  box.append(p, btn('Ethereum wallet key', 'ethereum'), btn('Solana wallet key', 'solana'), err);
+  box.append(p, btn('Ethereum wallet key', 'ethereum'), btn('Solana wallet key', 'solana'));
 }
 
 // ---------------------------------------------------------------- the sign-in sheet

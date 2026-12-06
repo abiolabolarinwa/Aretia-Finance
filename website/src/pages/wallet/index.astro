@@ -4481,7 +4481,15 @@ const sendTips = [
   /* The chart takes what the window leaves, so bar, chart and account strip fit on one screen without scrolling. */
   /* The chart fills its row (as tall as the order book beside it) and grows with the window, so no empty space sits under it. */
   .wpd-chart .wpp-detail__chart { height: 100%; min-height: clamp(460px, calc(100dvh - 300px), 820px); border-radius: 8px; }
-  .wpd-grid .wpp-book { max-height: none; }
+  /* Desktop perps, edge to edge: the trading screen uses the whole window below the header, with no card margin around it. The order
+     book and trades scroll inside their own box, so a long trade list never makes the page (or the chart) grow. */
+  @media (min-width: 1081px) {
+    .wapp[data-view='perps'] .wapp__main { padding: calc(var(--nav-height) + 4px) 8px 8px; }
+    .wapp[data-view='perps'] .wpp-card[data-perps-view='detail'] { padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+    .wpd-grid { grid-template-rows: auto minmax(0, 1fr) auto; min-height: calc(100dvh - var(--nav-height) - 12px); }
+    .wpd-chart .wpp-detail__chart { min-height: max(460px, calc(100dvh - var(--nav-height) - 150px)); }
+  }
+  .wpd-grid .wpp-book { max-height: none; contain: size; overflow: auto; overscroll-behavior: contain; min-height: 420px; }
   .wpd-grid .wpp-book { grid-area: book; padding: 10px; align-content: start; overflow: hidden; max-height: 620px; }
   .wpd-order { grid-area: order; padding: 14px; align-self: start; position: sticky; top: 76px; }
   .wpd-order__title { margin: 0 0 12px; font-size: 16px; }

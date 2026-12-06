@@ -714,7 +714,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   }
 
   const startLive = (): void => {
-    if (!refreshTimer) refreshTimer = setInterval(() => void load(), 15_000);
+    if (!refreshTimer) refreshTimer = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     stopMids ??= stream.onMids((mids) => {
       acct.setMids(mids);
       for (const [coin, cell] of priceCells) {

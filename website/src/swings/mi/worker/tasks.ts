@@ -14,7 +14,7 @@ import { allSpecs, type DexAdapterSpec } from '../dexes.js';
 import { backfillCreations } from '../backfill.js';
 import { backfillSwaps } from '../swapBackfill.js';
 import { swapScanChains } from '../swapScan.js';
-import { DEFAULT_RETENTION_DAYS } from '../track.js';
+import { DEFAULT_RETENTION_DAYS, trackEvmPool } from '../track.js';
 import type { LaunchLookup } from '../engine.js';
 import { nativeUsdReader } from '../reference.js';
 import { refreshReserves } from '../refresher.js';
@@ -80,13 +80,35 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
 
   // The pools open Markets pages are showing now, grouped by adapter. One answer is reused for two seconds by every task that needs it.
   const watchEvery = int(d.env.MI_WATCH_EVERY_SECONDS, 2, 1, 600) * 1000;
+  const tried = new Map<string, number>();
+  let adding = false;
+  const addWatched = (key: string): void => {
+    const [chainId, address] = key.split(':');
+    if (!chainId || !address || chainId === 'solana' || !(MI_CHAINS as readonly string[]).includes(chainId) || !/^0x[0-9a-f]{40}$/.test(address)) return;
+    if (adding || (tried.get(key) ?? 0) > d.now() - 30 * 60_000) return;
+    if (tried.size > 2_000) tried.clear();
+    tried.set(key, d.now());
+    adding = true;
+    const cfg = chainConfig(chainId as Exclude<(typeof MI_CHAINS)[number], 'solana'>, d.env);
+    const read = d.readFor ? d.readFor(cfg) : makeRead(cfg.rpcUrls, { fetchImpl: d.fetchImpl, concurrency: 3 });
+    void trackEvmPool({ chain: cfg, store: d.store, rules: rulesFrom(d.env), now: d.now, launch: d.launch ?? null, read, nativeUsd: nativeUsdReader(cfg, read, d.now), budgetMs: 25_000 } as never, cfg, address)
+      .then((r) => d.log?.(`watched ${key}: ${r.status}${'trades' in r ? `, ${r.trades} trade(s)` : ''}${'reason' in r ? ` (${r.reason})` : ''}`))
+      .catch((e: unknown) => d.log?.(`watched ${key}: could not be added (${e instanceof Error ? e.message.slice(0, 120) : 'failed'})`))
+      .finally(() => {
+        adding = false;
+      });
+  };
   const watch = { at: 0, byAdapter: new Map<string, MiPool[]>() };
   const refreshWatch = async (): Promise<void> => {
     if (!d.watched || d.now() - watch.at < 2_000) return;
     watch.at = d.now();
     try {
       const keys = await d.watched();
-      const found = keys.length > 0 ? [...(await d.store.getPools(keys.slice(0, 300))).values()] : [];
+      const got = keys.length > 0 ? await d.store.getPools(keys.slice(0, 300)) : new Map<string, MiPool>();
+      const found = [...got.values()];
+      // A chart is showing a pool the index does not know (the site could not add it: on BNB the free nodes refuse the history reads
+      // from Cloudflare). Add it here, through this server's own node, so the chart gets Aretia's candles. A few per minute at most.
+      for (const k of keys.slice(0, 300)) if (!got.has(k)) addWatched(k);
       const by = new Map<string, MiPool[]>();
       for (const p of found) by.set(p.adapterId, [...(by.get(p.adapterId) ?? []), p]);
       watch.byAdapter = by;

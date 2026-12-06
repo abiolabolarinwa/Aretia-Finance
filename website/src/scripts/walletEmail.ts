@@ -430,17 +430,17 @@ function drawWelcome(): void {
  * device, Privy's secure page (hidden) is given its public half, and Privy returns the wallet key encrypted to it. Only this
  * device can open it; it is shown in the sheet and never sent anywhere.
  */
-async function exportKey(chain: 'ethereum' | 'solana'): Promise<void> {
+async function exportKey(chain: 'ethereum' | 'solana', tokenOverride?: string): Promise<void> {
   const { mod, privy } = await loadPrivy();
   const { user } = await privy.user.get();
   if (!user) throw new Error('signed out');
   const wallet = (chain === 'ethereum' ? mod.getUserEmbeddedEthereumWallet(user) : mod.getUserEmbeddedSolanaWallet(user)) as { id?: string | null; address: string } | null;
   if (!wallet?.id) throw new Error('no wallet');
-  const token = freshToken ?? (await privy.getAccessToken());
+  const token = tokenOverride ?? freshToken ?? (await privy.getAccessToken());
   try {
     // Which session and how long it lasts, never the token itself: helps tell an old or expired token from another problem.
     const c = JSON.parse(atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { sid?: string; exp?: number };
-    console.info('[email wallet] export token', { fresh: !!freshToken, sid: c.sid, expiresInS: c.exp ? c.exp - Math.floor(Date.now() / 1000) : null });
+    console.info('[email wallet] export token', { kind: tokenOverride ? 'identity' : 'access', fresh: !!freshToken, sid: c.sid, expiresInS: c.exp ? c.exp - Math.floor(Date.now() / 1000) : null });
   } catch {
     // not readable; the export page will say so
   }
@@ -518,6 +518,8 @@ function showExport(chain: 'ethereum' | 'solana', address: string, key: string):
 
 /** The token from the email code confirmation, used for the export straight after it. */
 let freshToken: string | null = null;
+/** Its identity token, tried when Privy refuses the access token ("Invalid JWT token provided"). */
+let freshIdentity: string | null = null;
 
 /** A sheet frame shared by the export steps. */
 function exportFrame(title: string): { wrap: HTMLDivElement; box: HTMLDivElement; close: () => void } {
@@ -619,6 +621,7 @@ async function confirmIdentity(): Promise<void> {
       if (session.user.id !== userId) throw new Error('other account');
       // Confirming the code starts a new Privy session; the export must use that session's token, not the one before it.
       freshToken = (session as { token?: string }).token ?? null;
+      freshIdentity = (session as { identity_token?: string }).identity_token ?? null;
       close();
       chooseKey();
     } catch {
@@ -647,6 +650,11 @@ function chooseKey(): void {
       b.disabled = true;
       err.textContent = '';
       void exportKey(chain)
+        .catch((e) => {
+          if (!/Invalid JWT/i.test(String((e as Error)?.message)) || !freshIdentity) throw e;
+          console.info('[email wallet] access token refused, trying the identity token');
+          return exportKey(chain, freshIdentity);
+        })
         .then(close)
         .catch((e) => {
           b.disabled = false;

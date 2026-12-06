@@ -472,74 +472,12 @@ function openExport(): void {
   c2.addEventListener('change', sync);
   go.addEventListener('click', () => {
     close();
-    void confirmIdentity();
+    chooseKey();
   });
   box.append(intro, loud, note, l1, l2, go);
 }
 
-/** Export keys, step 2: a fresh code to the person's email proves it is really them before a key is shown. */
-async function confirmIdentity(): Promise<void> {
-  const { box, close } = exportFrame('Confirm it is you');
-  const msg = el('p', '', 'Getting ready…');
-  const err = el('div', 'aem__err');
-  box.append(msg, err);
-  let email: string | null = null;
-  let userId = '';
-  try {
-    const { privy } = await loadPrivy();
-    const { user } = await privy.user.get();
-    if (!user) throw new Error('signed out');
-    userId = user.id;
-    const accounts = (user as { linked_accounts?: { type: string; address?: string }[] }).linked_accounts ?? [];
-    email = (user as { email?: { address?: string } | null }).email?.address ?? accounts.find((x) => x.type === 'email')?.address ?? null;
-    console.info('[email wallet] export: confirm by', email ? 'email code' : 'google');
-    if (!email) {
-      // Signed in with Google only: Google already confirmed the person when they signed in, so go straight to the keys.
-      close();
-      chooseKey();
-      return;
-    }
-    await privy.auth.email.sendCode(email);
-  } catch (e) {
-    msg.textContent = '';
-    err.textContent = /signed out/.test(String((e as Error)?.message)) ? 'Sign in again to export your keys.' : 'The code could not be sent. Please try again.';
-    return;
-  }
-  msg.textContent = `We sent a 6-digit code to ${email}. Enter it to see your keys.`;
-  const input = el('input');
-  input.inputMode = 'numeric';
-  input.autocomplete = 'one-time-code';
-  input.maxLength = 6;
-  input.dataset.code = '';
-  input.placeholder = '••••••';
-  const go = el('button', 'aem__go', 'Confirm');
-  go.type = 'button';
-  const submit = async (): Promise<void> => {
-    const code = cleanCode(input.value);
-    if (code.length !== 6) return void (err.textContent = 'Enter the 6-digit code.');
-    go.disabled = true;
-    err.textContent = '';
-    try {
-      const { privy } = await loadPrivy();
-      const session = await privy.auth.email.loginWithCode(email as string, code);
-      if (session.user.id !== userId) throw new Error('other account');
-      close();
-      chooseKey();
-    } catch {
-      go.disabled = false;
-      err.textContent = 'That code did not work. Check it and try again.';
-    }
-  };
-  go.addEventListener('click', () => void submit());
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') void submit();
-  });
-  box.insertBefore(input, err);
-  box.insertBefore(go, err);
-  input.focus();
-}
-
-/** Export keys, step 3: one button per wallet. */
+/** Export keys, step 2: one button per wallet. */
 function chooseKey(): void {
   // Privy only allows key export through its React library, so the keys are shown on Aretia's small /keys page, which uses it.
   const { box } = exportFrame('Export keys');

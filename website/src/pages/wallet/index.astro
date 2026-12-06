@@ -5148,4 +5148,37 @@ const sendTips = [
   /* Home cards: the longer names (Perpetual Market, Create A Token, See My Trades) fit on two short lines. */
   .wapp [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row .wapp-home__row-t { font-size: 13px; line-height: 1.2; letter-spacing: -0.01em; }
   .wapp [data-pane='dashboard'] .wapp-home__rows > .wapp-home__row .wapp-home__row-i { margin-bottom: 26px; }
+
+  /* Token page on a computer, laid out like the Perps screen: one header strip (back, name, price, then the market's numbers in a grey band at
+     the far right), then the chart filling the window beside the trade panel, edge to edge with no card margin around it. */
+  @media (min-width: 1081px) {
+    .wapp__main:has(> .wapp__pane:not([hidden]) .wapp-tp__grid) { padding-left: 8px; padding-right: 8px; padding-bottom: 8px; }
+    .wapp .wapp-tp { display: grid; gap: 8px; }
+    .wapp .wapp-tp__top { flex-wrap: nowrap; gap: 20px; padding: 10px 16px; background: var(--color-surface); border: 0; border-radius: 12px; box-shadow: none; }
+    .wapp .wapp-tp__top > .wapp-tp__back { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; color: var(--color-brand); background: none; border: 0; border-radius: 50%; }
+    .wapp .wapp-tp__top > .wapp-tp__back:hover { background: var(--color-brand-soft); }
+    .wapp .wapp-tp__backtext { display: none; }
+    .wapp .wapp-tp__title { flex: none; display: grid; grid-template-columns: auto auto; column-gap: 12px; align-items: center; }
+    .wapp .wapp-tp__title > :first-child { grid-row: span 2; width: 44px; height: 44px; }
+    .wapp .wapp-tp__name { font-size: 18px; font-weight: 700; color: var(--color-strong); }
+    .wapp .wapp-tp__net { font-size: 13px; color: var(--color-muted); }
+    .wapp .wapp-tp__headline { flex: none; align-items: center; gap: 14px; margin: 0; }
+    /* Fixed-width price and change, so a ticking price never pushes the numbers beside it. */
+    .wapp .wapp-tp__price { display: inline-block; min-width: 6.5em; padding: 0 4px; font-size: 26px; font-weight: 700; }
+    .wapp .wapp-tp__chg { min-width: 5.5em; padding: 6px 12px; font-size: 14px; font-weight: 700; text-align: center; border-radius: 8px; }
+    .wapp .wapp-tp__chg.is-up { color: #fff; background: #16a34a; }
+    .wapp .wapp-tp__chg.is-down { color: #fff; background: #dc2626; }
+    .wapp .wapp-tp__stats { flex: 0 1 auto; flex-wrap: nowrap; gap: 28px; margin-left: auto; padding: 8px 18px; overflow-x: auto; scrollbar-width: none; background: var(--color-bg-alt); border-radius: 12px; }
+    .wapp .wapp-tp__stats .wapp-tp__stat { display: grid; gap: 2px; padding: 0; text-align: right; background: none; border: 0; border-radius: 0; }
+    .wapp .wapp-tp__k { font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--color-muted); }
+    .wapp .wapp-tp__v { font-size: 14.5px; font-weight: 700; overflow-wrap: normal; white-space: nowrap; }
+    .wapp .wapp-tp__acts { flex: none; }
+    .wapp .wapp-tp__acts > * { min-height: 36px; padding: 0 12px; }
+    .wapp .wapp-tp__grid { --tp-panel: 360px; --tp-gap: 8px; align-items: stretch; }
+    .wapp .wapp-tp__chart, .wapp .wapp-tp__side { background: var(--color-surface); border: 0; border-radius: 12px; box-shadow: none; }
+    .wapp .wapp-tp__chart { padding: 8px; }
+    .wapp .wapp-tp__side { position: static; max-height: none; padding: 14px; }
+    /* The chart takes the window's height below the header strip. */
+    .wapp .wapp-tp__frame { height: calc(max(520px, calc(100dvh - var(--nav-height) - 110px)) + var(--dex-footer-crop)); }
+  }
 </style>

@@ -251,6 +251,7 @@ const sendTips = [
           <nav class="wapp-home__rows" aria-label="More to explore">
             <a class="wapp-home__row" href="#/perps"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg><span class="wapp-home__row-t">Perps</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
             <a class="wapp-home__row" href="#/launchbox"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg><span class="wapp-home__row-t">Launch Box</span><span class="wapp-home__row-s">Every token launched with Aretia</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
+            <a class="wapp-home__row" href="#/trades"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8M15 8h5v5" /></svg><span class="wapp-home__row-t">Trades</span><span class="wapp-home__row-s">Your trades, with profit and loss</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
           </nav>
 
           <section class="wapp__card wapp-dash__holdings" id="all-assets" aria-labelledby="dash-holdings">
@@ -400,6 +401,9 @@ const sendTips = [
 
       <div data-pane="perps" class="wapp__pane" hidden>
         <div class="wapp__card wpp-card" data-perps-root aria-live="polite"></div>
+      </div>
+      <div data-pane="trades" class="wapp__pane" hidden>
+        <section class="wapp__card wapp-tr" aria-label="Trades"><div data-trades aria-live="polite"></div></section>
       </div>
       <div data-pane="launchbox" class="wapp__pane" hidden>
         <div class="wapp__card wapp-mt__card wapp-lb" data-lb-root aria-live="polite"></div>
@@ -3639,8 +3643,8 @@ const sendTips = [
     }
     html:root:not([data-theme='dark']) {
       --color-bg: #ffffff;
-      --color-bg-alt: #ffffff;
-      --color-surface: #ffffff;
+      --color-bg-alt: #f2f2f2;
+      --color-surface: #f2f2f2;
       --color-surface-2: #f2f2f2;
       --color-surface-3: #e7e7e7;
       --color-strong: #000000;
@@ -3656,8 +3660,8 @@ const sendTips = [
       --color-ok: #0f9d68;
       --ap-green: #2f8a3c;
       --ap-red: #d2333d;
-      --ap-fill: #ffffff;
-      --ap-fill-2: #f2f2f2;
+      --ap-fill: #f2f2f2;
+      --ap-fill-2: #e9e9e9;
       --ap-material: rgba(255, 255, 255, 0.85);
       --ap-material-line: rgba(0, 0, 0, 0.06);
       --shadow-soft: 0 8px 30px -14px rgba(0, 0, 0, 0.18);
@@ -3668,7 +3672,7 @@ const sendTips = [
        plain black or white, as Stocks does. */
     .wapp { background: var(--ap-grouped) !important; }
     html:root[data-theme='dark'] { --ap-grouped: #000000; }
-    html:root:not([data-theme='dark']) { --ap-grouped: #ffffff; }
+    html:root:not([data-theme='dark']) { --ap-grouped: #ffffff; } html:root:not([data-theme='dark']) :is(.wapp__card:not(.wapp-mt__card, .wapp-lb, .wapp__card--wash), .wapp__gate:not([data-welcome])) { background: #f2f2f2; border-color: transparent; box-shadow: none; }
     .wapp:is([data-view='swings'], [data-view='favourites'], [data-view='launchbox']) { background: var(--color-bg) !important; }
     .wapp-bd__col { background: transparent; border: 0; border-radius: 0; }
 
@@ -4161,6 +4165,18 @@ const sendTips = [
     .wapp-home__promo-x { align-self: start; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; color: var(--color-muted); background: none; border: 0; cursor: pointer; }
     .wapp-home__promo-x svg { width: 18px; height: 18px; }
     .wapp-home__rows { display: grid; margin-top: 14px; }
+    .wapp-tr__sum { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 2px 12px; }
+    .wapp-tr__h { margin: 14px 2px 4px; font-size: 13px; font-weight: 600; color: var(--color-muted); }
+    .wapp-tr__list { list-style: none; margin: 0; padding: 0; }
+    .wapp-tr__row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 0.5px solid var(--color-border); cursor: pointer; }
+    .wapp-tr__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--color-surface-2); font-weight: 700; }
+    .wapp-tr__l, .wapp-tr__r { display: grid; gap: 2px; min-width: 0; }
+    .wapp-tr__l .wapp-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wapp-tr__r { justify-items: end; font-variant-numeric: tabular-nums; }
+    .wapp-tr__pnl { font-size: 13px; color: var(--color-muted); }
+    .wapp-tr__pnl.is-up { color: var(--ap-green, var(--color-up)); }
+    .wapp-tr__pnl.is-down { color: var(--ap-red, var(--color-down)); }
+    .wapp-tr__how { margin-top: 12px; font-size: 12px; }
     .wapp-home__row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 14px 2px; text-decoration: none; border-bottom: 0.5px solid var(--color-border); }
     .wapp-home__row-t { font-size: 17px; font-weight: 600; color: var(--color-strong); }
     .wapp-home__row-s { overflow: hidden; font-size: 13px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }

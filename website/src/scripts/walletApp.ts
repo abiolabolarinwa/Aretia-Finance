@@ -43,6 +43,7 @@ import type { initReferrals } from './walletReferrals';
 import type { initShield } from './walletShield';
 import { AddressBook } from '../swings/shield/addressBook.js';
 import { loadTrades, type TradeRow } from './walletTrades';
+import { positions, totals, type HeldNow } from './walletTradesPnl';
 import { activityFeed } from './walletActivityFeed';
 import { SHOW_MARKET_EVENT } from './walletNotifications';
 import { listSkeleton } from '../lib/loader';
@@ -414,9 +415,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search' | 'perps';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search', 'perps'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market' };
+type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'radar' | 'activity' | 'shield' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades';
+const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'radar', 'activity', 'shield', 'referrals', 'ultimate-city-search', 'perps', 'trades'];
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', radar: 'Radar', activity: 'Activity', shield: 'Shield', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -1009,8 +1010,53 @@ export function initWalletApp(): void {
     }
   }
 
+  /** The Trades page: each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts). */
+  function renderTradesPage(): void {
+    const body = $('[data-trades]');
+    if (!body) return;
+    body.textContent = '';
+    if (!address) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a Solana wallet to see your trades.' }));
+    if (trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
+    const held = new Map<string, HeldNow>();
+    for (const h of holdings ?? []) held.set(h.mint, { amount: h.amount, price: h.price, icon: h.icon, symbol: h.symbol, name: h.name });
+    const list = positions(trades, held);
+    if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No buys or sells found for this wallet yet.' }));
+    const sign = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '');
+    const tone = (n: number | null): string => (n == null || n === 0 ? '' : n > 0 ? 'is-up' : 'is-down');
+    const t = totals(list);
+    if (t.cost > 0) {
+      const pct = (t.pnl / t.cost) * 100;
+      body.append(el('div', { class: 'wapp-tr__sum' }, [
+        el('span', { class: 'wapp-sub', text: 'Total profit / loss' }),
+        el('strong', { class: `wapp-tr__pnl ${tone(t.pnl)}`, text: `${sign(t.pnl)}${formatUsd(Math.abs(t.pnl))} (${sign(pct)}${Math.abs(pct).toFixed(2)}%)` }),
+      ]));
+    }
+    for (const [label, part] of [['Open', list.filter((p) => p.open)], ['Closed', list.filter((p) => !p.open)]] as const) {
+      if (part.length === 0) continue;
+      body.append(el('h3', { class: 'wapp-tr__h', text: label }));
+      const ul = el('ul', { class: 'wapp-tr__list' });
+      for (const p of part) {
+        const icon = p.icon ? el('img', { class: 'wapp-tr__icon', attrs: { src: p.icon, alt: '', width: '40', height: '40', loading: 'lazy', referrerpolicy: 'no-referrer' } }) : el('span', { class: 'wapp-tr__icon', text: p.symbol.charAt(0) });
+        const left = el('div', { class: 'wapp-tr__l' }, [
+          el('strong', { text: p.symbol }),
+          el('span', { class: 'wapp-sub', text: p.open ? `${formatAmount(p.amount)} ${p.symbol}${p.price != null ? ` · ${formatUsd(p.price)}` : ''}` : `Cost ${formatUsd(p.cost)} · sold ${formatUsd(p.sold)}` }),
+        ]);
+        const right = el('div', { class: 'wapp-tr__r' }, [
+          el('strong', { text: p.valueNow != null ? formatUsd(p.valueNow) : '—' }),
+          el('span', { class: `wapp-tr__pnl ${tone(p.pnl)}`, text: p.pnl != null && p.pnlPct != null ? `${sign(p.pnl)}${formatUsd(Math.abs(p.pnl))} (${sign(p.pnlPct)}${Math.abs(p.pnlPct).toFixed(2)}%)` : 'No dollar price' }),
+        ]);
+        const li = el('li', {}, [el('button', { class: 'wapp-tr__row', attrs: { type: 'button' } }, [icon, left, right])]);
+        li.querySelector('button')!.addEventListener('click', () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: 'solana', address: p.mint, symbol: p.symbol, name: p.name, icon: p.icon, page: 'swings' } })));
+        ul.append(li);
+      }
+      body.append(ul);
+    }
+    body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `From this wallet's latest ${trades.length} Solana transactions. Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
+  }
+
   function renderActivity(error?: string): void {
     renderRecent(error);
+    renderTradesPage();
     const body = $('[data-activity]');
     if (!body) return;
     body.textContent = '';
@@ -1506,6 +1552,7 @@ export function initWalletApp(): void {
       const perpsHost = document.querySelector<HTMLElement>('[data-perps-activity]');
       if (perpsHost && perpsListed()) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
     }
+    if (view === 'trades') renderTradesPage();
     if (view === 'launchbox') launchTools.onShowLaunchBox();
     if (view === 'shield') shield.onShow(routeHash(location.pathname, location.hash));
     if (view === 'launch') launchTools.onShowLaunch();

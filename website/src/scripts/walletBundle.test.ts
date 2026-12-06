@@ -15,7 +15,7 @@ describe('the wallet page first script', () => {
     expect(staticImports).not.toContain(name);
   });
   it('loads those parts with import() instead', () => {
-    for (const name of ['./walletSwings', './walletLaunchCluster', './walletShield']) expect(source).toContain(`import('${name}')`);
+    for (const name of ['./walletSwings', './walletLaunchCluster']) expect(source).toContain(`import('${name}')`);
   });
   it('does not start the launch tools with the first screen, only on use or when someone points at Launch', () => {
     expect(source).toMatch(/lazyApi<LaunchCluster>\([\s\S]*?\}, false\);/);

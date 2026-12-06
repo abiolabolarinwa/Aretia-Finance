@@ -11,11 +11,11 @@ describe('the phone sidebar', () => {
 
   it('lists every place, each with a title and a line saying what it is for', () => {
     const items = sidebarGroups().flatMap(([, list]) => list);
-    expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(['Home', 'Pay', 'Markets', 'Favourites', 'Launch Box', 'Launch a token', 'Promote your token', 'Shield', 'Radar', 'Activity', 'Referrals', 'Settings']));
+    expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(['Home', 'Pay', 'Markets', 'Favourites', 'Launch Box', 'Launch a token', 'Promote your token', 'Activity', 'Referrals', 'Settings']));
     for (const i of items) expect(i.sub.length).toBeGreaterThan(10);
   });
 
-  it('leaves Radar and Shield out of the phone app, and keeps the rest', () => {
+  it('has no Radar or Shield anywhere, and keeps the rest', () => {
     const groups = sidebarGroups(true);
     const titles = groups.flatMap(([, list]) => list.map((i) => i.title));
     expect(titles).not.toContain('Radar');

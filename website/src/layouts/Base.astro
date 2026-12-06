@@ -46,7 +46,9 @@ const structured = JSON.stringify([
     <meta name="apple-mobile-web-app-title" content="Aretia" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     {apiShim && <script is:inline set:html={apiShim} />}
-    <meta name="theme-color" content="#f7f8fa" />
+    <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <link rel="preload" href="/fonts/rostex/Rostex-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />

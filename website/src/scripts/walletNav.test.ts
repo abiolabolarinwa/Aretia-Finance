@@ -53,7 +53,7 @@ describe('opening the wallet where the person left off', () => {
   const store = (v: string | null) => ({ getItem: () => v, setItem: () => undefined });
   it('goes back to the last page only for the plain wallet address', () => {
     expect(viewToResume(store('swings'), '/wallet', '')).toBe('swings');
-    expect(viewToResume(store('radar'), '/wallet/', '#')).toBe('radar');
+    expect(viewToResume(store('activity'), '/wallet/', '#')).toBe('activity');
     expect(viewToResume(store('swings'), '/wallet', '#/send')).toBeNull();
     expect(viewToResume(store('swings'), '/wallet/solana/So11111111111111111111111111111111111111112', '')).toBeNull();
   });

@@ -10,7 +10,7 @@
    is registered under the heaviest weight available. */
 @font-face {
   font-family: 'Rostex';
-  src: url('/fonts/rostex/Rostex-Regular.ttf') format('truetype');
+  src: url('/fonts/rostex/Rostex-Regular.woff2') format('woff2'), url('/fonts/rostex/Rostex-Regular.ttf') format('truetype');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -18,7 +18,9 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; color-scheme: light; }
+html { -webkit-text-size-adjust: 100%; color-scheme: light; scroll-padding-top: calc(var(--nav-height) + 16px); }
+/* Desktop reading size: 15px body text on wide screens (Apple's web pages sit at 15-17px); dense tools set their own sizes. */
+@media (min-width: 1024px) { :root { --text-body: 0.9375rem; } }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 body {
@@ -33,7 +35,6 @@ body {
   overflow-x: clip;
 }
 button, input, select, textarea { font: inherit; }
-:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 3px; }
 
 /* Design system v1.0: money and market figures in Geist Mono with tabular figures, so numbers do not jump as they update. */
 .numeric, .price, .balance, .percentage, .order-book, [data-numeric] {
@@ -85,7 +86,7 @@ p { margin: 0; text-wrap: pretty; }
 .lead { font-size: var(--text-lead); color: var(--color-muted); line-height: 1.55; max-width: 38rem; }
 .muted { color: var(--color-muted); }
 .gold { color: var(--color-gold); }
-.mono { font-family: var(--font-mono); font-size: 0.9em; }
+.mono { font-family: var(--font-mono); font-size: 0.9em; overflow-wrap: anywhere; }
 .tnum { font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip-link { position: fixed; left: 1rem; top: -4rem; z-index: 100; padding: 0.75rem 1rem; background: var(--color-strong); color: var(--color-bg); border-radius: var(--radius-sm); font-weight: 600; transition: top var(--duration-fast); }
@@ -154,9 +155,6 @@ html.motion-ok [data-reveal='scale'] { transform: scale(0.96); }
 
 .split-line { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
-}
 
 /* ---- Loading: the Aretia Finance mark, its mouth opening and shutting (see lib/loader.ts) ---- */
 .aretia-mark { flex: none; display: inline-block; vertical-align: -0.2em; overflow: visible; }
@@ -186,3 +184,7 @@ html.motion-ok [data-reveal='scale'] { transform: scale(0.96); }
 html { -webkit-tap-highlight-color: transparent; }
 *, *::before, *::after { -webkit-tap-highlight-color: transparent; }
 :focus:not(:focus-visible) { outline: none; }
+/* Long words and addresses never push a layout sideways, in any language. */
+h1, h2, h3, h4, p, li, dd { overflow-wrap: break-word; }
+/* Off-screen page sections skip layout and paint until they come near the viewport. */
+body > footer.footer { content-visibility: auto; contain-intrinsic-size: auto 600px; }

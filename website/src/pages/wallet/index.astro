@@ -136,15 +136,7 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg>
           <span class="wapp__label">Launch Box</span>
         </button>
-        <button type="button" data-nav="radar" data-sub="New tokens as they appear">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12l5-5" /></svg>
-          <span class="wapp__label">Radar</span>
-        </button>
         <!-- Carbon Credit is hidden for now (kept for later): its pane below and /carboncredit stay in the code. Restore this button and the dashboard tile to bring it back. -->
-        <button type="button" data-nav="shield" data-sub="Check a token before you buy">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /></svg>
-          <span class="wapp__label">Shield</span>
-        </button>
         <button type="button" data-nav="favourites" data-sub="Tokens you starred, with alerts">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z" /></svg>
           <span class="wapp__label">Favourites</span>
@@ -153,12 +145,6 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19c.6-2.6 2.8-4 5.5-4s4.9 1.4 5.5 4M14 15.3c.6-.2 1.3-.3 2-.3 2.7 0 4.9 1.4 5.5 4" /></svg>
           <span class="wapp__label">Referrals</span>
         </button>
-        {gameOn && (
-          <button type="button" data-nav="ultimate-city-search" data-sub="Play and win">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.5 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.5-3.5-8.5s1-6 3.5-8.5z" /></svg>
-            <span class="wapp__label">Game: Ultimate City Search</span>
-          </button>
-        )}
         <button type="button" data-nav="activity" data-sub="Your transactions">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
           <span class="wapp__label">Activity</span>
@@ -267,15 +253,6 @@ const sendTips = [
             <a class="wapp-home__perps-h" href="#/perps" id="home-perps-h">Perps <span class="wapp-home__chev" aria-hidden="true">›</span></a>
             <div data-home-perps-cards></div>
           </section>
-
-          <section class="wapp__card wapp-dash__rising" aria-labelledby="dash-rising">
-            <div class="wapp-dash__head">
-              <h2 class="wapp__h2" id="dash-rising">Rising buyers</h2>
-              <button type="button" class="wapp-dash__more" data-nav="swings">All markets</button>
-            </div>
-            <p class="wapp__fine">Tokens where new buyers are arriving faster than before, the best of each network first. An estimate from market data, not advice.</p>
-            <ul class="wapp-rise" data-rising></ul>
-          </section>
         </div>
 
         <aside class="wapp-dash__side" aria-label="Wallet and tools">
@@ -297,8 +274,6 @@ const sendTips = [
             <ul class="wapp-svc__grid">
             <li><button type="button" class="wapp-svc__tile" data-nav="swings"><ProductLogo product="marketplace" size={36} /><strong>Marketplace</strong></button></li>
             <li><button type="button" class="wapp-svc__tile" data-nav="send"><ProductLogo product="pay" size={36} /><strong>Pay</strong></button></li>
-            <li><button type="button" class="wapp-svc__tile" data-nav="shield"><ProductLogo product="shield" size={36} /><strong>Shield</strong></button></li>
-            <li><button type="button" class="wapp-svc__tile" data-nav="radar"><ProductLogo product="radar" size={36} /><strong>Radar</strong></button></li>
             </ul>
           </section>
 
@@ -409,38 +384,6 @@ const sendTips = [
         <div class="wapp__card wapp-mt__card wapp-lb" data-lb-root aria-live="polite"></div>
       </div>
 
-      <div data-pane="radar" class="wapp__pane" hidden>
-        <div class="wapp__grid wapp__grid--trade">
-          <div class="wapp__card">
-            <h2 class="wapp__h2">Look up a token with Aretia Radar</h2>
-            <p class="wapp__fine">
-              Search for a token by name or symbol, or paste its address. Radar gathers what it can find about the token's market, contract and holders, scores it, and shows what it could not find as unknown. It needs no wallet connection and it never trades.
-            </p>
-            <form class="wapp__form" data-radar-form>
-              <label for="radar-input" class="wapp__eyebrow">Token name, symbol or address</label>
-              <input id="radar-input" class="wapp__input wapp-mono" autocomplete="off" spellcheck="false" placeholder="Search by name or symbol, or paste an address" />
-              <div class="wapp-rd__chains" data-radar-chains role="group" aria-label="Which chain is this token on?" hidden></div>
-              <button type="submit" class="wapp__btn wapp__btn--primary">Analyze</button>
-            </form>
-            <div class="wapp-rd__chains" data-radar-recent aria-label="Recently looked up" hidden></div>
-            <div data-radar-result aria-live="polite"></div>
-          </div>
-          <div class="wapp__card">
-            <span class="wapp__eyebrow">Analyzed by Radar</span>
-            <div data-radar-home aria-live="polite"><p class="wapp__fine">Loading…</p></div>
-            <span class="wapp__eyebrow">What Radar can and cannot tell you</span>
-            <ul class="wapp__list">
-              <li>Radar is analysis, not advice or a forecast. A high score does not mean a token will rise, and a clean check does not mean it is safe.</li>
-              <li>Anything it could not find shows as unknown, and unknown is never counted as a pass.</li>
-              <li>Contract checks are as reported by the data sources named in each result, and may be incomplete or late, especially for new tokens.</li>
-              <li>A name you search is sent to the wallet's token search (Aretia's registry and GeckoTerminal). The token address you analyze is sent to Aretia's Radar server and its data sources, and nowhere else.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-      <div data-pane="shield" class="wapp__pane" hidden>
-        <div class="wapp-sh" data-shield-root></div>
-      </div>
 
       <div data-pane="launch" class="wapp__pane" hidden>
         <div class="lh" data-launch-hub>

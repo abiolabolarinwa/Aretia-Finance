@@ -38,7 +38,7 @@ export const WALLET_TOURS: TourConfig[] = [
       {
         target: '#wapp-nav',
         title: 'Look around first',
-        body: 'Markets, Radar and Shield work without a wallet. Pay, Swap and Launch ask you to connect when you need them.',
+        body: 'Markets works without a wallet. Pay, Swap and Launch ask you to connect when you need them.',
         placement: 'right',
       },
     ],

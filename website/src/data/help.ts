@@ -1,6 +1,6 @@
 /** FAQs and docs sections. Same accuracy rule as site.ts: describe what is built, label the rest. */
 
-export const SUPPORT_CATEGORIES = ['Wallet', 'Transactions', 'Shield', 'Pay', 'Security'] as const;
+export const SUPPORT_CATEGORIES = ['Wallet', 'Transactions', 'Pay', 'Security'] as const;
 export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
 
 export interface Faq {
@@ -18,9 +18,6 @@ export const FAQS: Faq[] = [
   { id: 'review', category: 'Transactions', q: 'What will I see before I sign a transaction?', a: 'A review screen with the decoded transaction: recipient, amount and an estimated network fee. If the wallet cannot decode something, it says so rather than guessing.' },
   { id: 'fees', category: 'Transactions', q: 'Does Aretia charge a fee on my transactions?', a: 'No. You pay the normal network fee. Some tokens carry a transfer fee of their own, which is part of the token, not an Aretia charge.' },
   { id: 'swap', category: 'Transactions', q: 'How do swaps work?', a: 'Swaps on Solana are routed through Jupiter. You see the quote first and confirm it in the wallet.' },
-  { id: 'shield-what', category: 'Shield', q: 'What does Aretia Shield check?', a: 'Before you send, Shield checks whether the recipient is a contract or a wallet and whether the address has any on-chain activity. It also warns about unlimited token approvals and transactions it cannot decode.' },
-  { id: 'shield-privacy', category: 'Shield', q: 'Does Shield make my transactions private?', a: 'No. Shield is a safety check, not a privacy tool. Privacy-preserving transaction options are on the roadmap and are not built.' },
-  { id: 'shield-warning', category: 'Shield', q: 'Shield warned me about a new address. What should I do?', a: 'A brand-new address with no on-chain activity is common for fresh wallets, but also for typos and scams. Confirm the address with the recipient through another channel before sending.' },
   { id: 'pay-names', category: 'Pay', q: 'Which names can I send to?', a: 'ENS names like vitalik.eth on EVM networks and Solana Name Service names ending in .sol on Solana.' },
   { id: 'pay-resolve', category: 'Pay', q: 'How do I know a name went to the right address?', a: 'The wallet resolves the name first and shows you the resulting address on the review screen before you sign.' },
   { id: 'sec-keys', category: 'Security', q: 'Where are my keys stored?', a: 'Encrypted on your device with AES-256-GCM, using a key derived from your password with PBKDF2-HMAC-SHA256. They never leave the browser.' },
@@ -39,7 +36,6 @@ export interface DocSection {
 export const DOCS: DocSection[] = [
   { id: 'getting-started', title: 'Getting started', summary: 'What Aretia is and where to begin.', body: ['Aretia Finance is a self-custody wallet where you can create tokens, trade thousands of others, pay, and check what you sign with Shield.', 'The wallet extension is in development. Until it is published, these docs describe the built software and label what is roadmap.'], links: [{ label: 'Features', href: '/features' }] },
   { id: 'wallet', title: 'Wallet', summary: 'Accounts, networks and signing.', body: ['One recovery phrase derives accounts for Solana and every supported EVM network. Assets, activity and custom tokens are tracked per network.', 'All signing happens inside the extension after a decoded review screen.'], links: [{ label: 'Wallet overview', href: '/wallet' }] },
-  { id: 'shield', title: 'Aretia Shield', summary: 'Pre-send recipient and approval checks.', body: ['Shield reads the recipient on-chain: bytecode or program ownership decides contract vs. wallet; transaction count and balance decide whether the address has any activity.', 'Unlimited ERC-20 approvals and undecodable transactions raise explicit warnings.'] },
   { id: 'pay', title: 'Aretia Pay', summary: 'ENS and SNS name resolution.', body: ['Recipients can be ENS names (.eth) or Solana Name Service names (.sol). Names are resolved before review and the resulting address is always shown.'] },
   { id: 'developer-apis', title: 'Developer APIs', summary: 'Standard wallet interfaces, today.', body: ['Aretia exposes an EIP-1193 provider (announced via EIP-6963) and implements the Solana Wallet Standard, so existing dApp integrations work without Aretia-specific code.', 'Dedicated Aretia service APIs and SDKs are on the roadmap.'] },
   { id: 'smart-contracts', title: 'Smart contracts', summary: 'On-chain components and where they run.', body: ['Aretia’s own contracts and where they run are listed in the protocol source on GitHub.'], links: [{ label: 'Protocol source on GitHub', href: 'https://github.com/abiolabolarinwa/Aretia-Finance' }] },

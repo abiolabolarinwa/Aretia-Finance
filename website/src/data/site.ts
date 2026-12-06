@@ -17,7 +17,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export interface Product {
-  slug: 'wallet' | 'pay' | 'shield';
+  slug: 'wallet' | 'pay';
   name: string;
   role: string;
   status: Status;
@@ -57,20 +57,6 @@ export const PRODUCTS: Product[] = [
     ],
     roadmap: ['Merchant payment flows'],
   },
-  {
-    slug: 'shield',
-    name: 'Aretia Shield',
-    role: 'Transaction safety',
-    status: 'built',
-    statusNote: 'Pre-send checks in the wallet build. Privacy features are on the roadmap, not built.',
-    summary: 'Checks every recipient and approval before you sign, and says plainly when something looks wrong.',
-    today: [
-      'Recipient checks before sending: whether it is a contract or a wallet, and whether the address has any on-chain activity at all',
-      'Warnings on unlimited token approvals and on transactions it cannot decode',
-      'Chain-mismatch warnings when a dApp asks for a transaction on the wrong network',
-    ],
-    roadmap: ['Privacy-preserving transaction options'],
-  },
 ];
 
 export const CLIMATE = {
@@ -90,7 +76,6 @@ export const SECURITY = [
   { title: 'Per-site permissions', detail: 'Each website sees only the accounts you connected it to, and you can revoke a site at any time.' },
   { title: 'Auto-lock', detail: 'The wallet locks itself after a period of inactivity.' },
   { title: 'Readable review screens', detail: 'Transactions are decoded before you sign; anything the wallet cannot decode is labelled as such, never guessed.' },
-  { title: 'Aretia Shield', detail: 'Recipient checks and approval warnings before you send.' },
 ];
 
 export const DEVELOPERS = [
@@ -129,7 +114,6 @@ export const NAV: NavGroup[] = [
       { label: 'Aretia Wallet', href: '/wallet/about', description: 'Multichain self-custody wallet' },
       { label: 'Features', href: '/features', description: 'Everything the wallet does today' },
       { label: 'Pay', href: '/features#pay', description: 'Send to ENS and .sol names' },
-      { label: 'Shield', href: '/features#shield', description: 'Pre-send safety checks' },
     ],
   },
   {

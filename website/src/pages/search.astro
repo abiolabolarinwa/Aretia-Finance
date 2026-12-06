@@ -10,7 +10,7 @@ const posts = await getPublishedPosts();
 const pages = [
   { title: 'Web wallet', text: 'Connect the Solana wallet you already use to see balances and activity, trade tokens and launch your own.', url: '/wallet' },
   { title: 'Aretia Wallet', text: 'Multichain self-custody wallet for Solana and EVM networks.', url: '/wallet/about' },
-  { title: 'Features', text: 'Wallet, Pay, Shield and security.', url: '/features' },
+  { title: 'Features', text: 'Wallet, Pay and security.', url: '/features' },
   { title: 'Carbon Credit', text: 'Sandbox software for putting registry-authorised carbon credits on a chain. Not live.', url: '/carboncredit' },
   { title: 'About', text: 'Why Aretia exists.', url: '/about' },
   ...PRODUCTS.map((p) => ({ title: p.name, text: `${p.role}. ${p.summary}`, url: `/features#${p.slug}` })),

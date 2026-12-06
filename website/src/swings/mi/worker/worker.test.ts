@@ -166,13 +166,15 @@ describe('tasks from configuration', () => {
     expect(sup({ MI_ADAPTERS: 'pancakeswap-v2-bnb', MI_SUPPLY: '0' })).toEqual([]);
   });
 
-  it('adds Solana discovery and refresh tasks only for the venues MI_SOLANA_DISCOVERY names', () => {
+  it('adds Solana discovery tasks only for the venues MI_SOLANA_DISCOVERY names, and a refresher for those and every followed Solana venue', () => {
     const sol = (env: Record<string, string>) => ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb', ...env }).filter((i) => i.includes(':discover') || (i.endsWith(':refresh') && i.includes('solana')));
     expect(sol({})).toEqual([]);
     expect(sol({ MI_SOLANA_DISCOVERY: '0' })).toEqual([]);
     expect(sol({ MI_SOLANA_DISCOVERY: 'raydium-cpmm-solana,nope' })).toEqual(['raydium-cpmm-solana:discover', 'raydium-cpmm-solana:refresh']);
     expect(sol({ MI_SOLANA_DISCOVERY: 'raydium-cpmm-solana', MI_REFRESH: '0' })).toEqual(['raydium-cpmm-solana:discover']);
     expect(sol({ MI_SOLANA_DISCOVERY: '*' }).filter((i) => i.endsWith(':discover'))).toHaveLength(8);
+    expect(ids({ MI_ADAPTERS: 'orca-whirlpool-solana,pancakeswap-v2-bnb' }).filter((i) => i.endsWith(':refresh') && i.includes('solana'))).toEqual(['orca-whirlpool-solana:refresh']);
+    expect(ids({ MI_ADAPTERS: 'orca-whirlpool-solana', MI_REFRESH: '0' }).some((i) => i.endsWith(':refresh'))).toBe(false);
   });
 });
 

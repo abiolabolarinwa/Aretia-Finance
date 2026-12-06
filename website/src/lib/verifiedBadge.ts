@@ -1,5 +1,5 @@
 /**
- * The "Verified by Aretia" badge as a DOM element, for the wallet, Radar, the Launch screens and the token page.
+ * The "Verified by Aretia" badge as a DOM element, for the wallet, the Launch screens and the token page.
  *
  *   import { verifiedBadge } from '../lib/verifiedBadge';
  *   const badge = verifiedBadge('solana', mint);      // an HTMLElement, or null when the token is not on the list

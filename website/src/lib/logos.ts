@@ -1,4 +1,4 @@
-export type ProductKey = 'wallet' | 'swap' | 'pay' | 'market' | 'carbon' | 'marketplace' | 'shield' | 'radar';
+export type ProductKey = 'wallet' | 'swap' | 'pay' | 'market' | 'carbon' | 'marketplace';
 
 export const PRODUCT_NAMES: Record<ProductKey, string> = {
   wallet: 'Aretia Wallet',
@@ -7,8 +7,6 @@ export const PRODUCT_NAMES: Record<ProductKey, string> = {
   market: 'Aretia Market',
   carbon: 'Aretia Carbon Credit',
   marketplace: 'Aretia Marketplace',
-  shield: 'Aretia Shield',
-  radar: 'Aretia Radar',
 };
 
 /**
@@ -44,15 +42,6 @@ export const GLYPHS: Record<ProductKey, string> = {
   marketplace:
     `<path d="M8 32h48" fill="none" stroke="${ACCENT}" stroke-width="1.8" stroke-linecap="round"/>` +
     [[15, 25], [23.5, 19], [32, 25], [40.5, 19], [49, 25]].map(([c, y]) => `<rect x="${c! - 3.2}" y="${y}" width="6.4" height="19" rx="1.6" fill="${WHITE}"/>`).join(''),
-  // A solid shield with a keyhole and a few cracks: held against attack.
-  shield:
-    `<path d="M32 9L50 15V30C50 41 42.5 49 32 54C21.5 49 14 41 14 30V15Z" fill="${WHITE}"/>` +
-    `<circle cx="32" cy="28.5" r="5" fill="${TILE}"/><path d="M29.5 31.5H34.5L36.5 42H27.5Z" fill="${TILE}"/>` +
-    `<path d="M15.5 18L21 24.5L18.5 28.5M43.5 13.5L41.5 20M50 33.5L44 36.5M21 47L26 45" fill="none" stroke="${TILE}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`,
-  // A web (spider) chart: two rings, six spokes and a filled reading across them.
-  radar:
-    `<path d="M32 11L50.2 21.5V42.5L32 53L13.8 42.5V21.5Z M32 21.5L41.1 26.8V37.3L32 42.5L22.9 37.3V26.8Z M32 32L32 11M32 32L50.2 21.5M32 32L50.2 42.5M32 32L32 53M32 32L13.8 42.5M32 32L13.8 21.5" fill="none" stroke="${WHITE}" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>` +
-    `<path d="M32 16L43.3 25.5L46.7 40.5L32 42L19 39.5L21.6 26Z" fill="${ACCENT}" fill-opacity=".7" stroke="${WHITE}" stroke-width="1.8" stroke-linejoin="round"/>`,
 };
 
 export const markSvg = (k: ProductKey, size = 64): string =>
@@ -66,6 +55,4 @@ export const BARE: Record<ProductKey, { main: string; accent: string }> = {
   market: { main: '#111114', accent: '#4f46e5' },
   carbon: { main: '#16a34a', accent: '#65a30d' },
   marketplace: { main: '#111114', accent: '#4f46e5' },
-  shield: { main: '#111114', accent: '#4f46e5' },
-  radar: { main: '#111114', accent: '#4f46e5' },
 };

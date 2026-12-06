@@ -1447,8 +1447,7 @@ const sendTips = [
   .wapp__tokencard-stats dd { margin: 0; overflow: hidden; font-size: 12.5px; font-weight: 600; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
   .wapp__tokencard-foot { overflow: hidden; font-size: 11px; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
   .wapp[data-connected='false'][data-view='shield'] .wapp__gate,
-  .wapp[data-connected='false'][data-view='radar'] .wapp__gate,
-  .wapp[data-view='shield'] [data-refresh], .wapp[data-view='radar'] [data-refresh] { display: none; }
+  .wapp[data-view='shield'] [data-refresh] { display: none; }
   .wapp-rd__chains { display: flex; flex-wrap: wrap; gap: 8px; }
   .wapp-rd__chains[hidden] { display: none; }
   .wapp-rd__chain { padding: 6px 12px; font: inherit; font-size: 12px; color: var(--color-strong); background: var(--color-bg); border: 1.5px solid var(--color-border-strong); border-radius: 999px; cursor: pointer; }
@@ -1878,11 +1877,9 @@ const sendTips = [
   .wapp__pane[data-pane='ultimate-city-search'] { width: 100%; max-width: 1280px; justify-self: center; }
   .wapp[data-view='ultimate-city-search'] .wapp__gate, .wapp[data-view='ultimate-city-search'] [data-refresh] { display: none; }
   .wapp__pane[data-pane='activity'] { width: 100%; max-width: 1080px; justify-self: center; }
-  .wapp__pane:is([data-pane='radar'], [data-pane='carbon'], [data-pane='launch']) { width: 100%; max-width: 1120px; justify-self: start; }
+  .wapp__pane:is([data-pane='carbon'], [data-pane='launch']) { width: 100%; max-width: 1120px; justify-self: start; }
   .wapp__pane[data-pane='launchbox'] { width: 100%; min-width: 0; justify-self: start; }
-  /* Radar is one lookup, so it sits in the middle of the page rather than against the sidebar. */
-  .wapp__pane[data-pane='radar'] { justify-self: center; }
-  @media (min-width: 961px) { .wapp__pane:is([data-pane='radar'], [data-pane='carbon'], [data-pane='launch']) .wapp__grid--trade { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+  @media (min-width: 961px) { .wapp__pane:is([data-pane='carbon'], [data-pane='launch']) .wapp__grid--trade { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
 
   /* ---- Swap opened over the page it was started from ---- */
   .wapp-swapdlg { position: fixed; inset: 0; z-index: 300; display: grid; place-items: start center; overflow-y: auto; padding: calc(var(--nav-height, 64px) + 12px) 16px 32px; background: rgba(17, 17, 20, 0.5); }
@@ -3752,8 +3749,6 @@ const sendTips = [
     .wapp-pay .wapp-pay__to .wapp__input { min-height: 44px; border-radius: 11px; }
     .wapp-pay .wps { gap: 10px; }
   }
-  /* The phone app leaves Radar and Shield out for now (the website keeps them): every button that opens them is hidden in the app. */
-  html.is-app :is(button, a)[data-nav='radar'], html.is-app :is(button, a)[data-nav='shield'], html.is-app li:has(> [data-nav='radar']), html.is-app li:has(> [data-nav='shield']) { display: none !important; }
   /* Launch, everywhere: the picture is a round avatar with a badge (+ to add, pencil to change) and a small bin to remove it;
      links carry an icon instead of a word. Then, on phones, the four steps in Apple's manner: a large title over a progress bar
      in four parts, filled fields with no outlines, grouped sections, and Back / Next as one pair at the bottom. */

@@ -56,7 +56,6 @@ const ICONS = {
   launch: 'M12 3c3 2 4.5 5 4.5 9l-2 3h-5l-2-3C7.5 8 9 5 12 3z|M9.5 15l-2 4 3-1.5M14.5 15l2 4-3-1.5|M12 9.5h.01',
   promote: 'M3.5 10.5v3a1 1 0 0 0 1 1H7l6 4.5v-14L7 9.5H4.5a1 1 0 0 0-1 1z|M16.5 9a4 4 0 0 1 0 6|M19 6.5a7.5 7.5 0 0 1 0 11',
   shield: 'M12 3l7.5 3v5.5c0 4.5-3.2 8-7.5 9.5-4.3-1.5-7.5-5-7.5-9.5V6z',
-  radar: 'M12 12m-8.5 0a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0|M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0|M12 12l6-6',
   activity: 'M4 6h16M4 12h16M4 18h10',
   referrals: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M2.5 20a6.5 6.5 0 0 1 13 0|M16 4.5a3.5 3.5 0 0 1 0 6.5|M18 14a6.5 6.5 0 0 1 3.5 6',
   settings: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z|M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
@@ -70,10 +69,7 @@ export const PROMOTE_ICON = ICONS.promote;
 
 const nav = (view: string) => (): void => document.querySelector<HTMLElement>(`.wapp__nav [data-nav="${view}"]`)?.click();
 
-/** Pages the phone app leaves out for now (the website keeps them). */
-export const APP_HIDDEN_VIEWS = ['radar', 'shield'];
-
-/** Everything the app does, grouped, with plain titles and what each is for. In the app, Radar and Shield are left out for now. */
+/** Everything the app does, grouped, with plain titles and what each is for. */
 export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
   const groups: [string, Item[]][] = [
     ['Money', [
@@ -100,9 +96,7 @@ export function sidebarGroups(inApp = isNativeApp()): [string, Item[]][] {
       { title: 'Settings', sub: 'Appearance, sound, alerts and this device', icon: ICONS.settings, go: () => openSettings() },
     ]],
   ];
-  if (!inApp) return groups;
-  // Without Shield and Radar, what is left of "Safety and history" is history.
-  return groups.map(([t, items]): [string, Item[]] => [t === 'Safety and history' ? 'History' : t, items.filter((i) => !(i.view && APP_HIDDEN_VIEWS.includes(i.view)))]).filter(([, items]) => items.length > 0);
+  return groups;
 }
 
 function avatar(address: string | null, cls: string): HTMLElement {

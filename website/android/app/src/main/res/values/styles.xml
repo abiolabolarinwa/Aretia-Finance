@@ -22,7 +22,7 @@
     </style>
 
 
-    <!-- The launch screen: white with the Aretia logo and aretiafinance.com under it, the same as the opening the page then shows. -->
+    <!-- The launch screen: logo blue with the Aretia logo in white and aretiafinance.com under it, the same as the opening the page then shows. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@color/aretia_launch</item>
         <item name="android:windowBackground">@color/aretia_launch</item>

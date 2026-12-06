@@ -369,6 +369,8 @@ export function createPoolDatafeed(
     tradesImpl?: typeof fetchTrades;
     /** How long Aretia's endpoint has to answer before GeckoTerminal is also read directly, in milliseconds. */
     hedgeMs?: number;
+    /** Wait before asking Aretia's route once more when every source failed. */
+    serverRetryMs?: number;
     /** How long Aretia's own index is waited for before the outside sources are also read (default 600). */
     indexerHeadStartMs?: number;
     /** True once the chart this datafeed serves has been closed: reads still waiting their turn for GeckoTerminal are then dropped. */
@@ -388,6 +390,7 @@ export function createPoolDatafeed(
   /** Shown beside the symbol in the chart's legend, like "DOPE / USD · 15 · aretiafinance.com". */
   const exchange = o.exchange ?? 'aretiafinance.com';
   const hedgeMs = deps.hedgeMs ?? HEDGE_MS;
+  const serverRetryMs = deps.serverRetryMs ?? 1500;
   const timers = new Map<string, ReturnType<typeof setInterval>>();
   /** Where the newest read came from (see `candles`). */
   let lastMeta: CandleMeta | null = null;
@@ -448,13 +451,13 @@ export function createPoolDatafeed(
    * index when GeckoTerminal has nothing or refuses), so a visitor's own allowance is not spent. Null on any failure (not deployed,
    * refused, unreadable) so the caller can go direct.
    */
-  async function fromServer(res: Resolution, beforeSec: number, limit: number, outside = false, flips = 0): Promise<Read | null> {
+  async function fromServer(res: Resolution, beforeSec: number, limit: number, outside = false, flips = 0, force = false): Promise<Read | null> {
     if (!deps.viaServer) return null;
     // `outside`: an indexed pool whose index has no candles asks the shared GeckoTerminal route, like any other pool.
     const own = o.source === 'aretia' && !outside;
     // A route that failed in the last minute is skipped, so each load does not wait on a refusal before going direct.
     const route = own ? `${CANDLES_ROUTE}-aretia` : CANDLES_ROUTE;
-    if (routeIsDown(route, now())) return null;
+    if (!force && routeIsDown(route, now())) return null;
     const q = new URLSearchParams({ chain: o.chain, pool: o.pool, tf: res.tf, agg: String(res.aggregate), before: String(Math.floor(beforeSec)), limit: String(limit), token: own ? side : geckoSide, currency });
     if (own) q.set('source', 'aretia');
     try {
@@ -466,7 +469,7 @@ export function createPoolDatafeed(
         const want = own || flips > 0 ? geckoSide : sideFromMeta(json, o.target, geckoSide);
         if (want !== geckoSide) {
           geckoSide = want;
-          return fromServer(res, beforeSec, limit, outside, flips + 1);
+          return fromServer(res, beforeSec, limit, outside, flips + 1, force);
         }
         return { bars: parseBars(json), meta: metaFromBody(json, own ? 'aretia-index' : 'geckoterminal') };
       }
@@ -563,8 +566,19 @@ export function createPoolDatafeed(
     });
     const winner = await Promise.race([server, late]);
     clearTimeout(timer);
-    if (winner !== 'late') return winner ?? (await direct());
-    return firstGood(server, direct());
+    try {
+      if (winner !== 'late') return winner ?? (await direct());
+      return await firstGood(server, direct());
+    } catch (e) {
+      if (e instanceof CancelledRead) throw e;
+      // GeckoTerminal read directly is often refused by the browser (no CORS headers once its limit is hit), and Aretia's route
+      // may have failed just once (a 502/503 from a busy moment). Before giving up, ask Aretia's route once more, even if it was
+      // marked down a moment ago.
+      await new Promise((r) => setTimeout(r, serverRetryMs));
+      const again = await fromServer(res, beforeSec, limit, true, 0, true);
+      if (again) return again;
+      throw e;
+    }
   }
 
   async function loadFromSources(res: Resolution, beforeSec: number, limit: number, attempts: number): Promise<Read> {

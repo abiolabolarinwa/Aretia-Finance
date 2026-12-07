@@ -23,6 +23,7 @@ import { enabledSolana, enabledSpecs, rulesFrom, runAll, type RunnerEnv } from '
 import { SOLANA_SPECS } from '../dexes.js';
 import { discoverVenue, discoveryAdapters } from '../solana/discovery.js';
 import { refreshSolanaReserves } from '../solana/refresher.js';
+import { REFERENCE_POOLS } from '../quoteReference.js';
 import { deepenWatchedHistory, followWatchedPools } from '../solana/engine.js';
 import { gateFor } from '../solana/gate.js';
 import { listenableVenues, registerHeard, startListener, type Heard, type Listener, type Socket } from '../solana/listener.js';
@@ -77,6 +78,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     return r;
   };
   const rules = rulesFrom(d.env);
+  const REFERENCE_KEYS = Object.entries(REFERENCE_POOLS).flatMap(([c, list]) => (list ?? []).map((a) => `${c}:${a}`));
 
   // The pools open Markets pages are showing now, grouped by adapter. One answer is reused for two seconds by every task that needs it.
   const watchEvery = int(d.env.MI_WATCH_EVERY_SECONDS, 2, 1, 600) * 1000;
@@ -98,12 +100,15 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
         adding = false;
       });
   };
-  const watch = { at: 0, byAdapter: new Map<string, MiPool[]>() };
+  const watch = { at: 0, byAdapter: new Map<string, MiPool[]>(), onScreen: new Set<string>() };
   const refreshWatch = async (): Promise<void> => {
     if (!d.watched || d.now() - watch.at < 2_000) return;
     watch.at = d.now();
     try {
-      const keys = await d.watched();
+      // Each chain's dollar reference pools are always followed (and added if the index lacks them), so a chart's dollar candles never
+      // wait for someone to open the reference pool itself.
+      const shown = await d.watched();
+      const keys = [...new Set([...shown, ...REFERENCE_KEYS])];
       const got = keys.length > 0 ? await d.store.getPools(keys.slice(0, 300)) : new Map<string, MiPool>();
       const found = [...got.values()];
       // A chart is showing a pool the index does not know (the site could not add it: on BNB the free nodes refuse the history reads
@@ -112,6 +117,8 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       const by = new Map<string, MiPool[]>();
       for (const p of found) by.set(p.adapterId, [...(by.get(p.adapterId) ?? []), p]);
       watch.byAdapter = by;
+      // Only pools on screen make an exchange run every few seconds; the reference pools ride along at the usual pace.
+      watch.onScreen = new Set(found.filter((p) => shown.includes(p.key)).map((p) => p.adapterId));
     } catch {
       watch.byAdapter = new Map();
     }
@@ -138,7 +145,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     id,
     chain,
     // While somebody is watching one of this adapter's pools, it runs every MI_WATCH_EVERY_SECONDS instead of every 15 seconds (EVM; Solana has its own task).
-    idleMs: d.watched && chain !== 'solana' ? () => (watch.byAdapter.has(id) ? watchEvery : undefined) : undefined,
+    idleMs: d.watched && chain !== 'solana' ? () => (watch.onScreen.has(id) ? watchEvery : undefined) : undefined,
     run: async (budgetMs) => {
       await refreshWatch();
       const report = await runAll({ env: { ...d.env, MI_ADAPTERS: id, MI_SOLANA_GATE: d.env.MI_SOLANA_GATE === '0' ? '0' : '1' }, store: d.store, fetchImpl: d.fetchImpl, now: d.now, budgetMs, launch: d.launch ?? null, extraPools: d.watched && chain !== 'solana' ? async (aid) => watch.byAdapter.get(aid) ?? [] : undefined });

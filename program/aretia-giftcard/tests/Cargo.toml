@@ -1,0 +1,22 @@
+[package]
+name = "aretia-giftcard-it"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Integration tests for the Aretia GiftCard program, run in LiteSVM against the committed devnet build."
+
+# Its own workspace: these Solana crates are a different major version from the ones the program builds with.
+[workspace]
+
+[dependencies]
+litesvm = "0.18"
+solana-address = { version = "~2.7", features = ["curve25519", "decode"] }
+solana-keypair = "3"
+solana-signer = "3"
+solana-instruction = "~3.5"
+solana-message = "4"
+solana-transaction = "4"
+solana-sdk-ids = "3"
+solana-account = "4"
+solana-clock = "~3.2"
+sha2 = "0.10"

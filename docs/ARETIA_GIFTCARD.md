@@ -1,9 +1,8 @@
 # Aretia GiftCard
 
-**Status (2026-12-07): milestones 1 and 2 of several. UNAUDITED. NOT deployed on any network, testnet or mainnet. No app code uses it yet.**
-
-USDC gifts from one Aretia user to another. The sender locks USDC in an escrow contract for one named recipient wallet; only that
-wallet can accept it, with its own signed transaction. The blockchain is the record of money; the app (later milestones) only indexes it.
+**Status (2026-12-07): all seven milestones built. UNAUDITED. NOT deployed on any network, testnet or mainnet. Off on the site
+(`PUBLIC_GIFTCARD_ENABLED` and `GIFTCARD_ENABLED` unset). Never tried with real or test USDC on a live network, and the page has not
+been seen in a browser yet.** Real customer funds must wait for an independent audit (milestone 7).
 
 ## Owner decisions (2026-12-07)
 
@@ -14,13 +13,15 @@ wallet can accept it, with its own signed transaction. The blockchain is the rec
 
 ## Milestones
 
-1. **EVM escrow contract + tests** (this one): `contracts-evm/AretiaGiftCard.sol`.
-2. **Aretia usernames and profiles** (server and page client done; the screens come with the /giftcard page in milestone 5).
-3. Solana Anchor program with the same rules.
-4. D1 tables, indexer of contract events (idempotent, waits for finality), API.
-5. `/giftcard` page, home entry, send and receive flows (behind a flag, off).
-6. Notifications (in-app + existing push), from indexed chain events only.
-7. Testnet deployments, then an independent audit before any mainnet deployment.
+| # | What | Where | State |
+|---|---|---|---|
+| 1 | EVM escrow contract + tests | `contracts-evm/AretiaGiftCard.sol` | built, 12 tests incl. fuzz/invariant |
+| 2 | Profiles and usernames | `/api/profile`, `website/src/profile/` | built, 26 tests |
+| 3 | Solana program, same rules | `program/aretia-giftcard/` | built (devnet build), 9 LiteSVM tests incl. fuzz |
+| 4 | D1 records, chain verification, API | `/api/giftcard`, `website/api/_giftcard.ts`, `_giftChain.ts` | built, 16 tests |
+| 5 | Page, home card, send/receive flows | `website/src/giftcard/panel.ts`, wallet `#/giftcard`, `/giftcard` | built; NOT yet seen in a browser |
+| 6 | Notifications (in-app, push) | `gift_card_notifications`, `website/api/_giftPush.ts` | built, tested with fakes |
+| 7 | Testnet deploy, then audit | owner | NOT done: needs owner keys and an auditor |
 
 ## The EVM contract
 
@@ -96,3 +97,90 @@ npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0001_profi
 
 Then in the Cloudflare Pages project: add a D1 binding `ARETIA_DB` -> `aretia-core`, and a secret `PROFILE_SESSION_SECRET` (a long
 random value of its own). Until both exist, `/api/profile` answers 503. Nothing on the site calls it yet.
+
+## Solana program (milestone 3)
+
+`program/aretia-giftcard/` (anchor-lang 0.30.1, built with `cargo build-sbf`, no Anchor CLI, like the pool). Program id in the code:
+`JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1` (keypair kept OUTSIDE the repo, on the owner's machine at
+`~/.config/solana/aretia-giftcard-devnet-program.json`). The committed `artifacts/aretia_giftcard.so` is the `--features devnet` build
+(Circle devnet USDC `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`); the default build names mainnet USDC. A mainnet deployment gets its
+own program id and keypair, and its upgrade authority should go to the treasury multisig.
+
+- `create_gift(id, amount, expiry, reference)`: gift record PDA `["gift", sender, id]`, vault PDA `["vault", gift]`; checks the vault
+  received exactly `amount`.
+- `accept_gift` (recipient signs; makes their USDC account if missing), `decline_gift` (recipient), `cancel_gift` (sender, before expiry),
+  `refund_expired_gift` (anyone; after a decline or expiry; pays only the sender's own USDC account).
+- After a payout the vault is closed (rent back to the sender) and the record stays with its final status, so history can be read from
+  the chain. Anything a stranger sends into a vault leaves with the payout.
+- Tests: `cd program/aretia-giftcard/tests && cargo test --release` (LiteSVM; they check the artifact against its `.sha256`).
+
+## Records, verification and API (milestone 4)
+
+D1 tables (`website/d1-aretia/0002_giftcards.sql`): `gift_cards`, `gift_card_events`, `gift_card_notifications`. The brief's
+`gift_card_recipients` is the profiles tables (`profiles`, `profile_wallets`), and `gift_card_networks` is code
+(`website/src/giftcard/networks.ts`), so it cannot drift from what the server enforces. D1 has no row-level security: every query in
+`_giftcard.ts` is scoped to the signed-in profile as sender or recipient (tested).
+
+**The chain is the record of money.** A row becomes pending (funded), redeemed, declined, cancelled or refunded only when the server reads
+that state from the chain: EVM by `getGiftCard(id)` at (latest block - confirmations) (3 Ethereum/Avalanche, 10 Base/Optimism,
+20 Arbitrum, 64 Polygon); Solana by reading the record with `finalized` commitment, owned by the program. A create transaction is tied
+to its row by a random 32-byte `ref` stored on-chain. Amount, sender, recipient, expiry and ref must all match, or the row is marked
+failed. An RPC failure is "try again", never a status. A reorganisation before the confirmed depth leaves the gift unconfirmed (tested).
+Events and notifications have unique keys, so re-reading never duplicates them. Amounts are integer text, never floats.
+
+`POST /api/giftcard` ops: `networks`, `draft`, `funding`, `sync`, `get`, `list`, `stats`, `seen`, `notifications`, `read`.
+`GET /api/giftcard?sweep=1` with `Authorization: Bearer CRON_SECRET` re-reads every gift in motion and sends pushes; run it every minute
+with the server scheduler (`SCHEDULER_JOBS=alerts,launchbox,giftcard`, `server/worker/scheduler.mjs`).
+
+## Page (milestone 5)
+
+Inside the wallet at `#/giftcard` (deep link `#/giftcard/<gift id>`; `/giftcard` and `/giftcard?gift=<id>` redirect there), a sidebar
+entry, and a home card ("Give digital value. Instantly.") with a count of unopened gifts. Black, white and grey only.
+Sign in with an Aretia profile -> choose a username -> dashboard (Send a Gift, Redeem a Gift, five totals from confirmed gifts, tabs
+Overview/Sent/Received/History, History filters, "Show more" paging, offline copy of the last list) -> six-step send (recipient search,
+amount with $5-$500 chips, network with balance check and fee estimate, eight themes with live preview and message, 7/30/60/90-day
+expiry, review with explicit confirmation) -> progress (exact-amount approval on EVM, never unlimited) -> "Your gift is on its way!".
+A gift opens with Accept / Decline (recipient), Cancel (sender, before expiry), Refund (sender, after decline or expiry), its history
+and explorer links. Transactions go through the wallets Aretia already uses (EvmSession; the sidebar Solana wallet, whose signed
+transaction is checked byte for byte before sending). The personal message is kept by Aretia, not written on-chain.
+
+## Notifications (milestone 6)
+
+Made only from confirmed chain changes: received, confirmed, accepted, redeemed, declined, cancelled, refunded, expired, failed, plus
+"transaction sent". Shown in the GiftCard bell (with unread count) and pushed through the EXISTING alert channels (browser push and
+phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's profile, once each, never older than a day.
+
+## Environment variables
+
+| Name | Where | What |
+|---|---|---|
+| `PUBLIC_GIFTCARD_ENABLED=1` | build | shows the page, sidebar entry and home card |
+| `GIFTCARD_ENABLED=1` | Pages | turns on `/api/giftcard` (503 until then) |
+| `ARETIA_DB` | Pages D1 binding | database `aretia-core` (migrations `0001`, `0002`) |
+| `PROFILE_SESSION_SECRET` | Pages secret | signs profile sessions (own long random value) |
+| `GIFTCARD_TESTNET=1` | Pages | use the test networks and Circle test USDC |
+| `GIFTCARD_CONTRACT_<NETWORK>` | Pages | deployed contract (EVM) or program id (SOLANA); a network is usable only when set. `BNB` is ignored. |
+| `GIFTCARD_RPC_<NETWORK>` | Pages, optional | comma-separated https RPC URLs (default: public nodes) |
+| `CRON_SECRET` | Pages + server | the sweep's bearer secret (already used by alerts) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_*`, `FCM_SERVICE_ACCOUNT`, `SITE_ORIGIN` | Pages | already set for alerts; used to push |
+
+## Deployment (owner; testnets first)
+
+1. D1: `npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0002_giftcards.sql` (after 0001).
+2. EVM testnets (Sepolia, Base Sepolia, Amoy, Arbitrum Sepolia, OP Sepolia, Fuji): deploy `AretiaGiftCard.artifact.json` bytecode with
+   constructor `(Circle test USDC, 1000000, 10000000000)`; verify with `AretiaGiftCard.standard-input.json`. Check each USDC address
+   on Circle's page first.
+3. Solana devnet: `solana program deploy program/aretia-giftcard/artifacts/aretia_giftcard.so --program-id ~/.config/solana/aretia-giftcard-devnet-program.json -u devnet`.
+4. Pages: `GIFTCARD_TESTNET=1`, `GIFTCARD_ENABLED=1`, the contract addresses; build a preview with `PUBLIC_GIFTCARD_ENABLED=1`; try every
+   flow with test USDC on two profiles.
+5. Independent audit of both programs. Only then mainnet deployments, `GIFTCARD_TESTNET` unset, and an owner go-ahead.
+
+## Security notes
+
+- No admin, fee, pause, sweep or upgrade path in the EVM contract; the Solana program's only power is its upgrade authority.
+- Recipient-bound: only the recipient wallet can accept, by signing. No bearer secret exists.
+- The server never credits balances and cannot move escrow; a page report only makes it look at the chain.
+- Approval is for the exact gift amount. Only Circle's native USDC is accepted; BNB Chain is disabled.
+- Sign-in messages are purpose-bound (profile vs wallet vs game), nonces single-use, sessions revocable.
+- Known limits: USDC blacklisting can block an accept (refund at expiry) or a refund (until unlisted); USDC sent straight to the
+  EVM contract is stuck; a sender whose drafts never fund leaves harmless draft rows.

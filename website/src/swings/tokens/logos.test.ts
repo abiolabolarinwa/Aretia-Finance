@@ -66,9 +66,9 @@ describe('GeckoTerminal pictures', () => {
     expect(parseGeckoLogos({ data: 'x' })).toEqual([]);
   });
 
-  it('asks GeckoTerminal about a token DexScreener has no picture for', async () => {
-    const f = vi.fn(async (url: string) => (url.includes('dexscreener') ? new Response('[]') : new Response(JSON.stringify({ data: [{ attributes: { address: EVM.toLowerCase(), image_url: 'https://assets.geckoterminal.com/x.png' } }] })))) as unknown as typeof fetch;
-    expect(await ensureLogos('bnb', [EVM], f)).toBe(true);
-    expect(cachedLogo('bnb', EVM)).toBe('https://assets.geckoterminal.com/x.png');
+  it('never asks GeckoTerminal (owner decision 2026-12-07: no GeckoTerminal)', async () => {
+    const f = vi.fn(async () => new Response('[]')) as unknown as typeof fetch;
+    expect(await ensureLogos('bnb', [EVM], f)).toBe(false);
+    expect((f as unknown as { mock: { calls: unknown[][] } }).mock.calls.every((c) => !String(c[0]).includes('geckoterminal'))).toBe(true);
   });
 });

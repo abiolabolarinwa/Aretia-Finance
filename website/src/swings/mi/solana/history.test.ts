@@ -40,6 +40,11 @@ describe('loading a watched Solana pool\'s past trades', () => {
     expect(asked[0]!.before).toBeUndefined();
     expect(asked[1]!.before).toBe(SIG(2));
   });
+  it('reads a pool marked complete at its creation (its trades before it was on screen were never kept)', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const r = await deepenWatchedHistory(deps([], asked), [pool({ historyDone: true })], { budgetMs: 10_000 });
+    expect(r.pools).toBe(1);
+  });
   it('stops when the page reaches the hours asked for', async () => {
     const asked: Record<string, unknown>[] = [];
     const old = Math.floor(NOW / 1000) - 25 * 3600;
@@ -49,7 +54,9 @@ describe('loading a watched Solana pool\'s past trades', () => {
   });
   it('leaves pools whose history is complete', async () => {
     const asked: Record<string, unknown>[] = [];
-    const r = await deepenWatchedHistory(deps([], asked), [pool({ historyDone: true })], { budgetMs: 10_000 });
+    const d = deps([], asked);
+    await d.store.setCheckpoint({ adapterId: `${spec.id}|hist|P1`, block: -1, blockHash: '', updatedAt: NOW });
+    const r = await deepenWatchedHistory(d, [pool({ historyDone: true })], { budgetMs: 10_000 });
     expect(r.pools).toBe(0);
     expect(asked).toHaveLength(0);
   });

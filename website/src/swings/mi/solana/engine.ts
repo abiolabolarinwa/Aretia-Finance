@@ -564,12 +564,19 @@ export async function deepenWatchedHistory(d: SolDeps, pools: readonly MiPool[],
   const limit = o.pageSize ?? 100;
   const report = emptyReport(d.spec.id);
   const out = { pools: 0, pages: 0, trades: 0, completed: 0 };
-  const todo = pools.filter((p) => p.state === 'active' && !p.paused && p.quoteVault && !p.historyDone).slice(0, o.maxPools ?? 2);
-  for (const pool of todo) {
+  // A pool's own checkpoint says how far this has read and whether it is finished (block -1). The pool's `historyDone` is not used: a pool
+  // found at its creation is marked done there, though the index may have kept none of its trades from before it was on screen.
+  const todo: { pool: MiPool; cp: Awaited<ReturnType<typeof d.store.getCheckpoint>> }[] = [];
+  for (const p of pools) {
+    if (todo.length >= (o.maxPools ?? 2)) break;
+    if (p.state !== 'active' || p.paused || !p.quoteVault) continue;
+    const cp = await d.store.getCheckpoint(`${d.spec.id}|hist|${p.address}`);
+    if (cp?.block !== -1) todo.push({ pool: p, cp });
+  }
+  for (const { pool, cp } of todo) {
     if (d.now() > deadline) break;
     out.pools++;
     const key = `${d.spec.id}|hist|${pool.address}`;
-    const cp = await d.store.getCheckpoint(key);
     const before = cp?.blockHash && /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(cp.blockHash) ? cp.blockHash : undefined;
     const params: Record<string, unknown> = { limit, commitment: 'finalized' };
     if (before) params.before = before;
@@ -583,11 +590,8 @@ export async function deepenWatchedHistory(d: SolDeps, pools: readonly MiPool[],
     const oldest = sigs[sigs.length - 1];
     const reachedFloor = oldest?.blockTime != null && oldest.blockTime <= floorSec;
     const done = sigs.length < limit || reachedFloor;
-    if (oldest) await d.store.setCheckpoint({ adapterId: key, block: oldest.slot ?? 0, blockHash: oldest.signature, updatedAt: d.now() });
-    if (done) {
-      out.completed++;
-      await d.store.updatePool(pool.key, { historyDone: true });
-    }
+    if (oldest || done) await d.store.setCheckpoint({ adapterId: key, block: done ? -1 : (oldest?.slot ?? 0), blockHash: oldest?.signature ?? cp?.blockHash ?? '', updatedAt: d.now() });
+    if (done) out.completed++;
     if (trades.length > 0) await refreshPool(d, pool, new Map());
   }
   return out;

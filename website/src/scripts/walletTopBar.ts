@@ -53,16 +53,48 @@ export function initTopBar(): void {
   withdraw.title = 'Cash out to a card or bank, or send to another wallet';
   withdraw.addEventListener('click', () => openPay('ramp'));
   box.append(value, connect, deposit, withdraw);
-  // Phones: beside the logo. Computers: just after the search box in the same bar (the search box arrives a little later).
+  // Computers: the search is a round button beside the value, and Deposit and Withdraw sit on their own at the right of the bar.
+  const searchBtn = el('button', 'nav-search-btn');
+  searchBtn.type = 'button';
+  searchBtn.setAttribute('aria-label', 'Search any token');
+  searchBtn.title = 'Search any token';
+  searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const cash = el('div', 'nav-cash');
+  // Phones: beside the logo. Computers: the value first in the bar, then the search button; Deposit and Withdraw at the far right.
   const brand = bar.querySelector('.nav__brand');
   const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1081px)') : null;
+  // Computers: the light/dark switch lives at the bottom of the sidebar.
+  const theme = bar.querySelector<HTMLElement>(':scope > .theme-toggle');
+  const side = document.querySelector<HTMLElement>('.wapp__side');
   const place = (): void => {
-    const search = bar.querySelector(':scope > .wapp-search');
-    if (wide?.matches && search) {
-      if (search.nextElementSibling !== box) search.after(box);
-    } else if (brand) {
-      if (brand.nextElementSibling !== box) brand.after(box);
-    } else if (bar.firstElementChild !== box) bar.prepend(box);
+    if (theme && side) {
+      if (wide?.matches) {
+        if (theme.parentElement !== side) side.append(theme);
+      } else if (theme.parentElement !== bar) {
+        const conn = bar.querySelector(':scope > .nav__connect');
+        if (conn) conn.before(theme);
+        else bar.append(theme);
+      }
+    }
+    if (wide?.matches) {
+      if (brand) {
+        if (brand.nextElementSibling !== box) brand.after(box);
+      } else if (bar.firstElementChild !== box) bar.prepend(box);
+      if (box.nextElementSibling !== searchBtn) box.after(searchBtn);
+      if (deposit.parentElement !== cash) cash.append(deposit, withdraw);
+      const end = bar.querySelector(':scope > .nav__toggle');
+      if (cash.parentElement !== bar || (end && cash.nextElementSibling !== end)) {
+        if (end) end.before(cash);
+        else bar.append(cash);
+      }
+    } else {
+      if (deposit.parentElement !== box) box.append(deposit, withdraw);
+      searchBtn.remove();
+      cash.remove();
+      if (brand) {
+        if (brand.nextElementSibling !== box) brand.after(box);
+      } else if (bar.firstElementChild !== box) bar.prepend(box);
+    }
   };
   place();
   new MutationObserver(place).observe(bar, { childList: true });
@@ -113,7 +145,7 @@ export function initTopBar(): void {
   document.body.append(fab);
   const html = document.documentElement;
   const close = (): void => html.classList.remove('is-searching');
-  fab.addEventListener('click', () => {
+  const toggleSearch = (): void => {
     const open = !html.classList.contains('is-searching');
     html.classList.toggle('is-searching', open);
     if (open)
@@ -122,13 +154,15 @@ export function initTopBar(): void {
         box?.focus();
         box?.dispatchEvent(new Event('wapp-search-open'));
       }, 30);
-  });
+  };
+  fab.addEventListener('click', toggleSearch);
+  searchBtn.addEventListener('click', toggleSearch);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close();
   });
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;
-    if (!html.classList.contains('is-searching') || fab.contains(t) || document.querySelector('[data-wapp-search]')?.contains(t)) return;
+    if (!html.classList.contains('is-searching') || fab.contains(t) || searchBtn.contains(t) || document.querySelector('[data-wapp-search]')?.contains(t)) return;
     close();
   });
   window.addEventListener('hashchange', close);

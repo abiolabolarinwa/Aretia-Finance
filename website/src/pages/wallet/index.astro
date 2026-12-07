@@ -5234,4 +5234,26 @@ const sendTips = [
   }
   /* Settings works without a wallet: no Connect panel above it. */
   .wapp[data-view='settings'] .wapp__gate, .wapp[data-view='settings'] :is([data-title], [data-refresh]) { display: none; }
+
+  /* Computers (2026-12-07): the value first in the bar with the search as a round button beside it; the search opens over the page
+     with recent tokens. Deposit and Withdraw at the right; Connect above the networks column; the light/dark switch at the bottom of
+     the sidebar. The "Take a tour" button is gone (Settings still has Take a tour). */
+  .nav-search-btn, .nav-cash { display: none; }
+  [data-tour-btn] { display: none !important; }
+  @media (min-width: 1081px) {
+    .nav--wallet .nav__bar > .nav-balance { order: -2; margin: 0 4px 0 0; }
+    .nav--wallet .nav__bar > .nav-search-btn { order: -1; display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; padding: 0; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; }
+    .nav--wallet .nav__bar > .nav-search-btn:hover { border-color: var(--color-border-strong); }
+    .nav--wallet .nav__bar > .nav-cash { display: flex; gap: 8px; align-items: center; margin-left: 12px; }
+    .nav--wallet .nav__bar > .nav-cash .nav-balance__btn[hidden] { display: none; }
+    html:not(.is-searching) .nav--wallet .nav__bar > .wapp-search { display: none !important; }
+    html.is-searching .nav--wallet .nav__bar > .wapp-search { display: block !important; position: fixed; top: 14vh; left: 50%; z-index: 210; width: min(620px, calc(100vw - 48px)); max-width: none !important; flex: none !important; margin: 0; transform: translateX(-50%); }
+    html.is-searching .nav--wallet .nav__bar > .wapp-search .wapp-search__input { height: 52px; font-size: 16px; }
+    html.is-searching body::after { content: ''; position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    html.is-searching .nav.nav--wallet { z-index: 205; }
+    .nav--wallet .nav__bar > .nav__connect { position: fixed; top: 16px; left: 60px; z-index: 70; margin: 0; }
+    html:not([data-wapp-sidebar='collapsed']) .nav--wallet .nav__bar > .nav__connect { left: 212px; }
+    .wapp__side > .theme-toggle { flex: 0 0 auto; align-self: flex-start; margin: auto 0 4px 2px; color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }
+    .nav--wallet .nav-balance > .nav-balance__btn:not(.nav-balance__deposit, .nav-balance__withdraw) { display: none; }
+  }
 </style>

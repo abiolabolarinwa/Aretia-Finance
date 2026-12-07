@@ -1152,6 +1152,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     loadBalance();
     const bal = currentBalance();
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
+    // Nothing to spend: say so plainly and offer the way to add some, instead of a row of switched-off buttons.
+    if (bal === 0n) {
+      const from = s.from;
+      const add = el('button', { class: 'wapp__btn wapp__btn--primary wapp__swap-add', text: `Add ${from.symbol}`, attrs: { type: 'button' } });
+      add.addEventListener('click', () => {
+        location.hash = '#/send';
+        window.setTimeout(() => document.querySelector<HTMLElement>('[data-pay-tab="receive"]')?.click(), 60);
+      });
+      row.append(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text: `You have no ${from.symbol} on ${CHAINS[s.chain].name} yet.` }), add]));
+      return row;
+    }
     const chips = el('div', { class: 'wapp__swap-shares', attrs: { role: 'group', 'aria-label': 'Fill in part of your balance' } });
     for (const share of SHARES) {
       const label = share === 100 ? 'Max' : `${share}%`;

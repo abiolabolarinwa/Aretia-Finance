@@ -5241,6 +5241,12 @@ const sendTips = [
   .nav--wallet .aw-connect-btn:not([data-connected='true']) { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-icon { display: block; width: 20px; height: 20px; }
   .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Connected: the same round wallet icon, in green (computers; the label stays for screen readers). */
+  @media (min-width: 721px) {
+    .nav--wallet .aw-connect-btn[data-connected='true'] { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; color: #fff !important; background: #16a34a !important; border-color: #16a34a !important; }
+    .nav--wallet .aw-connect-btn[data-connected='true'] .aw-icon { display: block; width: 20px; height: 20px; }
+    .nav--wallet .aw-connect-btn[data-connected='true'] > :not(.aw-icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
   .nav-balance__withdraw { color: var(--color-strong) !important; background: var(--color-bg-alt) !important; }
   @media (max-width: 720px) { .nav-balance__withdraw { display: none !important; } }
   /* Computers: Discover's four columns each scroll, inside a page that scrolls too. A column at its top or end now hands the wheel on to
@@ -5258,7 +5264,7 @@ const sendTips = [
   .nav-search-btn, .nav-cash { display: none; }
   [data-tour-btn] { display: none !important; }
   @media (min-width: 1081px) {
-    .nav--wallet .nav__bar > .nav-balance { order: -2; margin: 0 4px 0 0; }
+    .nav--wallet .nav__bar > .nav-balance { order: -2; margin: 0 4px 0 28px; }
     .nav--wallet .nav__bar > .nav-search-btn { order: -1; display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; padding: 0; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; }
     .nav--wallet .nav__bar > .nav-search-btn:hover { border-color: var(--color-border-strong); }
     .nav--wallet .nav__bar > .nav-cash { display: flex; gap: 8px; align-items: center; margin-left: 12px; }

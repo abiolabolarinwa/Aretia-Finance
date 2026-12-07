@@ -1013,6 +1013,23 @@
   // MetaMask's own fox, from MetaMask's extension repository (app/images/logo/metamask-fox.svg), on a white tile.
   var METAMASK_ICON = "/assets/wallet/metamask.svg";
 
+  // MetaMask that has not announced itself by EIP-6963 (an older version, or one that answered late) is still in the page as
+  // window.ethereum: connect that extension instead of sending the person to MetaMask's download page or its phone app link.
+  function legacyMetaMask() {
+    var eth = window.ethereum;
+    if (!eth || typeof eth.request !== "function") return false;
+    if (eth.isMetaMask) return true;
+    return Array.isArray(eth.providers) && eth.providers.some(function (p) { return p && p.isMetaMask; });
+  }
+
+  function metaMaskFallback(phone) {
+    return function () {
+      if (legacyMetaMask()) return requestEvm({ uuid: "legacy-injected", rdns: "injected" });
+      if (phone) return requestEvm({ via: "metamask" });
+      window.open("https://metamask.io/download/", "_blank", "noopener");
+    };
+  }
+
   function discoverEvm() {
     if (evm.injected) return;
     evm.injected = [];
@@ -1107,9 +1124,7 @@
     });
     var hasMetaMask = found.some(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); });
     if (!hasMetaMask) {
-      evmTile(list, METAMASK_ICON, phone ? "MetaMask" : "MetaMask (not installed)", evm.picked === "metamask", phone
-        ? function () { requestEvm({ via: "metamask" }); }
-        : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
+      evmTile(list, METAMASK_ICON, phone || legacyMetaMask() ? "MetaMask" : "MetaMask (not installed)", evm.picked === "metamask", metaMaskFallback(phone));
     }
     if (phone || found.length === 0) {
       evmTile(list, WALLETCONNECT_ICON, "Other Ethereum wallet (WalletConnect)", evm.picked === "walletconnect", function () { requestEvm({ via: "walletconnect" }); });
@@ -1212,9 +1227,7 @@
     if (!evm.address) {
       var mm = found.filter(function (w) { return /metamask/i.test(w.rdns) || /metamask/i.test(w.name); })[0];
       if (mm) evmTile(grid, mm.icon, mm.name, evm.picked === mm.uuid, function () { requestEvm({ uuid: mm.uuid, rdns: mm.rdns }); });
-      else evmTile(grid, METAMASK_ICON, "MetaMask", evm.picked === "metamask", phone
-        ? function () { requestEvm({ via: "metamask" }); }
-        : function () { window.open("https://metamask.io/download/", "_blank", "noopener"); });
+      else evmTile(grid, METAMASK_ICON, "MetaMask", evm.picked === "metamask", metaMaskFallback(phone));
     }
     wallets.slice().sort(function (a, b) { return (/phantom/i.test(b.name) ? 1 : 0) - (/phantom/i.test(a.name) ? 1 : 0); }).forEach(function (display) {
       var li = document.createElement("li");

@@ -104,7 +104,7 @@ describe('swap-history backfill', () => {
 describe('blocks per request for the walk', () => {
   it('uses the own range of each chain, except Robinhood, whose node takes far more and whose blocks are very fast', () => {
     expect(swapBackfillRangeOf(chainConfig('ethereum'))).toBe(500);
-    expect(swapBackfillRangeOf(chainConfig('bnb'))).toBe(1000);
+    expect(swapBackfillRangeOf(chainConfig('bnb'))).toBe(250);
     expect(swapBackfillRangeOf(chainConfig('robinhood'))).toBe(25_000);
   });
 });

@@ -29,6 +29,8 @@ export interface RunnerEnv {
   MI_FOLLOW_DEEP?: string;
   /** Chains (comma list, e.g. `ethereum,base`) whose V2/V3 swaps are read chain-wide by event, covering every registered pool (swapScan.ts). Off by default. */
   MI_SWAP_SCAN?: string;
+  /** Per-chain follow limits, e.g. MI_FOLLOW_NEWEST_BNB / MI_FOLLOW_RECENT_BNB. */
+  [perChain: `MI_FOLLOW_${'NEWEST' | 'RECENT'}_${string}`]: string | undefined;
   /** Solana venues whose existing pools are discovered and refreshed (`*` for all, or a comma list of adapter ids). Off by default (solana/discovery.ts). */
   MI_SOLANA_DISCOVERY?: string;
   MI_SOLANA_DISCOVERY_MAX?: string;
@@ -39,6 +41,9 @@ export interface RunnerEnv {
 
 /** Trades older than this are deleted (the database also does it hourly, migration 0021). Charts of up to two weeks stay whole. */
 export const DEFAULT_RETENTION_DAYS = TRACK_RETENTION_DAYS;
+
+/** Chains whose free nodes refuse big answers follow only a few busy pools by default (on-screen and reference pools are always followed). */
+export const LIGHT_FOLLOW: Partial<Record<string, { newest: number; recent: number }>> = { bnb: { newest: 10, recent: 20 } };
 
 /** What runs when nothing is configured: the adapters that were run end to end against a live network (see `live-verified` in dexes.ts). */
 export const DEFAULT_ADAPTERS = ['pancakeswap-v2-bnb', 'raydium-cpmm-solana', 'orca-whirlpool-solana', 'pumpswap-solana'];
@@ -121,7 +126,13 @@ export async function runAll(d: RunAllDeps): Promise<RunAllReport> {
   const engineFor = (spec: DexAdapterSpec, budgetMs: number): EngineDeps => {
     const chain = chainConfig(spec.chain, d.env);
     const read = d.readFor ? d.readFor(spec) : makeRead(chain.rpcUrls, { fetchImpl: d.fetchImpl });
-    return { spec, chain, read, store: d.store, rules, now: d.now, launch: d.launch ?? null, extraPools: d.extraPools ? () => d.extraPools!(spec.id) : undefined, nativeUsd: nativeUsdReader(chain, read, d.now), budgetMs, followNewest: count(d.env.MI_FOLLOW_NEWEST), followRecent: count(d.env.MI_FOLLOW_RECENT), ...(swapScan(spec) ? { swapScan: true, scanCache: scanCacheFor(spec.id) } : {}) };
+    // Per chain: MI_FOLLOW_NEWEST_BNB and MI_FOLLOW_RECENT_BNB win over the shared settings. BNB's free nodes refuse big answers, so by default
+    // it follows only a few busy pools besides the ones on screen and the dollar reference pools (always followed).
+    const up = spec.chain.toUpperCase();
+    const light = LIGHT_FOLLOW[spec.chain];
+    const followNewest = count(d.env[`MI_FOLLOW_NEWEST_${up}`]) ?? light?.newest ?? count(d.env.MI_FOLLOW_NEWEST);
+    const followRecent = count(d.env[`MI_FOLLOW_RECENT_${up}`]) ?? light?.recent ?? count(d.env.MI_FOLLOW_RECENT);
+    return { spec, chain, read, store: d.store, rules, now: d.now, launch: d.launch ?? null, extraPools: d.extraPools ? () => d.extraPools!(spec.id) : undefined, nativeUsd: nativeUsdReader(chain, read, d.now), budgetMs, followNewest, followRecent, ...(swapScan(spec) ? { swapScan: true, scanCache: scanCacheFor(spec.id) } : {}) };
   };
 
   // A backfill requested by an administrator runs first, in its own slice of the budget.

@@ -26,19 +26,19 @@ function deps(calls: string[]): SolDeps {
 }
 
 describe('following the pools people are watching', () => {
-  it('reads only active, unpaused pools that traded in the last 24 hours', async () => {
+  it('reads only active, unpaused pools that traded in the last 24 hours or have no stored trade yet', async () => {
     const calls: string[] = [];
     const pools = [
       pool({ address: '1' }),
       pool({ address: '2', lastTradeAt: NOW - 3 * 86_400_000 }), // quiet for days: left to the normal rotation
       pool({ address: '3', state: 'inactive' }),
       pool({ address: '4', paused: true }),
-      pool({ address: '5', lastTradeAt: null }),
+      pool({ address: '5', lastTradeAt: null }), // no trade stored yet: read, so it gets its first
       pool({ address: '6', quoteVault: null }),
     ];
     const r = await followWatchedPools(deps(calls), pools, { budgetMs: 10_000, maxPools: 10 });
-    expect(r.polled).toBe(1);
-    expect(calls).toEqual(['getSignaturesForAddress']); // one signature read; nothing new, so nothing more
+    expect(r.polled).toBe(2);
+    expect(calls).toEqual(['getSignaturesForAddress', 'getSignaturesForAddress']); // one signature read each; nothing new, so nothing more
     expect(r.traded).toBe(0);
   });
   it('reads at most maxPools in a pass', async () => {

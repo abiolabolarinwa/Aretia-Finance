@@ -115,7 +115,7 @@ const CSS = `
 .gc-card__msg { position: relative; z-index: 1; margin: 0; font-size: 14px; opacity: .9; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gc-card__foot { font-size: 12px; opacity: .75; }
 .gc-card--classic { background: #0b0b0b; }
-.gc-card--celebration { background: radial-gradient(circle at 85% 15%, #6b6b6b 0 8%, transparent 9%), radial-gradient(circle at 15% 80%, #3a3a3a 0 12%, transparent 13%), #111; }
+.gc-card--celebration { background: radial-gradient(circle at 100% 0%, #2e2e2e 0 22%, transparent 23%), radial-gradient(circle at 0% 100%, #222 0 26%, transparent 27%), #111; }
 .gc-card--birthday { background: repeating-linear-gradient(135deg, #161616 0 14px, #1f1f1f 14px 28px); }
 .gc-card--thank-you { background: linear-gradient(160deg, #2a2a2a, #0b0b0b); }
 .gc-card--congratulations { background: conic-gradient(from 200deg at 80% 0%, #4a4a4a, #0b0b0b 40%, #1a1a1a); }

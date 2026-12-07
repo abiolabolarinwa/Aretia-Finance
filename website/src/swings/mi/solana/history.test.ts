@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { chainConfig } from '../chains.js';
+import { SOLANA_SPECS } from '../dexes.js';
+import { DEFAULT_RULES } from '../lifecycle.js';
+import { InMemoryMiStore } from '../store.js';
+import type { MiPool } from '../types.js';
+import { deepenWatchedHistory, type SolDeps } from './engine.js';
+
+const NOW = 1_800_000_000_000;
+const spec = SOLANA_SPECS.find((s) => s.id === 'pumpswap-solana')!;
+const SIG = (n: number): string => String(n).padStart(4, '1') + 'A'.repeat(84);
+const pool = (over: Partial<MiPool> = {}): MiPool =>
+  ({ key: 'solana:P1', chain: 'solana', address: 'P1', adapterId: spec.id, state: 'active', paused: false, quoteVault: 'QuoteVault111', baseVault: 'BaseVault1111', lastTradeAt: NOW, base: 'B', quote: 'Q', baseDecimals: 6, quoteDecimals: 9, historyDone: false, ...over }) as MiPool;
+
+function deps(pages: { signature: string; blockTime: number }[][], asked: Record<string, unknown>[]): SolDeps {
+  let i = 0;
+  return {
+    spec,
+    chain: chainConfig('solana', {}),
+    rpc: (async (method: string, params: unknown[]) => {
+      if (method === 'getSignaturesForAddress') {
+        asked.push((params[1] ?? {}) as Record<string, unknown>);
+        return pages[i++] ?? [];
+      }
+      return null;
+    }) as unknown as SolDeps['rpc'],
+    store: new InMemoryMiStore(),
+    rules: DEFAULT_RULES,
+    now: () => NOW,
+  };
+}
+
+describe('loading a watched Solana pool\'s past trades', () => {
+  it('carries on from the oldest signature of the last page', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const recent = Math.floor(NOW / 1000) - 2 * 3600; // past the grace for transactions a node does not return
+    const d = deps([[{ signature: SIG(1), blockTime: recent }, { signature: SIG(2), blockTime: recent }], [{ signature: SIG(3), blockTime: recent }]], asked);
+    await deepenWatchedHistory(d, [pool()], { budgetMs: 10_000, pageSize: 2 });
+    await deepenWatchedHistory(d, [pool()], { budgetMs: 10_000, pageSize: 2 });
+    expect(asked[0]!.before).toBeUndefined();
+    expect(asked[1]!.before).toBe(SIG(2));
+  });
+  it('stops when the page reaches the hours asked for', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const old = Math.floor(NOW / 1000) - 25 * 3600;
+    const d = deps([[{ signature: SIG(1), blockTime: old }, { signature: SIG(2), blockTime: old }]], asked);
+    const r = await deepenWatchedHistory(d, [pool()], { budgetMs: 10_000, pageSize: 2, hours: 24 });
+    expect(r.completed).toBe(1);
+  });
+  it('leaves pools whose history is complete', async () => {
+    const asked: Record<string, unknown>[] = [];
+    const r = await deepenWatchedHistory(deps([], asked), [pool({ historyDone: true })], { budgetMs: 10_000 });
+    expect(r.pools).toBe(0);
+    expect(asked).toHaveLength(0);
+  });
+});

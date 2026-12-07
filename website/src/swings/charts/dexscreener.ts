@@ -137,3 +137,21 @@ export class DexScreenerPoolFinder implements PoolFinder {
     return info;
   }
 }
+
+/** The token page's finder: asks Aretia's server first (shared, cached answers), and DexScreener directly only when the server cannot answer. */
+export class AretiaPoolFinder implements PoolFinder {
+  constructor(
+    private readonly server: PoolFinder = new DexScreenerPoolFinder(undefined, '/api/swings-poolfind'),
+    private readonly direct: PoolFinder = new DexScreenerPoolFinder(),
+  ) {}
+
+  async find(chain: ChainId, address: string, signal?: AbortSignal, fresh = false): Promise<PoolInfo> {
+    try {
+      return await this.server.find(chain, address, signal, fresh);
+    } catch (e) {
+      // "No pool" and "not an address" are real answers; only a server that could not answer falls back.
+      if (signal?.aborted || (e instanceof SwingsError && e.code !== 'provider-failed')) throw e;
+      return this.direct.find(chain, address, signal, fresh);
+    }
+  }
+}

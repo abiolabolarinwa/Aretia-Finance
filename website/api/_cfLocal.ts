@@ -26,6 +26,8 @@ export type Endpoint = (typeof ENDPOINTS)[number];
 export function resolveEndpoint(pathname: string): { name: Endpoint; query: Record<string, string> } | null {
   const p = pathname.replace(/\/+$/, '');
   if (REWRITES[p]) return REWRITES[p] as { name: Endpoint; query: Record<string, string> };
+  // The token page's pool lookup mirrors DexScreener's path under /api/swings-poolfind/ (see _swingsPoolFind.ts).
+  if (p.startsWith('/api/swings-poolfind/')) return { name: 'swings-data', query: { route: 'poolfind', path: p.slice('/api/swings-poolfind/'.length) } };
   if (p === '/api/v1') return { name: 'swings-data', query: { route: 'mi' } };
   if (p.startsWith('/api/v1/')) return { name: 'swings-data', query: { route: 'mi', path: p.slice('/api/v1/'.length) } };
   const m = /^\/api\/([a-z0-9-]+)$/.exec(p);

@@ -38,6 +38,7 @@ import { handleMi, handleMiAdmin, handleMiRun } from './_marketIndexer.js';
 import { handleOhlcv } from './_swingsOhlcv.js';
 import { handleTrades } from './_swingsTrades.js';
 import { handlePools } from './_swingsPools.js';
+import { handlePoolFind } from './_swingsPoolFind.js';
 import { requestOrigin } from './_rpcProxy.js';
 import { clientIp } from './_clientIp.js';
 
@@ -86,6 +87,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'alerts-run') out = await handleAlertsRun({ ...common, query, body });
   else if (route === 'candles') out = await handleCandles({ ...common, query });
   else if (route === 'pools') out = await handlePools({ ...common, query });
+  else if (route === 'poolfind') out = await handlePoolFind({ ...common, query });
   else if (route === 'market') out = await handleMarket({ ...common, query });
   else if (route === 'ohlcv') out = await handleOhlcv({ ...common, query });
   else if (route === 'trades') out = await handleTrades({ ...common, query });

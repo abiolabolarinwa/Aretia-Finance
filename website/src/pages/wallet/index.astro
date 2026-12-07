@@ -5202,4 +5202,8 @@ const sendTips = [
     .nav-trend[data-mood='up'] { color: var(--color-up); }
     .nav-trend[data-mood='down'] { color: var(--color-down); }
   }
+  /* Computers: a compact search box, leaving room for the balance beside it. */
+  @media (min-width: 1081px) {
+    .nav__bar > .wapp-search { flex: 0 1 260px; min-width: 180px; max-width: 260px; }
+  }
 </style>

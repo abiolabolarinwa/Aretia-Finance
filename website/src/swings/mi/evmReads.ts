@@ -46,7 +46,9 @@ export async function getLogsHalving(read: Read, filter: { address?: string | st
     if (!Array.isArray(out)) throw new RpcError('the node returned malformed logs', 'node-error');
     return out;
   } catch (e) {
-    if (e instanceof RpcError && e.kind === 'node-error' && to > from && depth < 12) {
+    // Free BNB nodes answer "limit exceeded" for a range with too many logs, which reads like a rate limit: split those a few times too.
+    const tooMany = e instanceof RpcError && e.kind !== 'node-error' && /limit exceeded/i.test(e.message) && to - from >= 32 && depth < 5;
+    if ((e instanceof RpcError && e.kind === 'node-error' && to > from && depth < 12) || tooMany) {
       const mid = from + Math.floor((to - from) / 2);
       return [...(await getLogsHalving(read, filter, from, mid, depth + 1)), ...(await getLogsHalving(read, filter, mid + 1, to, depth + 1))];
     }

@@ -452,7 +452,19 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
     // Kept on this device so the search box can offer it again (walletRecentTokens.ts).
     rememberToken({ chain: o.chain, address: o.address, symbol: o.symbol, name: o.name ?? '', icon: o.icon ?? null });
     try {
-      const info = await finder.find(o.chain, o.address, ctl.signal);
+      // The price service is shared and sometimes busy: a failed lookup is tried again twice, a little later each time, before giving up.
+      const info = await (async () => {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            return await finder.find(o.chain, o.address, ctl.signal, attempt > 0);
+          } catch (e) {
+            const busy = e instanceof Error && /could not be reached|busy|answered 5/.test(e.message);
+            if (!busy || attempt >= 2 || ctl.signal.aborted || mine !== seq) throw e;
+            parts.chart.replaceChildren(el('p', 'wapp__fine', 'The price service is busy. Trying again…'));
+            await new Promise((r) => setTimeout(r, attempt === 0 ? 1500 : 4000));
+          }
+        }
+      })();
       if (mine !== seq) return;
       // The pool's numbers are read while the chart starts, instead of one after the other.
       const detailP = pairDetail(o.chain, info.pool);
@@ -476,7 +488,10 @@ export function createTokenPage(finder = new DexScreenerPoolFinder()) {
       }
     } catch (e) {
       if (mine !== seq) return;
-      parts.chart.replaceChildren(el('p', 'wapp__fine', e instanceof Error ? e.message : 'No trading pool was found for this token yet. Brand-new tokens can take a few minutes to appear.'));
+      const retry = el('button', 'wapp__btn wapp__btn--ghost', 'Try again');
+      retry.type = 'button';
+      retry.addEventListener('click', () => void open(o));
+      parts.chart.replaceChildren(el('p', 'wapp__fine', e instanceof Error ? e.message : 'No trading pool was found for this token yet. Brand-new tokens can take a few minutes to appear.'), retry);
       parts.side.replaceChildren(...(swapHost ? [swapHost] : []), el('p', 'wapp__fine', 'No market numbers yet.'));
       if (o.onSwap && !swapHost) {
         const swap = el('button', 'wapp__btn wapp__btn--primary', `Swap into ${o.symbol}`);

@@ -59,10 +59,33 @@ export function createPerpDatafeed(o: { coin: string; label: string; markPx: num
     },
     subscribeBars: (_info, resolution, onTick, uid) => {
       live.get(uid)?.();
-      live.set(
-        uid,
-        o.stream.onCandle(o.coin, resolution, (c) => onTick({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })),
-      );
+      const ms = CANDLE_INTERVALS[resolution]?.ms ?? 60_000;
+      // The newest candle follows two feeds: Hyperliquid's candles (exact, but sent only every second or so) and the live best bid/ask
+      // (about ten times a second, the same price shown beside the logo), so the chart moves as fast as that price.
+      let last: TvBar | null = null;
+      const push = (b: TvBar): void => {
+        last = b;
+        onTick(b);
+      };
+      const stopCandle = o.stream.onCandle(o.coin, resolution, (c) => {
+        const b: TvBar = { time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume };
+        if (last && last.time === b.time) {
+          b.high = Math.max(b.high, last.high);
+          b.low = Math.min(b.low, last.low);
+        }
+        if (last && b.time < last.time) return;
+        push(b);
+      });
+      const stopPrice = o.stream.onPrice(o.coin, (px) => {
+        if (!last || !(px > 0)) return;
+        const now = Math.floor(Date.now() / ms) * ms;
+        if (now > last.time) push({ time: now, open: last.close, high: Math.max(last.close, px), low: Math.min(last.close, px), close: px, volume: 0 });
+        else push({ ...last, close: px, high: Math.max(last.high, px), low: Math.min(last.low, px) });
+      });
+      live.set(uid, () => {
+        stopCandle();
+        stopPrice();
+      });
     },
     unsubscribeBars: (uid) => {
       live.get(uid)?.();

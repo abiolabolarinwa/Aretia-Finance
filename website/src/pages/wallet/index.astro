@@ -5279,4 +5279,18 @@ const sendTips = [
     .wapp__side > .theme-toggle { flex: 0 0 auto; align-self: flex-start; margin: auto 0 4px 2px; color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }
     .nav--wallet .nav-balance > .nav-balance__btn:not(.nav-balance__deposit, .nav-balance__withdraw) { display: none; }
   }
+
+  /* Computers (2026-12-07, owner): a more compact wallet: shorter top bar, less padding around and inside panels, shorter list rows,
+     slightly smaller body text. Perps keeps its own edge-to-edge spacing. */
+  @media (min-width: 1081px) {
+    :root { --nav-height: 56px !important; --text-body: 0.875rem; }
+    .nav--wallet .nav__bar { min-height: 56px; }
+    .nav--wallet .nav__bar > .nav__connect { top: 8px; }
+    .wapp:not([data-view='perps']) .wapp__main { padding: 64px 20px 0 !important; gap: 12px !important; }
+    .wapp:not([data-view='perps']) .wapp__card { padding: 14px !important; border-radius: 16px; }
+    .wapp-bd__list > * { height: 46px !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+    .wapp .wapp__nav button { padding-top: 5px; padding-bottom: 5px; }
+    .wapp:is([data-view='swings'], [data-view='swap']) .wapp__rail { padding-top: 64px; gap: 8px; }
+    .wapp__netbtn { width: 40px !important; height: 40px !important; }
+  }
 </style>

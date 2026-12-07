@@ -106,7 +106,7 @@ export const currentMood = (): Mood => mood;
 const SVG = 'http://www.w3.org/2000/svg';
 
 export function initBalanceMood(): void {
-  if (!window.matchMedia('(max-width: 720px)').matches) return;
+  // Phones and computers both show it (computers since 2026-12-07, beside the search box); in-between widths hide it in CSS.
   const root = document.querySelector<HTMLElement>('[data-wapp]');
   const total = document.querySelector<HTMLElement>('[data-total]');
   const box = document.querySelector<HTMLElement>('.nav-balance');

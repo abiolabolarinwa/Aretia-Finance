@@ -5186,4 +5186,20 @@ const sendTips = [
   }
   .wapp__swap-empty { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; }
   .wapp__swap-add { min-height: 34px; padding: 0 16px; font-size: 13px; border-radius: 999px; }
+  /* Computers: the wallet's value, its trend over the last day and Deposit sit just after the search box, as in the app. */
+  @media (min-width: 1081px) {
+    .nav__bar > .nav-balance { display: flex; flex: none; align-items: center; gap: 12px; margin: 0 0 0 16px; }
+    .nav-balance [hidden] { display: none; }
+    .nav-balance__value { padding: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; color: var(--color-strong); white-space: nowrap; background: none; border: 0; cursor: pointer; }
+    .nav-balance__btn { flex: none; min-height: 36px; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 650; color: #fff; background: var(--color-brand); border: 0; border-radius: 999px; cursor: pointer; }
+    .nav-balance__btn:hover { filter: brightness(1.08); }
+    .nav-trend { display: grid; justify-items: center; gap: 2px; flex: none; padding: 2px 4px; color: var(--color-muted); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+    .nav-trend[hidden] { display: none; }
+    .nav-trend svg { display: block; overflow: visible; }
+    .nav-trend__line { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    .nav-trend__area { fill: currentColor; opacity: 0.14; stroke: none; }
+    .nav-trend__pct { font-size: 11px; font-weight: 700; line-height: 1; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+    .nav-trend[data-mood='up'] { color: var(--color-up); }
+    .nav-trend[data-mood='down'] { color: var(--color-down); }
+  }
 </style>

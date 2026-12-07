@@ -49,9 +49,20 @@ export function initTopBar(): void {
   // Home's Move opens the Move page: to one of your own wallets on another network, or to someone else.
   document.querySelector('[data-dash-move]')?.addEventListener('click', () => void import('./walletMove').then((m) => m.openMove()));
   box.append(value, connect, deposit);
+  // Phones: beside the logo. Computers: just after the search box in the same bar (the search box arrives a little later).
   const brand = bar.querySelector('.nav__brand');
-  if (brand) brand.after(box);
-  else bar.prepend(box);
+  const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1081px)') : null;
+  const place = (): void => {
+    const search = bar.querySelector(':scope > .wapp-search');
+    if (wide?.matches && search) {
+      if (search.nextElementSibling !== box) search.after(box);
+    } else if (brand) {
+      if (brand.nextElementSibling !== box) brand.after(box);
+    } else if (bar.firstElementChild !== box) bar.prepend(box);
+  };
+  place();
+  new MutationObserver(place).observe(bar, { childList: true });
+  wide?.addEventListener('change', place);
 
   const total = document.querySelector<HTMLElement>('[data-total]');
   const sync = (): void => {

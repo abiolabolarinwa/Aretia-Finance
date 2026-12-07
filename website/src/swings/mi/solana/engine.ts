@@ -553,6 +553,46 @@ export async function followWatchedPools(d: SolDeps, pools: readonly MiPool[], o
   return { eligible: eligible.length, polled, traded, unavailable };
 }
 
+/**
+ * Loads a watched pool's past trades, one page of signatures at a time, backwards from where the last page stopped, until the pool's
+ * trades reach `hours` back (or its whole history is read). Gentle on free nodes: a bounded number of pages per call, and the place
+ * reached is kept in a checkpoint so the next call carries on. Trades are stored idempotently, so repeating a page is harmless.
+ */
+export async function deepenWatchedHistory(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; hours?: number; pageSize?: number; maxPools?: number }): Promise<{ pools: number; pages: number; trades: number; completed: number }> {
+  const deadline = d.now() + o.budgetMs;
+  const floorSec = Math.floor(d.now() / 1000) - (o.hours ?? 24) * 3600;
+  const limit = o.pageSize ?? 100;
+  const report = emptyReport(d.spec.id);
+  const out = { pools: 0, pages: 0, trades: 0, completed: 0 };
+  const todo = pools.filter((p) => p.state === 'active' && !p.paused && p.quoteVault && !p.historyDone).slice(0, o.maxPools ?? 2);
+  for (const pool of todo) {
+    if (d.now() > deadline) break;
+    out.pools++;
+    const key = `${d.spec.id}|hist|${pool.address}`;
+    const cp = await d.store.getCheckpoint(key);
+    const before = cp?.blockHash && /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(cp.blockHash) ? cp.blockHash : undefined;
+    const params: Record<string, unknown> = { limit, commitment: 'finalized' };
+    if (before) params.before = before;
+    const sigs = await signaturesFor(d.rpc, pool.quoteVault!, params);
+    if (!Array.isArray(sigs)) continue;
+    out.pages++;
+    const { trades, unavailable } = await tradesFromSignatures(d, pool, sigs, report);
+    out.trades += await d.store.putTrades(d.spec.id, trades);
+    // A page with a transaction the node could not give is read again next time (the checkpoint stays).
+    if (unavailable > 0) continue;
+    const oldest = sigs[sigs.length - 1];
+    const reachedFloor = oldest?.blockTime != null && oldest.blockTime <= floorSec;
+    const done = sigs.length < limit || reachedFloor;
+    if (oldest) await d.store.setCheckpoint({ adapterId: key, block: oldest.slot ?? 0, blockHash: oldest.signature, updatedAt: d.now() });
+    if (done) {
+      out.completed++;
+      await d.store.updatePool(pool.key, { historyDone: true });
+    }
+    if (trades.length > 0) await refreshPool(d, pool, new Map());
+  }
+  return out;
+}
+
 async function recordHealth(d: SolDeps, r: RunReport, truncated: number, unavailable: number, skippedTx: readonly SkippedTx[] = [], prev: AdapterHealth | null = null, maintainedAt: number | null = null): Promise<void> {
   const cp = await d.store.getCheckpoint(cursorKey(d.spec));
   const now = d.now();

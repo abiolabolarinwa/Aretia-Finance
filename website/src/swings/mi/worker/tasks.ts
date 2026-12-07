@@ -23,7 +23,7 @@ import { enabledSolana, enabledSpecs, rulesFrom, runAll, type RunnerEnv } from '
 import { SOLANA_SPECS } from '../dexes.js';
 import { discoverVenue, discoveryAdapters } from '../solana/discovery.js';
 import { refreshSolanaReserves } from '../solana/refresher.js';
-import { followWatchedPools } from '../solana/engine.js';
+import { deepenWatchedHistory, followWatchedPools } from '../solana/engine.js';
 import { gateFor } from '../solana/gate.js';
 import { listenableVenues, registerHeard, startListener, type Heard, type Listener, type Socket } from '../solana/listener.js';
 import { emptyReport, solUsdReader, type TokenFacts } from '../solana/engine.js';
@@ -163,7 +163,8 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     const commitment = d.env.MI_WATCH_COMMITMENT === 'finalized' ? 'finalized' : 'confirmed';
     const lastPolled = new Map<string, number>();
     const gate = d.env.MI_SOLANA_GATE === '0' ? undefined : gateFor('watched');
-    const sum = { passes: 0, watched: 0, eligible: 0, polled: 0, traded: 0 };
+    const sum = { passes: 0, watched: 0, eligible: 0, polled: 0, traded: 0, history: 0 };
+    const historyHours = int(d.env.MI_SOLANA_HISTORY_HOURS, 24, 0, 168);
     let loggedAt = 0;
     tasks.push({
       id: 'solana:watched',
@@ -189,14 +190,19 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
             sum.eligible += got.eligible;
             sum.polled += got.polled;
             sum.traded += got.traded;
+            // Then a page or two of the past for pools on screen whose history is not loaded yet (MI_SOLANA_HISTORY_HOURS, default 24; 0 turns it off).
+            if (historyHours > 0) {
+              const h = await deepenWatchedHistory({ spec, chain, rpc, store: d.store, rules, now: d.now, launch: d.launch ?? null, nativeUsd }, pools, { budgetMs: 8_000, hours: historyHours, maxPools: 2 });
+              sum.history += h.trades;
+            }
           } catch (e) {
             failed = e instanceof Error ? e.message : 'the watched pools could not be read';
           }
         }
         if (d.log && d.now() - loggedAt >= 60_000) {
           loggedAt = d.now();
-          d.log(`watched: ${sum.passes} pass(es) this minute, ${sum.watched} Solana pool(s) on screen (in the index), ${sum.eligible} followable, ${sum.polled} read, ${sum.traded} with new trades${gate ? `; balance check left ${gate.stats.skipped} of ${gate.stats.asked} alone` : ''}`);
-          Object.assign(sum, { passes: 0, watched: 0, eligible: 0, polled: 0, traded: 0 });
+          d.log(`watched: ${sum.passes} pass(es) this minute, ${sum.watched} Solana pool(s) on screen (in the index), ${sum.eligible} followable, ${sum.polled} read, ${sum.traded} with new trades, ${sum.history} past trade(s) loaded${gate ? `; balance check left ${gate.stats.skipped} of ${gate.stats.asked} alone` : ''}`);
+          Object.assign(sum, { passes: 0, watched: 0, eligible: 0, polled: 0, traded: 0, history: 0 });
         }
         return { ok: failed === null, error: failed, caughtUp: true };
       },

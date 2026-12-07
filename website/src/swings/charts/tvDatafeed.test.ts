@@ -185,7 +185,7 @@ describe('the datafeed', () => {
 
   it("asks Aretia's shared endpoint first, so the visitor's own allowance is not spent", async () => {
     const f = reply(body(LIST));
-    const feed = createPoolDatafeed({ chain: 'polygon', pool: POOL, label: 'AIPF / USD', token: 'quote' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv' });
+    const feed = createPoolDatafeed({ chain: 'polygon', pool: POOL, label: 'AIPF / USD', token: 'quote' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false });
     const r = await getBars(feed, '60', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     expect('bars' in r && r.bars).toHaveLength(3);
     const all = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
@@ -208,7 +208,7 @@ describe('the datafeed', () => {
         }
         return new Response(JSON.stringify(body(LIST)));
       }) as unknown as typeof fetch;
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined });
       const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, firstDataRequest: true });
       expect('bars' in r && r.bars).toHaveLength(3);
       const hosts = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]).slice(0, 12));
@@ -224,7 +224,7 @@ describe('the datafeed', () => {
       if (String(url).startsWith('/api/swings-ohlcv')) return ++serverCalls === 1 ? new Response('{}', { status: 503 }) : new Response(JSON.stringify(body(LIST)));
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, serverRetryMs: 0, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, serverRetryMs: 0, tradesFallback: false });
     const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, firstDataRequest: true });
     expect('bars' in r && r.bars).toHaveLength(3);
     expect(serverCalls).toBe(2);
@@ -233,7 +233,7 @@ describe('the datafeed', () => {
   it('stops asking a failing shared endpoint for a minute and goes straight to GeckoTerminal, then tries the endpoint again', async () => {
     let clock = 1_700_000_000_000;
     const f = vi.fn(async (url: unknown) => (String(url).startsWith('/api/swings-ohlcv') ? new Response('{}', { status: 502 }) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', now: () => clock, sleep: async () => undefined, livePriceMs: 0 });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => clock, sleep: async () => undefined, livePriceMs: 0 });
     const serverCalls = () => (f as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).startsWith('/api/swings-ohlcv') && !String(c[0]).includes('source=aretia')).length;
     // A fresh load each time: the interval changes, so nothing comes from the short-lived cache.
     await getBars(feed, '5', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
@@ -323,7 +323,7 @@ describe('the datafeed', () => {
   describe('speed: reading candles early, and not waiting on a slow endpoint', () => {
     const isServer = (u: unknown): boolean => String(u).startsWith('/api/swings-ohlcv');
     const make = (f: typeof fetch, extra: Partial<Parameters<typeof createPoolDatafeed>[1]> = {}) =>
-      createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 0, ...extra });
+      createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 0, ...extra });
     const first = { from: 0, to: 1_700_001_800, countBack: 330, firstDataRequest: true };
     const okBody = () => new Response(JSON.stringify(body(LIST)));
     const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -576,7 +576,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
       urls.push(String(url));
       return new Response(JSON.stringify(body(LIST)), { status: 200 });
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x' + 'c3'.repeat(20), label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', livePriceMs: 0 });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x' + 'c3'.repeat(20), label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0 });
     const r = await getBars(feed, '15', { from: 1_699_990_000, to: 1_700_002_000, countBack: 300, firstDataRequest: true });
     expect('bars' in r && r.bars.length).toBe(3);
     expect(urls.length).toBeGreaterThan(0);
@@ -593,7 +593,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('reads the usual sources when the index holds no candle for the pool, so the chart is not empty for a market that has candles', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response(JSON.stringify(body([]))) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool, label: 'USPR / USD', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'solana', pool, label: 'USPR / USD', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     const r = await getBars(feed, '15', first);
     expect('bars' in r && r.bars).toHaveLength(3);
     const calls = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
@@ -603,7 +603,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('also reads the usual sources when the index cannot be reached', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response('{}', { status: 502 }) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     const r = await getBars(feed, '15', first);
     expect('bars' in r && r.bars).toHaveLength(3);
   });
@@ -617,7 +617,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
       }
       return new Response(JSON.stringify(body(String(u).includes('before=1700002') || String(u).includes('before=17000') ? LIST : [])));
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     await getBars(feed, '15', first);
     expect(asked).toBe(0);
     await getBars(feed, '15', { from: 0, to: 1_600_000_000, countBack: 300, firstDataRequest: false });
@@ -626,7 +626,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('reports no candles when neither the index nor the outside services have any', async () => {
     const f = vi.fn(async () => new Response('{}', { status: 502 })) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', livePriceMs: 0, sleep: async () => undefined, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined, tradesFallback: false });
     const r = await getBars(feed, '15', first);
     expect(r).toEqual({ bars: [], noData: true });
   });
@@ -635,7 +635,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 describe("Aretia's own index first", () => {
   const first = { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true };
   const isIndex = (u: unknown): boolean => String(u).includes('source=aretia');
-  const feedWith = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
+  const feedWith = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
 
   it('uses the stored trades of a pool the index follows, and never reads an outside service', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response(JSON.stringify(body(LIST))) : new Response('{}', { status: 500 }))) as unknown as typeof fetch;
@@ -701,7 +701,7 @@ describe('when no price service has candles', () => {
     const tradesImpl = vi.fn(async () => [trade(1_700_001_000_000)]);
     const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: tradesImpl as never });
     expect(await getBars(feed, '15', { from: 0, to: 1_600_000_000, countBack: 300, firstDataRequest: false })).toEqual({ error: 'The price service is busy. Try again in a minute.' });
-    const indexOnly = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD', source: 'aretia' }, { fetchImpl: reply({}, 502), viaServer: '/api/swings-ohlcv', now: () => NOW, tradesImpl: tradesImpl as never });
+    const indexOnly = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD', source: 'aretia' }, { fetchImpl: reply({}, 502), viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => NOW, tradesImpl: tradesImpl as never });
     await getBars(indexOnly, '15', first);
     expect(tradesImpl).not.toHaveBeenCalled();
   });
@@ -823,7 +823,7 @@ describe('a pool the index does not know', () => {
       if (u.includes('source=aretia')) return new Response('{}', { status: 404 });
       return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 1, 1, 1, 1, 1]] } } }));
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', label: 'PEPE / USD', target: '0x6982508145454ce325ddbe47a25d4ec3d2311933' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', label: 'PEPE / USD', target: '0x6982508145454ce325ddbe47a25d4ec3d2311933' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false });
     await new Promise<void>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, () => resolve(), () => resolve()));
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0])).toMatchObject({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', token: '0x6982508145454ce325ddbe47a25d4ec3d2311933' });
@@ -841,9 +841,22 @@ describe('no dollar candles in the index', () => {
       if (u.includes('source=aretia') && u.includes('currency=token')) return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 0.003, 0.003, 0.003, 0.003, 1]] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WBNB' }));
       return new Response('{}', { status: 429 });
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x0ed7e52944161450477ee417de9cd3a859b14fd0', label: 'CAKE / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, tradesFallback: false, livePriceMs: 0, onStatus: (s) => statuses.push(s) });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x0ed7e52944161450477ee417de9cd3a859b14fd0', label: 'CAKE / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false, livePriceMs: 0, onStatus: (s) => statuses.push(s) });
     const bars = await new Promise<unknown[]>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, (b: unknown[]) => resolve(b), () => resolve([])));
     expect(bars).toHaveLength(1);
     expect(statuses.at(-1)).toMatchObject({ kind: 'ok', badge: 'Price in WBNB' });
+  });
+});
+
+describe('a pool whose index history is short', () => {
+  it('fills the time before the index\'s first candle from the usual source, then the index\'s candles', async () => {
+    const recent = [[1_700_001_800, 9, 9, 9, 9, 1]];
+    const older = [[1_700_000_900, 2, 3, 1, 2.5, 20], [1_700_000_000, 1, 2, 0.5, 1.5, 10], [1_700_001_800, 3, 4, 2, 3.5, 30]];
+    const f = vi.fn(async (u: unknown) => new Response(JSON.stringify(body(String(u).includes('source=aretia') ? recent : older)))) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'ORCA / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
+    const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
+    const bars = 'bars' in r ? r.bars : [];
+    expect(bars.map((b) => b.time / 1000)).toEqual([1_700_000_000, 1_700_000_900, 1_700_001_800]);
+    expect(bars.at(-1)!.close).toBe(9); // the newest candle is the index's
   });
 });

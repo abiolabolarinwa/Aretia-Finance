@@ -294,7 +294,7 @@ describe('candles for the existing TradingView chart (source=aretia)', () => {
     await store.updatePool(`bnb:${POOL}`, { quote: WBNB });
     expect(JSON.parse((await ask(store, now, { currency: 'usd' })).body).data.attributes.ohlcv_list).toEqual([]);
     expect(JSON.parse((await ask(store, now, { currency: 'token' })).body).data.attributes.ohlcv_list.length).toBeGreaterThan(0);
-    for (const q of <Record<string, string>[]>[{ tf: 'week' }, { agg: '7' }, { limit: '0' }, { token: 'quote' }, { pool: '0x123' }, { chain: 'solana' }]) expect((await ask(store, now, q)).status, JSON.stringify(q)).toBe(400);
+    for (const q of <Record<string, string>[]>[{ tf: 'week' }, { agg: '7' }, { limit: '0' }, { token: 'other' }, { pool: '0x123' }, { chain: 'solana' }]) expect((await ask(store, now, q)).status, JSON.stringify(q)).toBe(400);
     expect((await ask(store, now, { pool: '0x' + '9'.repeat(40) })).status).toBe(404);
   });
 });

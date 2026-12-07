@@ -11,7 +11,7 @@ import { authenticateAdmin, NOT_FOUND, type AdminEnv, type AdminInput } from './
 import { bearerMatches } from './_secrets.js';
 import { overBudget } from './_limits.js';
 import { handleRead } from '../src/swings/mi/api.js';
-import { buildCandleRows } from '../src/swings/mi/stats.js';
+import { buildCandleRows, type CandleRow } from '../src/swings/mi/stats.js';
 import { parseRaw, toNumber, unitsToNumber } from '../src/swings/mi/math.js';
 import type { Trade } from '../src/swings/charts/trades.js';
 import { adapterById, allSpecs, SOLANA_SPECS, specById } from '../src/swings/mi/dexes.js';
@@ -268,7 +268,7 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
   const limit = Math.floor(Number(q.limit ?? '300'));
   const before = Math.floor(Number(q.before ?? '0'));
   const pool = q.chain === 'solana' ? (q.pool ?? '') : (q.pool ?? '').toLowerCase();
-  if (!isMiChain(q.chain ?? '') || !(q.chain === 'solana' ? isSolanaAddress(pool) : EVM_ADDRESS.test(pool)) || !size || !size.aggregates.includes(aggregate) || (q.token ?? 'base') !== 'base' || !['usd', 'token', undefined].includes(q.currency) || !Number.isFinite(limit) || limit < 1 || limit > 1000 || !Number.isFinite(before) || before < 1) return json(400, { error: 'bad-request' });
+  if (!isMiChain(q.chain ?? '') || !(q.chain === 'solana' ? isSolanaAddress(pool) : EVM_ADDRESS.test(pool)) || !size || !size.aggregates.includes(aggregate) || !['base', 'quote', undefined].includes(q.token) || !['usd', 'token', undefined].includes(q.currency) || !Number.isFinite(limit) || limit < 1 || limit > 1000 || !Number.isFinite(before) || before < 1) return json(400, { error: 'bad-request' });
   if (overBudget(`mi-ohlcv:${input.ip}`, input.now, 240)) return json(429, { error: 'rate-limit' }, { 'retry-after': '30' });
   const store = storeOverride ?? storeFor(input.env, input.fetchImpl, () => input.now);
   if (!store) return NOT_CONFIGURED();
@@ -280,15 +280,20 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
     const nowSec = Math.floor(input.now / 1000);
     const end = Math.min(Math.ceil(before / step) * step, Math.ceil(nowSec / step) * step + step);
     const trades = (await store.tradesSince(chain, pool, end - limit * step, 10_000)).filter((t) => t.time < end);
-    const quote = chainConfig(chain).quoteTokens.find((x) => x.address === p.quote);
+    // `token=quote`: the chart's token is the pool's second token (MKR in a SKY / MKR pool). Its price is one over the pool's price, in units
+    // of the pool's first token, and its volume is counted in that first token too.
+    const flip = q.token === 'quote';
+    const unitToken = flip ? p.base : p.quote;
+    const quote = chainConfig(chain).quoteTokens.find((x) => x.address === unitToken);
     const wantsUsd = (q.currency ?? 'usd') === 'usd';
     let rows = buildCandleRows(trades, step, p.quoteDecimals);
+    if (flip) rows = invertRows(rows);
     let unit: 'usd' | 'quote' | 'usd-converted' = quote?.role === 'usd' ? 'usd' : 'quote';
     let reference: { pool: string; label: string; price: number; at: number } | undefined;
     if (wantsUsd && quote?.role !== 'usd') {
       // A pool quoted in WETH, WBNB, WSOL or WMATIC: each candle is priced in dollars with the quote token's price at the time of that
       // candle, read from the indexer's own stored trades of that token's most liquid dollar pool. No reference, no dollar candle.
-      const ref = rows.length > 0 ? await loadQuoteReference(store, chain, p.quote, end - limit * step, end) : null;
+      const ref = rows.length > 0 ? await loadQuoteReference(store, chain, unitToken, end - limit * step, end) : null;
       rows = ref ? convertRowsToUsd(rows, step, ref.points) : [];
       if (ref && rows.length > 0) {
         unit = 'usd-converted';
@@ -301,6 +306,13 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
     if (e instanceof MiMissingTableError) return MISSING();
     return json(500, { error: 'failed' });
   }
+}
+
+/** Candle rows of the pool's first token turned into rows of its second: prices one over (high and low swap), volume in the first token. */
+export function invertRows(rows: readonly CandleRow[]): CandleRow[] {
+  const out: CandleRow[] = [];
+  for (const [t, o, h, l, c, v] of rows) if (o > 0 && h > 0 && l > 0 && c > 0) out.push([t, 1 / o, 1 / l, 1 / h, 1 / c, v / c]);
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------- recent trades for the chart's table

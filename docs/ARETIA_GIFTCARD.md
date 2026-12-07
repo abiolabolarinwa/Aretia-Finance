@@ -1,6 +1,6 @@
 # Aretia GiftCard
 
-**Status (2026-12-07): milestone 1 of several. UNAUDITED. NOT deployed on any network, testnet or mainnet. No app code uses it yet.**
+**Status (2026-12-07): milestones 1 and 2 of several. UNAUDITED. NOT deployed on any network, testnet or mainnet. No app code uses it yet.**
 
 USDC gifts from one Aretia user to another. The sender locks USDC in an escrow contract for one named recipient wallet; only that
 wallet can accept it, with its own signed transaction. The blockchain is the record of money; the app (later milestones) only indexes it.
@@ -15,7 +15,7 @@ wallet can accept it, with its own signed transaction. The blockchain is the rec
 ## Milestones
 
 1. **EVM escrow contract + tests** (this one): `contracts-evm/AretiaGiftCard.sol`.
-2. Aretia usernames and profiles (D1, wallet sign-in).
+2. **Aretia usernames and profiles** (server and page client done; the screens come with the /giftcard page in milestone 5).
 3. Solana Anchor program with the same rules.
 4. D1 tables, indexer of contract events (idempotent, waits for finality), API.
 5. `/giftcard` page, home entry, send and receive flows (behind a flag, off).
@@ -72,3 +72,27 @@ The brief asked for Foundry; this repo has no Foundry, and every Aretia EVM cont
 No OpenZeppelin import either: the contract needs only a safe-transfer check and a re-entry lock, written inline, as the other contracts do.
 
 Rebuild after editing the contract: `npm run compile:giftcard` in `contracts-evm/test`.
+
+## Profiles and usernames (milestone 2)
+
+`POST /api/profile` (`website/functions/api/profile.ts` -> `website/api/_profiles.ts`), data in its own D1 database.
+
+- Sign-in is a free signed message with its own wording ("Sign in to your Aretia profile ..."); wallet and game sign-ins are
+  refused here and the reverse. Nonces are single-use. Sessions last seven days; "sign out everywhere" ends them all.
+- A profile is made the first time a wallet signs in. Signing in with another wallet while signed in LINKS it (up to 10, Solana and
+  EVM), so one username can receive on every network. A wallet belongs to at most one profile.
+- Usernames (`website/src/profile/username.ts`): 3-20 of a-z 0-9 _, lower case, unique, not only digits, no edge or double
+  underscore, reserved words refused (aretia*, admin, support, official, ...). Changeable once every 30 days.
+- `lookup` (signed in, 30 a minute): username prefix, exact `@name`, or a wallet address. Returns username, display name and
+  wallet addresses only.
+- No profile pictures yet (initials are shown); uploads can follow on R2 if wanted.
+
+### To switch it on (owner)
+
+```
+npx wrangler d1 create aretia-core
+npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0001_profiles.sql
+```
+
+Then in the Cloudflare Pages project: add a D1 binding `ARETIA_DB` -> `aretia-core`, and a secret `PROFILE_SESSION_SECRET` (a long
+random value of its own). Until both exist, `/api/profile` answers 503. Nothing on the site calls it yet.

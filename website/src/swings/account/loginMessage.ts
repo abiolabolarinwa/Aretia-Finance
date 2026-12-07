@@ -15,11 +15,14 @@ export const LOGIN_WINDOW_MS = 5 * 60_000;
 export const LOGIN_STATEMENT = 'Sign in to Aretia Wallet to save your favourite tokens and swap history to this address. This is not a transaction: it costs nothing and cannot move your funds.';
 
 /** What a sign-in is for. A message made for one purpose is refused by the other's endpoint, so a wallet sign-in can never open a game session or the reverse. */
-export type LoginPurpose = 'wallet' | 'game';
+export type LoginPurpose = 'wallet' | 'game' | 'profile';
 
 export const GAME_LOGIN_STATEMENT = 'Sign in to Aretia Ultimate City Search to play and keep your progress with this address. This is not a transaction: it costs nothing and cannot move your funds. It is not a token approval and uses no ACT.';
 
-const STATEMENTS: Record<LoginPurpose, string> = { wallet: LOGIN_STATEMENT, game: GAME_LOGIN_STATEMENT };
+/** Aretia profile (username) and GiftCard sign-in. */
+export const PROFILE_LOGIN_STATEMENT = 'Sign in to your Aretia profile to choose a username and send or receive gifts with this address. This is not a transaction: it costs nothing and cannot move your funds.';
+
+const STATEMENTS: Record<LoginPurpose, string> = { wallet: LOGIN_STATEMENT, game: GAME_LOGIN_STATEMENT, profile: PROFILE_LOGIN_STATEMENT };
 
 export interface LoginFields {
   /** Defaults to 'wallet'. */
@@ -70,7 +73,7 @@ export function parseLoginMessage(message: string): LoginFields | null {
   if (!address || !/^[0-9a-f]{16,64}$/.test(nonce)) return null;
   const issuedAt = Date.parse(issued);
   if (!Number.isFinite(issuedAt)) return null;
-  const purpose: LoginPurpose = lines[3] === GAME_LOGIN_STATEMENT ? 'game' : 'wallet';
+  const purpose: LoginPurpose = lines[3] === GAME_LOGIN_STATEMENT ? 'game' : lines[3] === PROFILE_LOGIN_STATEMENT ? 'profile' : 'wallet';
   const fields: LoginFields = { purpose, family, address, domain: head[1]!, issuedAt, nonce };
   // Every line must be the one the builder writes: no extra text, nothing reordered, an EVM address in its checksummed form.
   return loginMessage(fields) === message ? fields : null;

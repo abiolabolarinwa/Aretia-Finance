@@ -414,9 +414,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', activity: 'Activity', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades' };
+type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings';
+const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings'];
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', activity: 'Transactions', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -590,7 +590,8 @@ export function initWalletApp(): void {
     const h = (raw === 'trade' ? 'swap' : raw) as View;
     // The game page exists only on a build made with PUBLIC_GAME_ENABLED=1 (the page then marks the root data-game=1).
     if (h === 'ultimate-city-search' && root.dataset.game !== '1') return 'dashboard';
-    return VIEWS.includes(h) ? h : 'dashboard';
+    // Computers start on Discover (Markets): Home is no longer in their sidebar. Phones keep Home.
+    return VIEWS.includes(h) ? h : window.matchMedia('(min-width: 721px)').matches ? 'swings' : 'dashboard';
   };
 
   // ---- rendering
@@ -1540,9 +1541,13 @@ export function initWalletApp(): void {
       swings.onActivityShow();
       // Perps orders on Hyperliquid, under the wallet's own activity, while Perps is listed and an account is followed.
       const perpsHost = document.querySelector<HTMLElement>('[data-perps-activity]');
-      if (perpsHost && perpsListed()) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
+      if (perpsHost && evmAccount) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
     }
     if (view === 'trades') renderTradesPage();
+    if (view === 'settings') {
+      const host = document.querySelector<HTMLElement>('[data-settings-root]');
+      if (host) void import('./walletSettings').then((m) => host.replaceChildren(m.settingsPage()));
+    }
     if (view === 'launchbox') launchTools.onShowLaunchBox();
     if (view === 'launch') launchTools.onShowLaunch();
     // Perps (Hyperliquid) is loaded the first time it is opened, and stops its live reads when left.

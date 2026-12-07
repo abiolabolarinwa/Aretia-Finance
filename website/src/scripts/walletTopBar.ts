@@ -48,7 +48,11 @@ export function initTopBar(): void {
   document.querySelector('[data-dash-withdraw]')?.addEventListener('click', () => openPay('ramp'));
   // Home's Move opens the Move page: to one of your own wallets on another network, or to someone else.
   document.querySelector('[data-dash-move]')?.addEventListener('click', () => void import('./walletMove').then((m) => m.openMove()));
-  box.append(value, connect, deposit);
+  const withdraw = el('button', 'nav-balance__btn nav-balance__withdraw', 'Withdraw');
+  withdraw.type = 'button';
+  withdraw.title = 'Cash out to a card or bank, or send to another wallet';
+  withdraw.addEventListener('click', () => openPay('ramp'));
+  box.append(value, connect, deposit, withdraw);
   // Phones: beside the logo. Computers: just after the search box in the same bar (the search box arrives a little later).
   const brand = bar.querySelector('.nav__brand');
   const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1081px)') : null;
@@ -69,6 +73,7 @@ export function initTopBar(): void {
     const on = root.dataset.connected === 'true';
     value.hidden = !on;
     deposit.hidden = !on;
+    withdraw.hidden = !on;
     connect.hidden = on;
     value.textContent = balanceText(total?.textContent);
   };

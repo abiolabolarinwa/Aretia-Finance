@@ -173,7 +173,9 @@ export function settingsPage(): HTMLElement {
             row('Export wallet keys', 'See your private keys, to use your wallets in another app', null, then(() => emailLogin()?.exportKeys())),
           ]
         : []),
-      row('Shield', 'Check a token or an address before you trust it', null, () => go('#/shield')),
+      row('Transactions', 'Every trade, perps order and transfer', null, () => go('#/activity')),
+      row('Your pools and fees', 'Pools you made and fees to collect', null, then(() => press('[data-open-pools]'))),
+      row('Referrals', 'Invite people and see what you have earned', null, () => go('#/referrals')),
     ]),
   );
 
@@ -238,8 +240,9 @@ export function settingsPage(): HTMLElement {
   page.append(
     section('Help and about', [
       link('Contact support', 'Ask a question or report a problem', '/contact'),
-      link('Terms', 'The terms of using Aretia', '/terms'),
-      link('Privacy', 'What Aretia keeps and why', '/privacy'),
+      row('Take a tour', 'A short walk through the wallet', null, then(() => press('[data-tour-menu]'))),
+      link('Terms of service', 'The terms of using Aretia', '/terms'),
+      link('Privacy policy', 'What Aretia keeps and why', '/privacy'),
     ]),
   );
   page.append(el('p', 'wst__foot', 'Aretia never holds your keys. Settings here are kept on this device only.'));

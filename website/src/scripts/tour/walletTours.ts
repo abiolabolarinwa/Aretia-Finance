@@ -135,7 +135,8 @@ export function initWalletTours(): TourEngine | null {
     entry.setAttribute('aria-expanded', 'true');
     const r = entry.getBoundingClientRect();
     const pos = computePosition({ top: r.top, left: r.left, width: r.width, height: r.height }, { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight }, 'right');
-    if (pos.placement === 'sheet') el.setAttribute('data-sheet', '');
+    // Opened from Settings while the sidebar's Tours button is hidden: show the list as a sheet rather than beside nothing.
+    if (pos.placement === 'sheet' || r.width === 0) el.setAttribute('data-sheet', '');
     else {
       el.style.top = `${pos.top}px`;
       el.style.left = `${pos.left}px`;

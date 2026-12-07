@@ -1,0 +1,20 @@
+---
+// /giftcard: Aretia GiftCard lives inside the wallet (#/giftcard). This short page sends visitors there, keeping a gift link
+// (/giftcard?gift=<id>) as #/giftcard/<id>. Not indexed.
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content="0; url=/wallet#/giftcard" />
+    <title>Aretia GiftCard</title>
+    <script is:inline>
+      (function () {
+        var id = new URLSearchParams(location.search).get('gift');
+        location.replace('/wallet#/giftcard' + (id && /^[0-9a-f-]{36}$/.test(id) ? '/' + id : ''));
+      })();
+    </script>
+  </head>
+  <body><a href="/wallet#/giftcard">Open Aretia GiftCard</a></body>
+</html>

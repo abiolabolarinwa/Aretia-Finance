@@ -1,0 +1,12 @@
+[toolchain]
+anchor_version = "0.30.1"
+
+[programs.devnet]
+aretia_giftcard = "JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1"
+
+# No mainnet entry: not deployed. Built with cargo build-sbf (no Anchor CLI). The program keypair stays outside the repo.
+# Build for devnet USDC with `--features devnet`; the default build names mainnet USDC. See docs/ARETIA_GIFTCARD.md.
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/id.json"

@@ -414,9 +414,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', activity: 'Transactions', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings' };
+type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard';
+const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard'];
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Favourites', activity: 'Transactions', referrals: 'Referrals', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', giftcard: 'GiftCard' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -539,6 +539,13 @@ export function initWalletApp(): void {
     if (!host) return { onShow() {} };
     return (await import('../game/panel')).initGame(host);
   }, false);
+  // Aretia GiftCard is its own module too, downloaded only when its page is opened (or, for the home card, when the home is shown).
+  const giftLoad = lazyApi<{ onShow(hash: string): void }>(async () => {
+    const host = document.querySelector<HTMLElement>('[data-giftcard-root]');
+    if (!host) return { onShow() {} };
+    return (await import('../giftcard/panel')).initGiftCard(host);
+  }, false);
+  let giftHome: { refresh(): void } | null = null;
   // The swap engine and the launch tools are large. They are downloaded right after the first screen is drawn (or sooner,
   // if a page needs them), so connecting and the balances never wait for them. Calls made before they arrive are queued.
   const swingsLoad = lazyApi<ReturnType<typeof initSwings>>(async () => {
@@ -1537,6 +1544,12 @@ export function initWalletApp(): void {
     if (view === 'swings' || view === 'swap' || view === 'favourites') swings.onShow(view);
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
+    if (view === 'giftcard') void giftLoad.run((g) => g.onShow(location.hash));
+    if (view === 'dashboard') {
+      const slot = document.querySelector<HTMLElement>('[data-giftcard-home]');
+      if (slot && giftHome) giftHome.refresh();
+      else if (slot) void import('../giftcard/home').then((m) => (giftHome = m.mountGiftHome(slot)));
+    }
     if (view === 'activity') {
       swings.onActivityShow();
       // Perps orders on Hyperliquid, under the wallet's own activity, while Perps is listed and an account is followed.

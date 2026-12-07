@@ -1,0 +1,94 @@
+/**
+ * The eight GiftCard networks: chain ids, Circle's native USDC, explorers and how many blocks make a result safe to show.
+ * Only native, issuer-issued USDC is listed (never bridged USDC.e). A network is usable only when the server has a deployed contract
+ * for it (GIFTCARD_CONTRACT_<KEY>), and BNB Chain is never usable (Circle issues no USDC there). Check every address against
+ * https://developers.circle.com/stablecoins/usdc-contract-addresses before deploying.
+ */
+export type GiftNetworkKey = 'solana' | 'ethereum' | 'base' | 'bnb' | 'polygon' | 'arbitrum' | 'optimism' | 'avalanche';
+export type Family = 'evm' | 'solana';
+
+export interface GiftNetwork {
+  key: GiftNetworkKey;
+  name: string;
+  family: Family;
+  chainId: number | null;
+  usdc: string | null;
+  explorerTx: string;
+  explorerAddress: string;
+  /** Blocks (EVM) after which a result is shown as final. Solana uses the "finalized" commitment. */
+  confirmations: number;
+  rpc: string[];
+  /** Never enabled, whatever is configured, with the reason. */
+  blocked?: string;
+}
+
+const MAINNET: GiftNetwork[] = [
+  { key: 'solana', name: 'Solana', family: 'solana', chainId: null, usdc: 'EPjFWdd5AufqSSxqm1ZhUCdNJGkZE9v5MGQmHQqRRPKH', explorerTx: 'https://solscan.io/tx/', explorerAddress: 'https://solscan.io/account/', confirmations: 0, rpc: ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'] },
+  { key: 'ethereum', name: 'Ethereum', family: 'evm', chainId: 1, usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', explorerTx: 'https://etherscan.io/tx/', explorerAddress: 'https://etherscan.io/address/', confirmations: 3, rpc: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'] },
+  { key: 'base', name: 'Base', family: 'evm', chainId: 8453, usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', explorerTx: 'https://basescan.org/tx/', explorerAddress: 'https://basescan.org/address/', confirmations: 10, rpc: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'] },
+  { key: 'bnb', name: 'BNB Chain', family: 'evm', chainId: 56, usdc: null, explorerTx: 'https://bscscan.com/tx/', explorerAddress: 'https://bscscan.com/address/', confirmations: 15, rpc: ['https://bsc-rpc.publicnode.com'], blocked: 'Circle does not issue USDC on BNB Chain.' },
+  { key: 'polygon', name: 'Polygon', family: 'evm', chainId: 137, usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', explorerTx: 'https://polygonscan.com/tx/', explorerAddress: 'https://polygonscan.com/address/', confirmations: 64, rpc: ['https://polygon-bor-rpc.publicnode.com', 'https://polygon.drpc.org'] },
+  { key: 'arbitrum', name: 'Arbitrum', family: 'evm', chainId: 42161, usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', explorerTx: 'https://arbiscan.io/tx/', explorerAddress: 'https://arbiscan.io/address/', confirmations: 20, rpc: ['https://arbitrum-one-rpc.publicnode.com', 'https://arb1.arbitrum.io/rpc'] },
+  { key: 'optimism', name: 'Optimism', family: 'evm', chainId: 10, usdc: '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', explorerTx: 'https://optimistic.etherscan.io/tx/', explorerAddress: 'https://optimistic.etherscan.io/address/', confirmations: 10, rpc: ['https://optimism-rpc.publicnode.com', 'https://mainnet.optimism.io'] },
+  { key: 'avalanche', name: 'Avalanche', family: 'evm', chainId: 43114, usdc: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E', explorerTx: 'https://snowtrace.io/tx/', explorerAddress: 'https://snowtrace.io/address/', confirmations: 3, rpc: ['https://avalanche-c-chain-rpc.publicnode.com', 'https://api.avax.network/ext/bc/C/rpc'] },
+];
+
+/** Test networks (GIFTCARD_TESTNET=1): Circle's testnet USDC. */
+const TESTNET: GiftNetwork[] = [
+  { key: 'solana', name: 'Solana Devnet', family: 'solana', chainId: null, usdc: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', explorerTx: 'https://solscan.io/tx/', explorerAddress: 'https://solscan.io/account/', confirmations: 0, rpc: ['https://api.devnet.solana.com'] },
+  { key: 'ethereum', name: 'Sepolia', family: 'evm', chainId: 11155111, usdc: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', explorerTx: 'https://sepolia.etherscan.io/tx/', explorerAddress: 'https://sepolia.etherscan.io/address/', confirmations: 3, rpc: ['https://ethereum-sepolia-rpc.publicnode.com'] },
+  { key: 'base', name: 'Base Sepolia', family: 'evm', chainId: 84532, usdc: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', explorerTx: 'https://sepolia.basescan.org/tx/', explorerAddress: 'https://sepolia.basescan.org/address/', confirmations: 5, rpc: ['https://base-sepolia-rpc.publicnode.com'] },
+  { key: 'bnb', name: 'BNB Testnet', family: 'evm', chainId: 97, usdc: null, explorerTx: 'https://testnet.bscscan.com/tx/', explorerAddress: 'https://testnet.bscscan.com/address/', confirmations: 5, rpc: ['https://bsc-testnet-rpc.publicnode.com'], blocked: 'Circle does not issue USDC on BNB Chain.' },
+  { key: 'polygon', name: 'Polygon Amoy', family: 'evm', chainId: 80002, usdc: '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582', explorerTx: 'https://amoy.polygonscan.com/tx/', explorerAddress: 'https://amoy.polygonscan.com/address/', confirmations: 10, rpc: ['https://polygon-amoy-bor-rpc.publicnode.com'] },
+  { key: 'arbitrum', name: 'Arbitrum Sepolia', family: 'evm', chainId: 421614, usdc: '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', explorerTx: 'https://sepolia.arbiscan.io/tx/', explorerAddress: 'https://sepolia.arbiscan.io/address/', confirmations: 5, rpc: ['https://arbitrum-sepolia-rpc.publicnode.com'] },
+  { key: 'optimism', name: 'OP Sepolia', family: 'evm', chainId: 11155420, usdc: '0x5fd84259d66Cd46123540766Be93DFE6D43130D7', explorerTx: 'https://sepolia-optimism.etherscan.io/tx/', explorerAddress: 'https://sepolia-optimism.etherscan.io/address/', confirmations: 5, rpc: ['https://optimism-sepolia-rpc.publicnode.com'] },
+  { key: 'avalanche', name: 'Avalanche Fuji', family: 'evm', chainId: 43113, usdc: '0x5425890298aed601595a70AB815c96711a31Bc65', explorerTx: 'https://testnet.snowtrace.io/tx/', explorerAddress: 'https://testnet.snowtrace.io/address/', confirmations: 3, rpc: ['https://avalanche-fuji-c-chain-rpc.publicnode.com'] },
+];
+
+export const NETWORK_KEYS: GiftNetworkKey[] = ['solana', 'ethereum', 'base', 'bnb', 'polygon', 'arbitrum', 'optimism', 'avalanche'];
+
+export function networkTable(testnet: boolean): GiftNetwork[] {
+  return testnet ? TESTNET : MAINNET;
+}
+
+export const isNetworkKey = (v: unknown): v is GiftNetworkKey => typeof v === 'string' && (NETWORK_KEYS as string[]).includes(v);
+
+/** What the page is told about a network. `contract` is null when GiftCard is not deployed there, and then it cannot be chosen. */
+export interface NetworkView {
+  key: GiftNetworkKey;
+  name: string;
+  family: Family;
+  chainId: number | null;
+  usdc: string | null;
+  contract: string | null;
+  enabled: boolean;
+  reason: string | null;
+  explorerTx: string;
+  explorerAddress: string;
+  testnet: boolean;
+  /** A public RPC the page may read from (receipts, balances); never a keyed one. */
+  rpc: string;
+}
+
+export const MIN_UNITS = 1_000_000n; // 1 USDC
+export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC
+export const EXPIRY_DAYS = [7, 30, 60, 90] as const;
+export const THEMES = ['classic', 'celebration', 'birthday', 'thank-you', 'congratulations', 'love', 'festive', 'minimal'] as const;
+export type Theme = (typeof THEMES)[number];
+export const MESSAGE_MAX = 280;
+
+/** "12.5" -> 12500000n (USDC has 6 decimals). Null for anything that is not a plain positive decimal with at most 6 places. */
+export function parseUsdc(text: string): bigint | null {
+  const t = text.trim();
+  const m = /^(\d{1,9})(?:\.(\d{1,6}))?$/.exec(t);
+  if (!m) return null;
+  return BigInt(m[1]!) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0'));
+}
+/** 12500000n -> "12.50"; whole cents shown, more places only when present. */
+export function formatUsdc(units: bigint | string): string {
+  const u = typeof units === 'string' ? BigInt(units) : units;
+  const whole = u / 1_000_000n;
+  let frac = (u % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, '');
+  if (frac.length < 2) frac = frac.padEnd(2, '0');
+  return `${whole.toLocaleString('en-US')}.${frac}`;
+}

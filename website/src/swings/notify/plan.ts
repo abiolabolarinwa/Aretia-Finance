@@ -36,7 +36,7 @@ export interface OwnerWatch {
 }
 
 export interface PlannedMessage {
-  kind: 'move' | 'order' | 'launch' | 'buy' | 'liquidity';
+  kind: 'move' | 'order' | 'launch' | 'buy' | 'liquidity' | 'gift';
   title: string;
   body: string;
   /** A path on this site that opens the token's page. */

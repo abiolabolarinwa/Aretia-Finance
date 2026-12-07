@@ -1,12 +1,14 @@
 // Calls the site's scheduled endpoints on time. This replaces pg_cron + pg_net (see server/README.md for why).
 //   alerts    every minute      GET {SITE_URL}/api/swings-alerts-run   (Bearer CRON_SECRET)
 //   launchbox every 5 minutes   GET {SITE_URL}/api/launchbox-run       (Bearer CRON_SECRET)
+//   giftcard  every minute      GET {SITE_URL}/api/giftcard?sweep=1    (Bearer CRON_SECRET); only when listed in SCHEDULER_JOBS
 //   mi        every minute      GET {SITE_URL}/api/mi-run              (Bearer MI_CRON_SECRET, else CRON_SECRET); only until the worker runs
 // No dependencies. A failure is logged once per kind per change of state, not every minute. Secrets are never printed.
 const SITE = (process.env.SITE_URL || 'https://aretiafinance.org').replace(/\/+$/, '');
 const jobs = {
   alerts: { path: '/api/swings-alerts-run', everyMs: 60_000, secret: process.env.CRON_SECRET },
   launchbox: { path: '/api/launchbox-run', everyMs: 300_000, secret: process.env.CRON_SECRET },
+  giftcard: { path: '/api/giftcard?sweep=1', everyMs: 60_000, secret: process.env.CRON_SECRET },
   mi: { path: '/api/mi-run', everyMs: 60_000, secret: process.env.MI_CRON_SECRET || process.env.CRON_SECRET },
 };
 const wanted = (process.env.SCHEDULER_JOBS || 'alerts,launchbox').split(/[\s,;]+/).filter((n) => n in jobs);

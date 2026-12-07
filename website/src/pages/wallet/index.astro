@@ -145,9 +145,13 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 19c.6-2.6 2.8-4 5.5-4s4.9 1.4 5.5 4M14 15.3c.6-.2 1.3-.3 2-.3 2.7 0 4.9 1.4 5.5 4" /></svg>
           <span class="wapp__label">Referrals</span>
         </button>
-        <button type="button" data-nav="activity" data-sub="Your transactions">
+        <button type="button" data-nav="activity" data-sub="Trades, perps and transfers">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>
-          <span class="wapp__label">Activity</span>
+          <span class="wapp__label">Transactions</span>
+        </button>
+        <button type="button" data-nav="settings" data-sub="Wallet, security, alerts and more">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
+          <span class="wapp__label">Settings</span>
         </button>
         <!-- Phones only: Search as a tab of the bar; it opens the same search as the round button it replaces (walletTopBar.ts). -->
         <button type="button" class="wapp__nav-search" data-search-tab aria-label="Search">
@@ -478,6 +482,7 @@ const sendTips = [
         </div>
       </div>
 
+      <div data-pane="settings" class="wapp__pane" hidden><div class="wapp__card wapp-settings" data-settings-root></div></div>
       <div data-pane="referrals" class="wapp__pane" hidden>
         <div data-referrals></div>
       </div>
@@ -5205,5 +5210,26 @@ const sendTips = [
   /* Computers: a compact search box, leaving room for the balance beside it. */
   @media (min-width: 1081px) {
     .nav__bar > .wapp-search { flex: 0 1 260px; min-width: 180px; max-width: 260px; }
+  }
+  /* Computers (2026-12-07): Home, Your pools and fees, Referrals and the sidebar's foot (Tours, Notifications, Lock) moved into Settings.
+     The buttons stay in the page, hidden, because Settings presses them. Phones keep their bar as it was. */
+  @media (min-width: 721px) {
+    .wapp__nav [data-nav='dashboard'], .wapp__nav [data-open-pools], .wapp__nav [data-nav='referrals'] { display: none !important; }
+    .wapp__side-foot { display: none !important; }
+  }
+  @media (max-width: 720px) { .wapp__nav [data-nav='settings'] { display: none; } }
+  .wapp__pane[data-pane='settings'] { width: 100%; max-width: 760px; justify-self: center; }
+  .wapp-settings { padding: 8px 20px 20px; }
+  /* The Connect button is a wallet icon; its words stay for screen readers. */
+  .nav--wallet .aw-connect-btn:not([data-connected='true']) { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; }
+  .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-icon { display: block; width: 20px; height: 20px; }
+  .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-balance__withdraw { color: var(--color-strong) !important; background: var(--color-bg-alt) !important; }
+  @media (max-width: 720px) { .nav-balance__withdraw { display: none !important; } }
+  /* Computers: Discover's four columns each scroll, inside a page that scrolls too. A column at its top or end now hands the wheel on to
+     the page instead of swallowing it, and a column is exactly as tall as the window below the header and its own title row, so once the
+     board reaches the top nothing is cut off and there is no scroll inside a scroll that stops halfway. */
+  @media (min-width: 1081px) {
+    .wapp-bd:not(.wapp-bd--single) .wapp-bd__list { height: calc(100dvh - var(--nav-height) - 64px); overscroll-behavior-y: auto; }
   }
 </style>

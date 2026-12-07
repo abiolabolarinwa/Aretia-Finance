@@ -47,9 +47,23 @@ export async function readPoolSwaps(d: Pick<EngineDeps, 'read'>, spec: DexAdapte
   const filter = spec.kind === 'v4' ? { address: spec.factory, topics: [spec.swapTopic, pool.address] } : { address: pool.address, topics: [spec.swapTopic] };
   const logs = await getLogsHalving(d.read, filter, from, to);
   const trades: MiTrade[] = [];
+  // A busy pool trades in hundreds of blocks per range, and reading each block's time is what free nodes refuse ("limit exceeded").
+  // These blocks are all past the safe head, so with many of them the two ends are read and each block's time is placed between them
+  // (block times are regular; a second or two off at most). The log's own block hash is kept.
+  const many = new Set(logs.map((raw) => decodeSwap(raw, spec.kind, spec.swapTopic)?.block).filter((b) => b !== undefined)).size > 8 && to > from;
+  let ends: { from: number; to: number } | null = null;
+  if (many) {
+    const [a, z] = [await getBlock(d.read, from), await getBlock(d.read, to)];
+    if (a && z) ends = { from: a.time, to: z.time };
+  }
   for (const raw of logs) {
     const s = decodeSwap(raw, spec.kind, spec.swapTopic);
     if (!s || s.pool !== pool.address || s.block < from || s.block > to) continue;
+    if (ends) {
+      const t = tradeOf(pool, s, Math.round(ends.from + ((s.block - from) * (ends.to - ends.from)) / (to - from)));
+      if (t) trades.push(t);
+      continue;
+    }
     let b = blocks.get(s.block);
     if (!b) {
       const got = await getBlock(d.read, s.block);
@@ -150,7 +164,14 @@ export async function trackEvmPool(d: TrackDeps, chain: MiChainConfig, address: 
       creation.feeTier = feeTier;
       // PoolCreated indexes both tokens and the fee, so this pool's creation can be found exactly.
       if (feeTier !== null) {
-        const found = await creationOf(d, spec, safe, [spec.creationTopic, pad(t0), pad(t1), pad(feeTier.toString(16))]);
+        // Optional: a public node may refuse a search of the whole history ("invalid params" on Base, "limit exceeded" on BNB). The pool is
+        // still tracked without its creation block; its history is then read back from now.
+        let found: Awaited<ReturnType<typeof creationOf>> = null;
+        try {
+          found = await creationOf(d, spec, safe, [spec.creationTopic, pad(t0), pad(t1), pad(feeTier.toString(16))]);
+        } catch (e) {
+          if (!(e instanceof RpcError)) throw e;
+        }
         const c = found ? decodeCreation(found.log, 'v3', spec.factory) : null;
         if (found && c && c.pool === id) {
           creation = { ...creation, block: c.block, blockHash: c.blockHash };

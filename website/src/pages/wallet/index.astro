@@ -5232,4 +5232,6 @@ const sendTips = [
   @media (min-width: 1081px) {
     .wapp-bd:not(.wapp-bd--single) .wapp-bd__list { height: calc(100dvh - var(--nav-height) - 64px); overscroll-behavior-y: auto; }
   }
+  /* Settings works without a wallet: no Connect panel above it. */
+  .wapp[data-view='settings'] .wapp__gate, .wapp[data-view='settings'] :is([data-title], [data-refresh]) { display: none; }
 </style>

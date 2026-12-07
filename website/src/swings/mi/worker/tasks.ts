@@ -93,7 +93,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     adding = true;
     const cfg = chainConfig(chainId as Exclude<(typeof MI_CHAINS)[number], 'solana'>, d.env);
     const read = d.readFor ? d.readFor(cfg) : makeRead(cfg.rpcUrls, { fetchImpl: d.fetchImpl, concurrency: 3 });
-    void trackEvmPool({ chain: cfg, store: d.store, rules: rulesFrom(d.env), now: d.now, launch: d.launch ?? null, read, nativeUsd: nativeUsdReader(cfg, read, d.now), budgetMs: 25_000 } as never, cfg, address)
+    void trackEvmPool({ chain: cfg, store: d.store, rules: rulesFrom(d.env), now: d.now, launch: d.launch ?? null, read, nativeUsd: nativeUsdReader(cfg, read, d.now), budgetMs: 60_000 } as never, cfg, address)
       .then((r) => d.log?.(`watched ${key}: ${r.status}${'trades' in r ? `, ${r.trades} trade(s)` : ''}${'reason' in r ? ` (${r.reason})` : ''}`))
       .catch((e: unknown) => d.log?.(`watched ${key}: could not be added (${e instanceof Error ? e.message.slice(0, 120) : 'failed'})`))
       .finally(() => {
@@ -113,6 +113,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       const found = [...got.values()];
       // A chart is showing a pool the index does not know (the site could not add it: on BNB the free nodes refuse the history reads
       // from Cloudflare). Add it here, through this server's own node, so the chart gets Aretia's candles. A few per minute at most.
+      // One at a time, up to a minute each for its first day of history (older history is filled in by the normal runs).
       for (const k of keys.slice(0, 300)) if (!got.has(k)) addWatched(k);
       const by = new Map<string, MiPool[]>();
       for (const p of found) by.set(p.adapterId, [...(by.get(p.adapterId) ?? []), p]);

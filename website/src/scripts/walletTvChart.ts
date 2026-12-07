@@ -223,7 +223,8 @@ export function mountTvChart(
               for (const u of list) if (u.key === key && typeof u.p_usd === 'number' && u.p_usd > 0) onPrice(u.p_usd);
             },
           });
-          if (side === 'base') stream.setKeys([key]);
+          // Always name the pool to the data server, whatever side the price is in: the worker adds a watched pool the index does not know yet.
+          stream.setKeys([key]);
           // The loop is shared with the token page's header, which asks for the same pool.
           const stopChain = o.target
             ? watchChainPrice({ chain: o.chain, pool: o.pool, target: o.target, visible: () => host.getClientRects().length > 0 }, (p) => {

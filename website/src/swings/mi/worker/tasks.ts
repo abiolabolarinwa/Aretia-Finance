@@ -11,6 +11,8 @@
  */
 import { chainConfig, type MiChainConfig } from '../chains.js';
 import { allSpecs, type DexAdapterSpec } from '../dexes.js';
+import { FREE_EVM_WS, startEvmLive, type EvmLive, type LiveLog } from '../evmLive.js';
+import { decodeSwap, tradeOf } from '../decode.js';
 import { backfillCreations } from '../backfill.js';
 import { backfillSwaps } from '../swapBackfill.js';
 import { swapScanChains } from '../swapScan.js';
@@ -36,7 +38,7 @@ import { supabaseHeaders } from '../../tokens/supabaseAuth.js';
 import { refreshSupplies, SUPPLY_LIMIT } from '../supply.js';
 import { MULTICALL_CHAINS } from '../reserves.js';
 import type { MiStore } from '../store.js';
-import type { MiPool } from '../types.js';
+import type { MiPool, MiTrade } from '../types.js';
 import type { WorkerTask } from './loop.js';
 import { findCandidates, type Candidate } from '../solana/venueLists.js';
 import { registerKnownPools } from '../solana/known.js';
@@ -215,6 +217,54 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
         return { ok: failed === null, error: failed, caughtUp: true };
       },
     });
+  }
+
+  // Swaps pushed by a free websocket as they happen, for the pools on screen and the dollar reference pools (evmLive.ts). Chains in
+  // MI_EVM_LIVE (default bnb, whose free nodes refuse repeated log reads of busy pools; `off` turns it off). MI_WS_<CHAIN> names the socket.
+  const env = d.env as Record<string, string | undefined>;
+  const liveChains = (env.MI_EVM_LIVE ?? 'bnb').split(',').map((c) => c.trim()).filter((c) => c && c !== 'off' && FREE_EVM_WS[c] !== undefined);
+  if (d.watched) {
+    for (const chainId of liveChains) {
+      const specs = allSpecs().filter((s) => s.chain === chainId && s.kind !== 'v4');
+      const topics = [...new Set(specs.map((s) => s.swapTopic))];
+      const own = (env[`MI_WS_${chainId.toUpperCase()}`] ?? '').trim();
+      const url = /^wss:\/\/[^\s]+$/.test(own) ? own : FREE_EVM_WS[chainId]!;
+      const pending: LiveLog[] = [];
+      const poolsByAddress = new Map<string, MiPool>();
+      let live: EvmLive | null = null;
+      let kept = 0;
+      let loggedAt = 0;
+      tasks.push({
+        id: `${chainId}:live`,
+        chain: chainId as DexAdapterSpec['chain'],
+        lane: `${chainId}-live`,
+        idleMs: 2_000,
+        run: async () => {
+          live ??= startEvmLive({ url, topics, onLog: (l) => { if (pending.length < 5_000) pending.push(l); }, ...(d.log ? { log: d.log } : {}) });
+          await refreshWatch();
+          poolsByAddress.clear();
+          for (const s of specs) for (const p of watch.byAdapter.get(s.id) ?? []) poolsByAddress.set(p.address, p);
+          live.setAddresses([...poolsByAddress.keys()]);
+          const nowSec = Math.floor(d.now() / 1000);
+          const byAdapter = new Map<string, MiTrade[]>();
+          for (const l of pending.splice(0)) {
+            if (l.removed) continue;
+            const pool = poolsByAddress.get(String(l.address).toLowerCase());
+            const spec = pool ? specs.find((s) => s.id === pool.adapterId) : undefined;
+            if (!pool || !spec) continue;
+            const sw = decodeSwap(l, spec.kind, spec.swapTopic);
+            const t = sw ? tradeOf(pool, sw, nowSec) : null;
+            if (t) byAdapter.set(spec.id, [...(byAdapter.get(spec.id) ?? []), t]);
+          }
+          for (const [id, trades] of byAdapter) kept += await d.store.putTrades(id, trades);
+          if (d.log && d.now() - loggedAt >= 600_000) {
+            loggedAt = d.now();
+            d.log(`${chainId}:live ${live.stats.connected ? 'connected' : 'not connected'} (${live.stats.connects} connect(s)), ${poolsByAddress.size} pool(s), ${live.stats.heard} swap(s) heard, ${kept} trade(s) kept`);
+          }
+          return { ok: true, caughtUp: true };
+        },
+      });
+    }
   }
 
   // New Solana pools heard as they are created, not looked for: a websocket on each listed venue's program, one transaction read per creation.

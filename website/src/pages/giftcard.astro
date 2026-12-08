@@ -11,7 +11,7 @@
     <title>Aretia GiftCard</title>
     <script is:inline>
       (function () {
-        var id = new URLSearchParams(location.search).get('gift');
+        const id = new URLSearchParams(location.search).get('gift');
         location.replace('/wallet#/giftcard' + (id && /^[0-9a-f-]{36}$/.test(id) ? '/' + id : ''));
       })();
     </script>

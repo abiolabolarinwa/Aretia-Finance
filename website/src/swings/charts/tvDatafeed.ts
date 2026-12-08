@@ -352,6 +352,8 @@ export function createPoolDatafeed(
     pollMs?: number;
     sleep?: (ms: number) => Promise<void>;
     /** Aretia's own shared, cached candle endpoint (/api/swings-ohlcv). Asked first; GeckoTerminal is asked directly only if it fails. */
+    /** Fill the time before the index's first candle from the usual source (default on). */
+    fillOlder?: boolean;
     viaServer?: string;
     /** How often the pool's live price is read to move the last candle, in milliseconds; 0 turns it off. */
     livePriceMs?: number;
@@ -601,13 +603,34 @@ export function createPoolDatafeed(
     }
   }
 
+  /**
+   * The index often holds only the last minutes or hours of a pool (it keeps trades from when the pool was first followed). When its first
+   * candle starts well after the window asked for, the older part comes from the usual source and the index's own candles follow it, so
+   * the chart shows its full history instead of the last few candles. Candles in another unit (a "Price in WBNB" badge) are left alone.
+   */
+  async function withOlder(res: Resolution, beforeSec: number, limit: number, attempts: number, own: Read, usual?: Promise<Read>): Promise<Read> {
+    if (deps.fillOlder === false) return own;
+    const firstMs = own.bars[0]?.time;
+    if (firstMs === undefined || own.meta.badge) return own;
+    const windowStartMs = (beforeSec - limit * res.seconds) * 1000;
+    if (firstMs <= windowStartMs + 2 * res.seconds * 1000) return own;
+    let older: TvBar[] = [];
+    try {
+      older = (await (usual ?? usualSources(res, beforeSec, limit, attempts))).bars.filter((b) => b.time < firstMs);
+    } catch (e) {
+      if (e instanceof CancelledRead) throw e;
+    }
+    return older.length > 0 ? { bars: [...older, ...own.bars], meta: own.meta } : own;
+  }
+
   async function loadFromSources(res: Resolution, beforeSec: number, limit: number, attempts: number): Promise<Read> {
     if (o.source === 'aretia') {
-      // An indexed pool's source is Aretia's stored trades. Once the index has given this chart candles, nothing outside is asked.
+      // An indexed pool's source is Aretia's stored trades. Once the index has given this chart candles, nothing outside is asked
+      // except for the time before the index's first candle.
       const own = await fromServer(res, beforeSec, limit);
       if (own !== null && own.bars.length > 0) {
         indexHadBars = true;
-        return own;
+        return withOlder(res, beforeSec, limit, attempts, own);
       }
       if (indexHadBars) {
         if (own === null) throw new Error("Aretia's market index could not be reached.");
@@ -625,11 +648,13 @@ export function createPoolDatafeed(
     });
     const first = await Promise.race([indexed, tooSlow]);
     clearTimeout(headStart);
-    if (first !== 'late' && first !== null) return first;
+    if (first !== 'late' && first !== null) return withOlder(res, beforeSec, limit, attempts, first);
     const usualRead = usualSources(res, beforeSec, limit, attempts);
+    // Keeps an early failure of the usual read from being reported as unhandled while the index answers first.
+    usualRead.catch(() => undefined);
     return new Promise<Read>((resolve, reject) => {
       indexed.then((read) => {
-        if (read) resolve(read);
+        if (read) resolve(withOlder(res, beforeSec, limit, attempts, read, usualRead));
       });
       usualRead.then(
         (read) => {

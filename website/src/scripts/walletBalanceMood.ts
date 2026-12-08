@@ -5,6 +5,8 @@
  * the value and Deposit draws the notes of the last day in green or red, with the change beside it. A hidden value (the eye) is not
  * noted and shows no change.
  */
+import { createMoodFace, faceLevel } from './walletMoodFace';
+
 export interface Sample {
   at: number;
   usd: number;
@@ -137,11 +139,10 @@ export function initBalanceMood(): void {
   const value = box.querySelector('.nav-balance__value');
   if (value) value.after(trendEl);
   else box.prepend(trendEl);
-  // The wallet's mood face (the one in the phone's sidebar avatar), just before the value; computers show it (see wallet/index.astro).
-  const face = document.createElement('span');
-  face.className = 'wsb-emoji nav-balance__face';
-  face.setAttribute('aria-hidden', 'true');
-  face.textContent = FACES[mood];
+  // Computers: Aretia's animated face just before the value, reacting to how far the value moved (walletMoodFace.ts).
+  const moodFace = createMoodFace();
+  const face = moodFace.el;
+  face.classList.add('nav-balance__face');
   face.hidden = true;
   if (value) value.before(face);
   else box.prepend(face);
@@ -180,6 +181,7 @@ export function initBalanceMood(): void {
     const t = trendOf(samples, now);
     lastPct = t.changePct ?? 0;
     setFace(t.mood);
+    moodFace.set(faceLevel(t.changePct));
     if (t.points.length < 2 || usd === null) {
       trendEl.hidden = true;
       return;

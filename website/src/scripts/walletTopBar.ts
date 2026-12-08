@@ -52,7 +52,39 @@ export function initTopBar(): void {
   withdraw.type = 'button';
   withdraw.title = 'Cash out to a card or bank, or send to another wallet';
   withdraw.addEventListener('click', () => openPay('ramp'));
-  box.append(value, connect, deposit, withdraw);
+  // An eye beside the value hides it (and the wallet's other totals) on this device, for someone looking over a shoulder.
+  const HIDE_KEY = 'aretia:hideBalance';
+  const eye = el('button', 'nav-balance__eye');
+  eye.type = 'button';
+  const hidden = (): boolean => document.documentElement.hasAttribute('data-hide-balance');
+  const paintEye = (): void => {
+    const on = hidden();
+    eye.setAttribute('aria-pressed', String(on));
+    eye.setAttribute('aria-label', on ? 'Show balance' : 'Hide balance');
+    eye.title = on ? 'Show balance' : 'Hide balance';
+    eye.innerHTML = on
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.6 6.6C4 8.4 2.5 12 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+  };
+  try {
+    if (localStorage.getItem(HIDE_KEY) === '1') document.documentElement.setAttribute('data-hide-balance', '');
+  } catch {
+    // not kept
+  }
+  eye.addEventListener('click', () => {
+    const on = !hidden();
+    document.documentElement.toggleAttribute('data-hide-balance', on);
+    try {
+      if (on) localStorage.setItem(HIDE_KEY, '1');
+      else localStorage.removeItem(HIDE_KEY);
+    } catch {
+      // not kept
+    }
+    paintEye();
+    sync();
+  });
+  paintEye();
+  box.append(value, eye, connect, deposit, withdraw);
   // Computers: the search is a round button beside the value, and Deposit and Withdraw sit on their own at the right of the bar.
   const searchBtn = el('button', 'nav-search-btn');
   searchBtn.type = 'button';
@@ -107,7 +139,8 @@ export function initTopBar(): void {
     deposit.hidden = !on;
     withdraw.hidden = !on;
     connect.hidden = on;
-    value.textContent = balanceText(total?.textContent);
+    eye.hidden = !on;
+    value.textContent = hidden() ? '••••••' : balanceText(total?.textContent);
   };
   if (total) new MutationObserver(sync).observe(total, { childList: true, characterData: true, subtree: true });
 

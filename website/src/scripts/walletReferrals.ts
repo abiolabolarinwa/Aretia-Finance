@@ -262,7 +262,7 @@ export function initReferrals(root: HTMLElement): { onShow(): void } {
     hero.append(coins, el('span', 'rf-hero__kicker', 'INVITE FRIENDS'));
     const big = el('h2', 'rf-hero__big');
     big.append(el('b', '', '20%'), document.createTextNode(' of the fee, back to you'));
-    hero.append(big, el('p', 'rf-hero__sub', `For ${REFERRAL_CONFIG.windowDays} days after a friend's first swap. They pay the same 0.58% as everyone; your share comes out of Aretia's fee.`));
+    hero.append(big, el('p', 'rf-hero__sub', `About ${referrerPercentOfVolume()} of what they swap, for ${REFERRAL_CONFIG.windowDays} days after a friend's first swap. They pay the same 0.58% as everyone; your share comes out of Aretia's fee.`));
     page.append(hero);
 
     if (!sg) {

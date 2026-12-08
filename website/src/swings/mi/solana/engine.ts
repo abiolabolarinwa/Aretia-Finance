@@ -46,6 +46,8 @@ export interface SolDeps {
   /** Signatures read per anchor account per page, and pages. */
   sigPage?: number;
   sigPages?: number;
+  /** Pages of signatures a pool's follow may read back to its cursor (default 6). */
+  followPages?: number;
   /** Creation transactions decoded per run. */
   maxCreationTx?: number;
   followNewest?: number;
@@ -474,6 +476,13 @@ export async function followPool(d: SolDeps, pool: MiPool, report: RunReport): P
   if (until) params.until = until;
   const sigs = await signaturesFor(d.rpc, pool.quoteVault!, params);
   if (!Array.isArray(sigs)) throw new RpcError('malformed signatures', 'node-error');
+  // A busy pool can make more than a page of transactions between two reads. Read on back to where the last read stopped (a few pages at
+  // most), so its swaps in between are kept instead of skipped.
+  for (let page = 1; until && sigs.length >= limit * page && page < (d.followPages ?? 6); page++) {
+    const more = await signaturesFor(d.rpc, pool.quoteVault!, { ...params, before: sigs[sigs.length - 1]!.signature });
+    if (!Array.isArray(more) || more.length === 0) break;
+    sigs.push(...more);
+  }
   const { trades, unavailable, skipped } = await tradesFromSignatures(d, pool, sigs, report);
   const stored = await d.store.putTrades(d.spec.id, trades);
   report.tradesNew += stored;
@@ -481,7 +490,7 @@ export async function followPool(d: SolDeps, pool: MiPool, report: RunReport): P
   if (sigs.length > 0 && unavailable === 0) await d.store.setCheckpoint({ adapterId: poolCursorKey(d.spec, pool.address), block: sigs[0]!.slot ?? 0, blockHash: sigs[0]!.signature, updatedAt: d.now() });
   else await d.store.setCheckpoint({ adapterId: poolCursorKey(d.spec, pool.address), block: cp?.block ?? 0, blockHash: cp?.blockHash ?? '', updatedAt: d.now() });
   // `oldest` and `exhausted` say how far back this read reached: a first read that returned fewer signatures than asked for has the pool's whole history.
-  return { stored, read: sigs.length > 0, truncated: sigs.length >= limit && until !== undefined, unavailable, skipped, oldest: sigs.length ? sigs[sigs.length - 1]!.signature : null, exhausted: until === undefined && sigs.length < limit && unavailable === 0 };
+  return { stored, read: sigs.length > 0, truncated: sigs.length >= limit * (d.followPages ?? 6) && until !== undefined, unavailable, skipped, oldest: sigs.length ? sigs[sigs.length - 1]!.signature : null, exhausted: until === undefined && sigs.length < limit && unavailable === 0 };
 }
 
 export async function refreshPool(d: SolDeps, pool: MiPool, cache: Map<string, TokenFacts | null>): Promise<void> {
@@ -558,6 +567,8 @@ export async function followWatchedPools(d: SolDeps, pools: readonly MiPool[], o
  * trades reach `hours` back (or its whole history is read). Gentle on free nodes: a bounded number of pages per call, and the place
  * reached is kept in a checkpoint so the next call carries on. Trades are stored idempotently, so repeating a page is harmless.
  */
+let historyTurn = 0;
+
 export async function deepenWatchedHistory(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; hours?: number; pageSize?: number; maxPools?: number }): Promise<{ pools: number; pages: number; trades: number; completed: number }> {
   const deadline = d.now() + o.budgetMs;
   const floorSec = Math.floor(d.now() / 1000) - (o.hours ?? 24) * 3600;
@@ -567,7 +578,9 @@ export async function deepenWatchedHistory(d: SolDeps, pools: readonly MiPool[],
   // A pool's own checkpoint says how far this has read and whether it is finished (block -1). The pool's `historyDone` is not used: a pool
   // found at its creation is marked done there, though the index may have kept none of its trades from before it was on screen.
   const todo: { pool: MiPool; cp: Awaited<ReturnType<typeof d.store.getCheckpoint>> }[] = [];
-  for (const p of pools) {
+  // Starts at a different pool each pass, so two pools with days of history (busy SOL / USDC) do not keep every other pool waiting.
+  const start = pools.length > 0 ? (historyTurn++ % pools.length) : 0;
+  for (const p of [...pools.slice(start), ...pools.slice(0, start)]) {
     if (todo.length >= (o.maxPools ?? 2)) break;
     if (p.state !== 'active' || p.paused || !p.quoteVault) continue;
     const cp = await d.store.getCheckpoint(`${d.spec.id}|hist|${p.address}`);

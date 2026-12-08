@@ -35,6 +35,8 @@ export const REFERENCE_POOLS: Readonly<Partial<Record<MiChain, readonly string[]
   bnb: ['0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae', '0x36696169c63e42cd08ce11f5deebbcebae652050', '0x58f876857a02d6762e0101bb5c46a8c1ed44dc16'],
   polygon: ['0xa374094527e1673a86de625aa59517c5de346d32', '0x6e7a5fafcec6bb1e78bae2a1f0b612012bf14827'],
   base: ['0x6c561b446416e1a00e8e93e221854d6ea4171372', '0xd0b53d9277642d899df5c87a3966a349a798f224'],
+  // SOL / USDC on Raydium AMM v4 and Orca: the worker follows them always (solana:watched), so SOL-paired charts keep their dollar price.
+  solana: ['58oQChx4yWmvKdwLLZzBi4ChoCc2fqCUWBkwMihLYQo2', 'Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE'],
 };
 
 async function pinnedReferences(store: MiStore, chain: MiChain, quote: string): Promise<{ pool: MiPool; inverted: boolean; label: string }[]> {

@@ -61,3 +61,17 @@ describe('loading a watched Solana pool\'s past trades', () => {
     expect(asked).toHaveLength(0);
   });
 });
+
+describe('following a busy pool', () => {
+  it('reads back past a full page to where the last read stopped, so swaps in between are not skipped', async () => {
+    const { followPool } = await import('./engine.js');
+    const asked: Record<string, unknown>[] = [];
+    const pages = [[{ signature: SIG(1), blockTime: 1 }, { signature: SIG(2), blockTime: 1 }], [{ signature: SIG(3), blockTime: 1 }]];
+    const d = deps(pages, asked);
+    await d.store.setCheckpoint({ adapterId: `${spec.id}|P1`, block: 1, blockHash: SIG(9), updatedAt: NOW });
+    await followPool({ ...d, swapSigs: 2 }, pool(), (await import('./engine.js')).emptyReport(spec.id));
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.before).toBe(SIG(2));
+    expect(asked[1]!.until).toBe(SIG(9));
+  });
+});

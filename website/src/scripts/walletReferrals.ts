@@ -123,6 +123,58 @@ export async function flushReferrals(): Promise<void> {
   }
 }
 
+const REF_CSS = `
+.rf{display:grid;gap:14px;max-width:560px;margin:0 auto}
+.rf-hero{position:relative;overflow:hidden;padding:22px 20px 20px;border-radius:24px;color:#fff;background:radial-gradient(120% 90% at 100% 0%,#818cf8 0%,transparent 55%),linear-gradient(150deg,#4f46e5,#3730a3)}
+.rf-hero__kicker{position:relative;font-size:11px;font-weight:700;letter-spacing:.18em;opacity:.8}
+.rf-hero__big{position:relative;margin:6px 0;font-size:22px;line-height:1.2;font-weight:650;max-width:15ch;color:#fff}
+.rf-hero__big b{display:block;font-size:52px;line-height:1;letter-spacing:-.03em;font-weight:800}
+.rf-hero__sub{position:relative;margin:0;font-size:13px;line-height:1.45;opacity:.85;max-width:34ch;color:#fff}
+.rf-hero__coins i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c2,#fbbf24 55%,#b45309);box-shadow:inset 0 0 0 2px rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.25);animation:rf-float 5s ease-in-out infinite}
+.rf-hero__coins i:nth-child(1){--s:34px;right:22px;top:20px}
+.rf-hero__coins i:nth-child(2){--s:22px;right:70px;top:58px;animation-delay:-1.2s}
+.rf-hero__coins i:nth-child(3){--s:16px;right:28px;top:84px;animation-delay:-2.4s}
+.rf-hero__coins i:nth-child(4){--s:12px;right:96px;top:22px;animation-delay:-3.1s;opacity:.8}
+.rf-hero__coins i:nth-child(5){--s:26px;right:-6px;bottom:14px;animation-delay:-.6s;opacity:.9}
+@keyframes rf-float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(8deg)}}
+@media (prefers-reduced-motion:reduce){.rf-hero__coins i{animation:none}}
+.rf-ticket{position:relative;padding:16px;border-radius:20px;background:var(--ap-fill,var(--color-bg-alt));border:1.5px dashed color-mix(in srgb,var(--color-brand,#4f46e5) 45%,transparent)}
+.rf-ticket__label{display:block;font-size:12px;font-weight:600;color:var(--color-muted);margin-bottom:8px}
+.rf-ticket__link{width:100%;box-sizing:border-box;padding:12px;border:0;border-radius:12px;background:var(--color-bg);color:inherit;font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;text-overflow:ellipsis}
+.rf-ticket__acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.rf-btn{font:inherit;font-weight:600;font-size:14px;padding:12px;border-radius:14px;border:0;cursor:pointer;background:var(--color-bg);color:var(--color-strong,inherit);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.rf-btn--solid{background:var(--color-brand,#4f46e5);color:#fff}
+.rf-btn--ghost{padding:8px 14px;font-size:13px;background:color-mix(in srgb,var(--color-brand,#4f46e5) 12%,transparent);color:var(--color-brand,#4f46e5)}
+.rf-btn:disabled{opacity:.6;cursor:default}
+.rf-btn:active{transform:scale(.97)}
+.rf-fine{margin:8px 0 0;font-size:12px;line-height:1.45;color:var(--color-muted)}
+.rf-empty{text-align:center;color:var(--color-muted)}
+.rf-steps{list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;position:relative}
+.rf-steps::before{content:'';position:absolute;left:16%;right:16%;top:17px;border-top:2px dotted color-mix(in srgb,var(--color-brand,#4f46e5) 40%,transparent)}
+.rf-steps li{position:relative;display:grid;justify-items:center;text-align:center;gap:4px}
+.rf-steps__n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--color-brand,#4f46e5);color:#fff;box-shadow:0 0 0 5px var(--color-bg)}
+.rf-steps strong{font-size:14px}
+.rf-steps small{font-size:11.5px;line-height:1.35;color:var(--color-muted)}
+.rf-stats{padding:16px;border-radius:20px;background:var(--ap-fill,var(--color-bg-alt))}
+.rf-stats__head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.rf-stats__head h3{margin:0;font-size:16px}
+.rf-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rf-tile{padding:12px 10px;border-radius:14px;background:var(--color-bg);display:grid;gap:2px}
+.rf-tile b{font-size:24px;line-height:1.1;letter-spacing:-.02em}
+.rf-tile span{font-size:11.5px;color:var(--color-muted)}
+.rf-owed__h{margin-top:14px}
+.rf-owed{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rf-owed li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--color-bg)}
+.rf-owed strong{display:block;font-size:15px}
+.rf-owed small{display:block;font-size:11.5px;color:var(--color-muted)}
+.rf-owed__vol{text-align:right;font-size:13px}
+.rf-fold{padding:4px 16px;border-radius:16px;background:var(--ap-fill,var(--color-bg-alt))}
+.rf-fold summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:14px}
+.rf-fold ul{padding-left:18px;margin:0 0 12px}
+.rf-fold ul li{margin-bottom:6px}
+.rf-fold>p{margin:0 0 12px}
+`;
+
 // ------------------------------------------------------------------------------------------------ the page
 
 interface Mine {
@@ -200,82 +252,129 @@ export function initReferrals(root: HTMLElement): { onShow(): void } {
       message = '';
       shownFor = who(sg);
     }
-    const card = el('div', 'wapp__card');
-    card.append(el('h2', '', 'Referrals'));
-    card.append(el('p', 'wapp__fine', `Share your link. When someone arrives through it and swaps in this wallet, you earn 20% of the Aretia swap fee they pay, about ${referrerPercentOfVolume()} of what they swap, for ${REFERRAL_CONFIG.windowDays} days from their first swap. They pay exactly the same 0.58% as anyone else: your share comes out of Aretia's fee, not on top of it.`));
+    const page = el('div', 'rf');
+
+    // The hero: what you get, in one line, on Aretia indigo with a few floating coins.
+    const hero = el('section', 'rf-hero');
+    const coins = el('span', 'rf-hero__coins');
+    coins.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 5; i++) coins.append(el('i'));
+    hero.append(coins, el('span', 'rf-hero__kicker', 'INVITE FRIENDS'));
+    const big = el('h2', 'rf-hero__big');
+    big.append(el('b', '', '20%'), document.createTextNode(' of the fee, back to you'));
+    hero.append(big, el('p', 'rf-hero__sub', `For ${REFERRAL_CONFIG.windowDays} days after a friend's first swap. They pay the same 0.58% as everyone; your share comes out of Aretia's fee.`));
+    page.append(hero);
 
     if (!sg) {
-      card.append(el('p', '', 'Connect your wallet to get your link.'));
+      page.append(el('p', 'rf-empty', 'Connect your wallet to get your invite link.'));
     } else {
       const link = referralLink(sg.address);
-      const row = el('div', 'wapp-ref__link');
-      const input = el('input');
+      // The link as a ticket: a dashed edge, the link, then Copy and Share.
+      const ticket = el('section', 'rf-ticket');
+      ticket.append(el('span', 'rf-ticket__label', 'Your invite link'));
+      const input = el('input', 'rf-ticket__link');
       input.type = 'text';
       input.readOnly = true;
       input.value = link;
       input.setAttribute('aria-label', 'Your referral link');
-      const copy = el('button', 'wapp__btn wapp__btn--ghost', 'Copy link');
+      const acts = el('div', 'rf-ticket__acts');
+      const copy = el('button', 'rf-btn rf-btn--solid', 'Copy link');
       copy.type = 'button';
       copy.addEventListener('click', () => {
-        void navigator.clipboard?.writeText(link).then(() => (copy.textContent = 'Copied'), () => input.select());
+        void navigator.clipboard?.writeText(link).then(
+          () => {
+            copy.textContent = 'Copied ✓';
+            setTimeout(() => (copy.textContent = 'Copy link'), 1800);
+          },
+          () => input.select(),
+        );
       });
-      row.append(input, copy, shareButton(referralShare(link)));
-      card.append(row);
-      card.append(el('p', 'wapp__fine', 'The link holds only your wallet address. Anyone can see it, so nothing private is in it.'));
+      const share = shareButton(referralShare(link));
+      share.classList.add('rf-btn');
+      acts.append(copy, share);
+      ticket.append(input, acts, el('p', 'rf-fine', 'The link holds only your public wallet address, nothing private.'));
+      page.append(ticket);
 
       const pending = pendingReports();
-      if (pending > 0 && !account.session(sg.family, sg.address)) card.append(el('p', 'wapp__banner wapp__banner--info', `${pending} of your swap${pending === 1 ? '' : 's'} came through a referral link and ${pending === 1 ? 'is' : 'are'} waiting to be counted. Sign in below (a free message, not a transaction) to count ${pending === 1 ? 'it' : 'them'} for the person who invited you.`));
+      if (pending > 0 && !account.session(sg.family, sg.address)) page.append(el('p', 'wapp__banner wapp__banner--info', `${pending} of your swap${pending === 1 ? '' : 's'} came through a referral link and ${pending === 1 ? 'is' : 'are'} waiting to be counted. Sign in below (a free message, not a transaction) to count ${pending === 1 ? 'it' : 'them'} for the person who invited you.`));
+    }
 
-      const btn = el('button', 'wapp__btn wapp__btn--primary', busy ? 'Waiting for your wallet…' : mine ? 'Refresh my numbers' : 'Show my numbers');
+    // Three steps, joined by a dotted line.
+    const steps = el('ol', 'rf-steps');
+    for (const [n, t, d] of [
+      ['1', 'Share', 'Send your link to a friend.'],
+      ['2', 'They swap', 'They trade in Aretia as usual.'],
+      ['3', 'You earn', 'Your share is recorded per swap.'],
+    ]) {
+      const li = el('li');
+      li.append(el('span', 'rf-steps__n', n), el('strong', '', t), el('small', '', d));
+      steps.append(li);
+    }
+    page.append(steps);
+
+    if (sg) {
+      const stats = el('section', 'rf-stats');
+      const head = el('div', 'rf-stats__head');
+      head.append(el('h3', '', 'Your numbers'));
+      const btn = el('button', 'rf-btn rf-btn--ghost', busy ? 'Waiting for your wallet…' : mine ? 'Refresh' : 'Show my numbers');
       btn.type = 'button';
       btn.disabled = busy;
       btn.addEventListener('click', () => void load());
-      card.append(btn);
-      if (message) card.append(el('p', 'wapp__banner wapp__banner--warn', message));
-
+      head.append(btn);
+      stats.append(head);
+      if (message) stats.append(el('p', 'wapp__banner wapp__banner--warn', message));
+      const tile = (v: string, l: string): HTMLElement => {
+        const t = el('div', 'rf-tile');
+        t.append(el('b', '', v), el('span', '', l));
+        return t;
+      };
+      const grid = el('div', 'rf-tiles');
+      grid.append(tile(mine ? String(mine.traders) : '–', 'Friends joined'), tile(mine ? String(mine.activeTraders) : '–', 'Still earning'), tile(mine ? String(mine.tradersWithSwaps) : '–', 'Have swapped'));
+      stats.append(grid);
+      if (!mine && !busy) stats.append(el('p', 'rf-fine', 'Your wallet signs a free message to show these. It is not a transaction.'));
       if (mine) {
-        if (mine.revoked) card.append(el('p', 'wapp__banner wapp__banner--warn', 'Referral earnings on this address have been switched off by Aretia, for example after misuse. Nothing is owed from now on.'));
-        card.append(el('p', '', `People you brought: ${mine.traders} (${mine.activeTraders} still inside the ${REFERRAL_CONFIG.windowDays}-day window, ${mine.tradersWithSwaps} with swaps counted).`));
-        if (mine.totals.length === 0) card.append(el('p', 'wapp__fine', 'Nothing owed yet.'));
+        if (mine.revoked) stats.append(el('p', 'wapp__banner wapp__banner--warn', 'Referral earnings on this address have been switched off by Aretia, for example after misuse. Nothing is owed from now on.'));
+        if (mine.totals.length === 0) stats.append(el('p', 'rf-fine', 'Nothing owed yet. Share your link to get started.'));
         else {
-          const table = el('table', 'wapp-tx__table');
-          const head = el('tr');
-          for (const h of ['Network', 'Coin', 'Swaps', 'Their volume (estimate)', 'You are owed']) head.append(el('th', '', h));
-          table.append(head);
+          const list = el('ul', 'rf-owed');
           for (const t of mine.totals) {
             const a = assetLabel(t.chain, t.asset);
-            const tr = el('tr');
             const net = isChainId(t.chain) ? CHAINS[t.chain].name : t.chain;
-            tr.append(el('td', '', net), el('td', '', a.symbol), el('td', 'num', String(t.swaps)), el('td', 'num', `${units(t.volume, a.decimals)} ${a.symbol}`), el('td', 'num', `${units(t.owed, a.decimals)} ${a.symbol}`));
-            table.append(tr);
+            const li = el('li');
+            const left = el('div');
+            left.append(el('strong', '', `${units(t.owed, a.decimals)} ${a.symbol}`), el('small', '', `${net} · ${t.swaps} swap${t.swaps === 1 ? '' : 's'}`));
+            const right = el('div', 'rf-owed__vol');
+            right.append(el('small', '', 'Their volume'), el('span', '', `${units(t.volume, a.decimals)} ${a.symbol}`));
+            li.append(left, right);
+            list.append(li);
           }
-          const wrap = el('div', 'wapp-tx');
-          wrap.append(table);
-          card.append(wrap);
+          stats.append(el('span', 'rf-ticket__label rf-owed__h', 'Recorded for you (estimate)'), list);
         }
         const nc = mine.notCounted;
-        if (nc.capped + nc.flagged + nc.otherFamily > 0) card.append(el('p', 'wapp__fine', `Not counted: ${nc.capped} over the daily limit, ${nc.flagged} that looked automated, ${nc.otherFamily} on a network your address cannot be paid on (an Ethereum-style address earns on Ethereum-style networks; a Solana address earns on Solana).`));
+        if (nc.capped + nc.flagged + nc.otherFamily > 0) stats.append(el('p', 'rf-fine', `Not counted: ${nc.capped} over the daily limit, ${nc.flagged} that looked automated, ${nc.otherFamily} on a network your address cannot be paid on (an Ethereum-style address earns on Ethereum-style networks; a Solana address earns on Solana).`));
       }
+      page.append(stats);
     }
 
-    const how = el('div', 'wapp-ref__how');
-    how.append(el('h3', '', 'How and when you are paid'));
-    how.append(el('p', 'wapp__fine', `Payouts are made by Aretia by hand, not automatically, on a schedule Aretia sets, in the coin each amount is owed in, to the address you signed in with, and only once what you are owed is worth at least about $${REFERRAL_CONFIG.minimumPayoutUsd}. This page shows what is recorded; it is not a balance you can withdraw.`));
-    how.append(el('h3', '', 'Terms'));
-    const ul = el('ul', 'wapp__fine');
+    const fold = (title: string, body: HTMLElement): HTMLElement => {
+      const d = el('details', 'rf-fold');
+      d.append(el('summary', '', title), body);
+      return d;
+    };
+    page.append(fold('How and when you are paid', el('p', 'rf-fine', `Payouts are made by Aretia by hand, not automatically, on a schedule Aretia sets, in the coin each amount is owed in, to the address you signed in with, and only once what you are owed is worth at least about $${REFERRAL_CONFIG.minimumPayoutUsd}. This page shows what is recorded; it is not a balance you can withdraw.`)));
+    const ul = el('ul', 'rf-fine');
     for (const t of [
       'There is no guarantee of any amount, or that the programme continues. Aretia can change the share, the window, the limits or stop it at any time; changes apply to swaps after the change.',
       'Only swaps that really paid the Aretia fee count, checked on the blockchain. Swaps by yourself, by wallets you control, or between people who invited each other do not count.',
       'Daily limits apply, and swaps that look automated earn nothing. Misuse voids all earnings on the address and can end it for good.',
       'Figures here are estimates for your information. Nothing on this page is financial, tax or legal advice, and you are responsible for any tax on what you receive.',
     ]) ul.append(el('li', '', t));
-    how.append(ul);
-    card.append(how);
-    root.append(card);
+    page.append(fold('Terms', ul));
+    root.append(page);
   }
 
   const style = document.createElement('style');
-  style.textContent = '.wapp-ref__link{display:flex;gap:8px;margin:12px 0}.wapp-ref__link input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;font:inherit;font-size:13px}.wapp-ref__how{margin-top:20px}.wapp-ref__how h3{font-size:14px;margin:14px 0 6px}.wapp-ref__how ul{padding-left:18px}';
+  style.textContent = REF_CSS;
   document.head.append(style);
   draw();
   return {

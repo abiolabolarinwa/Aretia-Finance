@@ -14,7 +14,7 @@ describe('the balance in the site bar', () => {
     document.body.innerHTML = `<header class="nav"><div class="nav__bar"><a class="nav__brand"></a></div></header>
       <div data-wapp data-connected="false"><div data-total>—</div><button data-connect></button></div>`;
     initTopBar();
-    const [value, connect, deposit] = [...document.querySelectorAll<HTMLButtonElement>('.nav-balance button')];
+    const [value, connect, deposit] = [...document.querySelectorAll<HTMLButtonElement>('.nav-balance button:not(.nav-balance__eye)')];
     expect(connect!.hidden).toBe(false);
     expect(value!.hidden).toBe(true);
     document.querySelector<HTMLElement>('[data-wapp]')!.dataset.connected = 'true';
@@ -24,5 +24,23 @@ describe('the balance in the site bar', () => {
     expect(deposit!.hidden).toBe(false);
     expect(connect!.hidden).toBe(true);
     expect(value!.textContent).toBe('$52.10');
+  });
+});
+
+describe('hiding the balance', () => {
+  it('shows dots after the eye is pressed, and the value again after a second press', () => {
+    localStorage.clear();
+    document.documentElement.removeAttribute('data-hide-balance');
+    document.body.innerHTML = `<header class="nav"><div class="nav__bar"><a class="nav__brand"></a></div></header>
+      <div data-wapp data-connected="true"><div data-total>$12.00</div><button data-connect></button></div>`;
+    initTopBar();
+    const value = document.querySelector<HTMLButtonElement>('.nav-balance__value')!;
+    const eye = document.querySelector<HTMLButtonElement>('.nav-balance__eye')!;
+    expect(value.textContent).toBe('$12.00');
+    eye.click();
+    expect(value.textContent).toBe('••••••');
+    expect(localStorage.getItem('aretia:hideBalance')).toBe('1');
+    eye.click();
+    expect(value.textContent).toBe('$12.00');
   });
 });

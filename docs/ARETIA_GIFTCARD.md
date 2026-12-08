@@ -203,3 +203,5 @@ OP Sepolia and Fuji are not deployed yet (deployer unfunded there).
 `cargo build-sbf --arch v3 --features devnet` (cargo-build-sbf 4.1.0, platform-tools v1.54), 241,592 bytes, no "Stack offset" line.
 `CreateGift`'s large accounts are boxed: under platform-tools v1.43 its account loading went 248 bytes over the 4 KB stack frame.
 Mainnet will need the same check of which SBPF versions it accepts at the time.
+
+**2026-12-08:** `ARETIA_DB` bound to `aretia-core` and `GIFTCARD_ENABLED=1` set on Pages: the GiftCard server is on, test networks only (`GIFTCARD_TESTNET=1`).

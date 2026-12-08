@@ -948,6 +948,14 @@ const sendTips = [
   /* GiftCard signs in with an Aretia profile of its own, so the wallet's connect prompt is not shown over it. */
   .wapp[data-connected='false'][data-view='giftcard'] .wapp__gate { display: none; }
   .wapp-home__gift { margin: 12px 0; }
+  /* Phones: the GiftCard card is taller and sits 12px above the three tiles (the same spacing as the rest of Home), so there is no
+     empty band between them. */
+  @media (max-width: 720px) {
+    .wapp-home__gift { margin: 12px 0 0; }
+    .wapp-home__gift + .wapp-home__rows, .wapp-dash__main .wapp-home__gift + .wapp-home__rows { margin-top: 12px; }
+    .wapp-home__gift .gc-home { min-height: 152px; padding: 18px 18px; }
+    .wapp-home__gift .gc-home__art { width: 92px; }
+  }
   /* Perps draws its own title and has nothing to refresh by hand (it is live). */
   .wapp[data-view='perps'] :is([data-title], [data-refresh]) { display: none; }
   .wapp[data-view='launchbox'] [data-refresh] { display: none; }

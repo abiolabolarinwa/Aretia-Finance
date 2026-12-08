@@ -202,15 +202,17 @@ pub struct CreateGift<'info> {
     #[account(mut)]
     pub sender: Signer<'info>,
     /// CHECK: only its address is stored; it is the one wallet that may accept.
+    // The large accounts below are boxed (heap, not stack): unboxed, this struct's account loading went over the 4 KB SBF stack
+    // frame under platform-tools v1.43 ("Stack offset of 4344 exceeded").
     pub recipient: UncheckedAccount<'info>,
     #[account(address = USDC_MINT @ GiftError::WrongMint)]
-    pub mint: Account<'info, Mint>,
+    pub mint: Box<Account<'info, Mint>>,
     #[account(mut, token::mint = mint, token::authority = sender)]
-    pub sender_token: Account<'info, TokenAccount>,
+    pub sender_token: Box<Account<'info, TokenAccount>>,
     #[account(init, payer = sender, space = 8 + Gift::INIT_SPACE, seeds = [b"gift", sender.key().as_ref(), &id.to_le_bytes()], bump)]
-    pub gift: Account<'info, Gift>,
+    pub gift: Box<Account<'info, Gift>>,
     #[account(init, payer = sender, seeds = [b"vault", gift.key().as_ref()], bump, token::mint = mint, token::authority = gift)]
-    pub vault: Account<'info, TokenAccount>,
+    pub vault: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }

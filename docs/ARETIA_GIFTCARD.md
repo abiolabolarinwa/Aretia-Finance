@@ -185,3 +185,21 @@ phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's 
 - Sign-in messages are purpose-bound (profile vs wallet vs game), nonces single-use, sessions revocable.
 - Known limits: USDC blacklisting can block an accept (refund at expiry) or a refund (until unlisted); USDC sent straight to the
   EVM contract is stuck; a sender whose drafts never fund leaves harmless draft rows.
+
+## Testnet deployments (2026-12-08)
+
+| Network | Address | Notes |
+|---|---|---|
+| Sepolia | `0x94aaafe735eefb3d858b98c8fb804e6f3a910fe8` | tx `0x54b4eaf977ef1c153cdec75004749447fbe8831ea61a4be8a2dd5b00c2b08974`; read back: Circle test USDC, min 1 USDC |
+| Solana devnet | `JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1` | tx `2pKWVjnAyqXRjdShKs8XMMrM2VtUPLhU5mp1cRhGAtLCRt6LffcdgVrEqSzY9wYddRpJZCecPzdDcT3y2P854Zny`, slot 530918107; on-chain bytes equal `artifacts/aretia_giftcard.so` |
+
+Deployers are test-only keys on the owner's machine, never in the repo: EVM `0x19118F622240DF6F447B63883eAbA9547FfcfD0D`
+(`~/.config/aretia/giftcard-evm-testnet-deployer.json`), Solana `TfPEci3rrua94b8Umbg91ga2Pw6zrkxCTX1aahpnHEe`
+(`~/.config/solana/aretia-giftcard-devnet-deployer.json`, also the devnet upgrade authority). Base Sepolia, Amoy, Arbitrum Sepolia,
+OP Sepolia and Fuji are not deployed yet (deployer unfunded there).
+
+**Solana build format.** Devnet activated SIMD-0500 (epoch 1224): new deployments of SBPF v0, v1 and v2 programs are refused
+("Detected sbpf_version required by the executable which are not enabled"). The artifact is therefore built as **SBPF v3**:
+`cargo build-sbf --arch v3 --features devnet` (cargo-build-sbf 4.1.0, platform-tools v1.54), 241,592 bytes, no "Stack offset" line.
+`CreateGift`'s large accounts are boxed: under platform-tools v1.43 its account loading went 248 bytes over the 4 KB stack frame.
+Mainnet will need the same check of which SBPF versions it accepts at the time.

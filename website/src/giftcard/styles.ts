@@ -132,13 +132,13 @@ const CSS = `
 @media (max-width: 640px) { .gc-stats { grid-template-columns: repeat(2, 1fr); } .gc-stats > :last-child { grid-column: span 2; } .gc-themes { grid-template-columns: repeat(2, 1fr); } .gc-card__amount span { font-size: 34px; } .gc-actions { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .gc *, .gc { animation: none !important; transition: none !important; } }
 /* The home page entry (src/giftcard/home.ts). */
-.gc-home { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 18px 20px; border-radius: 22px; border: 0; background: #0b0b0b; color: #fafafa; text-align: left; cursor: pointer; position: relative; overflow: hidden; }
+.gc-home { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 12px 16px; border-radius: 18px; border: 0; background: #0b0b0b; color: #fafafa; text-align: left; cursor: pointer; position: relative; overflow: hidden; }
 .gc-home::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(255,255,255,.12), transparent 45%); pointer-events: none; }
 .gc-home__kicker { font-size: 11px; letter-spacing: .18em; font-weight: 700; opacity: .75; }
-.gc-home strong { display: block; font-size: 18px; margin: 4px 0 2px; }
-.gc-home small { opacity: .75; }
-.gc-home__cta { display: inline-block; margin-top: 10px; padding: 7px 12px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-weight: 600; font-size: 13px; }
-.gc-home__art { width: 92px; aspect-ratio: 1.586; border-radius: 10px; background: linear-gradient(160deg, #3a3a3a, #111); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transform: rotate(-8deg); display: grid; place-items: center; }
+.gc-home strong { display: block; font-size: 16px; line-height: 1.25; margin: 2px 0 1px; }
+.gc-home small { display: block; font-size: 12.5px; line-height: 1.3; opacity: .75; }
+.gc-home__cta { display: inline-block; margin-top: 8px; padding: 5px 11px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-weight: 600; font-size: 12.5px; }
+.gc-home__art { width: 72px; aspect-ratio: 1.586; border-radius: 10px; background: linear-gradient(160deg, #3a3a3a, #111); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transform: rotate(-8deg); display: grid; place-items: center; }
 .gc-home__art svg { fill: none; stroke: #fafafa; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .gc-home__badge { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 2px 8px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-size: 12px; font-weight: 700; }
 `;

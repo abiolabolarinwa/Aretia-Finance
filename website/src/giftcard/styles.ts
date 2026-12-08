@@ -6,6 +6,14 @@
 const CSS = `
 .gc { --gc-ink: var(--color-strong, #0a0a0a); --gc-paper: var(--color-surface, #fff); --gc-mute: var(--color-muted, #6b6b6b); --gc-line: var(--color-border, #e5e5e5); --gc-soft: color-mix(in srgb, var(--gc-ink) 5%, var(--gc-paper));
   display: grid; gap: 16px; max-width: 760px; margin: 0 auto; color: var(--gc-ink); font-family: var(--font-body); }
+.gc-kicker { display: none; font-size: 11px; letter-spacing: .18em; font-weight: 700; color: var(--gc-mute); }
+.gc-section-title { margin-top: 12px; }
+.gc-hero__art { display: grid; justify-items: center; width: 100%; }
+.gc-hero__back { display: none; }
+.gc-hero__front { width: 100%; display: grid; justify-items: center; }
+.gc-hero__text { display: grid; gap: 14px; justify-items: center; }
+.gc-top { display: grid; gap: 16px; }
+.gc-top__stats { display: grid; gap: 8px; align-content: start; }
 .gc :is(button, a, input, textarea) { font: inherit; color: inherit; }
 .gc :focus-visible { outline: 2px solid var(--gc-ink); outline-offset: 2px; }
 .gc-h1 { font-family: var(--font-display); font-size: 28px; line-height: 1.15; letter-spacing: -0.02em; margin: 0; }
@@ -30,6 +38,8 @@ const CSS = `
 .gc-action small { color: var(--gc-mute); }
 .gc-action--dark { background: var(--gc-ink); color: var(--gc-paper); border-color: var(--gc-ink); }
 .gc-action--dark small { color: color-mix(in srgb, var(--gc-paper) 70%, transparent); }
+.gc button.gc-action--dark, .gc button.gc-action--dark strong { color: var(--gc-paper) !important; }
+.gc button.gc-action--dark small { color: color-mix(in srgb, var(--gc-paper) 70%, transparent) !important; }
 .gc-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .gc-stat { display: grid; gap: 2px; padding: 14px; border-radius: 16px; background: var(--gc-soft); min-height: 56px; }
 .gc-stat span { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 600; }
@@ -136,6 +146,9 @@ const CSS = `
 .gc-card--diamond::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 22% 30%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 70% 70%, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle at 88% 38%, #fff 0 1px, transparent 2px); opacity: .9; pointer-events: none; }
 .gc-card--gold .gc-card__brand, .gc-card--diamond .gc-card__brand, .gc-card--platinum .gc-card__brand, .gc-card--silver .gc-card__brand { opacity: .9; }
 /* The shop. */
+.gc-card--custom { background: var(--gc-soft); color: var(--gc-ink); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gc-ink) 22%, transparent); }
+.gc-card--custom::after { display: none; }
+.gc-card--custom .gc-card__amount span { letter-spacing: .02em; opacity: .85; }
 .gc-shop { display: grid; gap: 12px; margin-top: 8px; }
 .gc-shop__head { display: grid; gap: 2px; }
 .gc-shop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
@@ -155,6 +168,39 @@ const CSS = `
 @keyframes gc-rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @keyframes gc-shimmer { to { background-position: -200% 0; } }
 @media (max-width: 640px) { .gc-stats { grid-template-columns: repeat(2, 1fr); } .gc-stats > :last-child { grid-column: span 2; } .gc-themes { grid-template-columns: repeat(2, 1fr); } .gc-card__amount span { font-size: 34px; } .gc-actions { grid-template-columns: 1fr; } }
+/* Computers: the dashboard and the welcome page use the full width (Apple-store style: one strong band, then a generous grid);
+   the step-by-step screens keep a comfortable reading width. Phones are unchanged. */
+@media (min-width: 1024px) {
+  .gc { max-width: 1280px; gap: 22px; padding: 4px 8px 32px; }
+  .gc:is([data-screen='send'], [data-screen='progress'], [data-screen='sent'], [data-screen='gift'], [data-screen='notices'], [data-screen='username']) { max-width: 760px; }
+  .gc-h1 { font-size: 40px; }
+  .gc-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; justify-items: stretch; text-align: left; gap: 48px; padding: 56px 64px; border-radius: 32px; background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--gc-ink) 6%, var(--gc-paper)), var(--gc-paper) 60%); }
+  .gc-hero__text { order: -1; justify-items: start; gap: 16px; }
+  .gc-kicker { display: block; }
+  .gc-hero__text .gc-lead { font-size: 18px; }
+  .gc-hero__art { position: relative; min-height: 300px; place-items: center; }
+  .gc-hero__front, .gc-hero__back { position: absolute; width: min(400px, 100%); display: grid; justify-items: center; }
+  .gc-hero__back { display: grid; }
+  .gc-hero__back--2 { transform: translate(64px, -46px) rotate(9deg) scale(.9); opacity: .9; }
+  .gc-hero__back--1 { transform: translate(30px, -20px) rotate(4deg) scale(.95); }
+  .gc-hero__front { transform: rotate(-3deg); }
+  .gc-hero .gc-wallets { max-width: 380px; }
+  .gc-head .gc-h1 { font-size: 32px; }
+  .gc-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-items: stretch; gap: 20px; }
+  .gc-top .gc-actions { grid-template-columns: 1fr; gap: 12px; }
+  .gc-top .gc-action { padding: 22px 24px; border-radius: 24px; min-height: 120px; align-content: start; }
+  .gc-top .gc-action strong { font-size: 20px; }
+  .gc-top__stats { padding: 20px; border-radius: 24px; border: 1px solid var(--gc-line); background: var(--gc-paper); }
+  .gc-top .gc-stats { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .gc-top .gc-stat { padding: 18px; min-height: 84px; align-content: center; }
+  .gc-top .gc-stat span { font-size: 26px; }
+  .gc-shop__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .gc-tabs { max-width: 520px; }
+  .gc-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .gc[data-screen='notices'] .gc-list { grid-template-columns: 1fr; }
+  .gc-list > .gc-empty { grid-column: 1 / -1; }
+}
+@media (min-width: 1320px) { .gc-shop__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .gc *, .gc { animation: none !important; transition: none !important; } }
 /* The home page entry (src/giftcard/home.ts). */
 .gc-home { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 12px 16px; border-radius: 18px; border: 0; background: #0b0b0b; color: #fafafa; text-align: left; cursor: pointer; position: relative; overflow: hidden; }

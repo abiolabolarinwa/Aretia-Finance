@@ -232,9 +232,27 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       );
       grid.append(b);
     }
+    // Last: any amount the person chooses, with any of the everyday designs.
+    const any = btn('', 'gc-shop__item', () => pickCustom(), { 'aria-label': 'Your amount: any gift from $1 to $10,000 USDC' });
+    any.append(
+      el('div', { class: 'gc-card gc-card--sm gc-card--custom' },
+        el('div', { class: 'gc-card__top' }, el('span', { class: 'gc-card__brand', text: 'ARETIA · YOUR AMOUNT' }), el('span', { class: 'gc-card__mark' }, svg('M12 5v14|M5 12h14', 18))),
+        el('div', { class: 'gc-card__amount' }, el('span', { text: '$ ___' }), el('small', { text: 'USDC' })),
+        el('div', { class: 'gc-card__foot' }, el('span', { text: 'You choose' }), el('span', { text: '$1 to $10,000' }))),
+      el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: 'Your amount' }), el('small', { text: 'Any amount, any design' })), el('span', { class: 'gc-shop__price', text: 'Custom' })),
+    );
+    grid.append(any);
     return el('section', { class: 'gc-shop', attrs: { 'aria-label': 'Choose a card' } },
-      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: 'From $100 to $10,000 USDC. Any other amount: Send a Gift.' })),
+      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: 'Fixed cards from $100 to $10,000 USDC, or choose your own amount.' })),
       grid);
+  }
+  function pickCustom(): void {
+    draft = freshDraft();
+    if (session?.profile.username) go({ kind: 'send', step: 1 });
+    else {
+      error = 'Sign in to send a gift.';
+      draw();
+    }
   }
   function pickTier(t: Tier): void {
     draft = freshDraft();
@@ -252,10 +270,15 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const opts = el('div', {});
     shell.append(
       el('section', { class: 'gc-hero' },
-        giftCardVisual({ theme: 'celebration', amount: '100.00', message: '', from: 'you', to: 'a friend', network: 'USDC' }),
-        el('h2', { class: 'gc-h1', text: 'Give digital value. Instantly.' }),
-        el('p', { class: 'gc-lead', text: 'Send and receive USDC-backed gifts directly through Aretia. It uses your Aretia account: no separate sign-up.' }),
-        opts,
+        el('div', { class: 'gc-hero__art', attrs: { 'aria-hidden': 'true' } },
+          el('div', { class: 'gc-hero__back gc-hero__back--2' }, giftCardVisual({ theme: 'diamond', amount: '10,000', message: '', from: 'you', to: 'a friend', network: 'USDC' })),
+          el('div', { class: 'gc-hero__back gc-hero__back--1' }, giftCardVisual({ theme: 'gold', amount: '5,000', message: '', from: 'you', to: 'a friend', network: 'USDC' })),
+          el('div', { class: 'gc-hero__front' }, giftCardVisual({ theme: 'celebration', amount: '100.00', message: '', from: 'you', to: 'a friend', network: 'USDC' }))),
+        el('div', { class: 'gc-hero__text' },
+          el('span', { class: 'gc-kicker', text: 'ARETIA GIFTCARD' }),
+          el('h2', { class: 'gc-h1', text: 'Give digital value. Instantly.' }),
+          el('p', { class: 'gc-lead', text: 'Send and receive USDC-backed gifts directly through Aretia. It uses your Aretia account: no separate sign-up.' }),
+          opts),
       ),
       cardShop(),
     );
@@ -314,7 +337,9 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
 
   function drawHome(): void {
     drawHeader();
-    shell.append(el('div', { class: 'gc-actions' },
+    const top = el('div', { class: 'gc-top' });
+    shell.append(top);
+    top.append(el('div', { class: 'gc-actions' },
       (() => {
         const b = btn('', 'gc-action gc-action--dark', () => {
           if (draft.tier) draft = freshDraft();
@@ -333,10 +358,12 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       })(),
     ));
     const stat = (label: string, value: string): HTMLElement => el('div', { class: 'gc-stat' }, el('span', { text: value }), el('small', { text: label }));
-    shell.append(stats
+    const statsBox = el('div', { class: 'gc-top__stats' });
+    top.append(statsBox);
+    statsBox.append(stats
       ? el('section', { class: 'gc-stats', attrs: { 'aria-label': 'Overview' } }, stat('Gifts sent', String(stats.sent)), stat('Gifts received', String(stats.received)), stat('Pending', String(stats.pending)), stat('USDC sent', `$${stats.sentUsdc}`), stat('USDC received', `$${stats.receivedUsdc}`))
       : el('section', { class: 'gc-stats gc-skel' }, ...[1, 2, 3, 4, 5].map(() => el('div', { class: 'gc-stat' }))));
-    if (stats) shell.append(el('p', { class: 'gc-fine', text: stats.basis }));
+    if (stats) statsBox.append(el('p', { class: 'gc-fine', text: stats.basis }));
     shell.append(cardShop());
 
     const tabs = el('div', { class: 'gc-tabs', attrs: { role: 'tablist' } });
@@ -348,7 +375,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         void loadHome();
       }, { role: 'tab', 'aria-selected': String(tab === t) }));
     }
-    shell.append(tabs);
+    shell.append(el('h2', { class: 'gc-h2 gc-section-title', text: 'Your gifts' }), tabs);
     if (tab === 'history') {
       const chips = el('div', { class: 'gc-chips' });
       for (const f of ['all', 'pending', 'accepted', 'redeemed', 'declined', 'refunded', 'expired', 'cancelled']) {
@@ -834,6 +861,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   // ---- drawing ------------------------------------------------------------------------------------------------------------
   function draw(): void {
     shell.replaceChildren();
+    shell.dataset.screen = !session ? 'welcome' : !session.profile.username ? 'username' : screen.kind;
     if (error && screen.kind !== 'gift') shell.append(el('p', { class: 'gc-error', attrs: { role: 'alert' }, text: error }));
     if (!session) return drawSignedOut();
     if (!session.profile.username) return drawUsername();

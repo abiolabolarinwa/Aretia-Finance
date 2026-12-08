@@ -24,7 +24,7 @@ export function mountGiftHome(slot: HTMLElement): { refresh(): void } {
   const cta = document.createElement('span');
   cta.className = 'gc-home__cta';
   cta.textContent = 'Explore GiftCard';
-  text.append(kicker, title, sub, document.createElement('br'), cta);
+  text.append(kicker, title, sub, cta);
   const art = document.createElement('span');
   art.className = 'gc-home__art';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

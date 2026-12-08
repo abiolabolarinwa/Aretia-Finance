@@ -1,3 +1,4 @@
+/* global process */
 // Live GiftCard lifecycle on Sepolia with two TEST keys, built with the page's own transaction code (src/giftcard/txs.ts).
 // Run: node --import ./scripts/giftcard-live/ts-hook.mjs scripts/giftcard-live/life-evm.mjs <status|run|refund-later>
 // Keys (test networks only) live outside the repo: ~/.config/aretia/giftcard-evm-testnet-{deployer,recipient}.json

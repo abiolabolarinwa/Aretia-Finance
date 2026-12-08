@@ -1,3 +1,4 @@
+/* global process, Buffer */
 // Live GiftCard lifecycle on Solana devnet with two TEST keys, built with the page's own instruction code (src/giftcard/txs.ts).
 // Run: node --import ./scripts/giftcard-live/ts-hook.mjs scripts/giftcard-live/life-sol.mjs <status|run|refund-later>
 // Keys (devnet only) live outside the repo: ~/.config/solana/aretia-giftcard-devnet-{deployer,recipient}.json

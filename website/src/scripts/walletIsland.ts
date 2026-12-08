@@ -140,7 +140,6 @@ export function mountIsland(deps: IslandDeps): void {
   let index = 0;
   let open = false;
   let pinned = false;
-  let announceTimer: ReturnType<typeof setTimeout> | undefined;
   const seen = loadSeen();
   let first = true;
   let lastPoll = 0;
@@ -304,12 +303,10 @@ export function mountIsland(deps: IslandDeps): void {
       return;
     }
     pinned = !open;
-    clearTimeout(announceTimer);
     setOpen(!open);
   });
   root.addEventListener('pointerenter', () => {
     if (window.matchMedia('(hover: hover)').matches) {
-      clearTimeout(announceTimer);
       setOpen(true);
     }
   });

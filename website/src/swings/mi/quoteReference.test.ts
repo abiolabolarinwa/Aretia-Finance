@@ -47,9 +47,10 @@ describe('the quote token reference price', () => {
     expect(await findReferencePool(store, 'base', TOKEN)).toBeNull();
   });
 
-  it('prices a moment from the newest reference trade at or before it, never one that is too old, never one from the future', () => {
+  it('prices a moment from the newest reference trade at or before it, never one that is too old; a later one only when none is before it', () => {
     const pts: [number, number][] = [[100, 2000], [200, 2100]];
-    expect(referencePriceAt(pts, 99)).toBeNull();
+    expect(referencePriceAt(pts, 99)).toBe(2000); // none before: the first one after, within the limit
+    expect(referencePriceAt(pts, 100 - MAX_REFERENCE_AGE_S - 1)).toBeNull();
     expect(referencePriceAt(pts, 150)).toBe(2000);
     expect(referencePriceAt(pts, 200)).toBe(2100);
     expect(referencePriceAt(pts, 200 + MAX_REFERENCE_AGE_S)).toBe(2100);
@@ -60,8 +61,8 @@ describe('the quote token reference price', () => {
   it('converts candles with the price in force at the END of each candle, volume too, and drops a candle it cannot price', () => {
     const rows: [number, number, number, number, number, number][] = [[1000, 1e-6, 2e-6, 5e-7, 1e-6, 3], [2000, 2e-6, 2e-6, 2e-6, 2e-6, 1], [50, 1, 1, 1, 1, 1]];
     const out = convertRowsToUsd(rows, 900, [[1500, 2000], [2400, 2100]]);
-    // The first candle ends at 1899: the 2000 reference. The second ends at 2899: 2100. The third has no reference before it.
-    expect(out).toEqual([[1000, 1e-6 * 2000, 2e-6 * 2000, 5e-7 * 2000, 1e-6 * 2000, 3 * 2000], [2000, 2e-6 * 2100, 2e-6 * 2100, 2e-6 * 2100, 2e-6 * 2100, 2100]]);
+    // The first candle ends at 1899: the 2000 reference. The second ends at 2899: 2100. The third (ends 949) has none before: the 2000 after it.
+    expect(out).toEqual([[1000, 1e-6 * 2000, 2e-6 * 2000, 5e-7 * 2000, 1e-6 * 2000, 3 * 2000], [2000, 2e-6 * 2100, 2e-6 * 2100, 2e-6 * 2100, 2e-6 * 2100, 2100], [50, 2000, 2000, 2000, 2000, 2000]]);
   });
 
   it('reads reference trades from the index, and says nothing when there are none', async () => {

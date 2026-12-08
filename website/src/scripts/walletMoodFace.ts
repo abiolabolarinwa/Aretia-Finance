@@ -149,6 +149,7 @@ const SPECS: Record<Pose, Spec> = {
 };
 
 const SVG = 'http://www.w3.org/2000/svg';
+let faces = 0;
 const SKIN = 'amf__skin';
 
 function part(tag: string, attrs: Record<string, string>): SVGElement {
@@ -218,10 +219,32 @@ export function createMoodFace(): { el: HTMLElement; set(pose: Pose): void; pose
   const el = document.createElement('span');
   el.className = 'amf';
   el.setAttribute('aria-hidden', 'true');
-  const svg = part('svg', { viewBox: '0 0 64 64', width: '32', height: '32', class: 'amf__svg' });
+  const svg = part('svg', { viewBox: '0 0 64 64', width: '40', height: '40', class: 'amf__svg', 'shape-rendering': 'geometricPrecision' });
+  // Shading, drawn once per face (ids must be unique on the page): lit skin, glossy eyes, a warm mouth.
+  const id = `amf${++faces}`;
+  const defs = part('defs', {});
+  const grad = (gid: string, stops: [string, string][], attrs: Record<string, string>): SVGElement => {
+    const g = part('radialGradient', { id: gid, ...attrs });
+    for (const [offset, color] of stops) g.append(part('stop', { offset, 'stop-color': color }));
+    return g;
+  };
+  defs.append(
+    grad(`${id}-skin`, [['0', '#ffe2c4'], ['0.55', '#f7c393'], ['1', '#e39a68']], { cx: '0.4', cy: '0.32', r: '0.75' }),
+    grad(`${id}-angry`, [['0', '#ffc2a8'], ['0.6', '#f58b6b'], ['1', '#d9573f']], { cx: '0.4', cy: '0.32', r: '0.75' }),
+    grad(`${id}-eye`, [['0', '#ffffff'], ['0.8', '#ffffff'], ['1', '#e6e9f0']], { cx: '0.45', cy: '0.4', r: '0.6' }),
+    grad(`${id}-iris`, [['0', '#7a4a26'], ['0.7', '#3d2210'], ['1', '#1c0f06']], { cx: '0.4', cy: '0.35', r: '0.7' }),
+    grad(`${id}-mouth`, [['0', '#8c2f22'], ['1', '#4a140c']], { cx: '0.5', cy: '0.3', r: '0.8' }),
+  );
+  el.style.setProperty('--amf-skin', `url(#${id}-skin)`);
+  el.style.setProperty('--amf-angry', `url(#${id}-angry)`);
+  el.style.setProperty('--amf-eye', `url(#${id}-eye)`);
+  el.style.setProperty('--amf-iris', `url(#${id}-iris)`);
+  el.style.setProperty('--amf-mouth', `url(#${id}-mouth)`);
+  svg.append(defs);
   const head = part('g', { class: 'amf__head' });
   const ears = [part('ellipse', { cx: '9.5', cy: '36', rx: '4', ry: '6', class: SKIN }), part('ellipse', { cx: '54.5', cy: '36', rx: '4', ry: '6', class: SKIN })];
   const skull = part('ellipse', { cx: '32', cy: '34', rx: '23', ry: '25', class: SKIN });
+  const shine = part('ellipse', { cx: '24', cy: '18', rx: '9', ry: '5', class: 'amf__shine' });
   const cheeks = part('g', { class: 'amf__cheeks' });
   cheeks.append(part('ellipse', { cx: '18', cy: '44', rx: '5', ry: '3', class: 'amf__cheek' }), part('ellipse', { cx: '46', cy: '44', rx: '5', ry: '3', class: 'amf__cheek' }));
   const freckles = part('path', { d: 'M17 40h.01M20 41h.01M44 41h.01M47 40h.01', class: 'amf__freckles' });
@@ -244,7 +267,7 @@ export function createMoodFace(): { el: HTMLElement; set(pose: Pose): void; pose
   const mouth = part('path', { class: 'amf__mouth' });
   const back = part('g', { class: 'amf__back' });
   const front = part('g', { class: 'amf__front' });
-  head.append(...ears, skull, cheeks, freckles, browL, browR, eyeL, eyeR, lineL, lineR, mouth);
+  head.append(...ears, skull, shine, cheeks, freckles, browL, browR, eyeL, eyeR, lineL, lineR, mouth);
   svg.append(back, head, front);
   el.append(svg);
 

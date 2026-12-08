@@ -166,8 +166,9 @@ phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's 
 
 ## Deployment (owner; testnets first)
 
-1. D1: `npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0002_giftcards.sql` (after 0001).
-2. EVM testnets (Sepolia, Base Sepolia, Amoy, Arbitrum Sepolia, OP Sepolia, Fuji): deploy `AretiaGiftCard.artifact.json` bytecode with
+1. D1 (DONE 2026-12-08: `aretia-core` created, id 8473bb05-50e4-4fdb-be12-74c0dcac164c, 0001 + 0002 applied; `PROFILE_SESSION_SECRET` set on Pages): `npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0002_giftcards.sql` (after 0001).
+2. EVM testnets (Sepolia, Base Sepolia, Amoy, Arbitrum Sepolia, OP Sepolia, Fuji): open `contracts-evm/deploy-giftcard.html`
+   (made by `node contracts-evm/make-deploy-giftcard.mjs`) and press Deploy per network with your own wallet; or deploy `AretiaGiftCard.artifact.json` bytecode with
    constructor `(Circle test USDC, 1000000, 10000000000)`; verify with `AretiaGiftCard.standard-input.json`. Check each USDC address
    on Circle's page first.
 3. Solana devnet: `solana program deploy program/aretia-giftcard/artifacts/aretia_giftcard.so --program-id ~/.config/solana/aretia-giftcard-devnet-program.json -u devnet`.

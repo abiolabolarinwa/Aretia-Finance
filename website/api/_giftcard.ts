@@ -22,7 +22,7 @@ import { sessionSecret } from './_swingsAuth.js';
 import type { D1Like } from './_d1Rest.js';
 import { profileSession } from './_profiles.js';
 import { ChainUnavailable, findEvmCreated, readEvmGift, readSolanaGift, type ChainGift, type Fetch } from './_giftChain.js';
-import { EXPIRY_DAYS, formatUsdc, isNetworkKey, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, networkTable, THEMES, type GiftNetwork, type GiftNetworkKey, type NetworkView } from '../src/giftcard/networks.js';
+import { EXPIRY_DAYS, formatUsdc, isNetworkKey, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, networkTable, THEMES, tierOf, type GiftNetwork, type GiftNetworkKey, type NetworkView } from '../src/giftcard/networks.js';
 import { giftNotifications } from '../src/giftcard/notify.js';
 
 export interface GiftEnv extends ProxyEnv {
@@ -303,6 +303,8 @@ export async function handleGift(input: GiftInput): Promise<GiftOutput> {
       const days = Number(body.expiryDays);
       if (!(EXPIRY_DAYS as readonly number[]).includes(days)) return json(400, { error: 'expiry' }, headers);
       if (typeof body.theme !== 'string' || !(THEMES as readonly string[]).includes(body.theme)) return json(400, { error: 'theme' }, headers);
+      const tier = tierOf(body.theme);
+      if (tier && units !== BigInt(tier.usd) * 1_000_000n) return json(400, { error: 'theme', message: `The ${tier.name} card is for exactly ${tier.usd.toLocaleString('en-US')} USDC.` }, headers);
       const message = cleanMessage(body.message);
       if (message === null) return json(400, { error: 'message', message: `Use up to ${MESSAGE_MAX} ordinary characters.` }, headers);
       // The sender pays from one of their own proven wallets on this network's family.

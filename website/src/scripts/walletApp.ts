@@ -543,7 +543,9 @@ export function initWalletApp(): void {
   const giftLoad = lazyApi<{ onShow(hash: string): void }>(async () => {
     const host = document.querySelector<HTMLElement>('[data-giftcard-root]');
     if (!host) return { onShow() {} };
-    return (await import('../giftcard/panel')).initGiftCard(host);
+    const [panel, gw] = await Promise.all([import('../giftcard/panel'), import('../giftcard/wallet')]);
+    gw.usePageEvm(evmSession);
+    return panel.initGiftCard(host);
   }, false);
   let giftHome: { refresh(): void } | null = null;
   // The swap engine and the launch tools are large. They are downloaded right after the first screen is drawn (or sooner,

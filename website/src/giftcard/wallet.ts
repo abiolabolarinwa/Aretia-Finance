@@ -20,6 +20,10 @@ async function jsonRpc(url: string, method: string, params: unknown[]): Promise<
 
 // ---- Ethereum-style -----------------------------------------------------------------------------------------------------------
 let evmSession: EvmSession | null = null;
+/** The wallet page hands over its own EvmSession, so GiftCard uses the wallet Aretia already has connected (email wallet included). */
+export function usePageEvm(s: EvmSession): void {
+  evmSession = s;
+}
 async function session(): Promise<EvmSession> {
   if (!evmSession) {
     const { EvmSession } = await import('../swings/chains/evmSession.js');
@@ -77,6 +81,26 @@ export async function evmWait(net: NetworkView, hash: string, timeoutMs = 180_00
     await sleep(2500);
   }
   return 'pending';
+}
+
+/**
+ * The wallet the person is already signed in to Aretia with, as a signer: the sidebar Solana wallet first, else the connected
+ * Ethereum-style one (an email sign-in's wallet is one of these). Null when nothing is connected. No wallet is searched for.
+ */
+export function connectedSigner(): { family: 'evm' | 'solana'; address: string; sign(m: string): Promise<string> } | null {
+  const sol = solanaSigner();
+  if (sol) return { family: 'solana', ...sol };
+  const s = evmSession;
+  const account = s?.account;
+  if (account && s.adapter) {
+    const hex = (m: string): string => '0x' + [...new TextEncoder().encode(m)].map((b) => b.toString(16).padStart(2, '0')).join('');
+    return { family: 'evm', address: account, sign: (m) => s.adapter!.signMessage(hex(m), account) };
+  }
+  return null;
+}
+/** Opens Aretia's own Connect (wallet or email), the button at the top of the wallet page. */
+export function openConnect(): void {
+  document.querySelector<HTMLElement>('[data-connect]')?.click();
 }
 
 // ---- Solana ---------------------------------------------------------------------------------------------------------------------

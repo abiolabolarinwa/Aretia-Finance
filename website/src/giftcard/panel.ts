@@ -10,7 +10,7 @@ import { ProfileClient, ProfileError, type FoundProfile, type ProfileSession } f
 import { checkUsername } from '../profile/username.js';
 import { browserStorage } from '../swings/history.js';
 import { GiftClient, type GiftView, type GiftStats, type Notice, type SignValues, type GiftEvent } from './client.js';
-import { EXPIRY_DAYS, formatUsdc, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, parseUsdc, THEMES, type NetworkView, type Theme } from './networks.js';
+import { EXPIRY_DAYS, FREE_THEMES, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, type NetworkView, TIERS, type Theme, type Tier, formatUsdc, parseUsdc, tierOf } from './networks.js';
 import { evmAction, evmApprove, evmCreate, solActionAccounts, solActionData, solCreateAccounts, solCreateData, type GiftAction } from './txs.js';
 import { installGiftStyles } from './styles.js';
 
@@ -51,7 +51,8 @@ const ICON = {
   x: 'M18 6L6 18|M6 6l12 12',
   ext: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6|M15 3h6v6|M10 14L21 3',
 };
-const THEME_LABEL: Record<Theme, string> = { classic: 'Classic', celebration: 'Celebration', birthday: 'Birthday', 'thank-you': 'Thank You', congratulations: 'Congratulations', love: 'Love', festive: 'Festive', minimal: 'Minimal' };
+const THEME_LABEL: Record<Theme, string> = { classic: 'Classic', celebration: 'Celebration', birthday: 'Birthday', 'thank-you': 'Thank You', congratulations: 'Congratulations', love: 'Love', festive: 'Festive', minimal: 'Minimal', silver: 'Silver', jade: 'Jade', sapphire: 'Sapphire', ruby: 'Ruby', platinum: 'Platinum', gold: 'Gold', diamond: 'Diamond' };
+const GEM = 'M6 3h12l4 6-10 13L2 9z|M11 3L8 9l4 13 4-13-3-6|M2 9h20';
 const THEME_MARK: Record<Theme, string> = {
   classic: ICON.gift,
   celebration: 'M5.8 11.3L2 22l10.7-3.8|M4 3h.01|M22 8h.01|M15 2h.01|M22 20h.01|M22 2l-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10|M22 13l-.82-.33c-.86-.34-1.82.2-1.98 1.11-.11.7-.72 1.22-1.43 1.22H17|M11 2l.33.82c.34.86-.2 1.82-1.11 1.98-.7.1-1.22.72-1.22 1.43V7',
@@ -61,6 +62,13 @@ const THEME_MARK: Record<Theme, string> = {
   love: 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z',
   festive: 'M12 2l3 6-3-1-3 1z|M12 7l5 8h-10z|M12 13l6 7H6z|M12 20v2',
   minimal: 'M4 12h16',
+  silver: 'M20 12v9H4v-9|M2 7h20v5H2z|M12 22V7|M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z|M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z',
+  jade: 'M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z|M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12',
+  sapphire: GEM,
+  ruby: 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z',
+  platinum: 'M12 2l3 7h7l-5.5 4.5 2 7.5-6.5-4.5-6.5 4.5 2-7.5L2 9h7z',
+  gold: 'M2 6l4 12h12l4-12-6 5-4-7-4 7z|M6 21h12',
+  diamond: GEM,
 };
 const STATUS_LABEL: Record<string, string> = { funding: 'Confirming', pending: 'Pending', expired: 'Expired', redeemed: 'Accepted', declined: 'Declined', cancelled: 'Cancelled', refunded: 'Refunded', failed: 'Failed' };
 const EVENT_LABEL: Record<string, string> = { created: 'Gift created', funded: 'Gift funded', accepted: 'Gift accepted and redeemed', declined: 'Gift declined', cancelled: 'Gift cancelled', refunded: 'Gift refunded', expired: 'Gift expired', failed: 'Transaction failed' };
@@ -73,7 +81,7 @@ const initials = (p: { username: string | null; displayName: string | null }): s
 /** The gift as a card: theme, amount, message, from/to. The visual of the whole product. */
 export function giftCardVisual(g: { theme: Theme; amount: string; message: string; from: string; to: string; network: string }, size: 'lg' | 'sm' = 'lg'): HTMLElement {
   return el('div', { class: `gc-card gc-card--${g.theme} gc-card--${size}`, attrs: { role: 'img', 'aria-label': `${THEME_LABEL[g.theme]} gift card, $${g.amount} USDC, from ${g.from} to ${g.to}` } },
-    el('div', { class: 'gc-card__top' }, el('span', { class: 'gc-card__brand', text: 'ARETIA GIFTCARD' }), el('span', { class: 'gc-card__mark' }, svg(THEME_MARK[g.theme], size === 'lg' ? 26 : 18))),
+    el('div', { class: 'gc-card__top' }, el('span', { class: 'gc-card__brand', text: tierOf(g.theme) ? `ARETIA · ${tierOf(g.theme)!.name.toUpperCase()}` : 'ARETIA GIFTCARD' }), el('span', { class: 'gc-card__mark' }, svg(THEME_MARK[g.theme], size === 'lg' ? 26 : 18))),
     el('div', { class: 'gc-card__amount' }, el('span', { text: `$${g.amount}` }), el('small', { text: 'USDC' })),
     size === 'lg' && g.message ? el('p', { class: 'gc-card__msg', text: g.message }) : '',
     el('div', { class: 'gc-card__foot' }, el('span', { text: `From ${g.from}` }), el('span', { text: g.network })),
@@ -88,11 +96,13 @@ interface Draft {
   balance: bigint | null;
   fee: string | null;
   theme: Theme;
+  /** Set when the gift was picked from the card shop: amount and design are fixed. */
+  tier: Tier | null;
   message: string;
   expiryDays: number;
   understood: boolean;
 }
-const freshDraft = (): Draft => ({ recipient: null, amountText: '', network: null, senderAddress: null, balance: null, fee: null, theme: 'classic', message: '', expiryDays: 90, understood: false });
+const freshDraft = (): Draft => ({ recipient: null, amountText: '', network: null, senderAddress: null, balance: null, fee: null, theme: 'classic', tier: null, message: '', expiryDays: 90, understood: false });
 
 type Screen = { kind: 'home' } | { kind: 'send'; step: number } | { kind: 'progress' } | { kind: 'sent'; gift: GiftView } | { kind: 'gift'; id: string } | { kind: 'notices' };
 type Tab = 'overview' | 'sent' | 'received' | 'history';
@@ -189,30 +199,67 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       session = s;
       busy = false;
       await loadHome();
+      if (draft.tier && session.profile.username) go({ kind: 'send', step: 1 });
     } catch (e) {
       fail(e);
     }
   }
-  async function signInOptions(): Promise<HTMLElement> {
+  /** One automatic attempt per visit with the wallet Aretia is already signed in with; a button after that. */
+  let autoTried = false;
+  async function signInBox(): Promise<HTMLElement> {
     const box = el('div', { class: 'gc-wallets' });
-    const m = await import('../game/signers.js');
-    const opts = await m.signerOptions(await m.pageSignerEnv()).catch(() => [] as Awaited<ReturnType<typeof m.signerOptions>>);
-    if (opts.length === 0) box.append(el('p', { class: 'gc-muted', text: 'No wallet found in this browser. Connect a wallet in Aretia first.' }));
-    for (const o of opts) box.append(btn(o.label, 'gc-btn gc-btn--line', () => void signInWith(() => o.make())));
+    const w = await import('./wallet.js');
+    const c = w.connectedSigner();
+    if (!c) {
+      box.append(el('p', { class: 'gc-muted', text: 'Sign in to Aretia with your wallet or email first. GiftCard uses the same account.' }), btn('Sign in to Aretia', 'gc-btn gc-btn--solid', () => w.openConnect()));
+      return box;
+    }
+    box.append(el('p', { class: 'gc-muted', text: `Signed in to Aretia as ${short(c.address)}. Confirm once (a free message, not a transaction) to open GiftCard.` }), btn('Continue', 'gc-btn gc-btn--solid', () => void signInWith(async () => c)));
+    if (!autoTried) {
+      autoTried = true;
+      void signInWith(async () => c);
+    }
     return box;
+  }
+  /** The card shop: one fixed-value card per tier. Picking one starts a gift with that amount and design. */
+  function cardShop(): HTMLElement {
+    const grid = el('div', { class: 'gc-shop__grid' });
+    for (const t of TIERS) {
+      const b = btn('', 'gc-shop__item', () => pickTier(t), { 'aria-label': `${t.name} card, $${t.usd.toLocaleString('en-US')} USDC` });
+      b.append(
+        giftCardVisual({ theme: t.theme, amount: t.usd.toLocaleString('en-US'), message: '', from: 'you', to: 'them', network: 'USDC' }, 'sm'),
+        el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: t.name }), el('small', { text: t.line })), el('span', { class: 'gc-shop__price', text: `$${t.usd.toLocaleString('en-US')}` })),
+      );
+      grid.append(b);
+    }
+    return el('section', { class: 'gc-shop', attrs: { 'aria-label': 'Choose a card' } },
+      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: 'From $100 to $10,000 USDC. Any other amount: Send a Gift.' })),
+      grid);
+  }
+  function pickTier(t: Tier): void {
+    draft = freshDraft();
+    draft.tier = t;
+    draft.theme = t.theme;
+    draft.amountText = String(t.usd);
+    if (session?.profile.username) go({ kind: 'send', step: 1 });
+    else {
+      error = `Sign in to send the ${t.name} card.`;
+      draw();
+    }
   }
 
   function drawSignedOut(): void {
-    const opts = el('div', {}, el('p', { class: 'gc-muted', text: 'Looking for your wallets…' }));
+    const opts = el('div', {});
     shell.append(
       el('section', { class: 'gc-hero' },
         giftCardVisual({ theme: 'celebration', amount: '100.00', message: '', from: 'you', to: 'a friend', network: 'USDC' }),
         el('h2', { class: 'gc-h1', text: 'Give digital value. Instantly.' }),
-        el('p', { class: 'gc-lead', text: 'Send and receive USDC-backed gifts directly through Aretia. Sign in with your wallet to start. Signing is a free message, never a transaction.' }),
+        el('p', { class: 'gc-lead', text: 'Send and receive USDC-backed gifts directly through Aretia. It uses your Aretia account: no separate sign-up.' }),
         opts,
       ),
+      cardShop(),
     );
-    void signInOptions().then((b) => opts.replaceChildren(b));
+    void signInBox().then((b) => opts.replaceChildren(b));
   }
 
   function drawUsername(): void {
@@ -269,7 +316,10 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     drawHeader();
     shell.append(el('div', { class: 'gc-actions' },
       (() => {
-        const b = btn('', 'gc-action gc-action--dark', () => go({ kind: 'send', step: 1 }));
+        const b = btn('', 'gc-action gc-action--dark', () => {
+          if (draft.tier) draft = freshDraft();
+          go({ kind: 'send', step: 1 });
+        });
         b.append(svg(ICON.send, 22), el('strong', { text: 'Send a Gift' }), el('small', { text: 'Lock USDC for someone on Aretia' }));
         return b;
       })(),
@@ -287,6 +337,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       ? el('section', { class: 'gc-stats', attrs: { 'aria-label': 'Overview' } }, stat('Gifts sent', String(stats.sent)), stat('Gifts received', String(stats.received)), stat('Pending', String(stats.pending)), stat('USDC sent', `$${stats.sentUsdc}`), stat('USDC received', `$${stats.receivedUsdc}`))
       : el('section', { class: 'gc-stats gc-skel' }, ...[1, 2, 3, 4, 5].map(() => el('div', { class: 'gc-stat' }))));
     if (stats) shell.append(el('p', { class: 'gc-fine', text: stats.basis }));
+    shell.append(cardShop());
 
     const tabs = el('div', { class: 'gc-tabs', attrs: { role: 'tablist' } });
     for (const t of ['overview', 'sent', 'received', 'history'] as Tab[]) {
@@ -405,6 +456,21 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   }
 
   function stepAmount(body: HTMLElement): void {
+    if (draft.tier) {
+      const t = draft.tier;
+      body.append(
+        el('h3', { class: 'gc-h3', text: `${t.name} card` }),
+        el('div', { class: 'gc-preview' }, giftCardVisual({ theme: t.theme, amount: t.usd.toLocaleString('en-US'), message: '', from: `@${session!.profile.username}`, to: `@${draft.recipient?.username}`, network: 'USDC' })),
+        el('p', { class: 'gc-hint', text: `$${t.usd.toLocaleString('en-US')} USDC to @${draft.recipient?.username}. The ${t.name} design comes with this amount.` }),
+        btn('Choose another amount', 'gc-btn gc-btn--line', () => {
+          draft.tier = null;
+          draft.theme = 'classic';
+          go({ kind: 'send', step: 2 });
+        }),
+        nextBtn('Continue', true, () => go({ kind: 'send', step: 3 })),
+      );
+      return;
+    }
     const input = el('input', { class: 'gc-amount', attrs: { inputmode: 'decimal', placeholder: '0.00', 'aria-label': 'Amount in USDC', value: draft.amountText } });
     const note = el('p', { class: 'gc-hint' });
     const cont = nextBtn('Continue', false, () => go({ kind: 'send', step: 3 }));
@@ -458,7 +524,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       if (!mineOnFamily.includes(norm)) {
         wallet.replaceChildren(el('p', { class: 'gc-muted', text: `${short(address)} is not on your Aretia profile yet.` }), btn('Add this wallet to my profile', 'gc-btn gc-btn--line', async () => {
           const w = await import('./wallet.js');
-          const signer = n.family === 'evm' ? { family: 'evm' as const, address, sign: async (m: string) => (await w.connectEvm((await w.evmWallets())[0]!.id)).sign(m) } : { family: 'solana' as const, ...w.solanaSigner()! };
+          const signer = w.connectedSigner();
+          if (!signer || signer.address.toLowerCase() !== address.toLowerCase()) return fail(new Error('Sign in to Aretia with this wallet first.'));
           await signInWith(async () => signer, true);
           go({ kind: 'send', step: 3 });
         }));
@@ -488,15 +555,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       }
       const current = await w.evmAccount();
       if (current) return settle(current);
-      const list = await w.evmWallets();
-      wallet.replaceChildren(...(list.length ? list.map((x) => btn(`Connect ${x.name}`, 'gc-btn gc-btn--line', async () => {
-        try {
-          const c = await w.connectEvm(x.id);
-          await settle(c.address);
-        } catch (e) {
-          fail(e);
-        }
-      })) : [el('p', { class: 'gc-muted', text: 'No Ethereum-style wallet found in this browser.' })]));
+      wallet.replaceChildren(el('p', { class: 'gc-muted', text: `Your Aretia account has no ${n.name} wallet connected. Pick a Solana network, or connect an Ethereum-style wallet in Aretia.` }), btn('Connect in Aretia', 'gc-btn gc-btn--line', () => w.openConnect()));
     })();
   }
 
@@ -504,7 +563,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const preview = el('div', { class: 'gc-preview' });
     const paint = (): void => preview.replaceChildren(giftCardVisual({ theme: draft.theme, amount: formatUsdc(units()!), message: draft.message, from: `@${session!.profile.username}`, to: `@${draft.recipient!.username}`, network: draft.network!.name }));
     const themes = el('div', { class: 'gc-themes' });
-    for (const t of THEMES) {
+    for (const t of draft.tier ? [] : FREE_THEMES) {
       const b = btn('', 'gc-theme', () => {
         draft.theme = t;
         themes.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -522,7 +581,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       paint();
     });
     paint();
-    body.append(el('h3', { class: 'gc-h3', text: 'Make it theirs' }), preview, themes, el('label', { class: 'gc-label', text: 'Personal message (optional, kept by Aretia, not on-chain)' }), msg, count, nextBtn('Continue', true, () => go({ kind: 'send', step: 5 })));
+    body.append(el('h3', { class: 'gc-h3', text: 'Make it theirs' }), preview, draft.tier ? el('p', { class: 'gc-hint', text: `The ${draft.tier.name} design stays with this card. Add a message below.` }) : themes, el('label', { class: 'gc-label', text: 'Personal message (optional, kept by Aretia, not on-chain)' }), msg, count, nextBtn('Continue', true, () => go({ kind: 'send', step: 5 })));
   }
 
   function stepExpiry(body: HTMLElement): void {
@@ -730,13 +789,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       const me = g.role === 'recipient' ? g.recipient.address : g.sender.address;
       let tx: string;
       if (n.family === 'evm') {
-        const current = await w.evmAccount();
-        if (!current) {
-          const list = await w.evmWallets();
-          if (!list[0]) throw new Error('No Ethereum-style wallet found in this browser.');
-          await w.connectEvm(list[0].id);
-        }
-        const acct = (await w.evmAccount())!;
+        const acct = await w.evmAccount();
+        if (!acct) throw new Error('Connect the Ethereum-style wallet this gift is for in Aretia first.');
         if (acct.toLowerCase() !== me.toLowerCase()) throw new Error(`Switch your wallet to ${short(me)}, the wallet this gift is for.`);
         tx = await w.evmSend(n, evmAction(action, acct, n.contract, BigInt(g.chainGiftId!), n.chainId!));
         status.textContent = 'Sent. Waiting for the network to confirm it…';

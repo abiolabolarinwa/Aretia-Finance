@@ -73,8 +73,31 @@ export interface NetworkView {
 export const MIN_UNITS = 1_000_000n; // 1 USDC
 export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC
 export const EXPIRY_DAYS = [7, 30, 60, 90] as const;
-export const THEMES = ['classic', 'celebration', 'birthday', 'thank-you', 'congratulations', 'love', 'festive', 'minimal'] as const;
+export const THEMES = ['classic', 'celebration', 'birthday', 'thank-you', 'congratulations', 'love', 'festive', 'minimal', 'silver', 'jade', 'sapphire', 'ruby', 'platinum', 'gold', 'diamond'] as const;
 export type Theme = (typeof THEMES)[number];
+
+/**
+ * The card shop: fixed-value cards, each with its own design. A tier design is only ever sent at its own amount (the server refuses
+ * anything else), so a Diamond card always means 10,000 USDC.
+ */
+export interface Tier {
+  theme: Theme;
+  name: string;
+  usd: number;
+  line: string;
+}
+export const TIERS: readonly Tier[] = [
+  { theme: 'silver', name: 'Silver', usd: 100, line: 'A thoughtful hello' },
+  { theme: 'jade', name: 'Jade', usd: 250, line: 'For the good days' },
+  { theme: 'sapphire', name: 'Sapphire', usd: 500, line: 'Something to remember' },
+  { theme: 'ruby', name: 'Ruby', usd: 1_000, line: 'For the big moments' },
+  { theme: 'platinum', name: 'Platinum', usd: 2_500, line: 'Beyond generous' },
+  { theme: 'gold', name: 'Gold', usd: 5_000, line: 'The golden card' },
+  { theme: 'diamond', name: 'Diamond', usd: 10_000, line: 'The finest gift on Aretia' },
+];
+export const tierOf = (theme: string): Tier | undefined => TIERS.find((t) => t.theme === theme);
+/** The everyday designs, which go with any amount. */
+export const FREE_THEMES: Theme[] = THEMES.filter((t) => !tierOf(t));
 export const MESSAGE_MAX = 280;
 
 /** "12.5" -> 12500000n (USDC has 6 decimals). Null for anything that is not a plain positive decimal with at most 6 places. */

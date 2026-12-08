@@ -54,6 +54,8 @@ const CSS = `
 .gc-empty { display: grid; justify-items: center; gap: 8px; padding: 32px 16px; color: var(--gc-mute); text-align: center; border: 1px dashed var(--gc-line); border-radius: 18px; }
 .gc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 18px; border-radius: 14px; cursor: pointer; text-decoration: none; font-weight: 600; min-height: 48px; }
 .gc-btn--solid { background: var(--gc-ink); color: var(--gc-paper); border: 1px solid var(--gc-ink); }
+/* The wallet page styles its own buttons' text colour; a solid GiftCard button keeps the paper colour so it is never white on white. */
+.gc button.gc-btn--solid { color: var(--gc-paper) !important; }
 .gc-btn--line { background: var(--gc-paper); border: 1px solid var(--gc-line); }
 .gc-btn:disabled { opacity: .4; cursor: not-allowed; }
 .gc-next { width: 100%; margin-top: 8px; }
@@ -123,6 +125,29 @@ const CSS = `
 .gc-card--festive { background: radial-gradient(#3a3a3a 1.2px, transparent 1.6px) 0 0/16px 16px, #121212; }
 .gc-card--minimal { background: #f4f4f4; color: #0b0b0b; box-shadow: inset 0 0 0 1px #d4d4d4, 0 18px 40px -22px rgba(0,0,0,.35); }
 .gc-card--minimal::after { display: none; }
+/* The card shop's fixed-value cards: the only colour in GiftCard, one finish per tier. */
+.gc-card--silver { background: linear-gradient(135deg, #f1f3f5 0%, #b9bec5 38%, #eef0f3 52%, #9aa0a8 100%); color: #15181c; }
+.gc-card--jade { background: radial-gradient(circle at 85% 10%, rgba(255,255,255,.18), transparent 35%), linear-gradient(140deg, #0c4a30, #1f8a5b 55%, #08341f); }
+.gc-card--sapphire { background: radial-gradient(circle at 85% 10%, rgba(160,200,255,.28), transparent 38%), linear-gradient(140deg, #0a1f5c, #2453c9 55%, #071640); }
+.gc-card--ruby { background: radial-gradient(circle at 85% 10%, rgba(255,170,190,.25), transparent 38%), linear-gradient(140deg, #5e0b1c, #c41f43 55%, #430713); }
+.gc-card--platinum { background: repeating-linear-gradient(115deg, rgba(255,255,255,.0) 0 18px, rgba(255,255,255,.35) 18px 19px), linear-gradient(135deg, #fbfbfc, #cfd3d9 40%, #ffffff 55%, #aeb4bd); color: #1a1d22; }
+.gc-card--gold { background: radial-gradient(circle at 80% 0%, rgba(255,250,220,.55), transparent 40%), linear-gradient(135deg, #6b4a08 0%, #c9971f 30%, #f7da78 50%, #c08b17 68%, #5e4107 100%); color: #1d1503; }
+.gc-card--diamond { background: conic-gradient(from 210deg at 75% 20%, rgba(255,255,255,.75), rgba(190,225,255,.2) 25%, rgba(255,255,255,.6) 40%, rgba(200,190,255,.25) 60%, rgba(255,255,255,.7) 80%, rgba(180,235,255,.3)), linear-gradient(135deg, #e6f7ff, #a9d6f5 35%, #ffffff 52%, #b8c3ff 70%, #e9f9ff); color: #0b1d33; box-shadow: 0 18px 40px -16px rgba(80,140,220,.55), inset 0 0 0 1px rgba(255,255,255,.7); }
+.gc-card--diamond::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 22% 30%, #fff 0 1.5px, transparent 2.5px), radial-gradient(circle at 70% 70%, #fff 0 1.2px, transparent 2.2px), radial-gradient(circle at 88% 38%, #fff 0 1px, transparent 2px); opacity: .9; pointer-events: none; }
+.gc-card--gold .gc-card__brand, .gc-card--diamond .gc-card__brand, .gc-card--platinum .gc-card__brand, .gc-card--silver .gc-card__brand { opacity: .9; }
+/* The shop. */
+.gc-shop { display: grid; gap: 12px; margin-top: 8px; }
+.gc-shop__head { display: grid; gap: 2px; }
+.gc-shop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.gc-shop__item { display: grid; gap: 10px; padding: 10px; border: 1px solid var(--gc-line); border-radius: 22px; background: var(--gc-paper); color: var(--gc-ink); text-align: left; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
+.gc-shop__item:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -18px rgba(0,0,0,.45); }
+.gc-shop__item:focus-visible { outline: 2px solid var(--gc-ink); outline-offset: 2px; }
+.gc-shop__item .gc-card { max-width: none; animation: none; }
+.gc-shop__meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 4px 2px; }
+.gc-shop__meta strong { display: block; font-size: 15px; }
+.gc-shop__meta small { display: block; color: var(--gc-mute); font-size: 12.5px; }
+.gc-shop__price { font-family: var(--font-numbers); font-weight: 700; font-size: 15px; white-space: nowrap; }
+@media (max-width: 640px) { .gc-shop__grid { grid-auto-flow: column; grid-auto-columns: 82%; grid-template-columns: none; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; } .gc-shop__item { scroll-snap-align: start; } }
 .gc-skel { background: linear-gradient(90deg, var(--gc-soft), color-mix(in srgb, var(--gc-ink) 9%, var(--gc-paper)), var(--gc-soft)) 0 0/200% 100%; animation: gc-shimmer 1.2s linear infinite; border-color: transparent; min-height: 64px; }
 .gc-stats.gc-skel { background: none; animation: none; }
 .gc-stats.gc-skel .gc-stat { background: linear-gradient(90deg, var(--gc-soft), color-mix(in srgb, var(--gc-ink) 9%, var(--gc-paper)), var(--gc-soft)) 0 0/200% 100%; animation: gc-shimmer 1.2s linear infinite; }

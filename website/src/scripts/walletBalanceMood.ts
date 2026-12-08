@@ -137,6 +137,14 @@ export function initBalanceMood(): void {
   const value = box.querySelector('.nav-balance__value');
   if (value) value.after(trendEl);
   else box.prepend(trendEl);
+  // The wallet's mood face (the one in the phone's sidebar avatar), just before the value; computers show it (see wallet/index.astro).
+  const face = document.createElement('span');
+  face.className = 'wsb-emoji nav-balance__face';
+  face.setAttribute('aria-hidden', 'true');
+  face.textContent = FACES[mood];
+  face.hidden = true;
+  if (value) value.before(face);
+  else box.prepend(face);
 
   const setFace = (m: Mood): void => {
     const changed = m !== mood;
@@ -156,6 +164,7 @@ export function initBalanceMood(): void {
     // A Solana wallet, or an Ethereum-style one connected on its own (MetaMask without Phantom), both keep a trend.
     const address = document.querySelector('[data-address]')?.textContent?.trim() || (root.dataset.evmAccount ? `evm:${root.dataset.evmAccount}` : '');
     const usd = parseUsd(total.textContent);
+    face.hidden = root.dataset.connected !== 'true';
     if (root.dataset.connected !== 'true' || !address) {
       trendEl.hidden = true;
       return setFace('flat');

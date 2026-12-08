@@ -5,7 +5,7 @@
  * the value and Deposit draws the notes of the last day in green or red, with the change beside it. A hidden value (the eye) is not
  * noted and shows no change.
  */
-import { createMoodFace, faceLevel } from './walletMoodFace';
+import { createMoodFace, poseFor } from './walletMoodFace';
 
 export interface Sample {
   at: number;
@@ -143,7 +143,6 @@ export function initBalanceMood(): void {
   const moodFace = createMoodFace();
   const face = moodFace.el;
   face.classList.add('nav-balance__face');
-  face.hidden = true;
   if (value) value.before(face);
   else box.prepend(face);
 
@@ -161,11 +160,34 @@ export function initBalanceMood(): void {
     }
   };
 
-  const update = (): void => {
+  let faceUsd: number | null = null;
+  let faceChange: number | null = null;
+  let depositHover = false;
+  const refreshFace = (): void =>
+    moodFace.set(
+      poseFor({
+        connected: root.dataset.connected === 'true',
+        loading: faceUsd === null,
+        hidden: document.documentElement.hasAttribute('data-hide-balance'),
+        usd: faceUsd,
+        changePct: faceChange,
+        depositHover,
+      }),
+    );
+  document.addEventListener('pointerover', (e) => {
+    const on = !!(e.target as Element | null)?.closest?.('.nav-balance__deposit');
+    if (on !== depositHover) {
+      depositHover = on;
+      refreshFace();
+    }
+  });
+  new MutationObserver(refreshFace).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hide-balance'] });
+  const updateTrend = (): void => {
     // A Solana wallet, or an Ethereum-style one connected on its own (MetaMask without Phantom), both keep a trend.
     const address = document.querySelector('[data-address]')?.textContent?.trim() || (root.dataset.evmAccount ? `evm:${root.dataset.evmAccount}` : '');
     const usd = parseUsd(total.textContent);
-    face.hidden = root.dataset.connected !== 'true';
+    faceUsd = usd;
+    faceChange = null;
     if (root.dataset.connected !== 'true' || !address) {
       trendEl.hidden = true;
       return setFace('flat');
@@ -181,7 +203,8 @@ export function initBalanceMood(): void {
     const t = trendOf(samples, now);
     lastPct = t.changePct ?? 0;
     setFace(t.mood);
-    moodFace.set(faceLevel(t.changePct));
+    faceChange = t.points.length >= 2 ? t.changePct : null;
+
     if (t.points.length < 2 || usd === null) {
       trendEl.hidden = true;
       return;
@@ -198,6 +221,10 @@ export function initBalanceMood(): void {
     trendEl.title = trendEl.getAttribute('aria-label') ?? '';
   };
 
+  const update = (): void => {
+    updateTrend();
+    refreshFace();
+  };
   new MutationObserver(update).observe(total, { childList: true, characterData: true, subtree: true });
   new MutationObserver(update).observe(root, { attributes: true, attributeFilter: ['data-connected', 'data-evm-account'] });
 

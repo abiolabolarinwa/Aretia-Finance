@@ -34,7 +34,7 @@ const curveOn = import.meta.env.PUBLIC_CURVE_ENABLED === '1';
 // Ultimate City Search (docs/ULTIMATE_CITY_SEARCH_PLAN.md) stays out of the page until the site is built with PUBLIC_GAME_ENABLED=1.
 const gameOn = import.meta.env.PUBLIC_GAME_ENABLED === '1';
 // Aretia GiftCard (docs/ARETIA_GIFTCARD.md) stays out of the page until the site is built with PUBLIC_GIFTCARD_ENABLED=1. Unaudited.
-const giftOn = import.meta.env.PUBLIC_GIFTCARD_ENABLED === '1';
+const giftOn = import.meta.env.PUBLIC_GIFTCARD_ENABLED !== '0';
 
 // Aretia's own pool program (docs/ARETIA_POOL.md) stays out of the page until the site is built with PUBLIC_ARETIA_POOL_ENABLED=1, and does
 // nothing on mainnet even then: it has no mainnet program and is unaudited.

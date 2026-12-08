@@ -154,7 +154,7 @@ phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's 
 
 | Name | Where | What |
 |---|---|---|
-| `PUBLIC_GIFTCARD_ENABLED=1` | build | shows the page, sidebar entry and home card |
+| `PUBLIC_GIFTCARD_ENABLED=0` | build | hides the page, sidebar entry and home card (shown by default since 2026-12-08) |
 | `GIFTCARD_ENABLED=1` | Pages | turns on `/api/giftcard` (503 until then) |
 | `ARETIA_DB` | Pages D1 binding | database `aretia-core` (migrations `0001`, `0002`) |
 | `PROFILE_SESSION_SECRET` | Pages secret | signs profile sessions (own long random value) |

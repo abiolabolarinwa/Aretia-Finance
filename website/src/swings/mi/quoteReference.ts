@@ -121,7 +121,10 @@ export function referencePriceAt(points: readonly [number, number][], timeSec: n
     } else hi = mid - 1;
   }
   const hit = found >= 0 ? points[found]! : null;
-  return hit && timeSec - hit[0] <= MAX_REFERENCE_AGE_S ? hit[1] : null;
+  if (hit && timeSec - hit[0] <= MAX_REFERENCE_AGE_S) return hit[1];
+  // No reference trade shortly before (the reference pool was not followed then): the first one shortly after, within the same limit.
+  const next = points[found + 1];
+  return next && next[0] - timeSec <= MAX_REFERENCE_AGE_S ? next[1] : null;
 }
 
 type Row = [number, number, number, number, number, number];

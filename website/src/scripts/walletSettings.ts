@@ -190,7 +190,7 @@ export function settingsPage(): HTMLElement {
         : []),
       row('Transactions', 'Every trade, perps order and transfer', null, () => go('#/activity')),
       row('Your pools and fees', 'Pools you made and fees to collect', null, then(() => press('[data-open-pools]'))),
-      row('Referrals', 'Invite people and see what you have earned', null, () => go('#/referrals')),
+      row('Invite friends', 'Invite people and see what you have earned', null, () => go('#/referrals')),
     ]),
   );
 

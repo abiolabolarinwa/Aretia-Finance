@@ -3,6 +3,8 @@
  * or a Connect button before a wallet is connected. Search becomes a round button beside the bottom bar that opens the search box
  * over the page. Wider screens keep their bar as it was (see the max-width 720px rules in wallet/index.astro).
  */
+import { CURRENCY_EVENT, currency, formatFiat, loadRates, parseUsd } from './walletCurrency';
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   n.className = cls;
@@ -82,7 +84,29 @@ export function initTopBar(): void {
     }
     paintEye();
     sync();
+    // The wallet's own "Hide amounts" switch (Home and Settings) follows.
+    const h = document.querySelector<HTMLElement>('[data-hide]');
+    if (h && (h.getAttribute('aria-pressed') === 'true') !== on) h.click();
   });
+  // ...and the eye follows that switch when it is changed in Settings.
+  const hideSwitch = document.querySelector<HTMLElement>('[data-hide]');
+  if (hideSwitch) {
+    new MutationObserver(() => {
+      const on = hideSwitch.getAttribute('aria-pressed') === 'true';
+      if (on === hidden()) return;
+      document.documentElement.toggleAttribute('data-hide-balance', on);
+      try {
+        if (on) localStorage.setItem(HIDE_KEY, '1');
+        else localStorage.removeItem(HIDE_KEY);
+      } catch {
+        // not kept
+      }
+      paintEye();
+      sync();
+    }).observe(hideSwitch, { attributes: true, attributeFilter: ['aria-pressed'] });
+    // Kept hidden from an earlier visit: hide Home's amounts too, once the wallet page has set up its switch.
+    if (hidden()) window.setTimeout(() => hideSwitch.getAttribute('aria-pressed') !== 'true' && hideSwitch.click(), 0);
+  }
   paintEye();
   box.append(value, eye, connect, deposit, withdraw);
   // Computers: the search is a round button beside the value, and Deposit and Withdraw sit on their own at the right of the bar.
@@ -140,8 +164,12 @@ export function initTopBar(): void {
     withdraw.hidden = !on;
     connect.hidden = on;
     eye.hidden = !on;
-    value.textContent = hidden() ? '••••••' : balanceText(total?.textContent);
+    const shown = balanceText(total?.textContent);
+    const usd = currency() === 'USD' ? null : parseUsd(shown);
+    value.textContent = hidden() ? '••••••' : ((usd !== null ? formatFiat(usd) : null) ?? shown);
   };
+  window.addEventListener(CURRENCY_EVENT, () => sync());
+  if (currency() !== 'USD') void loadRates();
   if (total) new MutationObserver(sync).observe(total, { childList: true, characterData: true, subtree: true });
 
   // Scrolling down the page moves the value to the middle of the bar; back at the top it returns beside the logo. On Home it only

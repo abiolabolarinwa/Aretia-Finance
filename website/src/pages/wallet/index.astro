@@ -5290,4 +5290,45 @@ const sendTips = [
   .nav-balance__eye:hover { color: var(--color-strong); background: var(--color-bg-alt); }
   .nav-balance__eye[hidden] { display: none; }
   html[data-hide-balance] :is([data-total], [data-total-sub], .nav-trend) { filter: blur(7px); user-select: none; }
+
+  /* Computers (2026-12-08, owner): the floating island at the top left, the balance and its trend line in the middle of the bar. */
+  @media (min-width: 1081px) {
+    .nav--wallet .nav__bar { position: relative; }
+    .nav--wallet .nav__bar > .wapp-island { order: -4; margin: 0 8px 0 28px; }
+    .nav--wallet .nav__bar > .nav-search-btn { order: -3; }
+    .nav--wallet .nav__bar > .nav-balance { position: absolute; left: 50%; top: 50%; margin: 0; transform: translate(-50%, -50%); }
+  }
+  .wst__select { min-width: 190px; padding: 8px 10px; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 10px; font: inherit; }
+
+  /* The market table's Lock column is gone (owner, 2026-12-08); the padlock beside a proven lock in the Liquidity column stays. */
+  .wapp-mt__lockhead, .wapp-mt__lockcol { display: none !important; }
+
+  /* Computers: the search opens as a wide panel: recent tokens as chips, then trending tokens and perps as a grid of cards. */
+  @media (min-width: 1081px) {
+    html.is-searching .nav--wallet .nav__bar > .wapp-search { top: 8vh; width: min(900px, calc(100vw - 48px)); }
+    html.is-searching .nav--wallet .wapp-search__list { max-height: 78vh; overflow-y: auto; padding: 10px 12px 14px; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent > .wapp-search__note { flex: 0 0 100%; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent > .wapp-search__row { flex: 0 0 auto; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent > .wapp-search__row .wapp-search__item { padding: 4px 10px 4px 4px; border: 1px solid var(--color-border); border-radius: 999px; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent > .wapp-search__row :is(small, .wapp-search__side) { display: none; }
+    html.is-searching .nav--wallet .wapp-search__list.is-recent > .wapp-search__foot { flex: 0 0 auto; align-self: center; }
+  }
+  .wsd { flex: 0 0 100%; list-style: none; margin-top: 10px; }
+  .wsd__tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .wsd__tab { padding: 6px 12px; color: var(--color-muted); background: transparent; border: 1px solid var(--color-border); border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wsd__tab[aria-selected='true'] { color: var(--color-bg); background: var(--color-strong); border-color: var(--color-strong); }
+  .wsd__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .wsd__card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; text-align: left; color: inherit; background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 12px; font: inherit; cursor: pointer; }
+  .wsd__card:hover { border-color: var(--color-border-strong); }
+  .wsd__logo { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+  .wsd__logo--letters { display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: #4f46e5; }
+  .wsd__text { display: grid; min-width: 0; flex: 1 1 auto; }
+  .wsd__text :is(strong, small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .wsd__text small { color: var(--color-muted); font-size: 12px; }
+  .wsd__side { display: grid; justify-items: end; flex: 0 0 auto; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .wsd__change { font-size: 12px; font-weight: 600; }
+  .wsd__change.is-up { color: #16a34a; }
+  .wsd__change.is-down { color: #dc2626; }
+  .wsd__note { grid-column: 1 / -1; margin: 6px 2px; color: var(--color-muted); font-size: 13px; }
 </style>

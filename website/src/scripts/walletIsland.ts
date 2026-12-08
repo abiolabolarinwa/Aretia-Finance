@@ -39,7 +39,6 @@ const SEEN_KEY = 'aretia-island-seen-v1';
 /** How often the pill asks again. The newest pools are read from the live market lists, so this is how fresh it is. */
 export const POLL_MS = 120_000;
 const CYCLE_MS = 4_500;
-const ANNOUNCE_MS = 7_000;
 export const ISLAND_MAX = 18;
 /** The newest tokens kept for each network, so every network shows up and a busy one does not crowd out the rest. */
 export const PER_CHAIN = 2;
@@ -299,6 +298,11 @@ export function mountIsland(deps: IslandDeps): void {
   }
 
   head.addEventListener('click', () => {
+    // With a mouse the island is open exactly while the cursor is on it: a click does not keep it open after the cursor leaves.
+    if (window.matchMedia('(hover: hover)').matches) {
+      if (!open) setOpen(true);
+      return;
+    }
     pinned = !open;
     clearTimeout(announceTimer);
     setOpen(!open);
@@ -310,7 +314,10 @@ export function mountIsland(deps: IslandDeps): void {
     }
   });
   root.addEventListener('pointerleave', () => {
-    if (!pinned) setOpen(false);
+    if (!pinned || window.matchMedia('(hover: hover)').matches) {
+      pinned = false;
+      setOpen(false);
+    }
   });
   document.addEventListener('pointerdown', (e) => {
     if (open && !root.contains(e.target as Node)) {
@@ -355,14 +362,7 @@ export function mountIsland(deps: IslandDeps): void {
       root.classList.remove('is-ping');
       void root.offsetWidth;
       root.classList.add('is-ping');
-      // On a phone (no hover) the pill only pulses: it opens when the person taps it, never by itself. The card is always open.
-      if (window.matchMedia('(hover: hover)').matches && !inCard()) {
-        setOpen(true);
-        clearTimeout(announceTimer);
-        announceTimer = setTimeout(() => {
-          if (!pinned) setOpen(false);
-        }, ANNOUNCE_MS);
-      }
+      // The pill only pulses: it opens when the cursor is on it (owner, 2026-12-08) or, on a phone, when it is tapped.
     }
     first = false;
     draw();

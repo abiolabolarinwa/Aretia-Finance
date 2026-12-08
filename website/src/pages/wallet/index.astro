@@ -5293,4 +5293,10 @@ const sendTips = [
     .wapp:is([data-view='swings'], [data-view='swap']) .wapp__rail { padding-top: 64px; gap: 8px; }
     .wapp__netbtn { width: 40px !important; height: 40px !important; }
   }
+
+  /* Hide balance (the eye beside the top bar's value): the top bar shows dots; the wallet's other totals and amounts are blurred. */
+  .nav-balance__eye { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0; color: var(--color-muted); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+  .nav-balance__eye:hover { color: var(--color-strong); background: var(--color-bg-alt); }
+  .nav-balance__eye[hidden] { display: none; }
+  html[data-hide-balance] :is([data-total], [data-total-sub], .nav-trend) { filter: blur(7px); user-select: none; }
 </style>

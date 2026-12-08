@@ -5241,6 +5241,12 @@ const sendTips = [
   .nav--wallet .aw-connect-btn:not([data-connected='true']) { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; }
   .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-icon { display: block; width: 20px; height: 20px; }
   .nav--wallet .aw-connect-btn:not([data-connected='true']) .aw-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Connected: the same round wallet icon, in green (computers; the label stays for screen readers). */
+  @media (min-width: 721px) {
+    .nav--wallet .aw-connect-btn[data-connected='true'] { display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; padding: 0; border-radius: 50%; color: #fff !important; background: #16a34a !important; border-color: #16a34a !important; }
+    .nav--wallet .aw-connect-btn[data-connected='true'] .aw-icon { display: block; width: 20px; height: 20px; }
+    .nav--wallet .aw-connect-btn[data-connected='true'] > :not(.aw-icon) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
   .nav-balance__withdraw { color: var(--color-strong) !important; background: var(--color-bg-alt) !important; }
   @media (max-width: 720px) { .nav-balance__withdraw { display: none !important; } }
   /* Computers: Discover's four columns each scroll, inside a page that scrolls too. A column at its top or end now hands the wheel on to
@@ -5258,7 +5264,7 @@ const sendTips = [
   .nav-search-btn, .nav-cash { display: none; }
   [data-tour-btn] { display: none !important; }
   @media (min-width: 1081px) {
-    .nav--wallet .nav__bar > .nav-balance { order: -2; margin: 0 4px 0 0; }
+    .nav--wallet .nav__bar > .nav-balance { order: -2; margin: 0 4px 0 28px; }
     .nav--wallet .nav__bar > .nav-search-btn { order: -1; display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; padding: 0; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 50%; cursor: pointer; }
     .nav--wallet .nav__bar > .nav-search-btn:hover { border-color: var(--color-border-strong); }
     .nav--wallet .nav__bar > .nav-cash { display: flex; gap: 8px; align-items: center; margin-left: 12px; }
@@ -5272,5 +5278,19 @@ const sendTips = [
     html:not([data-wapp-sidebar='collapsed']) .nav--wallet .nav__bar > .nav__connect { left: 212px; }
     .wapp__side > .theme-toggle { flex: 0 0 auto; align-self: flex-start; margin: auto 0 4px 2px; color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }
     .nav--wallet .nav-balance > .nav-balance__btn:not(.nav-balance__deposit, .nav-balance__withdraw) { display: none; }
+  }
+
+  /* Computers (2026-12-07, owner): a more compact wallet: shorter top bar, less padding around and inside panels, shorter list rows,
+     slightly smaller body text. Perps keeps its own edge-to-edge spacing. */
+  @media (min-width: 1081px) {
+    :root { --nav-height: 56px !important; --text-body: 0.875rem; }
+    .nav--wallet .nav__bar { min-height: 56px; }
+    .nav--wallet .nav__bar > .nav__connect { top: 8px; }
+    .wapp:not([data-view='perps']) .wapp__main { padding: 64px 20px 0 !important; gap: 12px !important; }
+    .wapp:not([data-view='perps']) .wapp__card { padding: 14px !important; border-radius: 16px; }
+    .wapp-bd__list > * { height: 46px !important; padding-top: 3px !important; padding-bottom: 3px !important; }
+    .wapp .wapp__nav button { padding-top: 5px; padding-bottom: 5px; }
+    .wapp:is([data-view='swings'], [data-view='swap']) .wapp__rail { padding-top: 64px; gap: 8px; }
+    .wapp__netbtn { width: 40px !important; height: 40px !important; }
   }
 </style>

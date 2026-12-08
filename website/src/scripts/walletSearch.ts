@@ -9,6 +9,7 @@ import { lookupAddress } from './walletAddressLookup.js';
 import { imitationChip } from '../lib/imitationChip';
 import { clearRecent, loadRecent } from './walletRecentTokens';
 import { readClipboard } from './walletClipboard';
+import { discoverBlock } from './walletSearchDiscover';
 
 export const OPEN_TOKEN_EVENT = 'aretia:open-token';
 
@@ -142,6 +143,15 @@ export function mountTokenSearch(): void {
     hits = recent.map((r) => ({ chain: r.chain, address: r.address, symbol: r.symbol, name: r.name, icon: r.icon, decimals: null, liquidityUsd: null, priceUsd: null, fresh: false, risk: null }));
     active = -1;
     paint(hits.length > 0 ? 'Recently viewed' : 'Tokens you open show here, so you can go back to them in one tap.');
+    // Computers: what is trending and the busiest perps, under the recent tokens.
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1081px)').matches)
+      list.append(
+        discoverBlock(choose, () => {
+          document.documentElement.classList.remove('is-searching');
+          list.hidden = true;
+          input.blur();
+        }),
+      );
   }
 
   async function run(q: string): Promise<void> {

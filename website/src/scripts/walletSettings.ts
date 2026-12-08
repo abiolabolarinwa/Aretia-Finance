@@ -5,6 +5,7 @@
  * button, the bell, the lock, the wallet button), so each setting behaves exactly as it does elsewhere.
  */
 import { clearRecent, loadRecent } from './walletRecentTokens';
+import { CURRENCIES, currency, setCurrency } from './walletCurrency';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
 import { notifySound } from './walletNotifications';
@@ -116,6 +117,20 @@ export function settingsPage(): HTMLElement {
   page.append(
     section('Appearance', [
       row('Theme', 'Light or dark, on this device', seg),
+      row('Currency', 'Your balance is shown in this currency. Prices stay in US dollars.', (() => {
+        const pick = document.createElement('select');
+        pick.className = 'wst__select';
+        pick.setAttribute('aria-label', 'Currency');
+        for (const [code, name] of CURRENCIES) {
+          const o = document.createElement('option');
+          o.value = code;
+          o.textContent = `${code} · ${name}`;
+          o.selected = code === currency();
+          pick.append(o);
+        }
+        pick.addEventListener('change', () => setCurrency(pick.value));
+        return pick;
+      })()),
       row('Hide amounts', 'Show •••• instead of balances and values', toggle(hideBtn?.getAttribute('aria-pressed') === 'true', 'Hide amounts', () => hideBtn?.click())),
     ]),
   );

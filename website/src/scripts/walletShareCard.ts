@@ -482,7 +482,21 @@ export function openShareSheet(o: ShareSheet): void {
  * hierarchy (caption, large title, secondary line), the chart on a slightly raised surface with a hairline edge, and a footer
  * separated by a hairline. Indigo appears once, as the light and the small mark beside the address. Drawn at twice the size.
  */
-export async function drawChartCard(chart: HTMLCanvasElement, label: string): Promise<HTMLCanvasElement> {
+/** The price and its 24-hour change as the page shows them, for the chart card. */
+export interface ChartCardQuote {
+  price: string;
+  change: string | null;
+  /** true up, false down, null flat or unknown. */
+  up: boolean | null;
+}
+
+/** Reads a change such as "+3.21%" or "-0.35%" into its direction. Pure. */
+export function changeDirection(change: string | null): boolean | null {
+  const n = change === null ? NaN : Number.parseFloat(change.replace(/[^0-9.+-]/g, ''));
+  return Number.isFinite(n) && n !== 0 ? n > 0 : null;
+}
+
+export async function drawChartCard(chart: HTMLCanvasElement, label: string, quote: ChartCardQuote | null = null): Promise<HTMLCanvasElement> {
   const S = 2;
   const W2 = 1200;
   const M = 72;
@@ -523,11 +537,32 @@ export async function drawChartCard(chart: HTMLCanvasElement, label: string): Pr
   // Title: the pair, large and tight; a secondary line under it.
   c.textAlign = 'left';
   c.fillStyle = '#f5f5f7';
-  fit(c, label, panelW, 64, 700, -1.6);
+  fit(c, label, quote ? panelW - 440 : panelW, 64, 700, -1.6);
   c.fillText(label, M - 2, 150);
   c.fillStyle = 'rgba(235,235,245,0.6)';
   font(c, 24, 500, 0);
   c.fillText('Live chart', M, 196);
+
+  // The price, large and right-aligned with the title; the 24-hour change under it in green or red, as Apple's Stocks shows it.
+  if (quote) {
+    c.textAlign = 'right';
+    c.fillStyle = '#f5f5f7';
+    fit(c, quote.price, 420, 56, 700, -1.2);
+    c.fillText(quote.price, W2 - M, 150);
+    if (quote.change) {
+      const tone = quote.up === null ? 'rgba(235,235,245,0.6)' : quote.up ? '#30d158' : '#ff453a';
+      const text = `${quote.change}  24h`;
+      font(c, 22, 600, 0.2);
+      const pw = c.measureText(text).width + 32;
+      roundRect(c, W2 - M - pw, 178, pw, 38, 19);
+      c.fillStyle = quote.up === null ? 'rgba(255,255,255,0.08)' : quote.up ? 'rgba(48,209,88,0.16)' : 'rgba(255,69,58,0.16)';
+      c.fill();
+      c.fillStyle = tone;
+      c.textAlign = 'center';
+      c.fillText(text, W2 - M - pw / 2, 198);
+    }
+    c.textAlign = 'left';
+  }
 
   // The chart on a raised surface with a hairline edge.
   c.save();

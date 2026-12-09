@@ -86,6 +86,10 @@ export class SwapHistory {
   }
 
   private write(items: HistoryItem[]): void {
+    // Private user record of each swap with a transaction (src/lib/records.ts), best-effort.
+    for (const i of items.slice(0, 5)) {
+      if (i.txId && i.account) void import('../lib/records').then((r) => r.recordActivity({ address: i.account, network: i.account.startsWith('0x') ? 'evm' : 'solana', chain: String(i.chain), kind: 'swap', tx: i.txId!, tokenIn: i.fromAddress ?? i.fromSymbol, tokenOut: i.toAddress ?? i.toSymbol, amountIn: i.amountIn, amountOut: i.expectedOut })).catch(() => undefined);
+    }
     try {
       this.storage?.setItem(KEY, JSON.stringify(items.slice(0, MAX)));
     } catch {

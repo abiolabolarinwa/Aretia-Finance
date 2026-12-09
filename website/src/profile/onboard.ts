@@ -268,6 +268,7 @@ export function initOnboarding(): void {
     // Logging out of the wallet logs the username out too: a disconnect (seen on this page) or a different wallet drops the saved session.
     const now = signerFn();
     if (now) wasConnected = true;
+    if (now) void import('../lib/records').then((r) => r.recordWallet(now.address, now.family));
     if ((!now && wasConnected) || (now && client().saved() && !ownSession(now))) {
       client().forget();
       if (!now) wasConnected = false;

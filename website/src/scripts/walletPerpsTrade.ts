@@ -120,7 +120,11 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       if (t.leverage !== undefined) await ex.updateLeverage({ asset: m.asset, isCross: t.cross ?? true, leverage: Math.round(t.leverage) });
       const { orders, grouping } = buildOrders({ asset: m.asset, szDecimals: m.szDecimals, isBuy: t.isBuy, size: t.size, kind: t.kind, price: t.price, reduceOnly: t.reduceOnly ?? false, takeProfit: t.takeProfit ?? null, stopLoss: t.stopLoss ?? null });
       const res = await ex.order({ orders, grouping, ...(builder && o.mode === 'mainnet' ? { builder: { b: builder.address, f: builderFeeTenths(builder.feePct) } } : {}) });
-      return describeStatuses((res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses);
+      const statuses = (res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses;
+      // Private user record (src/lib/records.ts): perps orders have no chain transaction, so the order id (or time) stands in.
+      const oid = Array.isArray(statuses) ? ((statuses[0] as { filled?: { oid?: number }; resting?: { oid?: number } })?.filled?.oid ?? (statuses[0] as { resting?: { oid?: number } })?.resting?.oid) : undefined;
+      void import('../lib/records').then((r) => r.recordActivity({ address: o.account, network: 'evm', chain: `hyperliquid-${o.mode}`, kind: t.reduceOnly ? 'perps-close' : t.isBuy ? 'perps-long' : 'perps-short', tx: `hl-${oid ?? Date.now()}`, tokenIn: m.coin, amountIn: String(t.size), amountOut: String(t.price) }));
+      return describeStatuses(statuses);
     },
     async cancel(asset, oid) {
       await agentExchange().cancel({ cancels: [{ a: asset, o: oid }] });

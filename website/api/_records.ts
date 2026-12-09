@@ -43,7 +43,7 @@ export function plain(v: unknown, max = 100): string | null {
   return s || null;
 }
 const ADDRESS = /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/;
-const TX = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{64,90})$/;
+const TX = /^(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{32,90}|hl-[0-9]{1,20})$/;
 
 async function emailOwns(email: string, address: string, network: 'evm' | 'solana', env: RecordEnv, fetchImpl: typeof fetch): Promise<boolean> {
   if (!env.PRIVY_APP_ID || !env.PRIVY_APP_SECRET) return false;

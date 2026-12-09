@@ -234,6 +234,12 @@ async function signOut(): Promise<void> {
 /** What happens once someone is signed in, by email or Google: both wallets made, connected, and Add money shown first. */
 async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User): Promise<void> {
   const user = await ensureWallets(mod, privy, signedIn);
+  // Private user record (api/_records.ts) for email and Google sign-in alike; the server keeps the email only if Privy confirms it.
+  {
+    const accs = ((user as unknown as { linked_accounts?: { type?: string; address?: string; email?: string; chain_type?: string }[] }).linked_accounts ?? []);
+    const mail = accs.find((a) => a.type === 'email')?.address ?? accs.find((a) => a.type === 'google_oauth')?.email ?? null;
+    for (const a of accs) if (a.type === 'wallet' && a.address && (a.chain_type === 'ethereum' || a.chain_type === 'solana')) void import('../lib/records').then((r) => r.recordWallet(a.address, a.chain_type === 'solana' ? 'solana' : 'evm', mail));
+  }
   await exposeWallets(mod, privy, user);
   store.set(true);
   connectBoth();

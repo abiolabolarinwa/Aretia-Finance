@@ -68,6 +68,25 @@ function card(o: { icon: string | null; title: string; sub: string; price: strin
   return b;
 }
 
+/** Placeholder cards in the shape of the real ones (picture, name, price), shimmering while the list loads. */
+export function skeletonCards(n: number, label: string): HTMLElement[] {
+  return Array.from({ length: n }, (_, i) => {
+    const c = el('div', 'wsd__card wsd__card--skel');
+    c.setAttribute('aria-hidden', 'true');
+    if (i === 0) {
+      c.removeAttribute('aria-hidden');
+      c.setAttribute('role', 'status');
+      c.setAttribute('aria-label', label);
+    }
+    const text = el('span', 'wsd__text');
+    text.append(el('i', 'wsd__bone wsd__bone--title'), el('i', 'wsd__bone wsd__bone--sub'));
+    const side = el('span', 'wsd__side');
+    side.append(el('i', 'wsd__bone wsd__bone--price'), el('i', 'wsd__bone wsd__bone--chg'));
+    c.append(el('i', 'wsd__bone wsd__bone--pic'), text, side);
+    return c;
+  });
+}
+
 /** The block under "Recently viewed". `choose` opens a token the way a search result does; `done` closes the search. */
 export function discoverBlock(choose: (h: SearchHit) => void, done: () => void): HTMLElement {
   const box = el('li', 'wsd');
@@ -96,7 +115,7 @@ export function discoverBlock(choose: (h: SearchHit) => void, done: () => void):
     tPerps.setAttribute('aria-selected', String(tab === 'perps'));
     grid.replaceChildren();
     if (tab === 'tokens') {
-      if (tokens.length === 0) grid.append(el('p', 'wsd__note', 'Loading what is trending…'));
+      if (tokens.length === 0) grid.append(...skeletonCards(8, 'Loading what is trending'));
       for (const r of tokens)
         grid.append(
           card({
@@ -110,7 +129,7 @@ export function discoverBlock(choose: (h: SearchHit) => void, done: () => void):
           }),
         );
     } else {
-      if (perps.length === 0) grid.append(el('p', 'wsd__note', 'Loading perps…'));
+      if (perps.length === 0) grid.append(...skeletonCards(8, 'Loading perps'));
       for (const m of perps)
         grid.append(
           card({

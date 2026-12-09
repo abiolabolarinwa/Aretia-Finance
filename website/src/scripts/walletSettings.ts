@@ -12,10 +12,9 @@ import { notifySound } from './walletNotifications';
 import { PERPS_LAB_KEY, PERPS_TESTNET_KEY } from './walletPerpsFlag';
 import { openAlerts } from './walletAlerts';
 import { isNativeApp } from '../lib/nativeApp';
-import { ProfileClient } from '../profile/client';
-import { browserStorage } from '../swings/history';
+import { currentUsername as savedUsername } from '../profile/onboard';
 
-const savedUsername = (): string | null => new ProfileClient(browserStorage()).saved()?.profile.username ?? null;
+
 import type { SoundStyle } from './walletSound';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {

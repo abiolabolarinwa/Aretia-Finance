@@ -211,6 +211,12 @@ async function signOut(): Promise<void> {
   if (signingOut) return;
   signingOut = true;
   store.set(false);
+  // The username session goes with the sign-out (src/profile/client.ts keeps it on this device).
+  try {
+    localStorage.removeItem('aretia-profile-session-v1');
+  } catch {
+    // nothing saved
+  }
   try {
     const { privy } = await loadPrivy();
     const { user } = await privy.user.get();

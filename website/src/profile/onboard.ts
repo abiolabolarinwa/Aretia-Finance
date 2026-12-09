@@ -26,10 +26,24 @@ const client = (): ProfileClient => new ProfileClient(browserStorage());
 /** A profile session for the wallet connected now: the saved one when it belongs to this wallet, otherwise a fresh sign-in. */
 async function sessionFor(sg: Signer): Promise<ProfileSession> {
   const c = client();
-  const saved = c.saved();
-  const same = (a: string, b: string): boolean => (sg.family === 'evm' ? a.toLowerCase() === b.toLowerCase() : a === b);
-  if (saved && saved.profile.wallets.some((w) => w.network === sg.family && same(w.address, sg.address))) return saved;
-  return c.signIn(sg, Boolean(saved));
+  const saved = ownSession(sg);
+  if (saved) return saved;
+  // Never link: a profile saved on this device by someone else (another wallet, another person) must not gain this wallet.
+  c.forget();
+  return c.signIn(sg, false);
+}
+
+/** The saved profile session only when it was signed in with exactly this wallet; never another wallet's on the same device. */
+function ownSession(sg: Signer): ProfileSession | null {
+  const s = client().saved();
+  if (!s || s.network !== sg.family) return null;
+  return (sg.family === 'evm' ? s.address.toLowerCase() === sg.address.toLowerCase() : s.address === sg.address) ? s : null;
+}
+
+/** The username of the wallet connected now, as far as this device knows (null when none, or when it is another wallet's). */
+export function currentUsername(): string | null {
+  const sg = signerFn();
+  return sg ? (ownSession(sg)?.profile.username ?? null) : null;
 }
 
 /** A suggested username: the email's first part, cleaned, when that is a valid name. */
@@ -69,6 +83,10 @@ const CSS = `
 .aun__go:disabled{opacity:.5;cursor:default}
 .aun__later{font:inherit;font-size:14px;padding:6px;border:0;background:none;color:var(--color-muted,#64748b);cursor:pointer}
 .aun__fine{font-size:12px!important}
+.aun__wallets{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.aun__wallets li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;background:var(--color-bg-alt,#f4f4f5);font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.aun__wallets small{color:var(--color-muted,#64748b);font-family:inherit}
+.aun__rm{font:inherit;font-size:12px;font-weight:600;padding:5px 10px;border:0;border-radius:999px;background:#fee2e2;color:#b91c1c;cursor:pointer}
 .aun--full{align-items:center;background:var(--color-bg,#fff)}
 .aun--full .aun__box{border-radius:0;box-shadow:none;padding-top:max(32px,env(safe-area-inset-top));align-content:center;min-height:100%;width:min(440px,100%)}
 .aun--full .aun__badge{width:64px;height:64px;font-size:32px;border-radius:20px}
@@ -127,6 +145,42 @@ export function askUsername(required = false): Promise<boolean> {
       el('p', 'aun__fine', 'Your wallet signs a free message to attach it (not a transaction). You can change it once every 30 days.'),
       later,
     );
+    // From Settings: the wallets on this username, with Remove for any but the one signed in with (a wallet added by mistake).
+    const sgNow = signerFn();
+    const mine = !required && sgNow ? ownSession(sgNow) : null;
+    if (mine?.profile.username) {
+      input.value = mine.profile.username;
+      const list = el('ul', 'aun__wallets');
+      const drawWallets = (ws: { network: 'evm' | 'solana'; address: string }[]): void => {
+        list.replaceChildren();
+        for (const w of ws) {
+          const li = el('li');
+          li.append(el('span', '', `${w.network === 'solana' ? 'Solana' : 'Ethereum-style'} · ${w.address.slice(0, 6)}…${w.address.slice(-4)}`));
+          const isOwn = w.network === mine.network && (w.network === 'evm' ? w.address.toLowerCase() === mine.address.toLowerCase() : w.address === mine.address);
+          if (isOwn) li.append(el('small', '', 'this wallet'));
+          else {
+            const rm = el('button', 'aun__rm', 'Remove');
+            rm.type = 'button';
+            rm.addEventListener('click', () => {
+              rm.disabled = true;
+              void client()
+                .unlink(mine, w)
+                .then((p) => drawWallets(p.wallets))
+                .catch((e) => {
+                  rm.disabled = false;
+                  msg.className = 'aun__msg is-bad';
+                  msg.textContent = e instanceof ProfileError ? e.message : 'That wallet could not be removed. Try again.';
+                });
+            });
+            li.append(rm);
+          }
+          list.append(li);
+        }
+      };
+      drawWallets(mine.profile.wallets);
+      box.insertBefore(el('p', 'aun__fine', `Wallets on @${mine.profile.username}. Remove any that is not yours.`), later);
+      box.insertBefore(list, later);
+    }
     wrap.append(box);
     document.body.append(wrap);
     const close = (saved: boolean): void => {
@@ -198,9 +252,7 @@ export function askUsername(required = false): Promise<boolean> {
 
 /** True when this device's saved profile belongs to the connected wallet and already has a username. */
 function hasUsername(sg: Signer): boolean {
-  const s = client().saved();
-  const same = (a: string): boolean => (sg.family === 'evm' ? a.toLowerCase() === sg.address.toLowerCase() : a === sg.address);
-  return Boolean(s?.profile.username && s.profile.wallets.some((w) => w.network === sg.family && same(w.address)));
+  return Boolean(ownSession(sg)?.profile.username);
 }
 
 /**
@@ -209,7 +261,15 @@ function hasUsername(sg: Signer): boolean {
  */
 export function initOnboarding(): void {
   let asked = false;
+  let wasConnected = false;
   const tick = (): void => {
+    // Logging out of the wallet logs the username out too: a disconnect (seen on this page) or a different wallet drops the saved session.
+    const now = signerFn();
+    if (now) wasConnected = true;
+    if ((!now && wasConnected) || (now && client().saved() && !ownSession(now))) {
+      client().forget();
+      if (!now) wasConnected = false;
+    }
     if (asked || open) return;
     try {
       if (sessionStorage.getItem(SKIP_KEY) === '1') return; // only after Aretia could not be reached

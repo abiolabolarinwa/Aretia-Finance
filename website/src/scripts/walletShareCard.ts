@@ -12,7 +12,6 @@ import type { Position } from './walletTradesPnl';
 export const SHARE_URL = 'https://aretiafinance.com';
 const W = 1080;
 const H = 1350;
-const INDIGO = '#4f46e5';
 const GREEN = '#30d158';
 const RED = '#ff453a';
 
@@ -478,48 +477,127 @@ export function openShareSheet(o: ShareSheet): void {
   void draw();
 }
 
-/** Branded picture of a chart: the chart the reader is looking at, framed with the token and Aretia Finance's name and link. */
+/**
+ * Branded picture of a chart, in the GiftCard's style: a sapphire-indigo card with a soft sheen and a hairline edge, floating on a
+ * dark ground, the chart set into it as a dark glass panel. Drawn at twice the size, and the chart is never stretched past its own
+ * pixels, so text in it stays sharp.
+ */
 export async function drawChartCard(chart: HTMLCanvasElement, label: string): Promise<HTMLCanvasElement> {
+  const S = 2;
+  const W2 = 1200;
+  const outer = 48;
+  const inner = 44;
+  const panelW = W2 - outer * 2 - inner * 2;
+  const chartH = Math.round((panelW * chart.height) / Math.max(1, chart.width));
+  const headH = 150;
+  const footH = 132;
+  const cardH = headH + chartH + 28 + footH;
+  const H2 = outer * 2 + cardH;
   const cv = document.createElement('canvas');
-  const pad = 60;
-  const width = 1200;
-  const chartH = Math.round(((width - pad * 2) * chart.height) / Math.max(1, chart.width));
-  cv.width = width;
-  cv.height = 170 + chartH + 40 + 150;
+  cv.width = W2 * S;
+  cv.height = H2 * S;
   const c = cv.getContext('2d')!;
-  c.fillStyle = '#0b0b14';
-  c.fillRect(0, 0, cv.width, cv.height);
-  const g = c.createRadialGradient(width / 2, -120, 40, width / 2, -120, 900);
-  g.addColorStop(0, 'rgba(79,70,229,0.5)');
-  g.addColorStop(1, 'rgba(79,70,229,0)');
+  c.scale(S, S);
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = 'high';
+
+  // Ground: near black with an indigo light from the top left.
+  c.fillStyle = '#06060c';
+  c.fillRect(0, 0, W2, H2);
+  let g = c.createRadialGradient(W2 * 0.15, -200, 40, W2 * 0.15, -200, 1100);
+  g.addColorStop(0, 'rgba(99,102,241,0.35)');
+  g.addColorStop(1, 'rgba(99,102,241,0)');
   c.fillStyle = g;
-  c.fillRect(0, 0, cv.width, cv.height);
-  const logo = await loadImage('/assets/logo-mark.png');
-  if (logo) c.drawImage(logo, pad, 50, 64, 64);
-  c.textBaseline = 'middle';
-  c.fillStyle = '#fff';
-  c.font = '700 40px system-ui, -apple-system, "Segoe UI", sans-serif';
-  c.fillText('Aretia Finance', logo ? pad + 84 : pad, 82);
-  c.textAlign = 'right';
-  fit(c, label, 520, 44);
-  c.fillText(label, width - pad, 70);
-  c.fillStyle = 'rgba(255,255,255,0.55)';
-  c.font = '500 26px system-ui, sans-serif';
-  c.fillText(new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), width - pad, 118);
-  c.textAlign = 'left';
+  c.fillRect(0, 0, W2, H2);
+
+  // The card: shadow, sapphire-indigo body, a highlight in the top right corner, a diagonal sheen and a hairline edge.
+  const cx = outer;
+  const cy = outer;
+  const cw = W2 - outer * 2;
   c.save();
-  roundRect(c, pad, 170, width - pad * 2, chartH, 24);
-  c.clip();
-  c.drawImage(chart, pad, 170, width - pad * 2, chartH);
+  c.shadowColor = 'rgba(0,0,0,0.55)';
+  c.shadowBlur = 60;
+  c.shadowOffsetY = 24;
+  roundRect(c, cx, cy, cw, cardH, 40);
+  g = c.createLinearGradient(cx, cy, cx + cw, cy + cardH);
+  g.addColorStop(0, '#141a5c');
+  g.addColorStop(0.55, '#3b36c4');
+  g.addColorStop(1, '#0f0c3d');
+  c.fillStyle = g;
+  c.fill();
   c.restore();
-  const fy = cv.height - 150;
-  c.fillStyle = INDIGO;
-  c.fillRect(0, fy, width, 150);
-  c.fillStyle = '#fff';
-  c.font = '800 44px system-ui, sans-serif';
-  c.fillText('Create. Launch. Trade. Earn', pad, fy + 55);
-  c.fillStyle = 'rgba(255,255,255,0.8)';
-  c.font = '500 30px system-ui, sans-serif';
-  c.fillText(`Trade it on ${SHARE_URL.replace('https://', '')}`, pad, fy + 105);
+  c.save();
+  roundRect(c, cx, cy, cw, cardH, 40);
+  c.clip();
+  g = c.createRadialGradient(cx + cw * 0.88, cy + 10, 10, cx + cw * 0.88, cy + 10, cw * 0.45);
+  g.addColorStop(0, 'rgba(170,180,255,0.30)');
+  g.addColorStop(1, 'rgba(170,180,255,0)');
+  c.fillStyle = g;
+  c.fillRect(cx, cy, cw, cardH);
+  g = c.createLinearGradient(cx, cy, cx + cw * 0.55, cy + cardH * 0.55);
+  g.addColorStop(0, 'rgba(255,255,255,0.14)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0)');
+  c.fillStyle = g;
+  c.fillRect(cx, cy, cw, cardH);
+  c.restore();
+  roundRect(c, cx + 0.5, cy + 0.5, cw - 1, cardH - 1, 40);
+  c.strokeStyle = 'rgba(255,255,255,0.16)';
+  c.lineWidth = 1;
+  c.stroke();
+
+  // Header: logo and name on the left; the pair and the time on the right.
+  const px = cx + inner;
+  c.textBaseline = 'middle';
+  const logo = await loadImage('/assets/logo-mark.png');
+  if (logo) c.drawImage(logo, px, cy + 50, 52, 52);
+  c.textAlign = 'left';
+  c.fillStyle = '#ffffff';
+  font(c, 32, 700, -0.4);
+  c.fillText('Aretia Finance', logo ? px + 68 : px, cy + 77);
+  c.textAlign = 'right';
+  fit(c, label, 480, 40, 700, -0.6);
+  c.fillText(label, cx + cw - inner, cy + 64);
+  c.fillStyle = 'rgba(235,235,255,0.62)';
+  font(c, 22, 500, 0.2);
+  c.fillText(new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), cx + cw - inner, cy + 104);
+
+  // The chart in a dark glass panel.
+  const py = cy + headH;
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,0.45)';
+  c.shadowBlur = 30;
+  c.shadowOffsetY = 10;
+  roundRect(c, px, py, panelW, chartH, 22);
+  c.fillStyle = '#000';
+  c.fill();
+  c.restore();
+  c.save();
+  roundRect(c, px, py, panelW, chartH, 22);
+  c.clip();
+  c.drawImage(chart, px, py, panelW, chartH);
+  c.restore();
+  roundRect(c, px + 0.5, py + 0.5, panelW - 1, chartH - 1, 22);
+  c.strokeStyle = 'rgba(255,255,255,0.12)';
+  c.stroke();
+
+  // Footer: the line on the left, the address in a pill on the right.
+  const fy = py + chartH + 28 + footH / 2 - 10;
+  c.textAlign = 'left';
+  c.fillStyle = '#ffffff';
+  font(c, 36, 800, -0.5);
+  c.fillText('Create. Launch. Trade. Earn.', px, fy - 18);
+  c.fillStyle = 'rgba(235,235,255,0.68)';
+  font(c, 22, 500, 0.2);
+  c.fillText('Trade it on Aretia Finance', px, fy + 22);
+  const host = SHARE_URL.replace('https://', '');
+  font(c, 24, 700, 0.2);
+  const tw = c.measureText(host).width + 48;
+  roundRect(c, cx + cw - inner - tw, fy - 26, tw, 52, 26);
+  c.fillStyle = 'rgba(255,255,255,0.95)';
+  c.fill();
+  c.fillStyle = '#1e1b6b';
+  c.textAlign = 'center';
+  c.fillText(host, cx + cw - inner - tw / 2, fy + 1);
+  c.textAlign = 'left';
   return cv;
 }

@@ -20,6 +20,7 @@ interface Stats {
   revenue: {
     income: Section<{ totalUsd: number; lines: { wallet: string; chain: string; stream: string; amount: string; usd: number | null; note?: string }[]; notes: string[] }>;
     heldNow: Section<{ heldUsd: number; holdings: Holding[] }>;
+    perps?: Section<{ address: string; earnedUsd: number; unclaimedUsd: number; claimedUsd: number }>;
     creationFeesEstimate: Section<{ usd: number | null; lines: { chain: string; tokens: number; feeEach: string; usd: number | null }[] }>;
   };
   limits: string[];
@@ -246,6 +247,7 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     kpi('Visits', stats.counters.status === 'ok' ? num(stats.counters.visits) : null, `Last ${stats.days} days`),
     kpi('Traders', stats.saved.status === 'ok' ? num(stats.saved.traders) : null, 'Saved histories: a floor'),
     kpi('Fee income', stats.revenue.income.status === 'ok' ? usd(stats.revenue.income.totalUsd) : null, `Before gas, last ${stats.days} days`),
+    kpi('Perps fees', stats.revenue.perps?.status === 'ok' ? usd(stats.revenue.perps.earnedUsd) : null, 'Hyperliquid, all time'),
     kpi('Held at fee addresses', stats.revenue.heldNow.status === 'ok' ? usd(stats.revenue.heldNow.heldUsd) : null, 'Right now'),
     kpi('Tokens created', stats.launch.status === 'ok' ? num(stats.launch.tokensCreated) : null, 'Through Aretia Launch'),
   );
@@ -302,7 +304,13 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     fees.append(el('p', 'Tokens created through Aretia in the window (from the Launch Box index) times the flat fee. An estimate, not a measured receipt.', 'oa-note'));
     fees.append(table(['Chain', 'Tokens', 'Fee each', 'USD'], e.lines.map((l) => [l.chain, num(l.tokens), l.feeEach, usd(l.usd)])));
   });
-  revenue.grid.append(income, held, fees);
+  const perps = card('Perps builder fees (Hyperliquid)');
+  withSection(perps, stats.revenue.perps ?? { status: 'not-set-up', note: 'Not reported by this server yet.' }, (p) => {
+    perps.append(el('p', usd(p.earnedUsd), 'oa-kpi-value'));
+    perps.append(el('p', `Earned since the start (all time) from the 0.08% builder fee on perps trades, paid in USDC to ${p.address.slice(0, 6)}…${p.address.slice(-4)} inside Hyperliquid.`, 'oa-note'));
+    perps.append(table(['', 'USD'], [['Waiting to be claimed in Hyperliquid', usd(p.unclaimedUsd)], ['Already claimed', usd(p.claimedUsd)]]));
+  });
+  revenue.grid.append(income, held, perps, fees);
 
   // Issues.
   const issues = section('oa-issues', 'Issues users are hitting');

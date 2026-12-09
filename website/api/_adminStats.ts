@@ -260,6 +260,37 @@ export async function readHoldings(fetchImpl: typeof fetch): Promise<{ holdings:
   return { holdings, heldUsd: holdings.reduce((s, h) => s + (h.usd ?? 0), 0), prices };
 }
 
+/** Perps builder fees, read from Hyperliquid's public info API ("referral" for the fee address). All in USDC. */
+export interface PerpsRevenue {
+  earnedUsd: number;
+  unclaimedUsd: number;
+  claimedUsd: number;
+}
+
+/** Reads Hyperliquid's "referral" answer into the builder-fee figures; null when it is not that shape. Pure. */
+export function parsePerpsRevenue(body: unknown): PerpsRevenue | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>;
+  const n = (v: unknown): number | null => {
+    const x = typeof v === 'string' || typeof v === 'number' ? Number(v) : NaN;
+    return Number.isFinite(x) ? x : null;
+  };
+  const earned = n(b.builderRewards);
+  if (earned === null) return null;
+  return { earnedUsd: earned, unclaimedUsd: n(b.unclaimedRewards) ?? 0, claimedUsd: n(b.claimedRewards) ?? 0 };
+}
+
+let perpsCache: { at: number; value: PerpsRevenue } | null = null;
+async function readPerpsRevenue(fetchImpl: typeof fetch, now: number): Promise<PerpsRevenue> {
+  if (perpsCache && now - perpsCache.at < 300_000) return perpsCache.value;
+  const res = await fetchImpl('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'referral', user: EVM_FEE_ADDRESS }) });
+  if (!res.ok) throw new Error(`Hyperliquid answered ${res.status}`);
+  const value = parsePerpsRevenue(await res.json());
+  if (!value) throw new Error('Hyperliquid gave an unexpected answer');
+  perpsCache = { at: now, value };
+  return value;
+}
+
 let incomeCache: { at: number; days: number; value: Income } | null = null;
 let holdingsCache: { at: number; value: Awaited<ReturnType<typeof readHoldings>> } | null = null;
 
@@ -326,7 +357,7 @@ export async function handleAdmin(input: AdminInput): Promise<AdminOutput> {
 }
 
 async function buildStats(db: Rest, input: AdminInput, days: number, since: number, sinceDay: string) {
-  const [counters, saved, events, launch, held] = await Promise.all([
+  const [counters, saved, events, launch, held, perps] = await Promise.all([
     guarded('Visits and wallet counters', async () => summariseCounters((await db.call(`admin_counters?day=gte.${sinceDay}&select=day,kind,key,n&limit=20000`)) as CounterRow[])),
     guarded('Saved swap histories', async () => summariseSavedTrades((await db.call(`user_trades?at=gte.${since}&select=owner,data&limit=10000`)) as { owner: string; data: unknown }[])),
     guarded('Swap events', async () => summariseEvents((await db.call(`swings_events?at=gte.${since}&select=name,chain,provider,status&limit=20000`)) as { name: string; chain: string | null; provider: string | null; status: string | null }[])),
@@ -337,6 +368,7 @@ async function buildStats(db: Rest, input: AdminInput, days: number, since: numb
       holdingsCache = { at: input.now, value };
       return value;
     })().catch(() => null),
+    readPerpsRevenue(input.fetchImpl, input.now).catch(() => null),
   ]);
   const income = held
     ? await (async () => {
@@ -357,12 +389,14 @@ async function buildStats(db: Rest, input: AdminInput, days: number, since: numb
     revenue: {
       income: income ? { status: 'ok', ...income } : { status: 'error', note: 'Income could not be read from the public nodes.' },
       heldNow: held ? { status: 'ok', heldUsd: held.heldUsd, holdings: held.holdings } : { status: 'error', note: 'Balances could not be read from the public nodes.' },
+      perps: perps ? { status: 'ok', address: EVM_FEE_ADDRESS, ...perps } : { status: 'error', note: 'Hyperliquid could not be read.' },
       creationFeesEstimate: creations ? { status: 'ok', ...creations } : { status: 'not-set-up', note: 'Needs the Launch Box index and prices.' },
     },
     limits: [
       'Visits, countries, wallet types, coins and issues are counted by a small beacon in visitors\' browsers from the day migration 0016 was applied. They are self-reported and can be inflated by anyone who calls the endpoint; blockers and Do Not Track visitors are not counted.',
       '"Traders" is the number of distinct wallets that chose to save their swap history to their Aretia account (a floor: swaps made without signing in are not tied to a wallet, and no wallet is stored by the beacon).',
       '"Income received" is what arrived at the fee wallets in the window, read from public nodes: Solana up to the newest 120 transactions, EVM stablecoin transfers only (a chain\'s own coin cannot be itemised), and the free nodes may read a shorter window than asked (the notes say so). "Held now" is what sits at the fee addresses today, before gas and after anything you moved out; it is not income for the period. For income by chain and stream run scripts/revenue-report.mjs on your own computer (docs/revenue-report.md).',
+      'Perps builder fees are read from Hyperliquid\'s public info API for the fee address: earned since the start (all time, not just this window), how much waits to be claimed in Hyperliquid, and how much was claimed. Paid in USDC.',
       'The creation-fee line is the Launch Box count times the flat fee, an estimate. Swap fees in a chain\'s own coin cannot be itemised from free data.',
       'Dollar figures use CoinGecko prices now. Not accounting or tax advice.',
     ],

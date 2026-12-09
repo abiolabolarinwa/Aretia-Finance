@@ -218,7 +218,7 @@ export async function handleProfile(input: ProfileInput): Promise<ProfileOutput>
       if (row?.username === c.username) return json(200, { profile: await me(db, profileId, input.now) }, headers);
       const changedAt = row?.username_changed_at === null || row?.username_changed_at === undefined ? null : Number(row.username_changed_at);
       if (row?.username && locked(changedAt, input.now)) {
-        return json(429, { error: 'username-wait', message: 'You can change your username once every 30 days.', after: changedAt + USERNAME_CHANGE_MS }, headers);
+        return json(429, { error: 'username-wait', message: 'You can change your username once every 30 days.', after: (changedAt ?? 0) + USERNAME_CHANGE_MS }, headers);
       }
       try {
         await run(db, 'update profiles set username = ?, username_changed_at = ?, updated_at = ? where id = ?', c.username, row?.username ? input.now : 0, input.now, profileId);

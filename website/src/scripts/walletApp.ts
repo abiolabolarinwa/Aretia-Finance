@@ -1443,6 +1443,7 @@ export function initWalletApp(): void {
           if (changed.length > 0) return void renderSendReview(active, again, name, req, Date.now(), `The transfer changed since you reviewed it: ${changed.join('; ')}. Check it again, then confirm.`);
         }
         const signature = await signAndSubmit(active);
+        void import('../lib/records').then((r) => r.recordActivity({ address: active.from, network: 'solana', chain: 'solana', kind: 'send', tx: signature, tokenIn: active.mint ?? 'SOL', amountIn: active.amountText }));
         // Remembered from now on, so a copy-cat of it can be caught next time.
         shield.book().rememberSent(active.to);
         status.textContent = '';

@@ -698,6 +698,10 @@ function openSheet(): void {
           } catch {
             // no suggestion
           }
+          // Private user record (api/_records.ts): the server keeps the email only if Privy confirms these are its wallets.
+          for (const acc of ((session as { user?: { linked_accounts?: { type?: string; address?: string; chain_type?: string }[] } }).user?.linked_accounts ?? [])) {
+            if (acc.type === 'wallet' && acc.address && (acc.chain_type === 'ethereum' || acc.chain_type === 'solana')) void import('../lib/records').then((r) => r.recordWallet(acc.address, acc.chain_type === 'solana' ? 'solana' : 'evm', email));
+          }
           go.textContent = 'Setting up your wallet…';
           await afterSignIn(mod, privy, session.user);
           close();

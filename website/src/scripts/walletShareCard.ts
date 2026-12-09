@@ -478,21 +478,19 @@ export function openShareSheet(o: ShareSheet): void {
 }
 
 /**
- * Branded picture of a chart, in the GiftCard's style: a sapphire-indigo card with a soft sheen and a hairline edge, floating on a
- * dark ground, the chart set into it as a dark glass panel. Drawn at twice the size, and the chart is never stretched past its own
- * pixels, so text in it stays sharp.
+ * Branded picture of a chart, set the way Apple sets a product shot: true black, one quiet light, generous space, a clear type
+ * hierarchy (caption, large title, secondary line), the chart on a slightly raised surface with a hairline edge, and a footer
+ * separated by a hairline. Indigo appears once, as the light and the small mark beside the address. Drawn at twice the size.
  */
 export async function drawChartCard(chart: HTMLCanvasElement, label: string): Promise<HTMLCanvasElement> {
   const S = 2;
   const W2 = 1200;
-  const outer = 48;
-  const inner = 44;
-  const panelW = W2 - outer * 2 - inner * 2;
+  const M = 72;
+  const panelW = W2 - M * 2;
   const chartH = Math.round((panelW * chart.height) / Math.max(1, chart.width));
-  const headH = 150;
-  const footH = 132;
-  const cardH = headH + chartH + 28 + footH;
-  const H2 = outer * 2 + cardH;
+  const top = 236;
+  const footTop = top + chartH + 56;
+  const H2 = footTop + 112;
   const cv = document.createElement('canvas');
   cv.width = W2 * S;
   cv.height = H2 * S;
@@ -501,103 +499,73 @@ export async function drawChartCard(chart: HTMLCanvasElement, label: string): Pr
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
 
-  // Ground: near black with an indigo light from the top left.
-  c.fillStyle = '#06060c';
+  // Ground: true black, one soft indigo light above the title.
+  c.fillStyle = '#000';
   c.fillRect(0, 0, W2, H2);
-  let g = c.createRadialGradient(W2 * 0.15, -200, 40, W2 * 0.15, -200, 1100);
-  g.addColorStop(0, 'rgba(99,102,241,0.35)');
-  g.addColorStop(1, 'rgba(99,102,241,0)');
+  const g = c.createRadialGradient(W2 * 0.3, -180, 20, W2 * 0.3, -180, 760);
+  g.addColorStop(0, 'rgba(94,92,230,0.28)');
+  g.addColorStop(1, 'rgba(94,92,230,0)');
   c.fillStyle = g;
   c.fillRect(0, 0, W2, H2);
 
-  // The card: shadow, sapphire-indigo body, a highlight in the top right corner, a diagonal sheen and a hairline edge.
-  const cx = outer;
-  const cy = outer;
-  const cw = W2 - outer * 2;
+  // Caption: the mark and the name, small; the time on the right in the same caption style.
+  c.textBaseline = 'middle';
+  const logo = await loadImage('/assets/logo-mark.png');
+  if (logo) c.drawImage(logo, M, 62, 30, 30);
+  c.textAlign = 'left';
+  c.fillStyle = 'rgba(235,235,245,0.6)';
+  font(c, 20, 600, 0.3);
+  c.fillText('Aretia Finance', logo ? M + 42 : M, 78);
+  c.textAlign = 'right';
+  font(c, 20, 500, 0.3);
+  c.fillText(new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), W2 - M, 78);
+
+  // Title: the pair, large and tight; a secondary line under it.
+  c.textAlign = 'left';
+  c.fillStyle = '#f5f5f7';
+  fit(c, label, panelW, 64, 700, -1.6);
+  c.fillText(label, M - 2, 150);
+  c.fillStyle = 'rgba(235,235,245,0.6)';
+  font(c, 24, 500, 0);
+  c.fillText('Live chart', M, 196);
+
+  // The chart on a raised surface with a hairline edge.
   c.save();
-  c.shadowColor = 'rgba(0,0,0,0.55)';
-  c.shadowBlur = 60;
-  c.shadowOffsetY = 24;
-  roundRect(c, cx, cy, cw, cardH, 40);
-  g = c.createLinearGradient(cx, cy, cx + cw, cy + cardH);
-  g.addColorStop(0, '#141a5c');
-  g.addColorStop(0.55, '#3b36c4');
-  g.addColorStop(1, '#0f0c3d');
-  c.fillStyle = g;
+  c.shadowColor = 'rgba(0,0,0,0.6)';
+  c.shadowBlur = 40;
+  c.shadowOffsetY = 16;
+  roundRect(c, M, top, panelW, chartH, 28);
+  c.fillStyle = '#0b0b0d';
   c.fill();
   c.restore();
   c.save();
-  roundRect(c, cx, cy, cw, cardH, 40);
+  roundRect(c, M, top, panelW, chartH, 28);
   c.clip();
-  g = c.createRadialGradient(cx + cw * 0.88, cy + 10, 10, cx + cw * 0.88, cy + 10, cw * 0.45);
-  g.addColorStop(0, 'rgba(170,180,255,0.30)');
-  g.addColorStop(1, 'rgba(170,180,255,0)');
-  c.fillStyle = g;
-  c.fillRect(cx, cy, cw, cardH);
-  g = c.createLinearGradient(cx, cy, cx + cw * 0.55, cy + cardH * 0.55);
-  g.addColorStop(0, 'rgba(255,255,255,0.14)');
-  g.addColorStop(0.4, 'rgba(255,255,255,0)');
-  c.fillStyle = g;
-  c.fillRect(cx, cy, cw, cardH);
+  c.drawImage(chart, M, top, panelW, chartH);
   c.restore();
-  roundRect(c, cx + 0.5, cy + 0.5, cw - 1, cardH - 1, 40);
-  c.strokeStyle = 'rgba(255,255,255,0.16)';
+  roundRect(c, M + 0.5, top + 0.5, panelW - 1, chartH - 1, 28);
+  c.strokeStyle = 'rgba(255,255,255,0.1)';
   c.lineWidth = 1;
   c.stroke();
 
-  // Header: logo and name on the left; the pair and the time on the right.
-  const px = cx + inner;
-  c.textBaseline = 'middle';
-  const logo = await loadImage('/assets/logo-mark.png');
-  if (logo) c.drawImage(logo, px, cy + 50, 52, 52);
+  // Footer: a hairline, the line on the left, the address with a small indigo mark on the right.
+  c.fillStyle = 'rgba(255,255,255,0.1)';
+  c.fillRect(M, footTop, panelW, 1);
+  const fy = footTop + 56;
   c.textAlign = 'left';
-  c.fillStyle = '#ffffff';
-  font(c, 32, 700, -0.4);
-  c.fillText('Aretia Finance', logo ? px + 68 : px, cy + 77);
-  c.textAlign = 'right';
-  fit(c, label, 480, 40, 700, -0.6);
-  c.fillText(label, cx + cw - inner, cy + 64);
-  c.fillStyle = 'rgba(235,235,255,0.62)';
-  font(c, 22, 500, 0.2);
-  c.fillText(new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }), cx + cw - inner, cy + 104);
-
-  // The chart in a dark glass panel.
-  const py = cy + headH;
-  c.save();
-  c.shadowColor = 'rgba(0,0,0,0.45)';
-  c.shadowBlur = 30;
-  c.shadowOffsetY = 10;
-  roundRect(c, px, py, panelW, chartH, 22);
-  c.fillStyle = '#000';
-  c.fill();
-  c.restore();
-  c.save();
-  roundRect(c, px, py, panelW, chartH, 22);
-  c.clip();
-  c.drawImage(chart, px, py, panelW, chartH);
-  c.restore();
-  roundRect(c, px + 0.5, py + 0.5, panelW - 1, chartH - 1, 22);
-  c.strokeStyle = 'rgba(255,255,255,0.12)';
-  c.stroke();
-
-  // Footer: the line on the left, the address in a pill on the right.
-  const fy = py + chartH + 28 + footH / 2 - 10;
-  c.textAlign = 'left';
-  c.fillStyle = '#ffffff';
-  font(c, 36, 800, -0.5);
-  c.fillText('Create. Launch. Trade. Earn.', px, fy - 18);
-  c.fillStyle = 'rgba(235,235,255,0.68)';
-  font(c, 22, 500, 0.2);
-  c.fillText('Trade it on Aretia Finance', px, fy + 22);
+  c.fillStyle = '#f5f5f7';
+  font(c, 26, 600, -0.3);
+  c.fillText('Create. Launch. Trade. Earn.', M, fy);
   const host = SHARE_URL.replace('https://', '');
-  font(c, 24, 700, 0.2);
-  const tw = c.measureText(host).width + 48;
-  roundRect(c, cx + cw - inner - tw, fy - 26, tw, 52, 26);
-  c.fillStyle = 'rgba(255,255,255,0.95)';
+  c.textAlign = 'right';
+  c.fillStyle = 'rgba(235,235,245,0.6)';
+  font(c, 22, 500, 0.2);
+  c.fillText(host, W2 - M, fy);
+  const hw = c.measureText(host).width;
+  c.beginPath();
+  c.arc(W2 - M - hw - 16, fy, 5, 0, Math.PI * 2);
+  c.fillStyle = '#5e5ce6';
   c.fill();
-  c.fillStyle = '#1e1b6b';
-  c.textAlign = 'center';
-  c.fillText(host, cx + cw - inner - tw / 2, fy + 1);
   c.textAlign = 'left';
   return cv;
 }

@@ -1158,9 +1158,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (bal === 0n) {
       const from = s.from;
       const add = el('button', { class: 'wapp__btn wapp__btn--primary wapp__swap-add', text: `Add ${from.symbol}`, attrs: { type: 'button' } });
+      // A popup over the trading page (the Deposit sheet), so the chart and the swap stay where they are.
       add.addEventListener('click', () => {
-        location.hash = '#/send';
-        window.setTimeout(() => document.querySelector<HTMLElement>('[data-pay-tab="receive"]')?.click(), 60);
+        const openPay = (tab: 'receive' | 'ramp'): void => {
+          location.hash = '#/send';
+          window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pay-tab="${tab}"]`)?.click(), 60);
+        };
+        void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
       });
       row.append(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text: `You have no ${from.symbol} on ${CHAINS[s.chain].name} yet.` }), add]));
       return row;

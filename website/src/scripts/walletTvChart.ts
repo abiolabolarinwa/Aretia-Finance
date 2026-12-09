@@ -22,7 +22,7 @@ const LIBRARY_SCRIPT = `${LIBRARY_PATH}charting_library.standalone.js`;
 interface TvWidget {
   remove(): void;
   onChartReady(cb: () => void): void;
-  activeChart(): { onIntervalChanged(): { subscribe(ctx: null, cb: (interval: string) => void): void }; getPanes?(): { getMainSourcePriceScale?(): { setMode(mode: number): void; setAutoScale?(on: boolean): void } | null }[]; setVisibleRange?(range: { from: number; to: number }, options?: { percentRightMargin?: number }): Promise<void> };
+  activeChart(): { onIntervalChanged(): { subscribe(ctx: null, cb: (interval: string) => void): void }; getPanes?(): { getMainSourcePriceScale?(): { setMode(mode: number): void; setAutoScale?(on: boolean): void } | null }[]; setVisibleRange?(range: { from: number; to: number }, options?: { percentRightMargin?: number }): Promise<void>; createStudy?(name: string, forceOverlay?: boolean, lock?: boolean): Promise<unknown> | unknown };
   headerReady(): Promise<void>;
   changeTheme?(theme: string): Promise<void>;
   applyOverrides?(overrides: Record<string, unknown>): void;
@@ -145,7 +145,7 @@ const paneOverrides = (t: Theme): Record<string, unknown> => ({
 /** What is turned off: the datafeed carries one pool, so there is nothing to search or compare, and nothing is saved to a server. */
 // 'use_localstorage_for_settings': the library must not keep its own copy of the chart's look. It did, and a light background or
 // theme saved while the app was light came back over the dark theme the page asks for (a white chart in dark mode).
-const DISABLED = ['header_symbol_search', 'symbol_search_hot_key', 'header_compare', 'header_saveload', 'header_screenshot', 'display_market_status', 'popup_hints', 'use_localstorage_for_settings'];
+const DISABLED = ['create_volume_indicator_by_default', 'header_symbol_search', 'symbol_search_hot_key', 'header_compare', 'header_saveload', 'header_screenshot', 'display_market_status', 'popup_hints', 'use_localstorage_for_settings'];
 
 /**
  * Room for the chart's own windows. The library draws Settings, Indicators and its other windows inside the chart's box, so on a chart
@@ -287,7 +287,10 @@ export function mountTvChart(
       if (disposed || widget !== w) return;
       const button = w.createButton();
       button.title = 'Share this chart as a picture';
-      button.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M12 3v13M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg> Share';
+      button.setAttribute('aria-label', 'Share this chart as a picture');
+      // Icon and word on one line (the toolbar would otherwise stack them).
+      button.style.cssText = 'display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;padding:0 4px';
+      button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Share</span>';
       button.addEventListener('click', () => {
         const label = `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol ?? ''}`;
         void import('./walletShareCard').then(({ openShareSheet, drawChartCard }) =>
@@ -530,6 +533,14 @@ export function mountTvChart(
           chartReady = true;
           applyAxis(w);
           addShare(w);
+          // Stochastic RSI in the pane under the price, in place of volume (owner, 2026-12-09). The phone's clean chart has neither.
+          if (!o.minimal) {
+            try {
+              void Promise.resolve(w.activeChart().createStudy?.('Stochastic RSI', false, false)).catch(() => undefined);
+            } catch {
+              // The library has no such study.
+            }
+          }
           try {
             const frameDoc = host.querySelector('iframe')?.contentDocument;
             stopRoom?.();

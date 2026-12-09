@@ -136,4 +136,28 @@ import Base from '../layouts/Base.astro';
   @keyframes oa-shimmer { to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .oa-skel { animation: none; } .oa-btn { transition: none; } }
   @media (max-width: 560px) { .oa h1 { font-size: 28px; } .oa-list li { grid-template-columns: minmax(0, 1fr) auto; } .oa-list .t { grid-column: 1 / -1; order: 3; } }
+
+  /* Total revenue, shown wide, and its sources. */
+  .oa-hero { margin: 0 0 20px; padding: 24px; border-radius: 20px; color: #fff; background: linear-gradient(135deg, #3730A3, #4F46E5 60%, #6366F1); box-shadow: 0 12px 32px rgba(55, 48, 163, 0.25); }
+  .oa-hero-label { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+  .oa-hero-value { margin: 6px 0 4px; font-size: clamp(40px, 9vw, 64px); font-weight: 750; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+  .oa-hero-sub { margin: 0; font-size: 13px; opacity: 0.8; }
+  .oa .oa-hero-h { margin: 22px 0 10px; font-size: 13px; font-weight: 650; color: #fff; opacity: 0.9; }
+  .oa-sources { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .oa-sources li { padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.1); }
+  .oa-src-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .oa-src-name { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+  .oa-src-where { font-size: 12px; opacity: 0.75; }
+  .oa-src-usd { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .oa-src-bar { display: block; height: 6px; margin: 8px 0 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+  .oa-src-bar i { display: block; height: 100%; border-radius: inherit; background: #fff; }
+  .oa-src-detail { font-size: 12px; opacity: 0.75; }
+  @media (max-width: 720px) {
+    .oa { padding-top: calc(var(--nav-height, 72px) + 12px); }
+    .oa-hero { padding: 20px 18px; border-radius: 18px; }
+    .oa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .oa-kpi { padding: 12px; }
+    .oa-kpi-value { font-size: 22px; }
+    .oa-btn, .oa-seg button { min-height: 44px; }
+  }
 </style>

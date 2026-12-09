@@ -23,6 +23,7 @@ export interface AdminEnv extends ProxyEnv {
   ADMIN_WALLETS?: string;
   /** Optional own node URLs, used for the income reading instead of the free public ones (same names as the private revenue report). */
   ETH_RPC_URL?: string;
+  SOLANA_RPC_URL?: string;
   BNB_RPC_URL?: string;
   POLYGON_RPC_URL?: string;
 }
@@ -211,7 +212,9 @@ export const SOLANA_FEE_WALLET = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
 export const EVM_FEE_ADDRESS = '0xeb8725e16e504036c2166aa47804d88ecc4d0945';
 export const SOLANA_FLAT_FEE_LAMPORTS = 50_000_000n;
 export const SOLANA_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-export const SOLANA_RPC = 'https://api.mainnet-beta.solana.com';
+/** Default Solana node. The old one (api.mainnet-beta.solana.com) refuses most servers, so Solana showed nothing; SOLANA_RPC_URL wins when set. */
+export const SOLANA_RPC = 'https://solana-rpc.publicnode.com';
+const solanaRpcOf = (env: { SOLANA_RPC_URL?: string }): string => env.SOLANA_RPC_URL?.trim() || SOLANA_RPC;
 export const EVM_CHAINS = [
   { key: 'ethereum', blocksPerDay: 7200, name: 'Ethereum', symbol: 'ETH', coingecko: 'ethereum', rpc: 'https://ethereum-rpc.publicnode.com', creationFeeWei: 4_200_000_000_000_000n, usdc: ['0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', 6], usdt: ['0xdac17f958d2ee523a2206206994597c13d831ec7', 6] },
   { key: 'bnb', blocksPerDay: 28800, name: 'BNB Chain', symbol: 'BNB', coingecko: 'binancecoin', rpc: 'https://bsc-rpc.publicnode.com', creationFeeWei: 14_000_000_000_000_000n, usdc: ['0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', 18], usdt: ['0x55d398326f99059ff775485246999027b3197955', 18] },
@@ -230,7 +233,7 @@ async function rpc(fetchImpl: typeof fetch, url: string, method: string, params:
 export interface Holding { chain: string; asset: string; amount: number | null; usd: number | null }
 
 /** The coin balances now at Aretia's fee addresses, from public nodes, in dollars where a price was available. Unreadable lines are null. */
-export async function readHoldings(fetchImpl: typeof fetch): Promise<{ holdings: Holding[]; heldUsd: number; prices: Record<string, number | null> }> {
+export async function readHoldings(fetchImpl: typeof fetch, solanaRpc: string = SOLANA_RPC): Promise<{ holdings: Holding[]; heldUsd: number; prices: Record<string, number | null> }> {
   const ids = ['solana', ...EVM_CHAINS.map((c) => c.coingecko)];
   const prices: Record<string, number | null> = {};
   try {
@@ -245,9 +248,9 @@ export async function readHoldings(fetchImpl: typeof fetch): Promise<{ holdings:
   const job = (chain: string, asset: string, price: number | null, read: () => Promise<number>): void => {
     jobs.push(read().then((amount) => ({ chain, asset, amount, usd: price === null ? null : amount * price }), () => ({ chain, asset, amount: null, usd: null })));
   };
-  job('Solana', 'SOL', prices.solana ?? null, async () => unit(BigInt(((await rpc(fetchImpl, SOLANA_RPC, 'getBalance', [SOLANA_FEE_WALLET])) as { value: number }).value), 9));
+  job('Solana', 'SOL', prices.solana ?? null, async () => unit(BigInt(((await rpc(fetchImpl, solanaRpc, 'getBalance', [SOLANA_FEE_WALLET])) as { value: number }).value), 9));
   job('Solana', 'USDC', 1, async () => {
-    const r = (await rpc(fetchImpl, SOLANA_RPC, 'getTokenAccountsByOwner', [SOLANA_FEE_WALLET, { mint: SOLANA_USDC_MINT }, { encoding: 'jsonParsed' }])) as { value: { account: { data: { parsed: { info: { tokenAmount: { uiAmount: number | null } } } } } }[] };
+    const r = (await rpc(fetchImpl, solanaRpc, 'getTokenAccountsByOwner', [SOLANA_FEE_WALLET, { mint: SOLANA_USDC_MINT }, { encoding: 'jsonParsed' }])) as { value: { account: { data: { parsed: { info: { tokenAmount: { uiAmount: number | null } } } } } }[] };
     return r.value.reduce((s, a) => s + (a.account.data.parsed.info.tokenAmount.uiAmount ?? 0), 0);
   });
   for (const c of EVM_CHAINS) {
@@ -364,7 +367,7 @@ async function buildStats(db: Rest, input: AdminInput, days: number, since: numb
     guarded('Launch Box', async () => ({ created: (await db.call(`launchbox_tokens?created_at=gte.${since}&select=chain&limit=20000`)) as { chain: string }[] })),
     (async () => {
       if (holdingsCache && input.now - holdingsCache.at < 300_000) return holdingsCache.value;
-      const value = await readHoldings(input.fetchImpl);
+      const value = await readHoldings(input.fetchImpl, solanaRpcOf(input.env));
       holdingsCache = { at: input.now, value };
       return value;
     })().catch(() => null),
@@ -373,7 +376,7 @@ async function buildStats(db: Rest, input: AdminInput, days: number, since: numb
   const income = held
     ? await (async () => {
         if (incomeCache && incomeCache.days === days && input.now - incomeCache.at < 300_000) return incomeCache.value;
-        const value = await readIncome(input.fetchImpl, { solanaWallet: SOLANA_FEE_WALLET, solanaRpc: SOLANA_RPC, usdcMint: SOLANA_USDC_MINT, flatFeeLamports: SOLANA_FLAT_FEE_LAMPORTS, evmAddress: EVM_FEE_ADDRESS, chains: EVM_CHAINS, rpcOverride: { ethereum: input.env.ETH_RPC_URL, bnb: input.env.BNB_RPC_URL, polygon: input.env.POLYGON_RPC_URL } }, input.now, days, held.prices);
+        const value = await readIncome(input.fetchImpl, { solanaWallet: SOLANA_FEE_WALLET, solanaRpc: solanaRpcOf(input.env), usdcMint: SOLANA_USDC_MINT, flatFeeLamports: SOLANA_FLAT_FEE_LAMPORTS, evmAddress: EVM_FEE_ADDRESS, chains: EVM_CHAINS, rpcOverride: { ethereum: input.env.ETH_RPC_URL, bnb: input.env.BNB_RPC_URL, polygon: input.env.POLYGON_RPC_URL } }, input.now, days, held.prices);
         incomeCache = { at: input.now, days, value };
         return value;
       })().catch(() => null)

@@ -119,6 +119,47 @@ function kpi(label: string, value: string | null, sub?: string): HTMLElement {
   return k;
 }
 
+/** One revenue source for the breakdown: a name, where it comes from, and its dollars (null when unpriced). */
+export interface Source { name: string; where: string; usd: number | null; detail: string; allTime?: boolean }
+
+/** Every revenue source on the page, biggest first: each income line, then the perps builder fees. */
+export function revenueSources(stats: Pick<Stats, 'revenue'>): Source[] {
+  const out: Source[] = [];
+  const inc = stats.revenue.income;
+  if (inc.status === 'ok') for (const l of inc.lines) out.push({ name: l.stream.replace(/\s*\(last .*\)$/, ''), where: l.chain, usd: l.usd, detail: l.amount });
+  const p = stats.revenue.perps;
+  if (p?.status === 'ok') out.push({ name: 'Perps builder fees (0.08%)', where: 'Hyperliquid', usd: p.earnedUsd, detail: `${usd(p.unclaimedUsd)} waiting to be claimed`, allTime: true });
+  return out.sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1));
+}
+
+/** The big total at the top, and the list of where it came from with each source's share. */
+function revenueHero(stats: Stats): HTMLElement {
+  const sources = revenueSources(stats);
+  const total = sources.reduce((t, x) => t + (x.usd ?? 0), 0);
+  const known = stats.revenue.income.status === 'ok' || stats.revenue.perps?.status === 'ok';
+  const hero = el('section', undefined, 'oa-hero');
+  hero.append(el('p', 'Total revenue', 'oa-hero-label'), el('p', known ? usd(total) : 'Not available', 'oa-hero-value'));
+  hero.append(el('p', sources.some((x) => x.allTime) ? `Fees received in the last ${stats.days} days, plus perps builder fees since the start. Before gas.` : `Fees received in the last ${stats.days} days. Before gas.`, 'oa-hero-sub'));
+  const list = el('ul', undefined, 'oa-sources');
+  for (const x of sources) {
+    const li = el('li');
+    const share = total > 0 && x.usd !== null ? (x.usd / total) * 100 : 0;
+    const head = el('div', undefined, 'oa-src-head');
+    const name = el('span', undefined, 'oa-src-name');
+    name.append(el('strong', x.name), el('span', x.allTime ? `${x.where} · all time` : x.where, 'oa-src-where'));
+    head.append(name, el('span', usd(x.usd), 'oa-src-usd'));
+    const track = el('span', undefined, 'oa-src-bar');
+    const fill = el('i');
+    fill.style.width = `${share}%`;
+    track.append(fill);
+    li.append(head, track, el('span', `${x.detail}${x.usd !== null && total > 0 ? ` · ${share.toFixed(share < 10 ? 1 : 0)}%` : ''}`, 'oa-src-detail'));
+    list.append(li);
+  }
+  if (sources.length) hero.append(el('h3', 'Where it came from', 'oa-hero-h'), list);
+  else hero.append(el('p', 'No revenue sources could be read for this period.', 'oa-hero-sub'));
+  return hero;
+}
+
 function section(id: string, title: string): { box: HTMLElement; grid: HTMLElement } {
   const box = el('section', undefined, 'oa-section');
   box.id = id;
@@ -313,6 +354,7 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     perps.append(table(['', 'USD'], [['Waiting to be claimed in Hyperliquid', usd(p.unclaimedUsd)], ['Already claimed', usd(p.claimedUsd)]]));
   });
   revenue.grid.append(income, held, perps, fees);
+  revenue.box.insertBefore(revenueHero(stats), revenue.box.children[1] ?? null);
 
   // Issues.
   const issues = section('oa-issues', 'Issues users are hitting');
@@ -336,7 +378,7 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     shortcut('Review token profiles', 'Approve or remove profiles creators sent in.', 'profiles'),
     shortcut('See where users get stuck', 'Failed swaps and errors, by kind.', 'issues'),
   );
-  overview.box.replaceChildren(el('h2', 'Overview', 'oa-section-title'), kpis, el('h3', 'Things to do'), actions, limits);
+  overview.box.replaceChildren(el('h2', 'Overview', 'oa-section-title'), revenueHero(stats), kpis, el('h3', 'Things to do'), actions, limits);
 
   const panels: Panel[] = [
     { id: 'overview', label: 'Overview', el: overview.box },

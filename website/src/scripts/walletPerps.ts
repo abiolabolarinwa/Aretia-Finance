@@ -61,6 +61,8 @@ export function perpPeekStats(m: PerpMarket): [string, string][] {
 
 /** Rows shown on each side of the order book. */
 export const BOOK_LEVELS = 15;
+/** Computers show every level Hyperliquid sends (20 a side), so the book fills the column beside the tall chart. */
+export const BOOK_LEVELS_WIDE = 20;
 
 /** The order book as drawn: bids and asks side by side by rank, each level's depth as a share of the biggest shown (by size), and the
  * buyers' share of the size shown. Pure. */
@@ -493,7 +495,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       box.append(a, b2);
       return { box, a, b: b2 };
     };
-    const lines = Array.from({ length: BOOK_LEVELS }, () => {
+    const levels = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1081px)').matches ? BOOK_LEVELS_WIDE : BOOK_LEVELS;
+    const lines = Array.from({ length: levels }, () => {
       const line = el('div', 'wpp-book__line');
       const bid = half('bid');
       const ask = half('ask');
@@ -509,7 +512,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     };
     let built = false;
     const drawBook = (b: PerpBook): void => {
-      const v = bookView(b, BOOK_LEVELS);
+      const v = bookView(b, levels);
       if (!built) {
         bookBody.replaceChildren(ratio, heads, ...lines.map((l) => l.line));
         built = true;

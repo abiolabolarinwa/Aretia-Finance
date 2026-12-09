@@ -155,8 +155,10 @@ const DISABLED = ['header_symbol_search', 'symbol_search_hot_key', 'header_compa
 export function roomForChartWindows(host: HTMLElement, frameDoc: Document): () => void {
   const isOpen = (): boolean => frameDoc.querySelector('#overlap-manager-root [data-dialog-name]') !== null;
   let open = false;
+  // A chart already tall enough for the windows (the computer's Perps and token pages) keeps its size: the window opens over it.
+  const TALL_ENOUGH = 560;
   const check = (): void => {
-    const now = isOpen();
+    const now = isOpen() && host.getBoundingClientRect().height < TALL_ENOUGH;
     if (now === open) return;
     open = now;
     host.classList.toggle('wapp-tv--window', now);

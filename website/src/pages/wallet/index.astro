@@ -5404,4 +5404,13 @@ const sendTips = [
   @keyframes amf-hop { 0% { transform: translateY(0) scale(1); } 35% { transform: translateY(-8px) scale(1.08, 0.94) rotate(-8deg); } 65% { transform: translateY(0) scale(0.96, 1.05); } 100% { transform: none; } }
   @keyframes amf-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
   @media (prefers-reduced-motion: reduce) { .amf *, .amf .amf__svg { animation: none !important; transition: none !important; } }
+
+  /* Perps on computers: the order book and trades fill the whole column beside the chart; the price levels share its height. */
+  @media (min-width: 1081px) {
+    .wpd-grid > .wpp-book { max-height: none !important; align-self: stretch; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+    .wpd-grid > .wpp-book > .wpp-book__body:not(.wpp-trades) { grid-template-rows: auto auto; grid-auto-rows: minmax(0, 1fr); min-height: 0; height: 100%; overflow: hidden; }
+    .wpd-grid > .wpp-book > .wpp-trades { min-height: 0; height: 100%; overflow-y: auto; }
+    .wpd-grid > .wpp-book .wpp-book__line { align-items: stretch; }
+    .wpd-grid > .wpp-book .wpp-book__line > * { align-items: center; }
+  }
 </style>

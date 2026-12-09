@@ -221,10 +221,12 @@ export function askUsername(required = false): Promise<boolean> {
       try {
         const s = await sessionFor(sg);
         // Already chose one (on another device, or in GiftCard): nothing to change.
-        if (s.profile.username && required) {
+        if (s.profile.username && (required || s.profile.username === input.value || (s.profile.usernameChangeAfter ?? 0) > Date.now())) {
           msg.className = 'aun__msg is-ok';
-          msg.textContent = `You are @${s.profile.username}`;
-          setTimeout(() => close(true), 900);
+          const when = (s.profile.usernameChangeAfter ?? 0) > Date.now() && s.profile.username !== input.value ? ` You can change it after ${new Date(s.profile.usernameChangeAfter!).toLocaleDateString()}.` : '';
+          msg.textContent = `This wallet is already @${s.profile.username}.${when}`;
+          input.value = s.profile.username;
+          setTimeout(() => close(true), when ? 4000 : 900);
           return;
         }
         go.textContent = 'Saving…';

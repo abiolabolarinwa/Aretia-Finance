@@ -30,8 +30,8 @@ fn made(x: &mut W, id: u64, amount: u64, life: i64) -> Address {
 fn create_locks_exactly_and_records() {
     let mut x = w();
     let g = made(&mut x, 1, 100 * U, 90 * DAY);
-    assert_eq!(x.env.amount(&vault_pda(&g)), 100 * U);
-    assert_eq!(x.env.usdc(&x.alice.pubkey()), 99_900 * U);
+    assert_eq!(x.env.amount(&vault_pda(&g)), 101 * U, "amount + 1% fee locked");
+    assert_eq!(x.env.usdc(&x.alice.pubkey()), 99_899 * U);
     assert_eq!(x.env.gift(&g), (PENDING, 100 * U));
 }
 
@@ -45,8 +45,9 @@ fn create_refuses_bad_inputs() {
     fails_with(x.env.send(&[create(&a, &b, 1, 10_000 * U + 1, now + 7 * DAY)], &[&x.alice]), "BadAmount");
     fails_with(x.env.send(&[create(&a, &b, 1, 5 * U, now + DAY - 1)], &[&x.alice]), "BadExpiry");
     fails_with(x.env.send(&[create(&a, &b, 1, 5 * U, now + 366 * DAY)], &[&x.alice]), "BadExpiry");
-    let poor = x.env.user(2 * U);
+    let poor = x.env.user(5 * U);
     let p = poor.pubkey();
+    // 5 USDC is not enough for a 5 USDC gift: the 1% fee is on top.
     fails_with(x.env.send(&[create(&p, &b, 1, 5 * U, now + 7 * DAY)], &[&poor]), "NotEnoughUsdc");
     // Same id twice: the record already exists.
     made(&mut x, 9, 5 * U, 7 * DAY);
@@ -76,7 +77,8 @@ fn only_recipient_accepts_once() {
     fails_with(x.env.send(&[accept_ix(&c, &a, &g)], &[&x.carol]), "NotRecipient");
     let rent_before = x.env.svm.get_balance(&a).unwrap();
     x.env.send(&[accept_ix(&b, &a, &g)], &[&x.bob]).expect("accept");
-    assert_eq!(x.env.usdc(&b), 100 * U);
+    assert_eq!(x.env.usdc(&b), 100 * U, "recipient gets the full amount");
+    assert_eq!(x.env.usdc(&FEE_WALLET), U, "1% to the fee wallet");
     assert_eq!(x.env.gift(&g).0, REDEEMED);
     assert!(!x.env.exists(&vault_pda(&g)), "vault closed");
     assert!(x.env.svm.get_balance(&a).unwrap() > rent_before, "vault rent back to the sender");
@@ -105,6 +107,31 @@ fn accept_makes_the_recipient_usdc_account_if_missing() {
 }
 
 #[test]
+fn a_gift_made_before_the_fee_pays_no_fee() {
+    let mut x = w();
+    let g = made(&mut x, 1, 100 * U, 7 * DAY);
+    // A vault holding only the amount, as gifts made by the earlier program do.
+    let v = vault_pda(&g);
+    x.env.set_token(&v, &USDC, &g, 100 * U);
+    let (a, b) = (x.alice.pubkey(), x.bob.pubkey());
+    x.env.send(&[accept_ix(&b, &a, &g)], &[&x.bob]).expect("accept legacy");
+    assert_eq!(x.env.usdc(&b), 100 * U);
+    assert_eq!(x.env.usdc(&FEE_WALLET), 0);
+}
+
+#[test]
+fn accept_refuses_another_fee_wallet() {
+    let mut x = w();
+    let g = made(&mut x, 1, 10 * U, 7 * DAY);
+    let (a, b) = (x.alice.pubkey(), x.bob.pubkey());
+    let mut ix = accept_ix(&b, &a, &g);
+    let other = x.carol.pubkey();
+    ix.accounts[6] = AccountMeta::new_readonly(other, false);
+    ix.accounts[7] = AccountMeta::new(ata(&other, &USDC), false);
+    fails_with(x.env.send(&[ix], &[&x.bob]), "WrongFeeWallet");
+}
+
+#[test]
 fn decline_then_refund_to_sender_by_anyone() {
     let mut x = w();
     let g = made(&mut x, 1, 100 * U, 90 * DAY);
@@ -116,7 +143,8 @@ fn decline_then_refund_to_sender_by_anyone() {
     // The refund can only go to the sender's own USDC account.
     fails_with(x.env.send(&[refund_ix_to(&c, &a, &g, &ata(&c, &USDC))], &[&x.carol]), "ConstraintTokenOwner");
     x.env.send(&[refund_ix(&c, &a, &g)], &[&x.carol]).unwrap();
-    assert_eq!(x.env.usdc(&a), 100_000 * U);
+    assert_eq!(x.env.usdc(&a), 100_000 * U, "amount and fee back");
+    assert_eq!(x.env.usdc(&FEE_WALLET), 0);
     assert_eq!(x.env.gift(&g).0, REFUNDED);
     assert!(x.env.send(&[refund_ix(&a, &a, &g)], &[&x.alice]).is_err());
 }
@@ -171,6 +199,7 @@ fn fuzz_random_actions_keep_escrow_exact() {
     let mut gifts: Vec<(Address, usize, usize, u64, i64, u8)> = vec![];
     let mut next_id = 1u64;
     let mut seen = [false; 5];
+    let mut fees = 0u64;
     for step in 0..200 {
         let who = rnd(3) as usize;
         let op = rnd(6);
@@ -179,7 +208,7 @@ fn fuzz_random_actions_keep_escrow_exact() {
             let to = rnd(3) as usize;
             let amount = rnd(4_000) * U / 2;
             let life = rnd(30) as i64 * DAY;
-            let ok_expected = to != who && amount >= U && amount <= 10_000 * U && life >= DAY && x.env.usdc(&people[who].pubkey()) >= amount;
+            let ok_expected = to != who && amount >= U && amount <= 10_000 * U && life >= DAY && x.env.usdc(&people[who].pubkey()) >= amount + fee(amount);
             let (s, r) = (people[who].pubkey(), people[to].pubkey());
             let res = x.env.send(&[create(&s, &r, next_id, amount, now + life)], &[&people[who]]);
             assert_eq!(res.is_ok(), ok_expected, "create at step {step}");
@@ -204,6 +233,9 @@ fn fuzz_random_actions_keep_escrow_exact() {
             assert_eq!(res.is_ok(), expect.is_some(), "op {op} at step {step}");
             if let Some(s) = expect {
                 gifts[i].5 = s;
+                if s == REDEEMED {
+                    fees += fee(_amount);
+                }
             }
         }
         // Invariant: every open gift's vault holds exactly its amount; people + vaults = what there was.
@@ -211,7 +243,7 @@ fn fuzz_random_actions_keep_escrow_exact() {
         for (g, _, _, amount, _, st) in &gifts {
             let v = x.env.amount(&vault_pda(g));
             if *st == PENDING || *st == DECLINED {
-                assert_eq!(v, *amount, "vault at step {step}");
+                assert_eq!(v, *amount + fee(*amount), "vault at step {step}");
             } else {
                 assert!(!x.env.exists(&vault_pda(g)), "closed vault at step {step}");
             }
@@ -219,7 +251,8 @@ fn fuzz_random_actions_keep_escrow_exact() {
             assert_eq!(x.env.gift(g).0, *st);
         }
         let people_now: u64 = people.iter().map(|p| x.env.usdc(&p.pubkey())).sum();
-        assert_eq!(people_now + held, total, "conservation at step {step}");
+        assert_eq!(x.env.usdc(&FEE_WALLET), fees, "fees at step {step}");
+        assert_eq!(people_now + held + fees, total, "conservation at step {step}");
     }
     for g in &gifts {
         seen[g.5 as usize] = true;

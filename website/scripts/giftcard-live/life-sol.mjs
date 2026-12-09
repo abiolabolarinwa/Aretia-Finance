@@ -15,7 +15,11 @@ const RPC = 'https://api.devnet.solana.com';
 const conn = new w3.Connection(RPC, 'confirmed');
 const kp = (n) => w3.Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(join(homedir(), '.config/solana', `aretia-giftcard-devnet-${n}.json`), 'utf8'))));
 const A = kp('deployer'), B = kp('recipient');
+// One file per run kind: the gift made before the fee (vault holds 1 USDC) and the one made with the fee (1.01 USDC).
 const LATER = join(homedir(), '.config/solana/aretia-giftcard-refund-later.json');
+const LATER_FEE = join(homedir(), '.config/solana/aretia-giftcard-refund-later-fee.json');
+const FEE_WALLET = new w3.PublicKey('2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2');
+const F = 10_000n; // 1% of 1 USDC
 const U = 1_000_000n;
 const results = [];
 const ok = (name, pass, note = '') => { results.push({ name, pass }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${name}${note ? '  ' + note : ''}`); };
@@ -25,7 +29,7 @@ const addrs = (id) => {
   const idb = Buffer.alloc(8); idb.writeBigUInt64LE(id);
   const gift = w3.PublicKey.findProgramAddressSync([Buffer.from('gift'), A.publicKey.toBytes(), idb], PROGRAM)[0];
   const vault = w3.PublicKey.findProgramAddressSync([Buffer.from('vault'), gift.toBytes()], PROGRAM)[0];
-  return { gift: gift.toBase58(), vault: vault.toBase58(), senderToken: ata(A.publicKey).toBase58(), recipientToken: ata(B.publicKey).toBase58() };
+  return { gift: gift.toBase58(), vault: vault.toBase58(), senderToken: ata(A.publicKey).toBase58(), recipientToken: ata(B.publicKey).toBase58(), feeToken: ata(FEE_WALLET).toBase58() };
 };
 const usdc = async (owner) => BigInt((await conn.getTokenAccountBalance(ata(owner)).catch(() => ({ value: { amount: '0' } }))).value.amount);
 const ix = (accounts, data) => new w3.TransactionInstruction({ programId: PROGRAM, keys: accounts.map(([a, isWritable, isSigner]) => ({ pubkey: new w3.PublicKey(a), isWritable, isSigner })), data: Buffer.from(data) });
@@ -75,13 +79,15 @@ if (cmd === 'run') {
   let a0 = await usdc(A.publicKey); const b0 = await usdc(B.publicKey);
   const g1 = await create(2 * 86_400);
   ok('create gift 1 (1 USDC)', await waitStatus(g1.a.gift, 'pending'), `sig ${g1.sig}`);
-  ok('sender paid exactly 1 USDC into escrow', a0 - (await usdc(A.publicKey)) === U);
+  ok('sender paid exactly 1 USDC + 1% fee into escrow', a0 - (await usdc(A.publicKey)) === U + F);
   ok('sender cannot accept', await refused(A, act('accept', A, g1.a), await solActionData('accept')));
   ok('stranger cannot refund a live gift', await refused(B, act('refund', B, g1.a), await solActionData('refund')));
   ok('recipient cannot cancel', await refused(B, act('cancel', B, g1.a), await solActionData('cancel')));
+  const f0 = await usdc(FEE_WALLET);
   const acc = await send(B, act('accept', B, g1.a), await solActionData('accept'));
   ok('recipient accepts', await waitStatus(g1.a.gift, 'redeemed'), `sig ${acc}`);
-  ok('recipient received exactly 1 USDC', (await usdc(B.publicKey)) - b0 === U);
+  ok('recipient received exactly 1 USDC (the full amount)', (await usdc(B.publicKey)) - b0 === U);
+  ok('fee wallet received exactly the 1% fee', (await usdc(FEE_WALLET)) - f0 === F);
   ok('vault closed after payout', (await conn.getAccountInfo(new w3.PublicKey(g1.a.vault))) === null);
 
   // 2. send -> decline -> refund
@@ -93,7 +99,7 @@ if (cmd === 'run') {
   ok('declined gift cannot be accepted', await refused(B, act('accept', B, g2.a), await solActionData('accept')));
   const r2 = await send(A, act('refund', A, g2.a), await solActionData('refund'));
   ok('sender refunds the declined gift', await waitStatus(g2.a.gift, 'refunded'), `sig ${r2}`);
-  ok('sender got the 1 USDC back', (await usdc(A.publicKey)) === a0);
+  ok('sender got the 1 USDC and the fee back', (await usdc(A.publicKey)) === a0);
 
   // 3. send -> cancel
   a0 = await usdc(A.publicKey);
@@ -101,21 +107,29 @@ if (cmd === 'run') {
   await waitStatus(g3.a.gift, 'pending');
   const can = await send(A, act('cancel', A, g3.a), await solActionData('cancel'));
   ok('sender cancels gift 3 before expiry', await waitStatus(g3.a.gift, 'cancelled'), `sig ${can}`);
-  ok('sender got the 1 USDC back', (await usdc(A.publicKey)) === a0);
+  ok('sender got the 1 USDC and the fee back', (await usdc(A.publicKey)) === a0);
 
   // 4. expiry: made now, refunded tomorrow with `refund-later`
   const g4 = await create(86_400 + 600);
   ok('create gift 4 to expire in ~1 day', await waitStatus(g4.a.gift, 'pending'), `id ${g4.id}`);
   ok('refund refused before expiry', await refused(A, act('refund', A, g4.a), await solActionData('refund')));
-  writeFileSync(LATER, JSON.stringify({ id: g4.id.toString(), a: g4.a, after: Date.now() + (86_400 + 660) * 1000 }));
+  writeFileSync(LATER_FEE, JSON.stringify({ id: g4.id.toString(), a: g4.a, back: (U + F).toString(), after: Date.now() + (86_400 + 660) * 1000 }));
   console.log(`\n${results.filter((r) => r.pass).length}/${results.length} passed. Gift 4 refunds after ${new Date(Date.now() + (86_400 + 660) * 1000).toISOString()}: run "refund-later".`);
 }
 if (cmd === 'refund-later') {
-  if (!existsSync(LATER)) { console.log('No gift waiting.'); process.exit(1); }
-  const { a, after } = JSON.parse(readFileSync(LATER, 'utf8'));
-  if (Date.now() < after) { console.log(`Not expired yet; try after ${new Date(after).toISOString()}.`); process.exit(1); }
-  const a0 = await usdc(A.publicKey);
-  ok('recipient cannot accept an expired gift', await refused(B, act('accept', B, a), await solActionData('accept')));
-  const r = await send(B, act('refund', B, a), await solActionData('refund'));
-  ok('anyone triggers the expired refund; it pays the sender', (await waitStatus(a.gift, 'refunded')) && (await usdc(A.publicKey)) - a0 === U, `sig ${r}`);
+  const files = [LATER, LATER_FEE].filter((f) => existsSync(f));
+  if (!files.length) { console.log('No gift waiting.'); process.exit(1); }
+  for (const f of files) {
+    const st = JSON.parse(readFileSync(f, 'utf8'));
+    if (st.done) continue;
+    if (Date.now() < st.after) { console.log(`${f}: not expired yet; try after ${new Date(st.after).toISOString()}.`); continue; }
+    const a = { ...st.a, feeToken: ata(FEE_WALLET).toBase58() };
+    const back = BigInt(st.back ?? U); // a gift made before the fee holds 1 USDC; one made with it, 1.01
+    const a0 = await usdc(A.publicKey);
+    ok('recipient cannot accept an expired gift', await refused(B, act('accept', B, a), await solActionData('accept')));
+    const r = await send(B, act('refund', B, a), await solActionData('refund'));
+    const pass = (await waitStatus(a.gift, 'refunded')) && (await usdc(A.publicKey)) - a0 === back;
+    ok(`anyone triggers the expired refund; it pays the sender everything locked (${Number(back) / 1e6} USDC)`, pass, `sig ${r}`);
+    if (pass) writeFileSync(f, JSON.stringify({ ...st, done: true }));
+  }
 }

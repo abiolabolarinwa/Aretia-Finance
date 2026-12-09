@@ -12,6 +12,8 @@ const DEPLOYER = '0x' + '11'.repeat(20);
 const ALICE = '0x' + 'a1'.repeat(20);
 const BOB = '0x' + 'b0'.repeat(20);
 const CAROL = '0x' + 'c0'.repeat(20);
+const FEEW = '0x' + 'fe'.repeat(20); // management fee wallet
+const fee = (a) => a / 100n;
 const U = 10n ** 6n; // one USDC
 const DAY = 86_400n;
 const MIN = 1n * U;
@@ -23,7 +25,7 @@ async function setup(tokenName = 'MockUSDC') {
   const W = await world();
   for (const a of [DEPLOYER, ALICE, BOB, CAROL]) await W.fund(a, 10n ** 24n);
   const usdc = await W.deploy(DEPLOYER, mocks[tokenName].bytecode);
-  const gift = await W.deploy(DEPLOYER, giftArt.bytecode, ctor(['address', 'uint256', 'uint256'], [usdc, MIN, MAX]));
+  const gift = await W.deploy(DEPLOYER, giftArt.bytecode, ctor(['address', 'uint256', 'uint256', 'address'], [usdc, MIN, MAX, FEEW]));
   for (const a of [ALICE, BOB, CAROL]) {
     await W.must(DEPLOYER, usdc, T, 'mint', [a, 100_000n * U]);
     await W.must(a, usdc, T, 'approve', [gift, 2n ** 255n]);
@@ -52,8 +54,9 @@ test('constructor refuses a token with no code and bad limits', async () => {
   const W = await world();
   await W.fund(DEPLOYER, 10n ** 24n);
   const usdc = await W.deploy(DEPLOYER, mocks.MockUSDC.bytecode);
-  for (const [t, a, b] of [[CAROL, MIN, MAX], [usdc, 0n, MAX], [usdc, MAX, MIN], [usdc, 1n, 2n ** 128n]]) {
-    const r = await W.run(DEPLOYER, undefined, '0x' + giftArt.bytecode + ctor(['address', 'uint256', 'uint256'], [t, a, b]));
+  const Z = '0x' + '00'.repeat(20);
+  for (const [t, a, b, f] of [[CAROL, MIN, MAX, FEEW], [usdc, 0n, MAX, FEEW], [usdc, MAX, MIN, FEEW], [usdc, 1n, 2n ** 127n, FEEW], [usdc, MIN, MAX, Z], [usdc, MIN, MAX, usdc]]) {
+    const r = await W.run(DEPLOYER, undefined, '0x' + giftArt.bytecode + ctor(['address', 'uint256', 'uint256', 'address'], [t, a, b, f]));
     assert.equal(r.ok, false);
   }
 });
@@ -63,9 +66,11 @@ test('create locks exactly the amount and records the gift; event carries the de
   const r = await X.create(ALICE, BOB, 100n * U);
   assert.ok(r.ok);
   assert.equal(r.out, 1n);
-  assert.equal(await X.bal(X.gift), 100n * U);
-  assert.equal(await X.bal(ALICE), 99_900n * U);
-  assert.equal(await X.W.view(X.gift, G, 'totalEscrowed'), 100n * U);
+  assert.equal(await X.bal(X.gift), 101n * U);
+  assert.equal(await X.bal(ALICE), 99_899n * U);
+  assert.equal(await X.W.view(X.gift, G, 'totalEscrowed'), 101n * U);
+  assert.equal(await X.W.view(X.gift, G, 'feeOf', [100n * U]), 1n * U);
+  assert.equal((await X.W.view(X.gift, G, 'feeWallet')).toLowerCase(), FEEW);
   const g = await X.W.view(X.gift, G, 'getGiftCard', [1n]);
   assert.equal(g.sender.toLowerCase(), ALICE);
   assert.equal(g.recipient.toLowerCase(), BOB);
@@ -110,7 +115,8 @@ test('only the recipient accepts; accept pays the full amount once', async () =>
   assert.equal(err(await X.W.call(CAROL, X.gift, G, 'acceptGiftCard', [id])), 'NotRecipient');
   const before = await X.bal(BOB);
   await X.W.must(BOB, X.gift, G, 'acceptGiftCard', [id]);
-  assert.equal((await X.bal(BOB)) - before, 100n * U);
+  assert.equal((await X.bal(BOB)) - before, 100n * U, 'recipient gets the full amount');
+  assert.equal(await X.bal(FEEW), 1n * U, '1% to the fee wallet');
   assert.equal(await X.status(id), S.Redeemed);
   assert.equal(await X.bal(X.gift), 0n);
   assert.equal(err(await X.W.call(BOB, X.gift, G, 'acceptGiftCard', [id])), 'NotPending');
@@ -130,8 +136,9 @@ test('decline, then refund pays the sender only (whoever calls it)', async () =>
   const a0 = await X.bal(ALICE);
   const c0 = await X.bal(CAROL);
   await X.W.must(CAROL, X.gift, G, 'refundExpiredGift', [id]);
-  assert.equal((await X.bal(ALICE)) - a0, 100n * U);
+  assert.equal((await X.bal(ALICE)) - a0, 101n * U, 'fee comes back too');
   assert.equal(await X.bal(CAROL), c0);
+  assert.equal(await X.bal(FEEW), 0n);
   assert.equal(await X.status(id), S.Refunded);
   assert.equal(err(await X.W.call(ALICE, X.gift, G, 'refundExpiredGift', [id])), 'NotRefundable');
 });
@@ -143,7 +150,8 @@ test('cancel: sender only, before expiry', async () => {
   assert.equal(err(await X.W.call(ALICE, X.gift, G, 'refundExpiredGift', [id])), 'NotRefundable');
   const a0 = await X.bal(ALICE);
   await X.W.must(ALICE, X.gift, G, 'cancelGiftCard', [id]);
-  assert.equal((await X.bal(ALICE)) - a0, 100n * U);
+  assert.equal((await X.bal(ALICE)) - a0, 101n * U);
+  assert.equal(await X.bal(FEEW), 0n);
   assert.equal(await X.status(id), S.Cancelled);
   const id2 = await made(X, ALICE, BOB, 5n * U, 7n * DAY);
   X.W.warp(7n * DAY);
@@ -160,7 +168,7 @@ test('expiry: reads Expired, cannot be accepted, can be declined, refunds to the
   assert.equal(err(await X.W.call(BOB, X.gift, G, 'acceptGiftCard', [id])), 'IsExpired');
   const a0 = await X.bal(ALICE);
   await X.W.must(CAROL, X.gift, G, 'refundExpiredGift', [id]);
-  assert.equal((await X.bal(ALICE)) - a0, 25n * U);
+  assert.equal((await X.bal(ALICE)) - a0, 25n * U + fee(25n * U));
   const id2 = await made(X, ALICE, BOB, 25n * U, 7n * DAY);
   X.W.warp(8n * DAY);
   await X.W.must(BOB, X.gift, G, 'declineGiftCard', [id2]);
@@ -197,7 +205,7 @@ test('re-entry from the token is refused', async () => {
   const r = await X.W.call(BOB, X.gift, G, 'acceptGiftCard', [id]);
   assert.equal(r.ok, false);
   assert.equal(await X.status(id), S.Pending);
-  assert.equal(await X.bal(X.gift), 100n * U);
+  assert.equal(await X.bal(X.gift), 101n * U);
 });
 
 test('fuzz + invariant: random actions never pay out more than was locked, and every gift ends once', async () => {
@@ -210,6 +218,7 @@ test('fuzz + invariant: random actions never pay out more than was locked, and e
     return (seed >>> 0) % n;
   };
   const people = [ALICE, BOB, CAROL];
+  let fees = 0n;
   const start = new Map();
   for (const p of people) start.set(p, await X.bal(p));
   const model = new Map(); // id -> { from, to, amount, expiry, s }
@@ -240,15 +249,17 @@ test('fuzz + invariant: random actions never pay out more than was locked, and e
       if (fn === 'refundExpiredGift' && (g.s === S.Declined || (g.s === S.Pending && !live))) expect = S.Refunded;
       assert.equal(r.ok, expect !== null, `${fn} ok mismatch at step ${step}`);
       if (expect !== null) g.s = expect;
+      if (expect === S.Redeemed) fees += fee(g.amount);
     }
     // Invariant: the contract holds exactly what is still owed, and totalEscrowed agrees.
     let owed = 0n;
-    for (const g of model.values()) if (g.s === S.Pending || g.s === S.Declined) owed += g.amount;
+    for (const g of model.values()) if (g.s === S.Pending || g.s === S.Declined) owed += g.amount + fee(g.amount);
     assert.equal(await X.bal(X.gift), owed, `escrow mismatch at step ${step}`);
     assert.equal(await X.W.view(X.gift, G, 'totalEscrowed'), owed);
+    assert.equal(await X.bal(FEEW), fees, `fee mismatch at step ${step}`);
   }
   // Conservation: what people hold now + what is still locked = what they started with.
-  let now = await X.bal(X.gift);
+  let now = (await X.bal(X.gift)) + (await X.bal(FEEW));
   let was = 0n;
   for (const p of people) {
     now += await X.bal(p);

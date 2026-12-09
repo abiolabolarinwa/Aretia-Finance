@@ -1,3 +1,4 @@
+import { PROFILE_EVENT, usernameOn } from '../profile/client';
 import { EVM_ACCOUNT_EVENT, setEvmProvider, setEvmProviderFallback, type Eip1193Like } from './walletEvmEvent';
 import { publishAssets } from './walletAssetsFeed';
 import { initEmailWallet } from './walletEmail';
@@ -80,6 +81,7 @@ import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, t
  * element creation, never innerHTML.
  */
 
+let profileListen = false;
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const MAX_MINTS = 100;
 /** How long Jupiter's balance list may lag behind the chain read before the page shows what the chain gave. */
@@ -626,6 +628,14 @@ export function initWalletApp(): void {
     // The Swap page shows the same panel the Markets page is built on.
     const pane = view === 'swap' || view === 'favourites' ? 'swings' : view;
     document.querySelectorAll<HTMLElement>('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== pane));
+    if (!profileListen) {
+      profileListen = true;
+      window.addEventListener(PROFILE_EVENT, () => {
+        const strong = document.querySelector('[data-account] strong');
+        const who = usernameOn(address) ?? usernameOn(evmAccount);
+        if (strong && (address || evmAccount)) strong.textContent = who ? `@${who}` : ((address ? walletName : evmWalletName) ?? 'Wallet');
+      });
+    }
     const chip = $('[data-account]');
     if (chip) {
       chip.textContent = '';
@@ -635,8 +645,8 @@ export function initWalletApp(): void {
           logo.src = walletIcon;
           chip.append(logo);
         }
-        chip.append(el('div', {}, [el('strong', { text: walletName ?? 'Wallet' }), el('span', { class: 'wapp-mono', text: shorten(address) })]));
-      } else if (evmAccount) chip.append(el('div', {}, [el('strong', { text: evmWalletName ?? 'Wallet' }), el('span', { class: 'wapp-mono', text: shorten(evmAccount) })]));
+        chip.append(el('div', {}, [el('strong', { text: usernameOn(address) ? `@${usernameOn(address)}` : (walletName ?? 'Wallet') }), el('span', { class: 'wapp-mono', text: shorten(address) })]));
+      } else if (evmAccount) chip.append(el('div', {}, [el('strong', { text: usernameOn(evmAccount) ? `@${usernameOn(evmAccount)}` : (evmWalletName ?? 'Wallet') }), el('span', { class: 'wapp-mono', text: shorten(evmAccount) })]));
       else chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
     }
     const refresh = $<HTMLElement>('[data-refresh]');
@@ -784,7 +794,7 @@ export function initWalletApp(): void {
     const name = $('[data-wallet-name]');
     const count = $('[data-token-count]');
     const evmLine = $('[data-evm-line]');
-    if (name) name.textContent = address ? (walletName ?? 'Wallet') : '—';
+    if (name) name.textContent = address ? (usernameOn(address) ? `@${usernameOn(address)}` : (walletName ?? 'Wallet')) : '—';
     const all = dashboardHoldings()?.filter((h) => !h.suspect) ?? null;
     if (count) count.textContent = all ? `${all.length} token${all.length === 1 ? '' : 's'}` : '';
     if (evmLine) {

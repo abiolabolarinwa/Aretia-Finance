@@ -191,6 +191,8 @@ describe('usernames', () => {
     expect((await call({ op: 'set-username', username: 'Ada' }, a.data.token)).data.profile.username).toBe('ada');
     expect((await call({ op: 'set-username', username: 'ADA' }, b.data.token)).status).toBe(409);
     expect((await call({ op: 'set-username', username: 'no way' }, b.data.token)).status).toBe(400);
+    // The first change is free; the clock starts with it.
+    expect((await call({ op: 'set-username', username: 'ada1' }, a.data.token)).status).toBe(200);
     const wait = await call({ op: 'set-username', username: 'ada2' }, a.data.token);
     expect(wait.status).toBe(429);
     expect(wait.data.after).toBe(NOW + USERNAME_CHANGE_MS);

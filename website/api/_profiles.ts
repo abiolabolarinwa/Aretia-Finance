@@ -52,6 +52,12 @@ export interface PublicProfile {
 const TOKEN_KIND = 'p1';
 const NONCES_PER_MINUTE = 20;
 const LOOKUPS_PER_MINUTE = 30;
+/**
+ * The first change of username is always free (owner 2026-12-09: early profiles were mixed up by a linking bug). A first choice is
+ * stored with username_changed_at = 0, and names chosen before this moment count as first choices; only a change sets the clock.
+ */
+const FIRST_CHANGE_FREE_BEFORE = Date.UTC(2026, 11, 10);
+const locked = (changedAt: number | null, now: number): boolean => changedAt !== null && changedAt >= FIRST_CHANGE_FREE_BEFORE && now < changedAt + USERNAME_CHANGE_MS;
 const MAX_WALLETS = 10;
 
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -108,7 +114,7 @@ async function me(db: D1Like, profileId: string, now: number): Promise<Row> {
     ...(await publicProfile(db, row)),
     createdAt: Number(row.created_at),
     // When the username may next be changed (null: it can be changed now, or was never chosen).
-    usernameChangeAfter: changedAt !== null && row.username && now < changedAt + USERNAME_CHANGE_MS ? changedAt + USERNAME_CHANGE_MS : null,
+    usernameChangeAfter: row.username && locked(changedAt, now) ? changedAt! + USERNAME_CHANGE_MS : null,
   };
 }
 
@@ -211,11 +217,11 @@ export async function handleProfile(input: ProfileInput): Promise<ProfileOutput>
       const row = await first(db, 'select username, username_changed_at from profiles where id = ?', profileId);
       if (row?.username === c.username) return json(200, { profile: await me(db, profileId, input.now) }, headers);
       const changedAt = row?.username_changed_at === null || row?.username_changed_at === undefined ? null : Number(row.username_changed_at);
-      if (row?.username && changedAt !== null && input.now < changedAt + USERNAME_CHANGE_MS) {
+      if (row?.username && locked(changedAt, input.now)) {
         return json(429, { error: 'username-wait', message: 'You can change your username once every 30 days.', after: changedAt + USERNAME_CHANGE_MS }, headers);
       }
       try {
-        await run(db, 'update profiles set username = ?, username_changed_at = ?, updated_at = ? where id = ?', c.username, input.now, input.now, profileId);
+        await run(db, 'update profiles set username = ?, username_changed_at = ?, updated_at = ? where id = ?', c.username, row?.username ? input.now : 0, input.now, profileId);
       } catch (e) {
         if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) return json(409, { error: 'username-taken', message: 'That username is taken.' }, headers);
         throw e;

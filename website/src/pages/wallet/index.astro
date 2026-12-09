@@ -5476,4 +5476,33 @@ const sendTips = [
     .wpd-tape__chg.is-up { color: #20b26c; }
     .wpd-tape__chg.is-down { color: #f6465d; }
   }
+
+  /* Computers (owner, 2026-12-09, "use all the space"): Pay, Transactions and Invite fill the page instead of a narrow centred column. */
+  @media (min-width: 1081px) {
+    /* Pay: the four choices become a column on the left, like a settings sidebar; the chosen one fills the rest. */
+    .wapp-pay { max-width: none; grid-template-columns: 300px minmax(0, 1fr); column-gap: 28px; align-items: start; }
+    .wapp[data-view='send'] .wapp__top h1 { max-width: none; }
+    .wapp-pay > .wapp-pay__hub { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: calc(var(--nav-height, 64px) + 16px); grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .wapp-pay > :not(.wapp-pay__hub) { grid-column: 2; min-width: 0; }
+    .wapp-pay .wapp-pay__card { padding: 14px 16px; border-radius: 14px; transition: background 0.15s ease, box-shadow 0.15s ease; }
+    .wapp-pay .wapp-pay__card[aria-selected='true'] { box-shadow: inset 0 0 0 1.5px #6366f1; background: rgba(99, 102, 241, 0.08); }
+    .wapp-pay [data-pay-panel='ramp'], .wapp-pay [data-pay-panel='transfer'] { max-width: 760px; justify-self: start; }
+    .wapp-pay [data-pay-panel='send'] .wapp__grid--trade { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 24px; }
+
+    /* Transactions: the full list on the left, your trades and perps activity in a column beside it. */
+    .wapp__pane[data-pane='activity'] { max-width: none; display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); gap: 24px; align-items: start; }
+    .wapp__pane[data-pane='activity'] > .wapp-af-card { grid-column: 1; grid-row: 1 / span 4; min-width: 0; }
+    .wapp__pane[data-pane='activity'] > :not(.wapp-af-card) { grid-column: 2; min-width: 0; }
+    .wapp[data-connected='false'] .wapp__pane[data-pane='activity'] { grid-template-columns: minmax(0, 1fr); }
+    .wapp[data-connected='false'] .wapp__pane[data-pane='activity'] > * { grid-column: 1; }
+
+    /* Invite: the offer as a wide band; your link and the steps on the left, your numbers and the fine print on the right. */
+    .wapp__pane[data-pane='referrals'] { max-width: none; }
+    .wapp__pane[data-pane='referrals'] .rf { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px 28px; grid-auto-flow: row dense; align-items: start; }
+    .wapp__pane[data-pane='referrals'] .rf > * { grid-column: 1; min-width: 0; margin: 0; }
+    .wapp__pane[data-pane='referrals'] .rf > .rf-hero { grid-column: 1 / -1; }
+    .wapp__pane[data-pane='referrals'] .rf > :is(.rf-stats, .rf-fold) { grid-column: 2; }
+    .wapp__pane[data-pane='referrals'] .rf > .rf-stats { grid-row: span 3; }
+    .wapp__pane[data-pane='referrals'] .rf-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
 </style>

@@ -3,7 +3,9 @@
  * @username, which is attached to their wallet through the profile they already get for GiftCard (api/_profiles.ts). People can then
  * be paid by @username in Pay, as well as by address. Choosing one costs nothing: the wallet signs a free message, never a transaction.
  *
- * "Not now" puts the question away until the app is opened again; it comes back until a username is chosen.
+ * Required (owner decision 2026-12-09): after first sign-in a full-screen step asks for the username and cannot be skipped. Only when
+ * Aretia itself cannot be reached is "Try again later" offered, so nobody is locked out of their wallet by an outage.
+ * From Settings the same screen opens as a sheet that can be closed.
  */
 import type { Signer } from '../swings/account/client.js';
 import { browserStorage } from '../swings/history.js';
@@ -67,6 +69,9 @@ const CSS = `
 .aun__go:disabled{opacity:.5;cursor:default}
 .aun__later{font:inherit;font-size:14px;padding:6px;border:0;background:none;color:var(--color-muted,#64748b);cursor:pointer}
 .aun__fine{font-size:12px!important}
+.aun--full{align-items:center;background:var(--color-bg,#fff)}
+.aun--full .aun__box{border-radius:0;box-shadow:none;padding-top:max(32px,env(safe-area-inset-top));align-content:center;min-height:100%;width:min(440px,100%)}
+.aun--full .aun__badge{width:64px;height:64px;font-size:32px;border-radius:20px}
 .wapp-at-note{margin:6px 0 0;font-size:13px;color:var(--color-muted,#64748b)}
 .wapp-at-note.is-bad{color:#dc2626}
 `;
@@ -80,12 +85,12 @@ function css(): void {
 
 let open = false;
 /** The "Choose your username" sheet. Resolves true when a username was saved. */
-export function askUsername(): Promise<boolean> {
+export function askUsername(required = false): Promise<boolean> {
   if (open) return Promise.resolve(false);
   open = true;
   css();
   return new Promise((done) => {
-    const wrap = el('div', 'aun');
+    const wrap = el('div', required ? 'aun aun--full' : 'aun');
     const box = el('div', 'aun__box');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
@@ -108,11 +113,13 @@ export function askUsername(): Promise<boolean> {
     const msg = el('p', 'aun__msg');
     const go = el('button', 'aun__go', 'Claim my username');
     go.type = 'button';
-    const later = el('button', 'aun__later', 'Not now');
+    const later = el('button', 'aun__later', required ? 'Try again later' : 'Close');
     later.type = 'button';
+    // Required: no way past it, except when Aretia could not be reached (shown after such an error).
+    later.hidden = required;
     box.append(
       el('div', 'aun__badge', '@'),
-      el('h2', '', 'Choose your username'),
+      el('h2', '', required ? 'One last step: choose your username' : 'Choose your username'),
       el('p', '', 'Friends can send you USDC, USDT and GiftCards to your @username instead of a long address.'),
       field,
       msg,
@@ -141,7 +148,7 @@ export function askUsername(): Promise<boolean> {
     check();
     later.addEventListener('click', () => {
       try {
-        sessionStorage.setItem(SKIP_KEY, '1');
+        if (required) sessionStorage.setItem(SKIP_KEY, '1');
       } catch {
         // asked again on the next check
       }
@@ -159,6 +166,13 @@ export function askUsername(): Promise<boolean> {
       go.textContent = 'Confirm in your wallet…';
       try {
         const s = await sessionFor(sg);
+        // Already chose one (on another device, or in GiftCard): nothing to change.
+        if (s.profile.username && required) {
+          msg.className = 'aun__msg is-ok';
+          msg.textContent = `You are @${s.profile.username}`;
+          setTimeout(() => close(true), 900);
+          return;
+        }
         go.textContent = 'Saving…';
         const p = await client().setUsername(s, input.value);
         msg.className = 'aun__msg is-ok';
@@ -169,6 +183,7 @@ export function askUsername(): Promise<boolean> {
         go.textContent = 'Claim my username';
         msg.className = 'aun__msg is-bad';
         console.warn('[username] claim failed', e);
+        if (required && (!(e instanceof ProfileError) || e.status === 0 || e.status >= 500)) later.hidden = false;
         const text = String((e as Error)?.message ?? e);
         msg.textContent = e instanceof ProfileError ? e.message : /reject|declin|denied/i.test(text) ? 'The signature was declined, so nothing was saved.' : `That did not work (${text.slice(0, 120)}). Please try again.`;
       }
@@ -197,7 +212,7 @@ export function initOnboarding(): void {
   const tick = (): void => {
     if (asked || open) return;
     try {
-      if (sessionStorage.getItem(SKIP_KEY) === '1') return;
+      if (sessionStorage.getItem(SKIP_KEY) === '1') return; // only after Aretia could not be reached
     } catch {
       // ask anyway
     }
@@ -205,7 +220,7 @@ export function initOnboarding(): void {
     const sg = signerFn();
     if (!sg || hasUsername(sg)) return;
     asked = true;
-    void askUsername().then(() => (asked = false));
+    void askUsername(true).then(() => (asked = false));
   };
   setInterval(tick, 4000);
   setTimeout(tick, 2500);

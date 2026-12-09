@@ -1,3 +1,4 @@
+/* global process */
 // Reads the Sepolia GiftCard straight from the chain: every gift's status and amount, the escrow total, and the fee wallet's USDC.
 // Run: node scripts/giftcard-live/read-evm.mjs [contract]
 import { createPublicClient, http, parseAbi } from 'viem';

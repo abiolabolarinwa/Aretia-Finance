@@ -686,6 +686,12 @@ function openSheet(): void {
         try {
           const { mod, privy } = await loadPrivy();
           const session = await privy.auth.email.loginWithCode(email, code);
+          // Only the part before the @ is kept, on this device, to suggest an Aretia username (src/profile/onboard.ts).
+          try {
+            localStorage.setItem('aretia-username-hint', email.split('@')[0] ?? '');
+          } catch {
+            // no suggestion
+          }
           go.textContent = 'Setting up your wallet…';
           await afterSignIn(mod, privy, session.user);
           close();

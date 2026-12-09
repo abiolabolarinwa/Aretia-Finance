@@ -129,7 +129,6 @@ if (cmd === 'refund-later') {
     if (st.done) continue;
     if (Date.now() < st.after) { console.log(`${at}: not expired yet; try after ${new Date(st.after).toISOString()}.`); continue; }
     const id = BigInt(st.id);
-    const a0 = await usdc(A.address);
     ok(`${at.slice(0, 10)}: recipient cannot accept an expired gift`, await refused(B, evmAction('accept', B.address, at, id, 11155111)));
     const r = await send(B, evmAction('refund', B.address, at, id, 11155111)); // anyone may trigger; money goes to the sender
     const pass = r.r.status === 'success' && (await statusIs(id, 'refunded', at)) && paid(r.r, A.address) === back;

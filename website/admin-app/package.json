@@ -1,0 +1,10 @@
+{
+  "name": "aretia-admin-app",
+  "private": true,
+  "description": "Aretia Admin Android app. Uses website/node_modules through a link: run npm install in website/ first.",
+  "dependencies": {
+    "@capacitor/android": "^7.6.10",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.10"
+  }
+}

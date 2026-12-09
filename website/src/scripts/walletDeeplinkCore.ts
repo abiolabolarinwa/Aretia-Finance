@@ -22,7 +22,12 @@ export const ANSWER_KEY_PARAM: Readonly<Record<DeeplinkWallet, string>> = {
 };
 /** The address the wallet opens when it answers: the Aretia app's own link (declared in the Android and iPhone projects). */
 export const RETURN_SCHEME = 'aretia';
-export const returnLink = (wallet: DeeplinkWallet, step: string): string => `${RETURN_SCHEME}://wallet/${wallet}/${step}`;
+/** The separate Aretia Admin app (admin-app/) has its own link, so Android never asks which of the two apps should get the answer. */
+export const ADMIN_RETURN_SCHEME = 'aretiaadmin';
+/** The Admin app adds this to its browser identity (admin-app/capacitor.config.ts). */
+export const ADMIN_APP_MARK = 'AretiaAdmin';
+export const returnScheme = (userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent): string => (userAgent.includes(ADMIN_APP_MARK) ? ADMIN_RETURN_SCHEME : RETURN_SCHEME);
+export const returnLink = (wallet: DeeplinkWallet, step: string, scheme: string = returnScheme()): string => `${scheme}://wallet/${wallet}/${step}`;
 
 export interface DappKeys {
   publicKey: Uint8Array;
@@ -83,7 +88,7 @@ export function parseReturn(url: string): ReturnAnswer | null {
   } catch {
     return null;
   }
-  if (u.protocol !== `${RETURN_SCHEME}:`) return null;
+  if (u.protocol !== `${RETURN_SCHEME}:` && u.protocol !== `${ADMIN_RETURN_SCHEME}:`) return null;
   // aretia://wallet/phantom/connect: the host is "wallet", the path names the wallet and the step.
   const parts = `${u.host}${u.pathname}`.split('/').filter(Boolean);
   if (parts[0] !== 'wallet' || (parts[1] !== 'phantom' && parts[1] !== 'solflare') || !parts[2]) return null;

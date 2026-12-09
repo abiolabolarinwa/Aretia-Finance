@@ -203,20 +203,37 @@ interface AppPlugin {
 
 let started = false;
 
+const made = new Map<DeeplinkWallet, ReturnType<typeof createWallet>>();
+/** One wallet object per wallet for the whole page, so the Connect picker and the owner page share the same session. */
+export function deeplinkWallet(w: DeeplinkWallet): ReturnType<typeof createWallet> {
+  let wallet = made.get(w);
+  if (!wallet) {
+    wallet = createWallet(w);
+    made.set(w, wallet);
+  }
+  return wallet;
+}
+
+/** Can a wallet app's answer reach this page? Only inside the app, with the App plugin. */
+export function deeplinksReady(): boolean {
+  initWalletDeeplinks();
+  return started;
+}
+
 /** Adds Phantom and Solflare to the Connect picker, inside the Aretia app only. Safe to call more than once. */
 export function initWalletDeeplinks(): void {
   if (started || !isNativeApp()) return;
-  started = true;
   const app = (window as unknown as { Capacitor?: { Plugins?: { App?: AppPlugin } } }).Capacitor?.Plugins?.App;
   // Without the App plugin the wallet's answer could not reach this page, so the wallets are not offered.
   if (!app) return;
+  started = true;
   app.addListener('appUrlOpen', (e) => handleReturn(e.url));
   // The app was started by the wallet's answer (it had been closed meanwhile): a connect is completed from the saved request.
   void app.getLaunchUrl?.().then((r) => {
     if (r?.url) handleReturn(r.url);
   }).catch(() => undefined);
   for (const w of ['phantom', 'solflare'] as const) {
-    const wallet = createWallet(w);
+    const wallet = deeplinkWallet(w);
     const callback = (api: { register(...wallets: unknown[]): () => void }): void => {
       api.register(wallet);
     };

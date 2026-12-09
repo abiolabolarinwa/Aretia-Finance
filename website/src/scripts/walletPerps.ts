@@ -80,6 +80,31 @@ export function bookView(b: PerpBook, levels = BOOK_LEVELS): { buyPct: number; r
   return { buyPct: buy + sell > 0 ? Math.round((buy / (buy + sell)) * 100) : 50, rows };
 }
 
+/** One side of the ladder book: each level's price, size, running total from the best price, and depth as a share of the larger
+ * side's total (so the bars grow outward from the middle). Pure. */
+export interface LadderLevel {
+  px: number;
+  sz: number;
+  total: number;
+  depth: number;
+}
+export function ladderView(b: PerpBook, levels = BOOK_LEVELS_WIDE): { asks: LadderLevel[]; bids: LadderLevel[]; spread: number | null; spreadPct: number | null; buyPct: number } {
+  const run = (side: { px: number; sz: number }[]): LadderLevel[] => {
+    let t = 0;
+    return side.slice(0, levels).map((l) => ({ px: l.px, sz: l.sz, total: (t += l.sz), depth: 0 }));
+  };
+  const asks = run(b.asks);
+  const bids = run(b.bids);
+  const max = Math.max(asks[asks.length - 1]?.total ?? 0, bids[bids.length - 1]?.total ?? 0);
+  for (const l of [...asks, ...bids]) l.depth = max > 0 ? Math.round((l.total / max) * 100) : 0;
+  const ask = b.asks[0]?.px;
+  const bid = b.bids[0]?.px;
+  const spread = ask !== undefined && bid !== undefined ? ask - bid : null;
+  const buy = bids[bids.length - 1]?.total ?? 0;
+  const sell = asks[asks.length - 1]?.total ?? 0;
+  return { asks, bids, spread, spreadPct: spread !== null && bid ? (spread / ((ask! + bid) / 2)) * 100 : null, buyPct: buy + sell > 0 ? Math.round((buy / (buy + sell)) * 100) : 50 };
+}
+
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
   // Phase 3: with the Labs test-network switch on, the whole page reads Hyperliquid's test network, so a market's number in an order is
   // the test network's own.
@@ -510,8 +535,67 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const v = `${d ?? 0}%`;
       if (e.style.getPropertyValue('--depth') !== v) e.style.setProperty('--depth', v);
     };
+    // Computers: a vertical ladder. Sellers above (the best price nearest the middle), the live price in the middle, buyers below;
+    // each row shows price, size and the running total, with a depth bar from the right that grows with the total.
+    const ladder = levels === BOOK_LEVELS_WIDE;
+    type Rung = { row: HTMLElement; px: HTMLElement; sz: HTMLElement; tot: HTMLElement };
+    const rung = (side: 'bid' | 'ask'): Rung => {
+      const row = el('div', `wpp-lad__row is-${side}`);
+      const px = el('span', 'wpp-lad__px');
+      const sz = el('span', 'wpp-lad__sz');
+      const tot = el('span', 'wpp-lad__tot');
+      row.append(px, sz, tot);
+      return { row, px, sz, tot };
+    };
+    const askRungs = ladder ? Array.from({ length: levels }, () => rung('ask')) : [];
+    const bidRungs = ladder ? Array.from({ length: levels }, () => rung('bid')) : [];
+    const ladHeads = el('div', 'wpp-lad__heads');
+    ladHeads.append(el('span', '', 'Price (USD)'), el('span', '', `Size (${coin})`), el('span', '', `Total (${coin})`));
+    const askBox = el('div', 'wpp-lad__side is-ask');
+    const bidBox = el('div', 'wpp-lad__side is-bid');
+    askRungs.forEach((r) => askBox.prepend(r.row));
+    bidRungs.forEach((r) => bidBox.append(r.row));
+    const mid = el('div', 'wpp-lad__mid');
+    const midPx = el('strong', 'wpp-lad__last');
+    const midSpread = el('span', 'wpp-lad__spread');
+    mid.append(midPx, midSpread);
+    let lastMid: number | null = null;
+    const drawLadder = (b: PerpBook): void => {
+      const v = ladderView(b, levels);
+      if (!built) {
+        bookBody.classList.add('is-ladder');
+        bookBody.replaceChildren(ladHeads, askBox, mid, bidBox, ratio);
+        built = true;
+      }
+      const fill = (rs: Rung[], ls: LadderLevel[]): void =>
+        rs.forEach((r, i) => {
+          const l = ls[i];
+          r.row.classList.toggle('is-empty', !l);
+          set(r.px, l ? formatPrice(l.px) : '');
+          set(r.sz, l ? qty(l.sz) : '');
+          set(r.tot, l ? qty(l.total) : '');
+          depth(r.row, l?.depth ?? 0);
+        });
+      fill(askRungs, v.asks);
+      fill(bidRungs, v.bids);
+      const m = b.bids[0] && b.asks[0] ? (b.bids[0].px + b.asks[0].px) / 2 : null;
+      if (m !== null) {
+        const dir = lastMid === null || m === lastMid ? mid.dataset.dir ?? 'flat' : m > lastMid ? 'up' : 'down';
+        mid.dataset.dir = dir;
+        set(midPx, `${dir === 'up' ? '↑' : dir === 'down' ? '↓' : ''}${formatPrice(m)}`);
+        lastMid = m;
+      }
+      set(midSpread, v.spread !== null ? `Spread ${formatPrice(v.spread)}${v.spreadPct !== null ? ` · ${v.spreadPct.toFixed(3)}%` : ''}` : '');
+      ratio.style.setProperty('--buy', `${v.buyPct}%`);
+      set(ratioB, `B ${v.buyPct}%`);
+      set(ratioS, `${100 - v.buyPct}% S`);
+      bestBid = b.bids[0]?.px ?? bestBid;
+      bestAsk = b.asks[0]?.px ?? bestAsk;
+      drawPrices();
+    };
     let built = false;
     const drawBook = (b: PerpBook): void => {
+      if (ladder) return drawLadder(b);
       const v = bookView(b, levels);
       if (!built) {
         bookBody.replaceChildren(ratio, heads, ...lines.map((l) => l.line));

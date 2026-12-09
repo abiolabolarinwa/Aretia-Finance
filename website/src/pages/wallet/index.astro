@@ -5413,4 +5413,31 @@ const sendTips = [
     .wpd-grid > .wpp-book .wpp-book__line { align-items: stretch; }
     .wpd-grid > .wpp-book .wpp-book__line > * { align-items: center; }
   }
+
+  /* Perps on computers: the ladder order book (walletPerps.ts drawLadder). Sellers above, the live price in the middle, buyers below;
+     price · size · total per row, with a depth bar from the right that grows with the running total. Rows share the column's height. */
+  @media (min-width: 1081px) {
+    .wpd-grid > .wpp-book > .wpp-book__body.is-ladder { display: grid; grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto; grid-auto-rows: unset; gap: 0; padding: 0; height: 100%; min-height: 0; overflow: hidden; font-variant-numeric: tabular-nums; }
+    .wpp-lad__heads, .wpp-lad__row { display: grid; grid-template-columns: 1.05fr 1fr 1fr; align-items: center; column-gap: 6px; padding: 0 12px; }
+    .wpp-lad__heads { padding-top: 6px; padding-bottom: 6px; color: var(--color-muted); font-size: 11px; }
+    .wpp-lad__heads > :not(:first-child), .wpp-lad__row > :not(:first-child) { text-align: right; }
+    .wpp-lad__side { display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; overflow: hidden; }
+    .wpp-lad__side.is-ask { align-content: end; }
+    .wpp-lad__side.is-bid { align-content: start; }
+    .wpp-lad__row { position: relative; min-height: 18px; font-size: 12.5px; line-height: 1; cursor: default; }
+    .wpp-lad__row::before { content: ''; position: absolute; inset: 1px 0 1px auto; width: var(--depth, 0%); border-radius: 2px 0 0 2px; transition: width 160ms ease; }
+    .wpp-lad__row.is-ask::before { background: rgba(239, 68, 68, 0.16); }
+    .wpp-lad__row.is-bid::before { background: rgba(34, 197, 94, 0.16); }
+    .wpp-lad__row > * { position: relative; }
+    .wpp-lad__row.is-ask .wpp-lad__px { color: #f6465d; }
+    .wpp-lad__row.is-bid .wpp-lad__px { color: #20b26c; }
+    .wpp-lad__row:hover { background: var(--color-bg-alt); }
+    .wpp-lad__row.is-empty { visibility: hidden; }
+    .wpp-lad__mid { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 8px 12px; border-block: 1px solid var(--color-border); }
+    .wpp-lad__last { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; color: var(--color-strong); transition: color 200ms ease; }
+    .wpp-lad__mid[data-dir='up'] .wpp-lad__last { color: #20b26c; }
+    .wpp-lad__mid[data-dir='down'] .wpp-lad__last { color: #f6465d; }
+    .wpp-lad__spread { color: var(--color-muted); font-size: 11px; }
+    .wpp-book__body.is-ladder > .wpp-book__ratio { margin: 6px 12px 8px; }
+  }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { perpPeekStats, perpsRoute } from './walletPerps';
+import { ladderView, perpPeekStats, perpsRoute } from './walletPerps';
 
 describe('the Perps address', () => {
   it('names the list or one market', () => {
@@ -29,5 +29,17 @@ describe('order book view', () => {
     expect(v.rows).toHaveLength(2);
     expect(v.rows[0]).toEqual({ bid: { px: 10, sz: 30, depth: 50 }, ask: { px: 11, sz: 60, depth: 100 } });
     expect(v.rows[1]!.ask).toBeNull();
+  });
+});
+
+describe('the ladder order book (computers)', () => {
+  it('keeps running totals from the best price and scales depth to the larger side', () => {
+    const v = ladderView({ coin: 'X', time: 0, bids: [{ px: 9, sz: 1 }, { px: 8, sz: 3 }], asks: [{ px: 11, sz: 2 }, { px: 12, sz: 6 }] } as never, 20);
+    expect(v.asks.map((l) => l.total)).toEqual([2, 8]);
+    expect(v.bids.map((l) => l.total)).toEqual([1, 4]);
+    expect(v.asks[1]!.depth).toBe(100);
+    expect(v.bids[1]!.depth).toBe(50);
+    expect(v.spread).toBe(2);
+    expect(v.buyPct).toBe(33);
   });
 });

@@ -168,7 +168,7 @@ export function settingsPage(): HTMLElement {
     section('Notifications', [
       soundRow,
       row('Notifications', 'What Aretia told you recently', null, then(() => press('[data-bell]'))),
-      row('Alerts on your phone', 'Pop-up notifications for your favourites and the tokens you bought', null, () => {
+      row('Alerts on your phone', 'Pop-up notifications for your watchlist and the tokens you bought', null, () => {
         closeInsight();
         // The card opens in its own sheet; before Markets has started it is on the Favourites page.
         window.setTimeout(() => {

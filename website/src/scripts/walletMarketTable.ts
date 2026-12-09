@@ -273,7 +273,7 @@ export function marketTable(o: TableOptions): HTMLElement {
     c.append(b);
     return c;
   };
-  if (o.favourites) hr.append(th('', 'wapp-mt__starhead', undefined, 'Favourites'));
+  if (o.favourites) hr.append(th('', 'wapp-mt__starhead', undefined, 'Watchlist'));
   hr.append(th('#', 'wapp-mt__rank'), th('Token', 'wapp-mt__tokenhead'));
   if (o.showRisk) hr.append(th('Aretia rating', '', undefined, `Aretia's own rating of the token, shown as a colour. ${RATING_BANDS.map((b) => `${b.name}: ${b.meaning}`).join(' ')} It is not advice and is not a promise.`));
   for (const c of COLUMNS) hr.append(th(c.label, 'wapp-mt__numhead', c.key, c.title));
@@ -306,7 +306,7 @@ export function marketTable(o: TableOptions): HTMLElement {
       star.type = 'button';
       star.setAttribute('aria-pressed', String(on));
       star.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${r.symbol} ${on ? 'from' : 'to'} favourites`);
-      star.title = on ? 'Remove from favourites' : 'Add to favourites';
+      star.title = on ? 'Remove from watchlist' : 'Add to watchlist';
       star.textContent = on ? '★' : '☆';
       // The row opens the token; the star only toggles the favourite.
       star.addEventListener('click', (e) => {
@@ -315,7 +315,7 @@ export function marketTable(o: TableOptions): HTMLElement {
         const now = fav.has(r);
         star.setAttribute('aria-pressed', String(now));
         star.textContent = now ? '★' : '☆';
-        star.title = now ? 'Remove from favourites' : 'Add to favourites';
+        star.title = now ? 'Remove from watchlist' : 'Add to watchlist';
       });
       star.addEventListener('keydown', (e) => e.stopPropagation());
       const cell = el('td', 'wapp-mt__starcell');

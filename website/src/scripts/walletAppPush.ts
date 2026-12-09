@@ -42,7 +42,7 @@ export async function registerPhone(timeoutMs = 20_000): Promise<string> {
   const perm = await Promise.resolve(p.requestPermissions());
   if (perm?.receive !== 'granted') throw new Error('Allow notifications for Aretia in your phone settings, then try again.');
   try {
-    await Promise.resolve(p.createChannel?.({ id: ALERT_CHANNEL, name: 'Price alerts', description: 'Moves in your favourites and the tokens you bought', importance: 4, visibility: 1, vibration: true }));
+    await Promise.resolve(p.createChannel?.({ id: ALERT_CHANNEL, name: 'Price alerts', description: 'Moves in your watchlist and the tokens you bought', importance: 4, visibility: 1, vibration: true }));
   } catch {
     // the phone's default channel is used instead
   }

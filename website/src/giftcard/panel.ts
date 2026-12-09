@@ -212,6 +212,17 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const c = w.connectedSigner();
     if (!c) {
       box.append(el('p', { class: 'gc-muted', text: 'Sign in to Aretia with your wallet or email first. GiftCard uses the same account.' }), btn('Sign in to Aretia', 'gc-btn gc-btn--solid', () => w.openConnect()));
+      // After a refresh the wallet Aretia is signed in with reconnects a moment later: as soon as it is back, GiftCard uses it,
+      // without asking the person to sign in again.
+      const watch = window.setInterval(() => {
+        if (!box.isConnected && watchStarted) return window.clearInterval(watch);
+        watchStarted = true;
+        if (w.connectedSigner()) {
+          window.clearInterval(watch);
+          draw();
+        }
+      }, 700);
+      let watchStarted = false;
       return box;
     }
     box.append(el('p', { class: 'gc-muted', text: `Signed in to Aretia as ${short(c.address)}. Confirm once (a free message, not a transaction) to open GiftCard.` }), btn('Continue', 'gc-btn gc-btn--solid', () => void signInWith(async () => c)));

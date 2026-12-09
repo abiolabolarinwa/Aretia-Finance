@@ -231,7 +231,7 @@ function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, f
   // The same star and swipes as a token card: left to trade (opens the market), right to star it.
   const star = el('button', `wapp-bd__star${favs.has(m.coin) ? ' is-on' : ''}`, favs.has(m.coin) ? '★' : '☆');
   star.type = 'button';
-  star.setAttribute('aria-label', favs.has(m.coin) ? `Remove ${m.coin} from favourites` : `Add ${m.coin} to favourites`);
+  star.setAttribute('aria-label', favs.has(m.coin) ? `Remove ${m.coin} from watchlist` : `Add ${m.coin} to watchlist`);
   star.addEventListener('click', (e) => {
     e.stopPropagation();
     const on = favs.toggle(m.coin);

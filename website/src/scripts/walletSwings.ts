@@ -3587,7 +3587,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   };
   // ---- the swap, drawn beside a token's chart on its page (the right-hand side of a trading screen)
   let swapEmbedded = false;
+  /** The page the swap card is placed in (a token page's side), so it can go back there after the swap pop-up closes. */
+  let embedHost: HTMLElement | null = null;
+  /** A page's card lent to the swap pop-up: returned to it when the pop-up closes. */
+  let lentFrom: HTMLElement | null = null;
   function releaseSwap(): void {
+    embedHost = null;
     if (!swapEmbedded) return;
     swapEmbedded = false;
     // The slippage worked out for that token does not follow the person to the next swap they open.
@@ -3620,6 +3625,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       onSwap: () => undefined,
       mountSwap: (host) => {
         swapEmbedded = true;
+        embedHost = host;
         host.append(swapPanel);
         swapPanel.hidden = false;
         render();
@@ -3631,6 +3637,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function embedSwap(host: HTMLElement, r: MarketRow, rec: { logo?: string | null; decimals?: number | null } | undefined, side: 'buy' | 'sell' = 'buy'): void {
     closeSwapDialog();
     swapEmbedded = true;
+    embedHost = host;
+    lentFrom = null;
     host.append(swapPanel);
     swapPanel.hidden = false;
     selectChain(r.chain);
@@ -3664,6 +3672,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
   function openSwapDialog(): void {
     if (!swapDialog || !swapSlot) return;
+    if (embedHost?.isConnected) lentFrom = embedHost;
     releaseSwap();
     if (swapDialog.hidden) dialogReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     swapSlot.append(swapPanel);
@@ -3679,6 +3688,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     document.removeEventListener('keydown', onDialogKey);
     if (swapHome) swapHome.insertBefore(swapPanel, swapNext);
     swapPanel.hidden = true;
+    // The card came from a token page that is still open: it goes back there instead of disappearing from it.
+    const back = lentFrom;
+    lentFrom = null;
+    if (back?.isConnected) {
+      swapEmbedded = true;
+      embedHost = back;
+      back.append(swapPanel);
+      swapPanel.hidden = false;
+      render();
+    }
     dialogReturnFocus?.focus?.();
     dialogReturnFocus = null;
     refreshDockedSwap?.();

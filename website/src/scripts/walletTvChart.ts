@@ -293,8 +293,13 @@ export function mountTvChart(
       button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg><span>Share</span>';
       button.addEventListener('click', () => {
         const label = `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol ?? ''}`;
-        void import('./walletShareCard').then(({ openShareSheet, drawChartCard }) =>
-          openShareSheet({ title: 'Share this chart', name: o.symbol, text: `${o.symbol} on Aretia Finance`, alt: `${label} chart`, render: async () => drawChartCard(await w.takeClientScreenshot!(), label) }),
+        void import('./walletShareCard').then(({ openShareSheet, drawChartCard, changeDirection }) =>
+          openShareSheet({ title: 'Share this chart', name: o.symbol, text: `${o.symbol} on Aretia Finance`, alt: `${label} chart`, render: async () => {
+            // The price and 24-hour change from the page's own header (in dollars), when it shows them.
+            const price = document.querySelector<HTMLElement>('[data-live="price"]')?.textContent?.trim() || null;
+            const change = document.querySelector<HTMLElement>('[data-live="chg24"]')?.textContent?.trim() || null;
+            return drawChartCard(await w.takeClientScreenshot!(), label, price ? { price, change, up: changeDirection(change) } : null);
+          } }),
         );
       });
     }).catch(() => undefined);

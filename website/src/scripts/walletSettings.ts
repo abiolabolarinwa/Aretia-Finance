@@ -12,6 +12,10 @@ import { notifySound } from './walletNotifications';
 import { PERPS_LAB_KEY, PERPS_TESTNET_KEY } from './walletPerpsFlag';
 import { openAlerts } from './walletAlerts';
 import { isNativeApp } from '../lib/nativeApp';
+import { ProfileClient } from '../profile/client';
+import { browserStorage } from '../swings/history';
+
+const savedUsername = (): string | null => new ProfileClient(browserStorage()).saved()?.profile.username ?? null;
 import type { SoundStyle } from './walletSound';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
@@ -180,6 +184,8 @@ export function settingsPage(): HTMLElement {
   const connected = document.querySelector('header.nav .aw-connect-btn')?.getAttribute('data-connected') === 'true';
   page.append(
     section('Wallet and security', [
+      // Aretia username (src/profile/onboard.ts): the name people pay with instead of an address.
+      row('Username', savedUsername() ? `@${savedUsername()}` : 'Choose your @username so friends can pay you', null, then(() => void import('../profile/onboard').then((m) => m.askUsername()))),
       row(connected ? 'Connected wallet' : 'Connect a wallet', connected ? 'Switch or disconnect' : 'Phantom, Solflare and others', null, then(() => press('header.nav .aw-connect-btn'))),
       row('Lock wallet', 'Protect this wallet on this device', null, then(() => press('[data-lock]'))),
       // Signed in with email or Google (walletEmail.ts): the keys can be exported, and signing out ends the session on this device.

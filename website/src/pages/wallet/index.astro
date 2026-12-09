@@ -5505,4 +5505,21 @@ const sendTips = [
     .wapp__pane[data-pane='referrals'] .rf > .rf-stats { grid-row: span 3; }
     .wapp__pane[data-pane='referrals'] .rf-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
+
+  /* Invite on computers: the page's own 560px limit lifted, so the band and the two columns fill the width (owner, 2026-12-09). */
+  @media (min-width: 1081px) {
+    .wapp__pane[data-pane='referrals'] { width: 100%; justify-self: stretch; }
+    .wapp__pane[data-pane='referrals'] .rf { max-width: none; width: 100%; margin: 0; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; }
+    .wapp__pane[data-pane='referrals'] .rf-hero { min-height: 240px; padding: 36px 40px; }
+    .wapp__pane[data-pane='referrals'] .rf-hero__sub { max-width: 620px; font-size: 15px; }
+    .wapp__pane[data-pane='referrals'] .rf-ticket, .wapp__pane[data-pane='referrals'] .rf-stats, .wapp__pane[data-pane='referrals'] .rf-steps { padding: 22px 24px; border-radius: 18px; background: var(--color-surface); border: 1px solid var(--color-border); }
+    .wapp__pane[data-pane='referrals'] .rf-stats { grid-row: 2 / span 2; }
+    .wapp__pane[data-pane='referrals'] .rf-stats__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .wapp__pane[data-pane='referrals'] .rf-stats__head h3 { margin: 0; font-size: 18px; }
+    .wapp__pane[data-pane='referrals'] .rf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .wapp__pane[data-pane='referrals'] .rf-tile { padding: 18px 16px; border-radius: 14px; }
+    .wapp__pane[data-pane='referrals'] .rf-tile b { font-size: 28px; }
+    .wapp__pane[data-pane='referrals'] .rf-fold { grid-column: 1 / -1; padding: 16px 24px; border-radius: 14px; background: var(--color-surface); border: 1px solid var(--color-border); }
+    .wapp__pane[data-pane='referrals'] .rf-steps { margin: 0; }
+  }
 </style>

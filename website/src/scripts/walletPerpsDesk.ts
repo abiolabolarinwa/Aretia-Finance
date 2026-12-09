@@ -141,7 +141,7 @@ export function deskTable(o: DeskTableOptions): HTMLElement & { redraw(): void }
       const pair = el('td', 'wpd-table__pair');
       const star = el('button', `wpd-table__star${favs.has(m.coin) ? ' is-on' : ''}`, '★');
       star.type = 'button';
-      star.setAttribute('aria-label', favs.has(m.coin) ? `Remove ${m.coin} from favourites` : `Add ${m.coin} to favourites`);
+      star.setAttribute('aria-label', favs.has(m.coin) ? `Remove ${m.coin} from watchlist` : `Add ${m.coin} to watchlist`);
       star.addEventListener('click', (e) => {
         e.stopPropagation();
         const on = favs.toggle(m.coin);

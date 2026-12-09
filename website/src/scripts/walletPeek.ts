@@ -108,7 +108,7 @@ export function openPeek(row: MarketRow, from: HTMLElement, a: PeekActions): voi
   if (a.trade) items.push({ text: `Buy ${row.symbol}`, glyph: ICONS.buy, run: () => a.trade!(row) });
   if (a.favourites) {
     const fav = a.favourites;
-    items.push({ text: fav.has(row) ? 'Remove from favourites' : 'Add to favourites', glyph: ICONS.star, run: () => fav.toggle(row), cls: fav.has(row) ? 'is-fav' : '' });
+    items.push({ text: fav.has(row) ? 'Remove from watchlist' : 'Add to watchlist', glyph: ICONS.star, run: () => fav.toggle(row), cls: fav.has(row) ? 'is-fav' : '' });
   }
   items.push({ text: 'Copy address', glyph: ICONS.copy, run: () => void navigator.clipboard?.writeText(row.address).catch(() => undefined) });
   openQuickLook({ label: `${row.symbol} at a glance`, card, items }, from);

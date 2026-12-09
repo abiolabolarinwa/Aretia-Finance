@@ -141,7 +141,7 @@ const sendTips = [
         <!-- Carbon Credit is hidden for now (kept for later): its pane below and /carboncredit stay in the code. Restore this button and the dashboard tile to bring it back. -->
         <button type="button" data-nav="favourites" data-sub="Tokens you starred, with alerts">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8-4.3-4.1 5.9-.9z" /></svg>
-          <span class="wapp__label">Favourites</span>
+          <span class="wapp__label">Watchlist</span>
         </button>
         {giftOn && (
           <button type="button" data-nav="giftcard" data-sub="Send and receive USDC gifts">
@@ -2705,7 +2705,7 @@ const sendTips = [
     .wapp-bd__card[data-swipe] { position: relative; transition: none; }
     .wapp-bd__card[data-swipe]::after { position: absolute; top: 50%; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #fff; border-radius: 999px; transform: translateY(-50%); opacity: 0.55; }
     .wapp-bd__card[data-swipe='trade']::after { content: 'Trade'; right: 10px; background: var(--color-brand); }
-    .wapp-bd__card[data-swipe='favourite']::after { content: '★ Favourite'; left: 10px; background: #b8860b; }
+    .wapp-bd__card[data-swipe='favourite']::after { content: '★ Watchlist'; left: 10px; background: #b8860b; }
     .wapp-bd__card.is-swipe-ready::after { opacity: 1; }
   }
   /* Phones: Launch as an app screen. No tour row or big heading; the networks as round logos (like Markets); the two links small; the

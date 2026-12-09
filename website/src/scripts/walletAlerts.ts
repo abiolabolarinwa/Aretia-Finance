@@ -237,7 +237,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
     const titles = el('div', 'wapp-pa__titles');
     const h = el('h3', 'wapp-pa__title', 'Alerts on your phone');
     h.id = 'wapp-pa-title';
-    titles.append(h, el('p', 'wapp-pa__sub', 'Notifications about your favourites and the market, even when Aretia is closed.'));
+    titles.append(h, el('p', 'wapp-pa__sub', 'Notifications about your watchlist and the market, even when Aretia is closed.'));
     const pill = el('span', `wapp-pa__status${channels.length > 0 ? ' is-on' : ''}`, channels.length > 0 ? `On · ${channels.length === 1 ? '1 place' : `${channels.length} places`}` : 'Off');
     head.append(icon('bell', 'wapp-pa__bell'), titles, pill);
     box.append(head);
@@ -289,7 +289,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
 
       body.append(el('span', 'wapp__eyebrow', 'Alert me about'));
       const rules = el('div', 'wapp-pa__rules');
-      rules.append(rule('Price moves', 'A favourite moves this much, up or down. Prices you set are always sent.', true, choices('How big a move to report', PCT_CHOICES, status?.prefs.movePct ?? 5, (p) => `${p}%`, (p) => {
+      rules.append(rule('Price moves', 'A watchlist token moves this much, up or down. Prices you set are always sent.', true, choices('How big a move to report', PCT_CHOICES, status?.prefs.movePct ?? 5, (p) => `${p}%`, (p) => {
         if (status) status.prefs = { ...status.prefs, movePct: p };
         run('prefs', async () => { await deps.account.call(session, { op: 'prefs', movePct: p, enabled: status?.prefs.enabled ?? true }, NOTIFY); });
       })));
@@ -301,7 +301,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
         run('prefs', async () => { await deps.account.call(session, { op: 'prefs', movePct: merged.movePct, enabled: merged.enabled, favourites: merged.favourites !== false, bought: merged.bought !== false }, NOTIFY); });
       };
       const onOff = (label: string, on: boolean, pick: (v: boolean) => void): HTMLElement => choices(label, [1, 0] as const, on ? 1 : 0, (v) => (v === 1 ? 'On' : 'Off'), (v) => pick(v === 1));
-      rules.append(rule('Favourites', 'Price moves of the tokens you starred.', prefsNow.favourites !== false, onOff('Alerts for favourites', prefsNow.favourites !== false, (v) => savePrefs({ favourites: v }))));
+      rules.append(rule('Watchlist', 'Price moves of the tokens you starred.', prefsNow.favourites !== false, onOff('Alerts for your watchlist', prefsNow.favourites !== false, (v) => savePrefs({ favourites: v }))));
       rules.append(rule('Tokens you bought', 'Price moves of tokens you bought on Aretia (from swaps saved to your wallet).', prefsNow.bought !== false, onOff('Alerts for tokens you bought', prefsNow.bought !== false, (v) => savePrefs({ bought: v }))));
       rules.append(...marketRules(session));
       body.append(rules);
@@ -361,8 +361,8 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
     }
     const launches = rule('New launches', 'A new pool opens on the networks you pick.', cur.launchChains.length > 0, ...launchCtl);
     launches.setAttribute('data-market-alerts', '');
-    const buys = rule('Large buys', 'Someone buys a favourite for at least this much in one go.', cur.bigBuyUsd > 0, choices('Smallest buy of a favourite to report', BIG_BUY_CHOICES, cur.bigBuyUsd, (n) => usd(n, 'Off'), (n) => save({ ...cur, bigBuyUsd: n })));
-    const liq = rule('Liquidity removed', "This share of a favourite's pool is taken out, from its high of the last day. Locks are not tracked.", cur.liqDropPct > 0, choices('Share of liquidity taken out to report', LIQ_DROP_CHOICES, cur.liqDropPct, (n) => (n === 0 ? 'Off' : `${n}%`), (n) => save({ ...cur, liqDropPct: n })));
+    const buys = rule('Large buys', 'Someone buys a watchlist token for at least this much in one go.', cur.bigBuyUsd > 0, choices('Smallest buy of a watchlist token to report', BIG_BUY_CHOICES, cur.bigBuyUsd, (n) => usd(n, 'Off'), (n) => save({ ...cur, bigBuyUsd: n })));
+    const liq = rule('Liquidity removed', "This share of a watchlist token's pool is taken out, from its high of the last day. Locks are not tracked.", cur.liqDropPct > 0, choices('Share of liquidity taken out to report', LIQ_DROP_CHOICES, cur.liqDropPct, (n) => (n === 0 ? 'Off' : `${n}%`), (n) => save({ ...cur, liqDropPct: n })));
     return [launches, buys, liq];
   }
 

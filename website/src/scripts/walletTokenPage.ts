@@ -143,7 +143,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
         const on = fav.on();
         star.textContent = on ? '★' : '☆';
         star.setAttribute('aria-pressed', String(on));
-        star.setAttribute('aria-label', on ? `Remove ${o.symbol} from favourites` : `Add ${o.symbol} to favourites`);
+        star.setAttribute('aria-label', on ? `Remove ${o.symbol} from watchlist` : `Add ${o.symbol} to watchlist`);
       };
       star.addEventListener('click', () => {
         fav.toggle();

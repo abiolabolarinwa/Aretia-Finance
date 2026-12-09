@@ -340,7 +340,7 @@ export function createMarketPanel(o: MarketPanelOptions) {
     } else root.append(head);
 
     const row2 = el('div', 'wapp-mp__duo');
-    const favLabel = (): string => (o.isFavourite(r) ? '★ Favourited' : '☆ Favourite');
+    const favLabel = (): string => (o.isFavourite(r) ? '★ On watchlist' : '☆ Watchlist');
     const fav = el('button', 'wapp__btn wapp__btn--primary', favLabel());
     fav.type = 'button';
     fav.addEventListener('click', () => {

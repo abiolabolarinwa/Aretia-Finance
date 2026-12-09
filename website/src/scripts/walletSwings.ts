@@ -427,7 +427,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       void flushReferrals();
       await syncAccount(session);
       pushOrders();
-      accountMessage = 'Saved. Your favourites and swaps now follow this wallet.';
+      accountMessage = 'Saved. Your watchlist and swaps now follow this wallet.';
     } catch (e) {
       accountMessage = e instanceof SwingsError || e instanceof Error ? (/reject|declin|denied/i.test(e.message) ? 'The sign-in was declined, so nothing was saved.' : e.message) : 'Signing in did not work. Try again.';
     }
@@ -469,7 +469,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       });
       const wipe = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Delete my saved data', attrs: { type: 'button' } });
       wipe.addEventListener('click', () => {
-        if (!window.confirm('Delete everything Aretia has saved for this wallet: favourites, swap history, alerts and price orders? This cannot be undone. Your coins and your wallet are not affected.')) return;
+        if (!window.confirm('Delete everything Aretia has saved for this wallet: watchlist, swap history, alerts and price orders? This cannot be undone. Your coins and your wallet are not affected.')) return;
         wipe.disabled = true;
         void account
           .deleteAll(session)
@@ -480,7 +480,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           .catch((e: unknown) => (accountMessage = e instanceof Error ? e.message : 'Not deleted. Try again.'))
           .finally(() => redrawAccount());
       });
-      bar.append(el('span', { class: 'wapp__fine', text: `Saved to ${short(session.address)}: your favourites and swaps follow this wallet on every device.` }), off, wipe);
+      bar.append(el('span', { class: 'wapp__fine', text: `Saved to ${short(session.address)}: your watchlist and swaps follow this wallet on every device.` }), off, wipe);
     } else if (sg) {
       const on = el('button', { class: 'wapp__btn wapp__btn--ghost', text: accountBusy ? 'Waiting for your wallet…' : 'Save to my wallet', attrs: { type: 'button' } });
       on.disabled = accountBusy;
@@ -2812,7 +2812,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const on = favourites.toggle(fav);
       if (on) {
         alerts.startWatching(r.chain, r.address, r.priceUsd);
-        toaster.show({ title: `${r.symbol} added to Favourites`, detail: `${formatPrice(r.priceUsd)} · 24H ${formatChange(r.change.h24)} · alerts at ±${alerts.pct()}%`, tone: 'info', icon: r.icon });
+        toaster.show({ title: `${r.symbol} added to Watchlist`, detail: `${formatPrice(r.priceUsd)} · 24H ${formatChange(r.change.h24)} · alerts at ±${alerts.pct()}%`, tone: 'info', icon: r.icon });
       } else alerts.stopWatching(r.chain, r.address);
       const session = sessionNow();
       if (session) void account.setFavourite(session, fav, on).catch(() => undefined);
@@ -3061,7 +3061,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Phones: placeholder rows in the shape of the list; wider screens keep the mark.
         card.append(window.matchMedia('(max-width: 720px)').matches ? listSkeleton(9, words) : loadingBlock(words, 72, true));
       }
-      else if (m.kind === 'favourites' && favourites.list().length === 0) card.append(el('p', { class: 'wapp__fine', text: 'No favourites yet. Tap the ☆ beside any token to keep it here.' }));
+      else if (m.kind === 'favourites' && favourites.list().length === 0) card.append(el('p', { class: 'wapp__fine', text: 'Your watchlist is empty. Tap the ☆ beside any token to keep it here.' }));
       else if (shownRows.length === 0 && (rows?.length ?? 0) > 0 && f.age !== '0' && !autoAge) {
         card.append(el('p', { class: 'wapp__fine', text: `None of the ${rows?.length ?? 0} tokens in this list were created in that time. Age here means how long ago the pool was created.` }));
         const any = el('button', { class: 'wapp__chip wapp__chip--btn', text: 'Show any age', attrs: { type: 'button' } });
@@ -3084,7 +3084,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Favourites is a board too on a phone, under its own heading (a table on wider screens, as before).
         const boardMode = phoneBoard || (m.kind !== 'favourites' && m.chain === '');
         const body = boardMode
-          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Favourites' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...{}, onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
+          ? marketBoard({ ...(phoneBoard ? { single: m.chain === '' ? ('all' as const) : m.chain, ...(m.kind === 'favourites' && m.asset === 'tokens' ? { singleTitle: 'Watchlist' } : { listLabel: m.asset === 'stocks' ? '' : (LIST_LABEL[m.kind] ?? '') }) } : {}), ...{}, onTrade: (r) => (swapHandler(r) ?? (() => userPick(r)))(), rows: shownRows, listKey: `${m.asset}:${m.kind}:${m.window}:${phoneBoard ? m.chain || 'all' : ''}`, isFill: (r) => boardFill.has(rowKey(r.chain, r.address)), fourth: fourthChain, onFourth: (c) => { fourthChain = c; draw(); }, onOpen: userPick, favourites: { has: (r) => favourites.has(r.chain, r.address), toggle: toggleFavourite } })
           : tableEl;
         stopBoardWatch?.();
         stopBoardWatch = null;

@@ -94,7 +94,7 @@ export function rubberBand(mx: number, free = 110, give = 0.55, dim = 320): numb
   return Math.sign(mx) * (free + (over * dim * give) / (dim + give * over));
 }
 
-/** Touch only: a card follows the finger sideways; let go past SWIPE_AT to trade (left) or add to favourites (right). Scrolling up and down is untouched. */
+/** Touch only: a card follows the finger sideways; let go past SWIPE_AT to trade (left) or add to watchlist (right). Scrolling up and down is untouched. */
 function addSwipe(c: HTMLElement, r: MarketRow, o: BoardOptions): void {
   if (!o.onTrade && !o.favourites) return;
   const fav = o.favourites;
@@ -318,7 +318,7 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
     const fav = o.favourites;
     const star = el('button', `wapp-bd__star${fav.has(r) ? ' is-on' : ''}`, fav.has(r) ? '★' : '☆');
     star.type = 'button';
-    star.setAttribute('aria-label', fav.has(r) ? `Remove ${r.symbol} from favourites` : `Add ${r.symbol} to favourites`);
+    star.setAttribute('aria-label', fav.has(r) ? `Remove ${r.symbol} from watchlist` : `Add ${r.symbol} to watchlist`);
     star.addEventListener('click', () => fav.toggle(r));
     c.append(star);
   }

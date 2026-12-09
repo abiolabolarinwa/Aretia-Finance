@@ -94,7 +94,7 @@ export const WALLET_TOURS: TourConfig[] = [
       { target: '.wapp__rail', title: 'Choose a network', body: 'Switch networks to see their tokens. Greyed out ones are switched off for now.', placement: 'right' },
       { target: '.wapp-mt__bar', title: 'Filter the list', body: 'Narrow the list down to what you want to look at.', placement: 'bottom' },
       { target: '.wapp-mt__table', title: 'The list', body: 'Sort by any column. Press a row to open the token, with its chart and safety notes.', placement: 'top' },
-      { target: '.wapp-mt__star', title: 'Keep an eye on it', body: 'Star a token to add it to Favourites.', placement: 'right' },
+      { target: '.wapp-mt__star', title: 'Keep an eye on it', body: 'Star a token to add it to your Watchlist.', placement: 'right' },
       { target: '.wapp-island', title: 'New tokens', body: 'Aretia watches for newly launched tokens and tells you here.', placement: 'bottom' },
       { target: '[data-markets-swap]', title: 'Ready to trade?', body: 'Open Swap. You see the quote and every fee before your wallet is asked to sign.', placement: 'bottom' },
     ],

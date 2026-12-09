@@ -11,7 +11,7 @@ describe('the phone sidebar', () => {
 
   it('lists every place, each with a title and a line saying what it is for', () => {
     const items = sidebarGroups().flatMap(([, list]) => list);
-    expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(['Home', 'Pay', 'Markets', 'Favourites', 'Launch Box', 'Launch a token', 'Promote your token', 'Activity', 'Referrals', 'Settings']));
+    expect(items.map((i) => i.title)).toEqual(expect.arrayContaining(['Home', 'Pay', 'Markets', 'Watchlist', 'Launch Box', 'Launch a token', 'Promote your token', 'Activity', 'Referrals', 'Settings']));
     for (const i of items) expect(i.sub.length).toBeGreaterThan(10);
   });
 

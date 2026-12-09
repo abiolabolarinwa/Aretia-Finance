@@ -778,6 +778,27 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const grid = el('div', 'wpd-grid');
     grid.append(barTop, chartCol, bookBox, panel, bottom);
     detailView.append(grid);
+    // Computers: a row of markets with their price and day's change along the bottom; a click opens that market.
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1081px)').matches) {
+      const tape = el('nav', 'wpd-tape');
+      tape.setAttribute('aria-label', 'Other markets');
+      const drawTape = (): void => {
+        const list = (markets ?? []).slice().sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)).slice(0, 30);
+        tape.replaceChildren(
+          ...list.map((x) => {
+            const a = el('a', `wpd-tape__item${x.coin === coin ? ' is-on' : ''}`);
+            a.setAttribute('href', `#/perps/${encodeURIComponent(x.coin)}`);
+            const c = x.change24h;
+            a.append(el('span', 'wpd-tape__coin', x.coin), el('span', 'wpd-tape__px', formatPrice(x.midPx ?? x.markPx)), el('span', `wpd-tape__chg${c === null ? '' : c >= 0 ? ' is-up' : ' is-down'}`, pct(c)));
+            return a;
+          }),
+        );
+      };
+      drawTape();
+      detailView.append(tape);
+      const tapeTimer = setInterval(drawTape, 5000);
+      stops.push(() => clearInterval(tapeTimer));
+    }
     const drawPanel = (isLong: boolean): void => {
       const a = account();
       const provider = evmProvider();
@@ -798,6 +819,15 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       });
     };
     drawPanel(pendingSideDesk ?? true);
+    // The wallet reconnects on its own after a refresh, often a moment after this page is drawn: the order panel follows it.
+    let panelKey = `${account() ?? ''}|${!!evmProvider()}`;
+    const panelWatch = setInterval(() => {
+      const k = `${account() ?? ''}|${!!evmProvider()}`;
+      if (k === panelKey) return;
+      panelKey = k;
+      drawPanel(pendingSideDesk ?? true);
+    }, 800);
+    stops.push(() => clearInterval(panelWatch));
   }
 
   const startLive = (): void => {

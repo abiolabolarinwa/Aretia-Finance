@@ -219,7 +219,7 @@ function initPayByUsername(): void {
   const to = form?.querySelector<HTMLInputElement>('[data-send-to]');
   if (!form || !to) return;
   css();
-  to.placeholder = 'Address, .sns name or @username';
+  to.placeholder = 'Address, @username or email';
   const note = el('p', 'wapp-at-note');
   note.hidden = true;
   to.after(note);
@@ -234,12 +234,14 @@ function initPayByUsername(): void {
     'submit',
     (e) => {
       const raw = to.value.trim();
-      if (resolved || !/^@/.test(raw)) {
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw);
+      if (resolved || (!/^@/.test(raw) && !isEmail)) {
         resolved = false;
         return;
       }
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (isEmail) return void payEmail(raw);
       const name = checkUsername(raw);
       if (!name.ok) return say(`@${raw.slice(1)} is not a valid username.`, true);
       const network = form.querySelector<HTMLSelectElement>('[data-send-network]')?.value ?? 'solana';
@@ -266,4 +268,31 @@ function initPayByUsername(): void {
     },
     true,
   );
+
+  /** Pay to an email: that email's Aretia wallet (made in advance if they are not on Aretia yet), then a note to tell them. */
+  async function payEmail(email: string): Promise<void> {
+    const network = form!.querySelector<HTMLSelectElement>('[data-send-network]')?.value ?? 'solana';
+    const family = network === 'solana' ? 'solana' : 'evm';
+    const sg = signerFn();
+    if (!sg) return say('Connect your wallet to send to an email.', true);
+    say(`Finding the Aretia wallet for ${email}… your wallet may ask you to sign a free message.`);
+    try {
+      const s = await sessionFor(sg);
+      const res = await fetch('/api/email-wallet', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${s.token}` }, body: JSON.stringify({ op: 'resolve', email }) });
+      const b = (await res.json().catch(() => null)) as { evm?: string | null; solana?: string | null; message?: string } | null;
+      if (!res.ok || !b) return say(b?.message ?? 'Sending to an email is not available right now.', true);
+      const address = family === 'solana' ? b.solana : b.evm;
+      if (!address) return say(`No ${family === 'solana' ? 'Solana' : 'Ethereum-style'} wallet could be made for that email. Try another network.`, true);
+      to!.value = address;
+      say(`Sending to ${email}'s Aretia wallet · ${address.slice(0, 6)}…${address.slice(-4)}. They get it by signing in to Aretia with this email.`);
+      const tell = document.createElement('a');
+      tell.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('I sent you money on Aretia')}&body=${encodeURIComponent('I sent you some money on Aretia. Sign in at https://aretiafinance.com/wallet with this email address to see it.')}`;
+      tell.textContent = ' Let them know by email';
+      note.append(tell);
+      resolved = true;
+      form!.requestSubmit();
+    } catch (x) {
+      say(x instanceof ProfileError ? x.message : 'The email could not be looked up. Please try again.', true);
+    }
+  }
 }

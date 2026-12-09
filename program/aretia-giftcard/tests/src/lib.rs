@@ -16,6 +16,10 @@ pub const USDC: Address = Address::from_str_const("4zMMC9srt5Ri5X14GAgXhaHii3GnP
 pub const TOKEN: Address = Address::from_str_const("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 pub const ATA_PROGRAM: Address = Address::from_str_const("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 pub const SYSTEM: Address = Address::from_str_const("11111111111111111111111111111111");
+pub const FEE_WALLET: Address = Address::from_str_const("2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2");
+pub fn fee(amount: u64) -> u64 {
+    amount / 100
+}
 pub const SOL: u64 = 1_000_000_000;
 pub const U: u64 = 1_000_000;
 pub const DAY: i64 = 86_400;
@@ -143,7 +147,8 @@ pub fn create(sender: &Address, recipient: &Address, id: u64, amount: u64, expir
 pub fn accept_ix(recipient: &Address, sender: &Address, gift: &Address) -> Instruction {
     Instruction::new_with_bytes(PROGRAM_ID, &disc("accept_gift"), vec![
         m(*recipient, true, true), m(*sender, true, false), m(*gift, true, false), m(vault_pda(gift), true, false), m(USDC, false, false),
-        m(ata(recipient, &USDC), true, false), m(TOKEN, false, false), m(ATA_PROGRAM, false, false), m(SYSTEM, false, false),
+        m(ata(recipient, &USDC), true, false), m(FEE_WALLET, false, false), m(ata(&FEE_WALLET, &USDC), true, false),
+        m(TOKEN, false, false), m(ATA_PROGRAM, false, false), m(SYSTEM, false, false),
     ])
 }
 pub fn decline_ix(recipient: &Address, gift: &Address) -> Instruction {

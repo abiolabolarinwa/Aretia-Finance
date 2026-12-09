@@ -34,6 +34,6 @@ describe('Solana instructions', () => {
     expect((await solActionData('refund')).length).toBe(8);
   });
   it('decline needs only the recipient and the record', () => {
-    expect(solActionAccounts('decline', 'R', 'S', 'M', { gift: 'G', vault: 'V', senderToken: 'ST', recipientToken: 'RT' })).toEqual([['R', false, true], ['G', true, false]]);
+    expect(solActionAccounts('decline', 'R', 'S', 'M', { gift: 'G', vault: 'V', senderToken: 'ST', recipientToken: 'RT', feeToken: 'FT' })).toEqual([['R', false, true], ['G', true, false]]);
   });
 });

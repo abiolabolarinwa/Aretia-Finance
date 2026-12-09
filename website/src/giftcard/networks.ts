@@ -71,6 +71,12 @@ export interface NetworkView {
 }
 
 export const MIN_UNITS = 1_000_000n; // 1 USDC
+/** Aretia's 1% fee, added on top of a gift and paid to the management fee wallet only when the gift is accepted (the contracts fix it). */
+export const FEE_DIVISOR = 100n;
+export const feeOf = (units: bigint): bigint => units / FEE_DIVISOR;
+/** The management fee wallets the contracts pay (contracts-evm/AretiaGiftCard.sol feeWallet, program FEE_WALLET). */
+export const FEE_WALLET_EVM = '0xeb8725e16e504036c2166aa47804d88ecc4d0945';
+export const FEE_WALLET_SOL = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
 export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC
 export const EXPIRY_DAYS = [7, 30, 60, 90] as const;
 export const THEMES = ['classic', 'celebration', 'birthday', 'thank-you', 'congratulations', 'love', 'festive', 'minimal', 'silver', 'jade', 'sapphire', 'ruby', 'platinum', 'gold', 'diamond'] as const;

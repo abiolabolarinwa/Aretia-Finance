@@ -2,19 +2,23 @@
 pragma solidity 0.8.26;
 
 /**
- * Aretia GiftCard escrow for Ethereum-style chains. UNAUDITED. NOT deployed on any network. Read docs/ARETIA_GIFTCARD.md first.
+ * Aretia GiftCard escrow for Ethereum-style chains. UNAUDITED. Test networks only. Read docs/ARETIA_GIFTCARD.md first.
  *
  * A sender locks USDC for ONE named recipient wallet. Only that wallet can accept it, by its own signed transaction; there is no bearer
  * secret. Every gift ends in exactly one of: accepted (USDC to the recipient), cancelled by the sender before expiry, or refunded to the
  * sender after the recipient declines or the gift expires.
  *
  * Design rules, kept on purpose:
- *  - IMMUTABLE. No owner, no admin, no pause, no proxy, no setter, no fee, no sweep. Nobody but the recipient (accept) or the sender
- *    (cancel, refund) can ever move a gift's USDC, and only to themselves. The token and the amount limits are fixed in the constructor.
+ *  - IMMUTABLE. No owner, no admin, no pause, no proxy, no setter, no sweep. Nobody but the recipient (accept) or the sender
+ *    (cancel, refund) can ever move a gift's USDC, and only to themselves. The token, the amount limits and the fee wallet are fixed in
+ *    the constructor.
+ *  - FEE: 1% ON TOP, ONLY WHEN ACCEPTED. Creating a gift of `amount` pulls amount + amount/100 from the sender. Accepting pays the full
+ *    `amount` to the recipient and amount/100 to the fixed fee wallet. A cancel, decline or expiry pays amount + fee back to the sender:
+ *    Aretia earns nothing on a gift that is not given. The fee is never stored; it is always amount / FEE_DIVISOR.
  *  - ONE TOKEN. The constructor names the chain's native, issuer-issued USDC; nothing else is ever accepted. Deployment must pass the
  *    official address (see docs), never a bridged token.
  *  - FUNDED MEANS FUNDED. createGiftCard measures this contract's balance before and after the pull and reverts unless it rose by
- *    exactly the amount, so a token that charges a fee on transfer, or lies about it, cannot create an underfunded gift.
+ *    exactly amount + fee, so a token that charges a fee on transfer, or lies about it, cannot create an underfunded gift.
  *  - EXPIRED IS DERIVED. A pending gift past its expiry can no longer be accepted or cancelled; anyone may then call refundExpiredGift,
  *    which always pays the SENDER.
  *  - Amounts are integers in the token's own units (USDC has 6 decimals). Nothing is floating point.
@@ -45,19 +49,23 @@ contract AretiaGiftCard {
     }
 
     address public immutable usdc;
+    /// Aretia's management-fee wallet; receives the 1% fee of each ACCEPTED gift. Fixed at deployment.
+    address public immutable feeWallet;
+    uint256 public constant FEE_DIVISOR = 100; // 1%
     uint256 public immutable minAmount;
     uint256 public immutable maxAmount;
     uint256 public constant MIN_LIFETIME = 1 days;
     uint256 public constant MAX_LIFETIME = 365 days;
 
     uint256 public giftCount;
-    /// Sum of every gift still held here (Pending or Declined). Equal to this contract's USDC balance unless someone sent USDC in directly.
+    /// Sum of every gift still held here (Pending or Declined), fees included. Equal to this contract's USDC balance unless someone sent USDC in directly.
     uint256 public totalEscrowed;
     mapping(uint256 => Gift) private gifts;
     uint256 private locked = 1;
 
     event GiftCreated(uint256 indexed id, address indexed sender, address indexed recipient, uint256 amount, uint64 expiry, bytes32 ref);
     event GiftAccepted(uint256 indexed id, address indexed recipient, uint256 amount);
+    event FeePaid(uint256 indexed id, address indexed feeWallet, uint256 fee);
     event GiftDeclined(uint256 indexed id, address indexed recipient);
     event GiftCancelled(uint256 indexed id, address indexed sender, uint256 amount);
     event GiftRefunded(uint256 indexed id, address indexed sender, uint256 amount);
@@ -83,39 +91,51 @@ contract AretiaGiftCard {
         locked = 1;
     }
 
-    constructor(address usdc_, uint256 minAmount_, uint256 maxAmount_) {
-        if (usdc_.code.length == 0 || minAmount_ == 0 || maxAmount_ < minAmount_ || maxAmount_ > type(uint128).max) revert BadConfig();
+    constructor(address usdc_, uint256 minAmount_, uint256 maxAmount_, address feeWallet_) {
+        if (usdc_.code.length == 0 || minAmount_ == 0 || maxAmount_ < minAmount_ || maxAmount_ > type(uint128).max / 2) revert BadConfig();
+        if (feeWallet_ == address(0) || feeWallet_ == usdc_) revert BadConfig();
         usdc = usdc_;
+        feeWallet = feeWallet_;
         minAmount = minAmount_;
         maxAmount = maxAmount_;
     }
 
-    /// Locks `amount` USDC (pulled from the caller, who must have approved it) for `recipient` until `expiry`. Returns the gift id.
+    /// The 1% fee on a gift of `amount` (rounded down).
+    function feeOf(uint256 amount) public pure returns (uint256) {
+        return amount / FEE_DIVISOR;
+    }
+
+    /// Locks `amount` USDC plus the 1% fee (pulled from the caller, who must have approved amount + fee) for `recipient` until
+    /// `expiry`. Returns the gift id.
     function createGiftCard(address recipient, uint256 amount, uint64 expiry, bytes32 ref) external nonReentrant returns (uint256 id) {
         if (recipient == address(0) || recipient == msg.sender || recipient == address(this)) revert BadRecipient();
         if (amount < minAmount || amount > maxAmount) revert BadAmount();
         if (expiry < block.timestamp + MIN_LIFETIME || expiry > block.timestamp + MAX_LIFETIME) revert BadExpiry();
 
+        uint256 total = amount + feeOf(amount);
         uint256 before = IERC20Min(usdc).balanceOf(address(this));
-        _call(abi.encodeWithSelector(0x23b872dd, msg.sender, address(this), amount)); // transferFrom
-        if (IERC20Min(usdc).balanceOf(address(this)) - before != amount) revert NotFunded();
+        _call(abi.encodeWithSelector(0x23b872dd, msg.sender, address(this), total)); // transferFrom
+        if (IERC20Min(usdc).balanceOf(address(this)) - before != total) revert NotFunded();
 
         id = ++giftCount;
         gifts[id] = Gift(msg.sender, expiry, recipient, Status.Pending, uint128(amount), ref);
-        totalEscrowed += amount;
+        totalEscrowed += total;
         emit GiftCreated(id, msg.sender, recipient, amount, expiry, ref);
     }
 
-    /// The recipient takes the gift. Pays the full amount to the recipient, once.
+    /// The recipient takes the gift. Pays the full amount to the recipient and the 1% fee to the fee wallet, once.
     function acceptGiftCard(uint256 id) external nonReentrant {
         Gift storage g = _pending(id);
         if (msg.sender != g.recipient) revert NotRecipient();
         if (block.timestamp >= g.expiry) revert IsExpired();
         g.status = Status.Redeemed;
         uint256 amount = g.amount;
-        totalEscrowed -= amount;
+        uint256 fee = feeOf(amount);
+        totalEscrowed -= amount + fee;
         _send(g.recipient, amount);
+        if (fee != 0) _send(feeWallet, fee);
         emit GiftAccepted(id, g.recipient, amount);
+        emit FeePaid(id, feeWallet, fee);
     }
 
     /// The recipient refuses the gift. The USDC stays here until the sender (or anyone, on the sender's behalf) calls refundExpiredGift.
@@ -133,23 +153,23 @@ contract AretiaGiftCard {
         if (msg.sender != g.sender) revert NotSender();
         if (block.timestamp >= g.expiry) revert IsExpired();
         g.status = Status.Cancelled;
-        uint256 amount = g.amount;
-        totalEscrowed -= amount;
-        _send(g.sender, amount);
-        emit GiftCancelled(id, g.sender, amount);
+        uint256 back = g.amount + feeOf(g.amount); // the fee goes back too: nothing was given
+        totalEscrowed -= back;
+        _send(g.sender, back);
+        emit GiftCancelled(id, g.sender, back);
     }
 
-    /// Pays a declined gift, or a pending gift past its expiry, back to its SENDER. Anyone may call it; the money only ever goes to the sender.
+    /// Pays a declined gift, or a pending gift past its expiry, back to its SENDER, fee included. Anyone may call it; the money only ever goes to the sender.
     function refundExpiredGift(uint256 id) external nonReentrant {
         Gift storage g = gifts[id];
         if (g.status == Status.None) revert NoGift();
         bool ok = g.status == Status.Declined || (g.status == Status.Pending && block.timestamp >= g.expiry);
         if (!ok) revert NotRefundable();
         g.status = Status.Refunded;
-        uint256 amount = g.amount;
-        totalEscrowed -= amount;
-        _send(g.sender, amount);
-        emit GiftRefunded(id, g.sender, amount);
+        uint256 back = g.amount + feeOf(g.amount);
+        totalEscrowed -= back;
+        _send(g.sender, back);
+        emit GiftRefunded(id, g.sender, back);
     }
 
     function getGiftCard(uint256 id) external view returns (Gift memory) {

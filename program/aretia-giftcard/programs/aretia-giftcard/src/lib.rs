@@ -2,7 +2,12 @@
 //!
 //! The same rules as contracts-evm/AretiaGiftCard.sol: a sender locks USDC for ONE named recipient wallet; only that wallet can accept
 //! it, by signing; the sender can cancel before expiry; after a decline or expiry anyone may refund it, and the refund always goes to
-//! the sender. No admin instruction, no fee, no sweep. The only key with power is the program upgrade authority (see the doc).
+//! the sender. No admin instruction, no sweep. The only key with power is the program upgrade authority (see the doc).
+//!
+//! FEE: 1% on top, only when accepted. Creating a gift of `amount` locks amount + amount/100. Accepting pays the full `amount` to the
+//! recipient and the 1% to Aretia's management fee wallet (FEE_WALLET, fixed here). Cancel, decline + refund and expiry + refund pay
+//! everything in the vault back to the sender, fee included. A gift made before the fee existed (its vault holds only `amount`) pays
+//! no fee on accept.
 //!
 //! Accounts: each gift is a PDA ["gift", sender, id] (the id is the sender's choice, so it is known before signing) holding the
 //! record, and a token vault PDA ["vault", gift] owned by the gift. The record stays after the gift ends (with its final status), so
@@ -21,6 +26,14 @@ declare_id!("JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1");
 pub const USDC_MINT: Pubkey = pubkey!("EPjFWdd5AufqSSxqm1ZhUCdNJGkZE9v5MGQmHQqRRPKH");
 #[cfg(feature = "devnet")]
 pub const USDC_MINT: Pubkey = pubkey!("4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
+
+/// Aretia's management fee wallet (the same one Launch and the swap fee pay). Receives 1% of each ACCEPTED gift.
+pub const FEE_WALLET: Pubkey = pubkey!("2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2");
+pub const FEE_DIVISOR: u64 = 100; // 1%
+
+pub fn fee_of(amount: u64) -> u64 {
+    amount / FEE_DIVISOR
+}
 
 pub const MIN_AMOUNT: u64 = 1_000_000; // 1 USDC
 pub const MAX_AMOUNT: u64 = 10_000_000_000; // 10,000 USDC
@@ -64,7 +77,8 @@ pub mod aretia_giftcard {
         require!((MIN_AMOUNT..=MAX_AMOUNT).contains(&amount), GiftError::BadAmount);
         let now = Clock::get()?.unix_timestamp;
         require!(expiry >= now + MIN_LIFETIME && expiry <= now + MAX_LIFETIME, GiftError::BadExpiry);
-        require!(ctx.accounts.sender_token.amount >= amount, GiftError::NotEnoughUsdc);
+        let total = amount + fee_of(amount);
+        require!(ctx.accounts.sender_token.amount >= total, GiftError::NotEnoughUsdc);
 
         token::transfer_checked(
             CpiContext::new(
@@ -76,11 +90,11 @@ pub mod aretia_giftcard {
                     authority: ctx.accounts.sender.to_account_info(),
                 },
             ),
-            amount,
+            total,
             ctx.accounts.mint.decimals,
         )?;
         ctx.accounts.vault.reload()?;
-        require!(ctx.accounts.vault.amount == amount, GiftError::NotFunded);
+        require!(ctx.accounts.vault.amount == total, GiftError::NotFunded);
 
         let g = &mut ctx.accounts.gift;
         g.sender = sender;
@@ -98,17 +112,40 @@ pub mod aretia_giftcard {
         Ok(())
     }
 
-    /// The recipient takes the gift: the full amount to the recipient's USDC account (made if missing, paid by the recipient).
+    /// The recipient takes the gift: the full amount to the recipient's USDC account (made if missing, paid by the recipient), and the
+    /// 1% fee to the fee wallet's USDC account (made if missing, also paid by the recipient).
     pub fn accept_gift(ctx: Context<AcceptGift>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let g = &ctx.accounts.gift;
         require!(g.status == Status::Pending, GiftError::NotPending);
         require!(now < g.expiry, GiftError::Expired);
         let amount = g.amount;
+        // The fee is what the vault holds beyond the amount, capped at 1% (a gift made before the fee holds none).
+        let fee = fee_of(amount).min(ctx.accounts.vault.amount.saturating_sub(amount));
         ctx.accounts.gift.status = Status::Redeemed;
         ctx.accounts.gift.ended_at = now;
+        if fee > 0 {
+            let id = ctx.accounts.gift.id.to_le_bytes();
+            let seeds: &[&[u8]] = &[b"gift", ctx.accounts.gift.sender.as_ref(), &id, &[ctx.accounts.gift.bump]];
+            token::transfer_checked(
+                CpiContext::new_with_signer(
+                    ctx.accounts.token_program.to_account_info(),
+                    TransferChecked {
+                        from: ctx.accounts.vault.to_account_info(),
+                        mint: ctx.accounts.mint.to_account_info(),
+                        to: ctx.accounts.fee_token.to_account_info(),
+                        authority: ctx.accounts.gift.to_account_info(),
+                    },
+                    &[seeds],
+                ),
+                fee,
+                ctx.accounts.mint.decimals,
+            )?;
+            ctx.accounts.vault.reload()?;
+        }
         pay_out(&ctx.accounts.gift, &ctx.accounts.vault, &ctx.accounts.recipient_token, &ctx.accounts.mint, &ctx.accounts.sender, &ctx.accounts.token_program, amount)?;
         emit!(GiftAccepted { gift: ctx.accounts.gift.key(), recipient: ctx.accounts.recipient.key(), amount });
+        emit!(FeePaid { gift: ctx.accounts.gift.key(), fee_wallet: FEE_WALLET, fee });
         Ok(())
     }
 
@@ -130,10 +167,11 @@ pub mod aretia_giftcard {
         require!(g.status == Status::Pending, GiftError::NotPending);
         require!(now < g.expiry, GiftError::Expired);
         let amount = g.amount;
+        let back = ctx.accounts.vault.amount; // amount + fee: nothing was given, so the fee goes back too
         ctx.accounts.gift.status = Status::Cancelled;
         ctx.accounts.gift.ended_at = now;
         pay_out(&ctx.accounts.gift, &ctx.accounts.vault, &ctx.accounts.sender_token, &ctx.accounts.mint, &ctx.accounts.sender, &ctx.accounts.token_program, amount)?;
-        emit!(GiftCancelled { gift: ctx.accounts.gift.key(), sender: ctx.accounts.gift.sender, amount });
+        emit!(GiftCancelled { gift: ctx.accounts.gift.key(), sender: ctx.accounts.gift.sender, amount: back });
         Ok(())
     }
 
@@ -143,10 +181,11 @@ pub mod aretia_giftcard {
         let g = &ctx.accounts.gift;
         require!(g.status == Status::Declined || (g.status == Status::Pending && now >= g.expiry), GiftError::NotRefundable);
         let amount = g.amount;
+        let back = ctx.accounts.vault.amount;
         ctx.accounts.gift.status = Status::Refunded;
         ctx.accounts.gift.ended_at = now;
         pay_out(&ctx.accounts.gift, &ctx.accounts.vault, &ctx.accounts.sender_token, &ctx.accounts.mint, &ctx.accounts.sender, &ctx.accounts.token_program, amount)?;
-        emit!(GiftRefunded { gift: ctx.accounts.gift.key(), sender: ctx.accounts.gift.sender, amount });
+        emit!(GiftRefunded { gift: ctx.accounts.gift.key(), sender: ctx.accounts.gift.sender, amount: back });
         Ok(())
     }
 }
@@ -227,11 +266,16 @@ pub struct AcceptGift<'info> {
     #[account(mut, has_one = recipient @ GiftError::NotRecipient, seeds = [b"gift", gift.sender.as_ref(), &gift.id.to_le_bytes()], bump = gift.bump)]
     pub gift: Account<'info, Gift>,
     #[account(mut, seeds = [b"vault", gift.key().as_ref()], bump = gift.vault_bump)]
-    pub vault: Account<'info, TokenAccount>,
+    pub vault: Box<Account<'info, TokenAccount>>,
     #[account(address = USDC_MINT @ GiftError::WrongMint)]
-    pub mint: Account<'info, Mint>,
+    pub mint: Box<Account<'info, Mint>>,
     #[account(init_if_needed, payer = recipient, associated_token::mint = mint, associated_token::authority = recipient)]
-    pub recipient_token: Account<'info, TokenAccount>,
+    pub recipient_token: Box<Account<'info, TokenAccount>>,
+    /// CHECK: only its address matters: it must be FEE_WALLET.
+    #[account(address = FEE_WALLET @ GiftError::WrongFeeWallet)]
+    pub fee_wallet: UncheckedAccount<'info>,
+    #[account(init_if_needed, payer = recipient, associated_token::mint = mint, associated_token::authority = fee_wallet)]
+    pub fee_token: Box<Account<'info, TokenAccount>>,
     pub token_program: Program<'info, Token>,
     pub associated_token_program: Program<'info, AssociatedToken>,
     pub system_program: Program<'info, System>,
@@ -285,6 +329,12 @@ pub struct GiftAccepted {
     pub amount: u64,
 }
 #[event]
+pub struct FeePaid {
+    pub gift: Pubkey,
+    pub fee_wallet: Pubkey,
+    pub fee: u64,
+}
+#[event]
 pub struct GiftDeclined {
     pub gift: Pubkey,
     pub recipient: Pubkey,
@@ -326,4 +376,6 @@ pub enum GiftError {
     Expired,
     #[msg("The gift cannot be refunded yet.")]
     NotRefundable,
+    #[msg("The fee must go to Aretia's fee wallet.")]
+    WrongFeeWallet,
 }

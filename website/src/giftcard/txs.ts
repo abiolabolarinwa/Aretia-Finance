@@ -3,6 +3,7 @@
  * ABI and the program's instruction layout). Nothing is sent from this file.
  */
 import { keccak256 } from '../swings/core/keccak.js';
+import { FEE_WALLET_SOL } from './networks.js';
 
 const enc = new TextEncoder();
 const hex = (b: Uint8Array): string => [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -92,12 +93,14 @@ export interface SolAddresses {
   vault: string;
   senderToken: string;
   recipientToken: string;
+  /** The fee wallet's USDC account (made on accept if missing). */
+  feeToken: string;
 }
 export function solCreateAccounts(sender: string, recipient: string, mint: string, a: SolAddresses): Meta[] {
   return [[sender, true, true], [recipient, false, false], [mint, false, false], [a.senderToken, true, false], [a.gift, true, false], [a.vault, true, false], [SPL_TOKEN, false, false], [SYSTEM, false, false]];
 }
 export function solActionAccounts(action: GiftAction, signer: string, sender: string, mint: string, a: SolAddresses): Meta[] {
   if (action === 'decline') return [[signer, false, true], [a.gift, true, false]];
-  if (action === 'accept') return [[signer, true, true], [sender, true, false], [a.gift, true, false], [a.vault, true, false], [mint, false, false], [a.recipientToken, true, false], [SPL_TOKEN, false, false], [ATA_PROGRAM, false, false], [SYSTEM, false, false]];
+  if (action === 'accept') return [[signer, true, true], [sender, true, false], [a.gift, true, false], [a.vault, true, false], [mint, false, false], [a.recipientToken, true, false], [FEE_WALLET_SOL, false, false], [a.feeToken, true, false], [SPL_TOKEN, false, false], [ATA_PROGRAM, false, false], [SYSTEM, false, false]];
   return [[signer, false, true], [sender, true, false], [a.gift, true, false], [a.vault, true, false], [mint, false, false], [a.senderToken, true, false], [SPL_TOKEN, false, false]];
 }

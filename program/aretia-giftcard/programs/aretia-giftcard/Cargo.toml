@@ -2,7 +2,7 @@
 rust-version = "1.79"
 name = "aretia-giftcard"
 version = "0.1.0"
-description = "Aretia GiftCard: recipient-bound USDC gift escrow. Unaudited; not deployed."
+description = "Aretia GiftCard: recipient-bound USDC gift escrow with a 1% fee on accept. Unaudited; devnet only."
 edition = "2021"
 
 [lib]

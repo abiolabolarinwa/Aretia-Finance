@@ -36,10 +36,17 @@ been seen in a browser yet.** Real customer funds must wait for an independent a
 | `refundExpiredGift(id)` | anyone | after a decline or past expiry, pays the **sender** |
 | `getGiftCard(id)`, `getGiftCardStatus(id)` | view | status reads `Expired` for a pending gift past its expiry |
 
-Rules: no owner, admin, pause, fee, sweep or upgrade. One token per deployment, set in the constructor, along with the min and max
+**Fee (2026-12-09): 1% on top, only when accepted.** A gift of `amount` locks `amount + amount/100` (the sender approves both). Accept pays
+the full `amount` to the recipient and `amount/100` to Aretia's management fee wallet (EVM `0xeb8725e16e504036c2166aa47804d88ecc4d0945`,
+Solana `2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2`, the same wallets as Launch and the swap fee). Cancel, decline + refund and expiry +
+refund pay everything back to the sender, fee included. The wallet is a constructor argument on EVM (`feeWallet`, immutable) and a constant
+in the Solana program (`FEE_WALLET`); the 1% is a constant in both. On Solana, accept makes the fee wallet's USDC account if it is missing
+(the recipient pays its rent once), and a gift made before the fee existed pays no fee.
+
+Rules: no owner, admin, pause, sweep or upgrade. One token per deployment, set in the constructor, along with the min and max
 amount (planned: 1 USDC and 10,000 USDC, i.e. `1000000` and `10000000000`). Expiry is 1 to 365 days ahead (the app offers 7/30/60/90).
 `ref` is the app's reference (hash of its gift id and message); it is not a secret and is never needed to accept.
-Amounts are integers in USDC units (6 decimals). `totalEscrowed` always equals the gifts still held.
+Amounts are integers in USDC units (6 decimals). `totalEscrowed` always equals the gifts still held, fees included.
 
 Known limits, on purpose:
 - USDC can blacklist addresses. A blacklisted recipient cannot accept; the gift becomes refundable at expiry. A blacklisted sender
@@ -169,7 +176,7 @@ phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's 
 1. D1 (DONE 2026-12-08: `aretia-core` created, id 8473bb05-50e4-4fdb-be12-74c0dcac164c, 0001 + 0002 applied; `PROFILE_SESSION_SECRET` set on Pages): `npx wrangler d1 execute aretia-core --remote --file=website/d1-aretia/0002_giftcards.sql` (after 0001).
 2. EVM testnets (Sepolia, Base Sepolia, Amoy, Arbitrum Sepolia, OP Sepolia, Fuji): open `contracts-evm/deploy-giftcard.html`
    (made by `node contracts-evm/make-deploy-giftcard.mjs`) and press Deploy per network with your own wallet; or deploy `AretiaGiftCard.artifact.json` bytecode with
-   constructor `(Circle test USDC, 1000000, 10000000000)`; verify with `AretiaGiftCard.standard-input.json`. Check each USDC address
+   constructor `(Circle test USDC, 1000000, 10000000000, 0xeb8725e16e504036c2166aa47804d88ecc4d0945)`; verify with `AretiaGiftCard.standard-input.json`. Check each USDC address
    on Circle's page first.
 3. Solana devnet: `solana program deploy program/aretia-giftcard/artifacts/aretia_giftcard.so --program-id ~/.config/solana/aretia-giftcard-devnet-program.json -u devnet`.
 4. Pages: `GIFTCARD_TESTNET=1`, `GIFTCARD_ENABLED=1`, the contract addresses; build a preview with `PUBLIC_GIFTCARD_ENABLED=1`; try every
@@ -178,20 +185,22 @@ phone app, `deliver` in `api/_swingsNotify.ts`) of every wallet on the person's 
 
 ## Security notes
 
-- No admin, fee, pause, sweep or upgrade path in the EVM contract; the Solana program's only power is its upgrade authority.
+- No admin, pause, sweep or upgrade path in the EVM contract, and the fee wallet cannot be changed; the Solana program's only power is its upgrade authority.
 - Recipient-bound: only the recipient wallet can accept, by signing. No bearer secret exists.
 - The server never credits balances and cannot move escrow; a page report only makes it look at the chain.
-- Approval is for the exact gift amount. Only Circle's native USDC is accepted; BNB Chain is disabled.
+- Approval is for the exact gift amount plus the 1% fee. Only Circle's native USDC is accepted; BNB Chain is disabled.
 - Sign-in messages are purpose-bound (profile vs wallet vs game), nonces single-use, sessions revocable.
 - Known limits: USDC blacklisting can block an accept (refund at expiry) or a refund (until unlisted); USDC sent straight to the
-  EVM contract is stuck; a sender whose drafts never fund leaves harmless draft rows.
+  EVM contract is stuck; a sender whose drafts never fund leaves harmless draft rows; if USDC ever blacklisted the fee wallet, EVM
+  accepts would fail (the gift is then refundable at expiry).
 
 ## Testnet deployments (2026-12-08)
 
 | Network | Address | Notes |
 |---|---|---|
-| Sepolia | `0x94aaafe735eefb3d858b98c8fb804e6f3a910fe8` | tx `0x54b4eaf977ef1c153cdec75004749447fbe8831ea61a4be8a2dd5b00c2b08974`; read back: Circle test USDC, min 1 USDC |
-| Solana devnet | `JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1` | tx `2pKWVjnAyqXRjdShKs8XMMrM2VtUPLhU5mp1cRhGAtLCRt6LffcdgVrEqSzY9wYddRpJZCecPzdDcT3y2P854Zny`, slot 530918107; on-chain bytes equal `artifacts/aretia_giftcard.so` |
+| Sepolia (with 1% fee, in use) | `0xd5a6e074afc75cd6ef4f3e8848ec36512f2b2745` | 2026-12-09, tx `0x0da65b7d0c52de5d7f280cfbed1fbc140f8da01ed880e1eb224fdff080a2ace8`; `GIFTCARD_CONTRACT_ETHEREUM` points here |
+| Sepolia (first, no fee, retired) | `0x94aaafe735eefb3d858b98c8fb804e6f3a910fe8` | tx `0x54b4eaf977ef1c153cdec75004749447fbe8831ea61a4be8a2dd5b00c2b08974`; holds only the 2026-12-08 refund-later test gift |
+| Solana devnet | `JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1` | tx `2pKWVjnAyqXRjdShKs8XMMrM2VtUPLhU5mp1cRhGAtLCRt6LffcdgVrEqSzY9wYddRpJZCecPzdDcT3y2P854Zny`, slot 530918107; upgraded in place with the 1% fee on 2026-12-09 (program data extended by 10,240 bytes; tx `Jm6SGu3oSYakji4jy9vYL4csSZQpMmk89N8gX8kAEZVdxpPkLNZozayZ1hx69HQPTYdikedUffTRbSMmTGBjsqC`); same id, same account layout |
 
 Deployers are test-only keys on the owner's machine, never in the repo: EVM `0x19118F622240DF6F447B63883eAbA9547FfcfD0D`
 (`~/.config/aretia/giftcard-evm-testnet-deployer.json`), Solana `TfPEci3rrua94b8Umbg91ga2Pw6zrkxCTX1aahpnHEe`
@@ -200,8 +209,15 @@ OP Sepolia and Fuji are not deployed yet (deployer unfunded there).
 
 **Solana build format.** Devnet activated SIMD-0500 (epoch 1224): new deployments of SBPF v0, v1 and v2 programs are refused
 ("Detected sbpf_version required by the executable which are not enabled"). The artifact is therefore built as **SBPF v3**:
-`cargo build-sbf --arch v3 --features devnet` (cargo-build-sbf 4.1.0, platform-tools v1.54), 241,592 bytes, no "Stack offset" line.
+`cargo build-sbf --arch v3 --features devnet` (cargo-build-sbf 4.1.0, platform-tools v1.54), 247,968 bytes with the fee
+(sha256 2140d271e6b81dd1151686f99c874331e31dfd766b9d2a22c15ee1af6803134d), no "Stack offset" line. `AcceptGift`'s accounts are boxed too.
 `CreateGift`'s large accounts are boxed: under platform-tools v1.43 its account loading went 248 bytes over the 4 KB stack frame.
 Mainnet will need the same check of which SBPF versions it accepts at the time.
 
 **2026-12-08:** `ARETIA_DB` bound to `aretia-core` and `GIFTCARD_ENABLED=1` set on Pages: the GiftCard server is on, test networks only (`GIFTCARD_TESTNET=1`).
+
+**2026-12-09, 1% fee live on the test networks.** Unit tests: EVM 12/12 (fee paid only on accept, refunded on cancel/decline/expiry,
+fuzz with fees in the conservation check), Solana LiteSVM 11/11 (adds: a gift made before the fee pays none; another fee wallet
+is refused). Live on devnet: `life-sol.mjs run` 17/17 (sender paid 1.01, recipient got 1.00, fee wallet got 0.01, refunds
+and cancels returned 1.01). Live on Sepolia: the same, checked from each transaction's own transfer logs (the public RPC lags
+behind receipts; see `read-evm.mjs`). Still unaudited; never tried with real money.

@@ -5,7 +5,7 @@
  */
 import type { EvmSession } from '../swings/chains/evmSession.js';
 import type * as Web3 from '@solana/web3.js';
-import type { NetworkView } from './networks.js';
+import { FEE_WALLET_SOL, type NetworkView } from './networks.js';
 import { ATA_PROGRAM, evmAllowanceCall, evmBalanceCall, fromHex, SPL_TOKEN, type EvmTx, type Meta } from './txs.js';
 
 export type TxOutcome = 'confirmed' | 'failed' | 'pending';
@@ -130,6 +130,7 @@ export interface SolGiftAddresses {
   vault: string;
   senderToken: string;
   recipientToken: string;
+  feeToken: string;
 }
 /** The gift record (["gift", sender, id]) and vault (["vault", gift]) addresses, and both parties' USDC accounts. */
 export async function solAddresses(net: NetworkView, sender: string, recipient: string, id: bigint): Promise<SolGiftAddresses> {
@@ -143,7 +144,7 @@ export async function solAddresses(net: NetworkView, sender: string, recipient: 
   const gift = w3.PublicKey.findProgramAddressSync([new TextEncoder().encode('gift'), s.toBytes(), idBytes], program)[0];
   const vault = w3.PublicKey.findProgramAddressSync([new TextEncoder().encode('vault'), gift.toBytes()], program)[0];
   const ata = (owner: string): string => w3.PublicKey.findProgramAddressSync([new w3.PublicKey(owner).toBytes(), new w3.PublicKey(SPL_TOKEN).toBytes(), mint.toBytes()], new w3.PublicKey(ATA_PROGRAM))[0].toBase58();
-  return { gift: gift.toBase58(), vault: vault.toBase58(), senderToken: ata(sender), recipientToken: ata(recipient) };
+  return { gift: gift.toBase58(), vault: vault.toBase58(), senderToken: ata(sender), recipientToken: ata(recipient), feeToken: ata(FEE_WALLET_SOL) };
 }
 
 export async function solUsdcBalance(net: NetworkView, owner: string): Promise<bigint> {

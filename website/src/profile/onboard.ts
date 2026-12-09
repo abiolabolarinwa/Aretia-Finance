@@ -168,7 +168,9 @@ export function askUsername(): Promise<boolean> {
         go.disabled = false;
         go.textContent = 'Claim my username';
         msg.className = 'aun__msg is-bad';
-        msg.textContent = e instanceof ProfileError ? e.message : /reject|declin|denied/i.test(String((e as Error)?.message)) ? 'The signature was declined, so nothing was saved.' : 'That did not work. Please try again.';
+        console.warn('[username] claim failed', e);
+        const text = String((e as Error)?.message ?? e);
+        msg.textContent = e instanceof ProfileError ? e.message : /reject|declin|denied/i.test(text) ? 'The signature was declined, so nothing was saved.' : `That did not work (${text.slice(0, 120)}). Please try again.`;
       }
     };
     go.addEventListener('click', () => void submit());

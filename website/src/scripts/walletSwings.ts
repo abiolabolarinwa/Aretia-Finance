@@ -380,7 +380,20 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const ctx = (window as unknown as { AretiaWallet?: { getWalletContextState(): { signMessage?: (m: Uint8Array) => Promise<Uint8Array> } } }).AretiaWallet?.getWalletContextState();
     const signMessage = ctx?.signMessage;
     if (!address || !signMessage) return null;
-    return { family: 'solana', address, sign: async (m) => btoa(String.fromCharCode(...(await signMessage(new TextEncoder().encode(m))))) };
+    return {
+      family: 'solana',
+      address,
+      sign: async (m) => {
+        // Wallets answer with the signature bytes, or (some, including the email wallet's bridge) an object or array holding them.
+        const r = (await signMessage(new TextEncoder().encode(m))) as unknown;
+        const pick = (v: unknown): Uint8Array | null => (v instanceof Uint8Array ? v : Array.isArray(v) ? pick(v[0]) : v && typeof v === 'object' && 'signature' in v ? pick((v as { signature: unknown }).signature) : typeof v === 'string' ? Uint8Array.from(atob(v), (c) => c.charCodeAt(0)) : null);
+        const bytes = pick(r);
+        if (!bytes) throw new Error('The wallet did not return a signature.');
+        let bin = '';
+        for (const b of bytes) bin += String.fromCharCode(b);
+        return btoa(bin);
+      },
+    };
   }
   registerReferralSigner(signerNow);
   registerProfileSigner(signerNow);

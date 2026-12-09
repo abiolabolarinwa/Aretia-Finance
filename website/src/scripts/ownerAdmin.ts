@@ -6,6 +6,8 @@
 import { profilesSection } from './ownerAdminProfiles';
 import { checksSection } from './ownerAdminChecks';
 import { AccountClient, type Session, type Signer } from '../swings/account/client';
+import { deeplinkWallet, deeplinksReady } from './walletDeeplink';
+import type { DeeplinkWallet } from './walletDeeplinkCore';
 
 interface Tally { key: string; n: number }
 type Section<T> = ({ status: 'ok' } & T) | { status: 'not-set-up' | 'error'; note: string };
@@ -376,6 +378,22 @@ async function solanaSigner(): Promise<Signer> {
   return { family: 'solana', address, sign: async (m) => btoa(String.fromCharCode(...(await sol.signMessage(new TextEncoder().encode(m), 'utf8')).signature)) };
 }
 
+/** Inside the Aretia Admin app (no wallet in the page): sign in by handing over to the Phantom or Solflare app and back. */
+async function deeplinkSigner(w: DeeplinkWallet): Promise<Signer> {
+  const wallet = deeplinkWallet(w);
+  const { accounts } = await wallet.features['standard:connect'].connect();
+  const acct = accounts[0];
+  if (!acct) throw new Error('No account was shared.');
+  return {
+    family: 'solana',
+    address: acct.address,
+    sign: async (m) => {
+      const [out] = await wallet.features['solana:signMessage'].signMessage({ account: acct, message: new TextEncoder().encode(m) });
+      return btoa(String.fromCharCode(...out!.signature));
+    },
+  };
+}
+
 function readDays(): number {
   try {
     const d = Number(localStorage.getItem(PERIOD_KEY));
@@ -464,11 +482,35 @@ function init(): void {
     setBusy(false);
   }
 
-  for (const [label, make, primary] of [['Sign in with an Ethereum-style wallet', evmSigner, true], ['Sign in with a Solana wallet', solanaSigner, false]] as const) {
+  const inApp = deeplinksReady();
+  const choices: (readonly [string, () => Promise<Signer>, boolean])[] = inApp
+    ? [['Sign in with Phantom', () => deeplinkSigner('phantom'), true], ['Sign in with Solflare', () => deeplinkSigner('solflare'), false]]
+    : [['Sign in with an Ethereum-style wallet', evmSigner, true], ['Sign in with a Solana wallet', solanaSigner, false]];
+  for (const [label, make, primary] of choices) {
     const b = el('button', label, primary ? 'oa-btn oa-btn--primary' : 'oa-btn');
     b.type = 'button';
     b.addEventListener('click', () => void go(make));
     buttons.append(b);
+  }
+  // Fresh numbers when the page (or the Admin app) comes back to the front, and every five minutes while it is open.
+  let lastLoad = Date.now();
+  const refresh = (): void => {
+    if (current && document.visibilityState === 'visible' && Date.now() - lastLoad > 60_000) {
+      lastLoad = Date.now();
+      void load();
+    }
+  };
+  document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 5 * 60_000);
+  // In the app, open straight onto the numbers when this phone is still signed in (no trip to the wallet).
+  if (inApp) {
+    for (const w of ['phantom', 'solflare'] as const) {
+      const addr = deeplinkWallet(w).accounts[0]?.address;
+      if (addr && account.session('solana', addr)) {
+        void go(() => deeplinkSigner(w));
+        break;
+      }
+    }
   }
 }
 

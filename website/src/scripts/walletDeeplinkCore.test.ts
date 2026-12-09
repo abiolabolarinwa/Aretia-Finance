@@ -1,7 +1,7 @@
 import nacl from 'tweetnacl';
 import { describe, expect, it } from 'vitest';
 import { base58Decode, base58Encode } from './solanaWcCore';
-import { connectUrl, decryptPayload, encryptPayload, newDappKeys, parseReturn, sharedKey, signUrl } from './walletDeeplinkCore';
+import { connectUrl, decryptPayload, encryptPayload, newDappKeys, parseReturn, returnLink, returnScheme, sharedKey, signUrl } from './walletDeeplinkCore';
 
 describe('Phantom and Solflare app links', () => {
   it('asks to connect with this phone’s public key and the Aretia app’s return link', () => {
@@ -45,5 +45,18 @@ describe('Phantom and Solflare app links', () => {
     expect(parseReturn('aretia://wallet/phantom/signTransaction?errorCode=4001&errorMessage=User%20rejected')!.error).toBe('User rejected');
     expect(parseReturn('https://aretiafinance.org/wallet')).toBeNull();
     expect(parseReturn('aretia://wallet/metamask/connect')).toBeNull();
+  });
+});
+
+describe('Aretia Admin app return link', () => {
+  it('uses its own link only in the Admin app', () => {
+    expect(returnScheme('Mozilla/5.0 Android AretiaAdmin')).toBe('aretiaadmin');
+    expect(returnScheme('Mozilla/5.0 Android')).toBe('aretia');
+    expect(returnLink('phantom', 'signMessage', 'aretiaadmin')).toBe('aretiaadmin://wallet/phantom/signMessage');
+  });
+  it('reads answers on either link', () => {
+    expect(parseReturn('aretiaadmin://wallet/phantom/connect?x=1')?.step).toBe('connect');
+    expect(parseReturn('aretia://wallet/solflare/connect')?.wallet).toBe('solflare');
+    expect(parseReturn('other://wallet/phantom/connect')).toBeNull();
   });
 });

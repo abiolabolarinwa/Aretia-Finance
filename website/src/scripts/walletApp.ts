@@ -1205,6 +1205,8 @@ export function initWalletApp(): void {
   mountAddressBook(browserStorage());
   // Phones: the coin sheet, dollar value, quick shares, recipient chips and checks on top of this form (walletPaySend.ts).
   initPaySend(browserStorage());
+  // Everyone is asked for an @username once connected, and Pay accepts @username as a recipient (src/profile/onboard.ts).
+  void import('../profile/onboard').then((m) => m.initOnboarding());
 
   /** The wallet that signs for the Ethereum-style account: the one already allowed on this page, or the sidebar's wallet asked now. */
   async function ensureEvmWallet(): Promise<NonNullable<EvmSession['adapter']>> {

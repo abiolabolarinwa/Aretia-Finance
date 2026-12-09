@@ -11,6 +11,7 @@
  * chain's public node. Token lists call Aretia's /api/swings-tokens. History stays in this browser.
  */
 import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletReferrals';
+import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { initCrossChain } from './walletCrossChain.js';
 import { initRamp } from './walletRamp.js';
@@ -382,6 +383,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     return { family: 'solana', address, sign: async (m) => btoa(String.fromCharCode(...(await signMessage(new TextEncoder().encode(m))))) };
   }
   registerReferralSigner(signerNow);
+  registerProfileSigner(signerNow);
   const sessionNow = (): Session | null => {
     const sg = signerNow();
     return sg ? account.session(sg.family, sg.address) : null;

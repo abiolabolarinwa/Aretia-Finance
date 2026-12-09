@@ -1,0 +1,269 @@
+/**
+ * Aretia usernames for everyone (owner decision 2026-12-09): after a person connects or signs in, they are asked to choose an
+ * @username, which is attached to their wallet through the profile they already get for GiftCard (api/_profiles.ts). People can then
+ * be paid by @username in Pay, as well as by address. Choosing one costs nothing: the wallet signs a free message, never a transaction.
+ *
+ * "Not now" puts the question away until the app is opened again; it comes back until a username is chosen.
+ */
+import type { Signer } from '../swings/account/client.js';
+import { browserStorage } from '../swings/history.js';
+import { ProfileClient, ProfileError, walletOn, type ProfileSession } from './client.js';
+import { checkUsername, USERNAME_MAX } from './username.js';
+
+let signerFn: () => Signer | null = () => null;
+/** The wallet page hands over how to sign with the connected wallet (the same signer referrals and account sync use). */
+export function registerProfileSigner(fn: () => Signer | null): void {
+  signerFn = fn;
+}
+
+const SKIP_KEY = 'aretia-username-later';
+/** The part before the @ of the email someone signed in with, kept only on this device to suggest a username. */
+export const HINT_KEY = 'aretia-username-hint';
+const client = (): ProfileClient => new ProfileClient(browserStorage());
+
+/** A profile session for the wallet connected now: the saved one when it belongs to this wallet, otherwise a fresh sign-in. */
+async function sessionFor(sg: Signer): Promise<ProfileSession> {
+  const c = client();
+  const saved = c.saved();
+  const same = (a: string, b: string): boolean => (sg.family === 'evm' ? a.toLowerCase() === b.toLowerCase() : a === b);
+  if (saved && saved.profile.wallets.some((w) => w.network === sg.family && same(w.address, sg.address))) return saved;
+  return c.signIn(sg, Boolean(saved));
+}
+
+/** A suggested username: the email's first part, cleaned, when that is a valid name. */
+export function suggestUsername(hint: string | null): string {
+  if (!hint) return '';
+  const s = hint.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, USERNAME_MAX).replace(/_$/, '');
+  const c = checkUsername(s);
+  return c.ok ? c.username : '';
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const CSS = `
+.aun{position:fixed;inset:0;z-index:2147483000;display:grid;align-items:end;justify-items:center;background:rgba(0,0,0,.55);animation:aun-in .2s ease-out}
+@media (min-width:721px){.aun{align-items:center}}
+@keyframes aun-in{from{opacity:0}}
+.aun__box{width:min(440px,100%);box-sizing:border-box;padding:24px 20px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 0 0;background:var(--color-bg,#fff);color:var(--color-strong,#0f172a);display:grid;gap:12px;animation:aun-up .25s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:721px){.aun__box{border-radius:24px}}
+@keyframes aun-up{from{transform:translateY(24px)}}
+@media (prefers-reduced-motion:reduce){.aun,.aun__box{animation:none}}
+.aun__badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:linear-gradient(150deg,#4f46e5,#3730a3)}
+.aun h2{margin:0;font-size:22px;line-height:1.2}
+.aun p{margin:0;font-size:14px;line-height:1.45;color:var(--color-muted,#64748b)}
+.aun__field{display:flex;align-items:center;gap:2px;padding:0 14px;border-radius:14px;background:var(--color-bg-alt,#f4f4f5);border:1.5px solid transparent}
+.aun__field:focus-within{border-color:var(--color-brand,#4f46e5)}
+.aun__field span{font-weight:700;color:var(--color-muted,#64748b)}
+.aun__field input{flex:1;min-width:0;padding:14px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:17px;font-weight:600;outline:none}
+.aun__msg{min-height:18px;font-size:13px}
+.aun__msg.is-bad{color:#dc2626}
+.aun__msg.is-ok{color:#16a34a}
+.aun__go{font:inherit;font-weight:700;font-size:16px;padding:15px;border:0;border-radius:16px;background:var(--color-brand,#4f46e5);color:#fff;cursor:pointer}
+.aun__go:disabled{opacity:.5;cursor:default}
+.aun__later{font:inherit;font-size:14px;padding:6px;border:0;background:none;color:var(--color-muted,#64748b);cursor:pointer}
+.aun__fine{font-size:12px!important}
+.wapp-at-note{margin:6px 0 0;font-size:13px;color:var(--color-muted,#64748b)}
+.wapp-at-note.is-bad{color:#dc2626}
+`;
+function css(): void {
+  if (document.getElementById('aretia-username-css')) return;
+  const s = el('style');
+  s.id = 'aretia-username-css';
+  s.textContent = CSS;
+  document.head.append(s);
+}
+
+let open = false;
+/** The "Choose your username" sheet. Resolves true when a username was saved. */
+export function askUsername(): Promise<boolean> {
+  if (open) return Promise.resolve(false);
+  open = true;
+  css();
+  return new Promise((done) => {
+    const wrap = el('div', 'aun');
+    const box = el('div', 'aun__box');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', 'Choose your username');
+    const field = el('label', 'aun__field');
+    const input = el('input');
+    input.autocomplete = 'off';
+    input.autocapitalize = 'none';
+    input.spellcheck = false;
+    input.maxLength = USERNAME_MAX;
+    input.placeholder = 'yourname';
+    let hint: string | null = null;
+    try {
+      hint = localStorage.getItem(HINT_KEY);
+    } catch {
+      // no suggestion
+    }
+    input.value = suggestUsername(hint);
+    field.append(el('span', '', '@'), input);
+    const msg = el('p', 'aun__msg');
+    const go = el('button', 'aun__go', 'Claim my username');
+    go.type = 'button';
+    const later = el('button', 'aun__later', 'Not now');
+    later.type = 'button';
+    box.append(
+      el('div', 'aun__badge', '@'),
+      el('h2', '', 'Choose your username'),
+      el('p', '', 'Friends can send you USDC, USDT and GiftCards to your @username instead of a long address.'),
+      field,
+      msg,
+      go,
+      el('p', 'aun__fine', 'Your wallet signs a free message to attach it (not a transaction). You can change it once every 30 days.'),
+      later,
+    );
+    wrap.append(box);
+    document.body.append(wrap);
+    const close = (saved: boolean): void => {
+      wrap.remove();
+      open = false;
+      done(saved);
+    };
+    const check = (): boolean => {
+      const c = checkUsername(input.value);
+      msg.className = `aun__msg ${c.ok ? '' : input.value ? 'is-bad' : ''}`;
+      msg.textContent = c.ok || !input.value ? '' : c.reason;
+      go.disabled = !c.ok;
+      return c.ok;
+    };
+    input.addEventListener('input', () => {
+      input.value = input.value.toLowerCase().replace(/^@/, '');
+      check();
+    });
+    check();
+    later.addEventListener('click', () => {
+      try {
+        sessionStorage.setItem(SKIP_KEY, '1');
+      } catch {
+        // asked again on the next check
+      }
+      close(false);
+    });
+    const submit = async (): Promise<void> => {
+      if (!check()) return;
+      const sg = signerFn();
+      if (!sg) {
+        msg.className = 'aun__msg is-bad';
+        msg.textContent = 'Connect your wallet first, then choose your username.';
+        return;
+      }
+      go.disabled = true;
+      go.textContent = 'Confirm in your wallet…';
+      try {
+        const s = await sessionFor(sg);
+        go.textContent = 'Saving…';
+        const p = await client().setUsername(s, input.value);
+        msg.className = 'aun__msg is-ok';
+        msg.textContent = `You are @${p.username}`;
+        setTimeout(() => close(true), 900);
+      } catch (e) {
+        go.disabled = false;
+        go.textContent = 'Claim my username';
+        msg.className = 'aun__msg is-bad';
+        msg.textContent = e instanceof ProfileError ? e.message : /reject|declin|denied/i.test(String((e as Error)?.message)) ? 'The signature was declined, so nothing was saved.' : 'That did not work. Please try again.';
+      }
+    };
+    go.addEventListener('click', () => void submit());
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') void submit();
+    });
+    setTimeout(() => input.focus(), 50);
+  });
+}
+
+/** True when this device's saved profile belongs to the connected wallet and already has a username. */
+function hasUsername(sg: Signer): boolean {
+  const s = client().saved();
+  const same = (a: string): boolean => (sg.family === 'evm' ? a.toLowerCase() === sg.address.toLowerCase() : a === sg.address);
+  return Boolean(s?.profile.username && s.profile.wallets.some((w) => w.network === sg.family && same(w.address)));
+}
+
+/**
+ * Asks for a username once a wallet is connected and the person has none yet on this device. Checks every few seconds, so it also
+ * catches a wallet connected later; never while the sign-in screen is up, and not again after "Not now" until the app is reopened.
+ */
+export function initOnboarding(): void {
+  let asked = false;
+  const tick = (): void => {
+    if (asked || open) return;
+    try {
+      if (sessionStorage.getItem(SKIP_KEY) === '1') return;
+    } catch {
+      // ask anyway
+    }
+    if (document.documentElement.hasAttribute('data-signin') || document.querySelector('.aew-screen:not([hidden])')) return;
+    const sg = signerFn();
+    if (!sg || hasUsername(sg)) return;
+    asked = true;
+    void askUsername().then(() => (asked = false));
+  };
+  setInterval(tick, 4000);
+  setTimeout(tick, 2500);
+  initPayByUsername();
+}
+
+/**
+ * Pay to @username: when the recipient box holds "@name", the name is looked up (a signed-in profile is needed for lookups) and
+ * replaced by that person's wallet on the chosen network before the form's own checks run, so the review shows the real address.
+ */
+function initPayByUsername(): void {
+  const form = document.querySelector<HTMLFormElement>('[data-send-form]');
+  const to = form?.querySelector<HTMLInputElement>('[data-send-to]');
+  if (!form || !to) return;
+  css();
+  to.placeholder = 'Address, .sns name or @username';
+  const note = el('p', 'wapp-at-note');
+  note.hidden = true;
+  to.after(note);
+  const say = (text: string, bad = false): void => {
+    note.hidden = !text;
+    note.textContent = text;
+    note.classList.toggle('is-bad', bad);
+  };
+  to.addEventListener('input', () => say(''));
+  let resolved = false;
+  form.addEventListener(
+    'submit',
+    (e) => {
+      const raw = to.value.trim();
+      if (resolved || !/^@/.test(raw)) {
+        resolved = false;
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const name = checkUsername(raw);
+      if (!name.ok) return say(`@${raw.slice(1)} is not a valid username.`, true);
+      const network = form.querySelector<HTMLSelectElement>('[data-send-network]')?.value ?? 'solana';
+      const family = network === 'solana' ? 'solana' : 'evm';
+      const sg = signerFn();
+      if (!sg) return say('Connect your wallet to send to a username.', true);
+      say(`Finding @${name.username}… your wallet may ask you to sign a free message.`);
+      void (async () => {
+        try {
+          const s = await sessionFor(sg);
+          const found = (await client().lookup(s, `@${name.username}`)).find((p) => p.username === name.username);
+          if (!found) return say(`No one on Aretia has the username @${name.username}.`, true);
+          if (found.self) return say('That is your own username.', true);
+          const address = walletOn(found, family);
+          if (!address) return say(`@${name.username} has no ${family === 'solana' ? 'Solana' : 'Ethereum-style'} wallet on Aretia. Ask them for an address, or switch network.`, true);
+          to.value = address;
+          say(`Sending to @${name.username} · ${address.slice(0, 6)}…${address.slice(-4)}`);
+          resolved = true;
+          form.requestSubmit();
+        } catch (x) {
+          say(x instanceof ProfileError ? x.message : 'The username could not be looked up. Please try again.', true);
+        }
+      })();
+    },
+    true,
+  );
+}

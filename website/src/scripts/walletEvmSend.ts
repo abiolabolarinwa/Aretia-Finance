@@ -152,5 +152,8 @@ export async function sendEvmTransfer(plan: EvmSendPlan, adapter: EvmWalletAdapt
   if (!account || account.toLowerCase() !== plan.request.from.toLowerCase()) throw new SwingsError('invalid', 'The account selected in your wallet changed. Review the transfer again.');
   if (plan.tx.chainId !== '0x' + chainId.toString(16)) throw new SwingsError('invalid', 'This transfer was not built for that network, so it was not sent.');
   if ((await adapter.getChainId()) !== chainId) await adapter.switchChain(chainId);
-  return adapter.sendTransaction(plan.tx);
+  const hash = await adapter.sendTransaction(plan.tx);
+  const r = plan.request;
+  void import('../lib/records').then((m) => m.recordActivity({ address: r.from, network: 'evm', chain: String(r.chain), kind: 'send', tx: hash, tokenIn: r.token ?? r.symbol, amountIn: r.amountText }));
+  return hash;
 }

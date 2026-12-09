@@ -1,6 +1,8 @@
 /** The page's side of /api/giftcard (api/_giftcard.ts). Uses the Aretia profile session (src/profile/client.ts). */
 import type { NetworkView, Theme } from './networks.js';
 
+/** Drafts made on this page, so the private user record of a gift (src/lib/records.ts) knows its sender and amount. */
+const drafts = new Map<string, { senderAddress: string; network: string; amount: string }>();
 export interface GiftParty {
   username: string | null;
   displayName: string | null;
@@ -94,9 +96,17 @@ export class GiftClient {
     return (await this.post<{ networks: NetworkView[] }>({ op: 'networks' })).networks;
   }
   draft(d: { recipient: string; network: string; amount: string; expiryDays: number; theme: Theme; message: string; senderAddress: string; recipientAddress?: string }): Promise<{ giftId: string; sign: SignValues }> {
-    return this.post({ op: 'draft', ...d });
+    return this.post<{ giftId: string; sign: SignValues }>({ op: 'draft', ...d }).then((out) => {
+      drafts.set(out.giftId, d);
+      return out;
+    });
   }
   funding(giftId: string, report: { tx?: string; address?: string }): Promise<{ gift: GiftView; result: string }> {
+    const d = drafts.get(giftId);
+    if (d && report.tx) {
+      const tx = report.tx;
+      void import('../lib/records').then((r) => r.recordActivity({ address: d.senderAddress, network: d.senderAddress.startsWith('0x') ? 'evm' : 'solana', chain: d.network, kind: 'giftcard', tx, tokenIn: 'USDC', amountIn: d.amount }));
+    }
     return this.post({ op: 'funding', giftId, ...report });
   }
   sync(giftId: string, tx?: string): Promise<{ gift: GiftView; result: string }> {

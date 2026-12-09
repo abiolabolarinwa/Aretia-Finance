@@ -5440,4 +5440,18 @@ const sendTips = [
     .wpp-lad__spread { color: var(--color-muted); font-size: 11px; }
     .wpp-book__body.is-ladder > .wpp-book__ratio { margin: 6px 12px 8px; }
   }
+
+  /* Perps on computers: ladder levels Hyperliquid did not send take no room, so the levels it did send fill each half; the markets tape. */
+  @media (min-width: 1081px) {
+    .wpp-lad__row.is-empty { display: none; }
+    .wpp-lad__side.is-ask, .wpp-lad__side.is-bid { align-content: stretch; }
+    .wpp-lad__row { min-height: 0; }
+    .wpd-tape { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; margin-top: 10px; padding: 9px 16px; background: var(--color-bg); border-top: 1px solid var(--color-border); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .wpd-tape::-webkit-scrollbar { display: none; }
+    .wpd-tape__item { display: inline-flex; gap: 7px; align-items: baseline; color: var(--color-muted); text-decoration: none; }
+    .wpd-tape__item:hover .wpd-tape__coin, .wpd-tape__item.is-on .wpd-tape__coin { color: var(--color-strong); }
+    .wpd-tape__coin { font-weight: 600; color: var(--color-text); }
+    .wpd-tape__chg.is-up { color: #20b26c; }
+    .wpd-tape__chg.is-down { color: #f6465d; }
+  }
 </style>

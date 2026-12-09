@@ -4,6 +4,7 @@
  * over the page. Wider screens keep their bar as it was (see the max-width 720px rules in wallet/index.astro).
  */
 import { CURRENCY_EVENT, currency, formatFiat, loadRates, parseUsd } from './walletCurrency';
+import { ASSETS_EVENT, currentAssets, sortAssets } from './walletAssetsFeed';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -116,6 +117,81 @@ export function initTopBar(): void {
   searchBtn.title = 'Search any token';
   searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const cash = el('div', 'nav-cash');
+  // Computers: one Assets button; pointing at it (or tapping, or focusing it) opens a list of what the wallet holds and its value,
+  // with Deposit and Withdraw at the bottom.
+  const assetsBtn = el('button', 'nav-assets__btn', 'Assets');
+  assetsBtn.type = 'button';
+  assetsBtn.setAttribute('aria-haspopup', 'true');
+  assetsBtn.setAttribute('aria-expanded', 'false');
+  const panel = el('div', 'nav-assets__panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Your assets');
+  const list = el('div', 'nav-assets__list');
+  const foot = el('div', 'nav-assets__foot');
+  panel.append(el('div', 'nav-assets__head', 'Your assets'), list, foot);
+  cash.append(assetsBtn, panel);
+  const setOpen = (on: boolean): void => {
+    cash.classList.toggle('is-open', on);
+    assetsBtn.setAttribute('aria-expanded', String(on));
+  };
+  let leaveTimer = 0;
+  cash.addEventListener('pointerenter', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    window.clearTimeout(leaveTimer);
+    setOpen(true);
+  });
+  cash.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    leaveTimer = window.setTimeout(() => setOpen(false), 180);
+  });
+  assetsBtn.addEventListener('click', () => setOpen(!cash.classList.contains('is-open')));
+  cash.addEventListener('focusout', (e) => {
+    if (!cash.contains(e.relatedTarget as Node | null)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setOpen(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!cash.contains(e.target as Node)) setOpen(false);
+  });
+  window.addEventListener('hashchange', () => setOpen(false));
+  for (const b of [deposit, withdraw]) b.addEventListener('click', () => setOpen(false));
+  const money = (n: number): string => formatFiat(n) ?? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const paintAssets = (): void => {
+    const all = currentAssets();
+    const hide = document.documentElement.hasAttribute('data-hide-balance');
+    if (all === null) {
+      list.replaceChildren(el('p', 'nav-assets__empty', 'Loading your assets…'));
+      return;
+    }
+    if (all.length === 0) {
+      list.replaceChildren(el('p', 'nav-assets__empty', 'No assets yet. Deposit to start.'));
+      return;
+    }
+    list.replaceChildren(
+      ...sortAssets(all).map((a) => {
+        const row = el('div', 'nav-assets__row');
+        const pic = el('span', 'nav-assets__pic');
+        const initials = a.symbol.slice(0, 2).toUpperCase();
+        if (a.icon) {
+          const img = el('img', '');
+          img.src = a.icon;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.referrerPolicy = 'no-referrer';
+          img.addEventListener('error', () => img.replaceWith(document.createTextNode(initials)));
+          pic.append(img);
+        } else pic.textContent = initials;
+        const text = el('span', 'nav-assets__text');
+        text.append(el('strong', '', a.symbol), el('span', '', hide ? '••••' : a.amount + ' ' + a.symbol));
+        row.append(pic, text, el('span', 'nav-assets__value', hide ? '••••' : a.value === null ? '—' : money(a.value)));
+        return row;
+      }),
+    );
+  };
+  window.addEventListener(ASSETS_EVENT, paintAssets);
+  window.addEventListener(CURRENCY_EVENT, paintAssets);
+  paintAssets();
   // Phones: beside the logo. Computers: the value first in the bar, then the search button; Deposit and Withdraw at the far right.
   const brand = bar.querySelector('.nav__brand');
   const wide = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1081px)') : null;
@@ -137,7 +213,7 @@ export function initTopBar(): void {
         if (brand.nextElementSibling !== box) brand.after(box);
       } else if (bar.firstElementChild !== box) bar.prepend(box);
       if (box.nextElementSibling !== searchBtn) box.after(searchBtn);
-      if (deposit.parentElement !== cash) cash.append(deposit, withdraw);
+      if (deposit.parentElement !== foot) foot.append(deposit, withdraw);
       const end = bar.querySelector(':scope > .nav__toggle');
       if (cash.parentElement !== bar || (end && cash.nextElementSibling !== end)) {
         if (end) end.before(cash);
@@ -162,6 +238,8 @@ export function initTopBar(): void {
     value.hidden = !on;
     deposit.hidden = !on;
     withdraw.hidden = !on;
+    cash.hidden = !on;
+    paintAssets();
     connect.hidden = on;
     eye.hidden = !on;
     const shown = balanceText(total?.textContent);

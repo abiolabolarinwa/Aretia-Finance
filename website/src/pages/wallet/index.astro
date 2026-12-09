@@ -5269,6 +5269,28 @@ const sendTips = [
     .nav--wallet .nav__bar > .nav-search-btn:hover { border-color: var(--color-border-strong); }
     .nav--wallet .nav__bar > .nav-cash { display: flex; gap: 8px; align-items: center; margin-left: 12px; }
     .nav--wallet .nav__bar > .nav-cash .nav-balance__btn[hidden] { display: none; }
+    /* Assets (owner, 2026-12-09): one button; pointing at it opens the wallet's assets with their value, Deposit and Withdraw below. */
+    .nav--wallet .nav__bar > .nav-cash { position: relative; }
+    .nav--wallet .nav__bar > .nav-cash[hidden] { display: none; }
+    .nav-assets__btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 18px; font: inherit; font-size: 14px; font-weight: 600; color: #fff; background: #6366f1; border: 0; border-radius: 10px; cursor: pointer; }
+    .nav-assets__btn::after { content: ''; width: 6px; height: 6px; margin-top: -3px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform 0.15s ease; }
+    .nav-cash.is-open .nav-assets__btn::after { margin-top: 3px; transform: rotate(-135deg); }
+    .nav-assets__panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 220; display: flex; flex-direction: column; width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 520px); color: var(--color-strong); background: var(--color-surface, var(--color-bg)); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 0.14s ease, transform 0.14s ease, visibility 0s linear 0.14s; }
+    .nav-assets__panel::before { content: ''; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+    .nav-cash.is-open .nav-assets__panel { opacity: 1; visibility: visible; transform: none; transition: opacity 0.14s ease, transform 0.14s ease; }
+    .nav-assets__head { padding: 12px 14px 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-muted); }
+    .nav-assets__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 6px; }
+    .nav-assets__row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; }
+    .nav-assets__row:hover { background: var(--color-bg-alt); }
+    .nav-assets__pic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; overflow: hidden; font-size: 11px; font-weight: 700; color: #6366f1; background: rgba(99, 102, 241, 0.14); border-radius: 50%; }
+    .nav-assets__pic img { width: 100%; height: 100%; object-fit: cover; }
+    .nav-assets__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+    .nav-assets__text strong { font-size: 14px; }
+    .nav-assets__text span { overflow: hidden; font-size: 12px; color: var(--color-muted); white-space: nowrap; text-overflow: ellipsis; }
+    .nav-assets__value { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .nav-assets__empty { margin: 0; padding: 14px 8px; font-size: 13px; color: var(--color-muted); }
+    .nav-assets__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--color-border); }
+    .nav-assets__foot .nav-balance__btn { justify-content: center; width: 100%; height: 40px; }
     html:not(.is-searching) .nav--wallet .nav__bar > .wapp-search { display: none !important; }
     html.is-searching .nav--wallet .nav__bar > .wapp-search { display: block !important; position: fixed; top: 14vh; left: 50%; z-index: 210; width: min(620px, calc(100vw - 48px)); max-width: none !important; flex: none !important; margin: 0; transform: translateX(-50%); }
     html.is-searching .nav--wallet .nav__bar > .wapp-search .wapp-search__input { height: 52px; font-size: 16px; }

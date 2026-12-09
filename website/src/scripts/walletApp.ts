@@ -1,4 +1,5 @@
 import { EVM_ACCOUNT_EVENT, setEvmProvider, setEvmProviderFallback, type Eip1193Like } from './walletEvmEvent';
+import { publishAssets } from './walletAssetsFeed';
 import { initEmailWallet } from './walletEmail';
 import { initEvmConnect } from './walletEvmConnect';
 import { routeHash } from './walletRoute';
@@ -900,7 +901,10 @@ export function initWalletApp(): void {
     if (!total || !sub || !body) return;
     body.textContent = '';
     renderAllocation(null, 0);
-    if (!address && !evmAccount) return;
+    if (!address && !evmAccount) {
+      publishAssets(null);
+      return;
+    }
     if (error) {
       total.textContent = '—';
       sub.textContent = '';
@@ -926,6 +930,7 @@ export function initWalletApp(): void {
     const relevant = (h: Holding): boolean => isNativeMint(h.mint) || /^[a-z]+:native$/.test(h.mint) || (h.value !== null && h.value >= 0.01);
     const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
+    publishAssets(all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null })));
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
     total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd(counted > 0 ? sum : 0);

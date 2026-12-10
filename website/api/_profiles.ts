@@ -34,6 +34,8 @@ export interface ProfileInput {
   db: D1Like;
   env: ProxyEnv & { SWINGS_SESSION_SECRET?: string; SWINGS_LOGIN_DOMAINS?: string; APP_ENV?: string };
   now: number;
+  /** Reads the public Launch Box list (tests pass their own). */
+  fetchImpl?: typeof fetch;
 }
 export interface ProfileOutput {
   status: number;
@@ -118,6 +120,24 @@ async function me(db: D1Like, profileId: string, now: number): Promise<Row> {
   };
 }
 
+/** The wallets that launched a token with Aretia, from the public Launch Box list, kept for five minutes. Ethereum-style lower case. */
+let creatorCache: { at: number; set: Set<string> } | null = null;
+const LAUNCHBOX_URL = 'https://aretiafinance.com/api/launchbox';
+export function resetCreatorCache(): void {
+  creatorCache = null;
+}
+async function launchCreators(now: number, fetchImpl: typeof fetch): Promise<Set<string>> {
+  if (creatorCache && now - creatorCache.at < 300_000) return creatorCache.set;
+  const res = await fetchImpl(LAUNCHBOX_URL, { headers: { accept: 'application/json' } });
+  if (!res.ok) throw new Error(`launchbox ${res.status}`);
+  const body = (await res.json()) as { launches?: { creator?: unknown }[] };
+  const set = new Set<string>();
+  for (const l of body.launches ?? []) if (typeof l.creator === 'string') set.add(l.creator.startsWith('0x') ? l.creator.toLowerCase() : l.creator);
+  creatorCache = { at: now, set };
+  return set;
+}
+const creatorKey = (a: string): string => (a.startsWith('0x') ? a.toLowerCase() : a);
+
 export async function handleProfile(input: ProfileInput): Promise<ProfileOutput> {
   const headers: Record<string, string> = { vary: 'origin', 'cache-control': 'no-store' };
   const allowed = isOriginAllowed(input.origin, input.env);
@@ -142,17 +162,19 @@ export async function handleProfile(input: ProfileInput): Promise<ProfileOutput>
   if (op === 'creators') {
     if (overBudget(`profilecreators:${input.ip}`, input.now, 30)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
     try {
+      // Only wallets that launched a token with Aretia are ever named here: anyone else's username and wallets stay private.
+      const creators = await launchCreators(input.now, input.fetchImpl ?? ((...a) => fetch(...a)));
       if (typeof body.username === 'string') {
         const u = normaliseUsername(body.username);
         if (!/^[a-z0-9_]{3,20}$/.test(u)) return json(200, { wallets: [] }, headers);
         const rows = await all(db, "select w.address from profile_wallets w join profiles p on p.id = w.profile_id where p.username = ? and p.status = 'active'", u);
-        return json(200, { username: u, wallets: rows.map((r) => String(r.address)) }, headers);
+        return json(200, { username: u, wallets: rows.map((r) => String(r.address)).filter((a) => creators.has(creatorKey(a))) }, headers);
       }
       const list = Array.isArray(body.addresses) ? body.addresses.filter((a): a is string => typeof a === 'string' && a.length <= 64).slice(0, 100) : [];
       const names: Record<string, string> = {};
       for (const a of list) {
         const kind = looksLikeAddress(a);
-        if (!kind) continue;
+        if (!kind || !creators.has(creatorKey(a))) continue;
         const r = (await all(db, "select p.username from profile_wallets w join profiles p on p.id = w.profile_id where w.network = ? and w.address_norm = ? and p.status = 'active' and p.username is not null", kind, norm(kind, a)))[0];
         if (r?.username) names[a] = String(r.username);
       }

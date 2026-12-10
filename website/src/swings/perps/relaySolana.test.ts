@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { checkSolanaMove, RELAY_SOLANA_PROGRAM } from './relaySolana';
+import { checkSolanaMove, leastToArrive, RELAY_SOLANA_PROGRAM } from './relaySolana';
 import fixture from './relaySolana.fixture.json';
 
 const ME = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
 const ACCOUNT = '0x1111111111111111111111111111111111111111';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a deep copy of a JSON fixture, edited freely in tests
 const fresh = (): Record<string, any> => JSON.parse(JSON.stringify(fixture));
+
+describe('leastToArrive', () => {
+  it('allows up to $1 on small moves, 5% on large ones, never past 15%', () => {
+    expect(leastToArrive(10_000_000n)).toBe(9_000_000n);
+    expect(leastToArrive(100_000_000n)).toBe(95_000_000n);
+    expect(leastToArrive(5_000_000n)).toBe(4_250_000n);
+  });
+});
 
 describe('checkSolanaMove (a real Relay quote, Solana USDC to perps)', () => {
   it('accepts the quote as asked', () => {
@@ -31,7 +39,10 @@ describe('checkSolanaMove (a real Relay quote, Solana USDC to perps)', () => {
   });
   it('refuses when too little would arrive', () => {
     const j = fresh();
-    j.details.currencyOut.minimumAmount = '900000000';
-    expect(() => checkSolanaMove(j, 10_000_000n, ME, ACCOUNT)).toThrow(/Too little/);
+    j.details.currencyOut.minimumAmount = '880000000';
+    expect(() => checkSolanaMove(j, 10_000_000n, ME, ACCOUNT)).toThrow(/at least 8.80 of 10.00/);
+    const k = fresh();
+    k.details.currencyOut.minimumAmount = '910000000';
+    expect(checkSolanaMove(k, 10_000_000n, ME, ACCOUNT).minOut).toBe(9_100_000n);
   });
 });

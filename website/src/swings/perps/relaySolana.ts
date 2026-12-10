@@ -46,6 +46,19 @@ export interface CheckedSolanaMove {
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const HEX = /^(0x)?[0-9a-fA-F]*$/;
 
+/**
+ * The least that must arrive: 95% of the amount, but small moves may lose up to $1 (Relay's fees are partly fixed, and a first
+ * move may pay for setting up accounts), and never more than 15%.
+ */
+export function leastToArrive(amount: bigint): bigint {
+  const pct = (amount * MIN_ARRIVE_BPS) / 10_000n;
+  const dollar = amount - 1_000_000n;
+  const floor = (amount * 8_500n) / 10_000n;
+  const least = pct < dollar ? pct : dollar;
+  return least > floor ? least : floor;
+}
+const six = (u: bigint): string => `${u / 1_000_000n}.${(u % 1_000_000n).toString().padStart(6, '0').slice(0, 2)}`;
+
 /** Perps USDC (8 decimals) to 6-decimal units. */
 const perpsToSix = (v: bigint): bigint => v / 100n;
 
@@ -71,7 +84,7 @@ export function checkSolanaMove(json: unknown, amount: bigint, solanaUser: strin
   } catch {
     return bad('Relay gave an unreadable amount.');
   }
-  if (min * 10_000n < amount * MIN_ARRIVE_BPS) bad('Too little would arrive (Relay fee or price too high).');
+  if (min < leastToArrive(amount)) bad(`Relay would deliver at least ${six(min)} of ${six(amount)} USDC, more than this page allows to lose on a move.`);
 
   const steps = Array.isArray(j.steps) ? (j.steps as Record<string, unknown>[]) : [];
   if (steps.length !== 1 || steps[0]!.kind !== 'transaction') bad('Relay asked for steps this page does not know.');

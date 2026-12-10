@@ -39,9 +39,9 @@ export const knownSponsorTerms = (): SponsorTerms | null => known;
 
 const balances = new Map<string, { at: number; lamports: Promise<number> }>();
 /** Sponsored when the server offers it, the trade is paid in USDC/USDT, and the wallet holds almost no SOL. */
-export async function shouldSponsor(rpc: SolRpc, user: string, inputMint: string, nativeIn: boolean, now = Date.now()): Promise<SponsorTerms | null> {
+export async function shouldSponsor(rpc: SolRpc, user: string, inputMint: string, nativeIn: boolean, now = Date.now(), source: () => Promise<SponsorTerms | null> = () => sponsorTerms(now)): Promise<SponsorTerms | null> {
   if (nativeIn) return null;
-  const t = await sponsorTerms(now);
+  const t = await source();
   if (!t || !t.mints.includes(inputMint)) return null;
   let b = balances.get(user);
   if (!b || now - b.at > 30_000) {

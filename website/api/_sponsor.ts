@@ -160,6 +160,24 @@ async function rpc<T>(fetchImpl: typeof fetch, url: string, method: string, para
   return b.result as T;
 }
 
+/** The terms, made here on the server (the trade engine runs on the server too and cannot call /api/sponsor by a page address). */
+export async function sponsorTermsFromEnv(env: { SOLANA_SPONSOR_SECRET?: string }, fetchImpl: typeof fetch, now: number): Promise<{ payer: string; feeWallet: string; mints: string[]; maxCuPrice: number; charge: { baseUnits: string; perAccountUnits: string } } | null> {
+  if (!env.SOLANA_SPONSOR_SECRET) return null;
+  try {
+    const web3 = await import('@solana/web3.js');
+    const payer = payerKeys(web3, env.SOLANA_SPONSOR_SECRET);
+    if (!payer) return null;
+    const usd = await solUsd(fetchImpl, now);
+    return termsOf(payer.publicKey.toBase58(), usd);
+  } catch {
+    return null;
+  }
+}
+
+function termsOf(payer: string, usd: number) {
+  return { payer, feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } };
+}
+
 export async function handleSponsor(input: SponsorInput) {
   if (input.method !== 'POST') return json(405, { error: 'method' });
   if (!isOriginAllowed(input.origin, input.env)) return json(403, { error: 'origin' });
@@ -176,7 +194,7 @@ export async function handleSponsor(input: SponsorInput) {
     return json(503, { error: 'price', message: 'Gas-free trading is paused for a moment. Try again shortly.' });
   }
   if (body.op === 'terms') {
-    return json(200, { payer: payer.publicKey.toBase58(), feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } });
+    return json(200, termsOf(payer.publicKey.toBase58(), usd));
   }
   if (body.op !== 'send' || typeof body.tx !== 'string' || body.tx.length > 2400) return json(400, { error: 'bad-request' });
   if (overLimit(`sponsor:${input.ip}`, input.now)) return json(429, { error: 'rate-limit', message: 'Too many trades at once. Wait a moment.' });

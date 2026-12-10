@@ -21,6 +21,7 @@ import { DirectEvmProvider } from '../src/swings/dex/directEvm.js';
 import { EVM_DEXES, SOLANA_DEXES } from '../src/swings/dex/entries.js';
 import { AretiaDexRegistry } from '../src/swings/engine/registry.js';
 import { DirectSolanaProvider } from '../src/swings/solana/directSolana.js';
+import { sponsorTermsFromEnv } from './_sponsor.js';
 
 export interface QuoteEnv extends ProxyEnv {
   SWINGS_PUBLIC_API?: string;
@@ -121,7 +122,7 @@ export async function handleQuote(input: QuoteInput): Promise<QuoteOutput> {
     const registry = new AretiaDexRegistry([...EVM_DEXES, ...SOLANA_DEXES]);
     let provider: DexProvider;
     if (info.kind === 'solana') {
-      provider = new DirectSolanaProvider({ web3: () => import('@solana/web3.js'), rpc: rpcFor(input.env.SOLANA_RPC_URL?.trim() || PUBLIC_FALLBACK_RPC, input.fetchImpl), registry, now: () => input.now });
+      provider = new DirectSolanaProvider({ web3: () => import('@solana/web3.js'), rpc: rpcFor(input.env.SOLANA_RPC_URL?.trim() || PUBLIC_FALLBACK_RPC, input.fetchImpl), registry, now: () => input.now, sponsorTerms: () => sponsorTermsFromEnv(input.env as { SOLANA_SPONSOR_SECRET?: string }, input.fetchImpl, input.now) });
     } else {
       const custom = input.env[EVM_ENV[chain]!]?.trim();
       const read: EvmRead = custom ? (method, params) => rpcFor(custom, input.fetchImpl)<unknown>(method, params) : publicRead(chain, input.fetchImpl);

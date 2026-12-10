@@ -1699,16 +1699,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const actions = el('div', { class: 'wapp__row-actions', attrs: { 'data-sw-actions': '' } });
     card.append(actions);
     // A failed swap is told once, below, with what to try; it is not repeated here.
-    if (s.error && !(s.phase === 'done' && s.execution?.status === 'failed')) card.append(banner('warn', s.error));
+    // One short line each: the router's long explanations (which provider did not answer, and why) do not belong in the box.
+    if (s.error && !(s.phase === 'done' && s.execution?.status === 'failed')) card.append(banner('warn', /^No route was found/.test(s.error) ? `Can't fill this trade right now. Try a smaller amount${s.from?.symbol === 'SOL' ? '' : ' or pay with SOL'}.` : s.error));
     if (s.notice) card.append(banner('info', s.notice));
     const gasFree = knownSponsorTerms();
-    if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress() && gasFree && s.from && gasFree.mints.includes(s.from.mint)) {
+    const lowGas = !isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress();
+    if (lowGas && gasFree && s.from && gasFree.mints.includes(s.from.mint)) {
       // Gas-free (src/swings/solana/sponsor.ts): Aretia pays the SOL fee, paid back in the coin being spent.
-      card.append(banner('info', `No SOL needed: Aretia pays the network fee and you pay it back in ${s.from.symbol}, about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)}, plus about $${(Number(gasFree.charge.perAccountUnits) / 1e6).toFixed(2)} the first time you hold a new token (its account).`));
-    } else if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress()) {
-      card.append(banner('warn', s.gas.lamports === 0n
-        ? 'This wallet has no SOL. Every Solana trade pays a small network fee in SOL (under $0.01), and buying a token for the first time also sets aside about 0.002 SOL for its account. Add about 0.01 SOL to this wallet, then trade.'
-        : `This wallet has only ${fromSmallestUnit(s.gas.lamports, 9)} SOL, too little for the network fee and a new token account. Add about 0.01 SOL, then trade.`));
+      card.append(banner('info', `No SOL needed · network fee paid in ${s.from.symbol} (about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)})`));
+    } else if (lowGas && !s.error) {
+      card.append(banner('warn', 'Add a little SOL (about 0.01) to pay the network fee.'));
     }
     if (s.phase === 'tracking') card.append(banner('info', 'Sent. Waiting for the network to confirm. Do not send it again.'));
     if (s.phase === 'done' && s.execution) {

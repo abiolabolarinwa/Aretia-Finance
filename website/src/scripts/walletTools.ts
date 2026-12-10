@@ -405,7 +405,7 @@ export function explainTrialError(error: string | null | undefined): string {
 export function explainProgramError(error: string): string {
   // The wallet itself cannot pay the network fee: it has no SOL (InvalidAccountForFee) or too little.
   if (/InvalidAccountForFee|InsufficientFundsForFee|insufficient lamports|InsufficientFundsForRent/i.test(error)) {
-    return 'Your wallet needs a little SOL to pay the Solana network fee (under $0.01), plus about 0.002 SOL the first time it holds a new token. Add about 0.01 SOL, then try again. Nothing was sent.';
+    return 'Add a little SOL (about 0.01) to pay the network fee. Nothing was sent.';
   }
   const m = /Program (\w+) failed: custom program error: 0x([0-9a-fA-F]+)/.exec(error);
   if (m && m[1] === METEORA_DAMM_PROGRAM) {

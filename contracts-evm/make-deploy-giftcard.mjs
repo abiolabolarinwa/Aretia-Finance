@@ -34,19 +34,20 @@ const TITLE = MAIN ? 'Deploy Aretia GiftCard — MAINNET (real USDC)' : 'Deploy 
 const WARN = MAIN
   ? `MAINNET. Real gas and, once live, real USDC. The contract is UNAUDITED. It is immutable: the 1% fee wallet, USDC and the ${MAX / 1e6} USDC maximum per gift cannot be changed later (redeploy to change them). Check every USDC address on Circle's page and the fee wallet before pressing Deploy.`
   : `TEST networks and Circle's test USDC only. Unaudited contract. Your wallet asks you to approve each deployment and pays the test gas.`;
-writeFileSync(new URL(OUT, import.meta.url), `<!doctype html><meta charset="utf-8"><title>${TITLE}</title>
+writeFileSync(new URL(OUT, import.meta.url), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title>
 <style>body{font:15px system-ui;max-width:760px;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem .9rem;margin:.2rem}td,th{padding:.35rem .5rem;text-align:left;border-bottom:1px solid #ddd}code{word-break:break-all}.warn{background:#fff4e0;border:1px solid #e0b060;padding:.6rem .8rem;border-radius:8px}</style>
 <h1>${TITLE}</h1>
 <p class="warn">${WARN}
 Constructor: (network's Circle USDC, 1 USDC minimum, ${(MAX / 1e6).toLocaleString('en-US')} USDC maximum, Aretia fee wallet ${FEE_WALLET}). Built with ${a.compiler}.</p>
-<table><thead><tr><th>Network</th><th>Test USDC</th><th></th><th>Contract</th></tr></thead><tbody id="rows"></tbody></table>
-<h2>Cloudflare settings</h2><p>Copy these lines back to Claude when every network you want is done:</p><pre id="env"></pre>
+<table><thead><tr><th>Network</th><th>${MAIN ? 'USDC' : 'Test USDC'}</th><th></th><th>Contract</th></tr></thead><tbody id="rows"></tbody></table>
+<h2>Cloudflare settings</h2><p>When every network you want shows an address, press Copy and paste the lines to Claude. They are kept in this browser, so closing the page loses nothing.</p><pre id="env"></pre><button id="copy">Copy lines</button>
 <script>
 const OPTS = ${JSON.stringify(opts)};
-const done = {};
+const SAVE = 'aretia-giftcard-deploy-' + (OPTS[0].chainId === 1 ? 'mainnet' : 'test');
+const done = JSON.parse(localStorage.getItem(SAVE) || '{}');
 const eth = () => { if (!window.ethereum) throw new Error('No browser wallet found.'); return window.ethereum; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function env() { document.getElementById('env').textContent = (${MAIN} ? '' : 'GIFTCARD_TESTNET=1\n') + Object.entries(done).map(([k, v]) => 'GIFTCARD_CONTRACT_' + k + '=' + v).join('\n'); }
+function env() { localStorage.setItem(SAVE, JSON.stringify(done)); document.getElementById('env').textContent = (${MAIN} ? '' : 'GIFTCARD_TESTNET=1\\n') + Object.entries(done).map(([k, v]) => 'GIFTCARD_CONTRACT_' + k + '=' + v).join('\\n'); }
 OPTS.forEach((o) => {
   const tr = document.createElement('tr');
   tr.innerHTML = '<td>' + o.name + ' (' + o.chainId + ')</td><td><code>' + o.usdc + '</code></td><td><button>Deploy</button></td><td class="out">—</td>';
@@ -69,9 +70,12 @@ OPTS.forEach((o) => {
       out.innerHTML = '<a target="_blank" href="' + o.explorer + r.contractAddress + '"><code>' + r.contractAddress + '</code></a>';
     } catch (e) { out.textContent = String(e.message || e); b.disabled = false; }
   };
+  if (done[o.key]) { out.innerHTML = '<a target="_blank" href="' + o.explorer + done[o.key] + '"><code>' + done[o.key] + '</code></a>'; tr.querySelector('button').disabled = true; }
   document.getElementById('rows').append(tr);
 });
 env();
+document.getElementById('copy').onclick = async (ev) => { await navigator.clipboard.writeText(document.getElementById('env').textContent); ev.target.textContent = 'Copied'; };
 </script>
 `);
+if (MAIN) writeFileSync(new URL('../website/public/giftcard-deploy.html', import.meta.url), readFileSync(new URL(OUT, import.meta.url)));
 console.log('wrote', OUT, opts.length, 'networks, max', MAX / 1e6, 'USDC');

@@ -162,6 +162,8 @@ export interface TableHandlers {
   isVerified: ((chain: LaunchChain, address: string) => boolean) | null;
   /** The description and links the token's creator saved with Aretia, when known. */
   meta?: (r: LaunchView) => TokenMeta | undefined;
+  /** The @username a creator chose with Aretia, when known (without the @). */
+  creatorName?: (address: string) => string | null;
   now: number;
 }
 
@@ -229,8 +231,9 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     if (imitates) line.append(imitates);
     names.append(line, el('small', 'wapp-mt__fullname', `${name || 'No name given'} · ${CHAINS[r.chain].name}`));
     if (r.creator) {
-      const by = el('a', 'wapp-lb__by', `by ${r.creator.slice(0, 4)}…${r.creator.slice(-4)}`);
-      by.href = `#/launchbox/creator/${encodeURIComponent(r.creator)}`;
+      const uname = h.creatorName?.(r.creator) ?? null;
+      const by = el('a', 'wapp-lb__by', uname ? `by @${uname}` : `by ${r.creator.slice(0, 4)}…${r.creator.slice(-4)}`);
+      by.href = `#/launchbox/creator/${uname ? `@${uname}` : encodeURIComponent(r.creator)}`;
       by.title = 'All tokens by this creator';
       by.addEventListener('click', (e) => e.stopPropagation());
       names.append(by);
@@ -343,6 +346,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       if (!res.ok) throw new Error(String(res.status));
       data = (await res.json()) as LaunchBoxData;
       failed = false;
+      void askNames();
     } catch {
       failed = true;
     } finally {
@@ -607,12 +611,38 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
         selectedKey: chosenKey,
         isVerified: verified,
         meta: (r) => metas.get(`${r.chain}:${r.address}`),
+        creatorName: (a) => names.get(nameKey(a)) ?? null,
         now: Date.now(),
       }),
     );
   }
 
   const creatorHost = el('div', 'wapp-lb__creatorhost');
+  /** Creators' @usernames (api/_profiles.ts "creators"), asked once per address. Ethereum-style keys are lower case. */
+  const names = new Map<string, string>();
+  const askedNames = new Set<string>();
+  const nameKey = (a: string): string => (a.startsWith('0x') ? a.toLowerCase() : a);
+  /** The page's creator: the @username from the address (if the page is at @name), and that person's wallets. */
+  let creatorName: string | null = null;
+  const profilePost = async <T>(payload: unknown): Promise<T | null> => {
+    try {
+      const res = await fetch('/api/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+      return res.ok ? ((await res.json()) as T) : null;
+    } catch {
+      return null;
+    }
+  };
+  async function askNames(): Promise<void> {
+    if (data?.setup !== 'ok') return;
+    const want = [...new Set(data.launches.map((r) => r.creator).filter((c): c is string => !!c).map(nameKey))].filter((a) => !askedNames.has(a)).slice(0, 100);
+    if (want.length === 0) return;
+    want.forEach((a) => askedNames.add(a));
+    const out = await profilePost<{ names: Record<string, string> }>({ op: 'creators', addresses: want });
+    if (!out?.names || Object.keys(out.names).length === 0) return;
+    for (const [a, n] of Object.entries(out.names)) names.set(nameKey(a), n);
+    renderList();
+    drawCreator();
+  }
   /** The connected wallets, so "My tokens" can open the person's own creator page. */
   const myWallets = (): string[] => {
     const out: string[] = [];
@@ -625,23 +655,31 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   /** A creator's page: who launched these, their figures, and a link to share that counts traders they bring as their referrals. */
   function drawCreator(): void {
     creatorHost.textContent = '';
-    const c = filter.creator;
-    if (!c) {
+    const list = filter.creators;
+    if (!list) {
       const mine = data?.setup === 'ok' ? myWallets().find((w) => data!.launches.some((r) => sameCreator(r.creator, w))) : undefined;
       if (mine) {
         const a = el('a', 'wapp__btn wapp__btn--ghost wapp-lb__mine', 'My tokens and creator page');
-        a.href = `#/launchbox/creator/${encodeURIComponent(mine)}`;
+        const n = names.get(nameKey(mine));
+        a.href = `#/launchbox/creator/${n ? `@${n}` : encodeURIComponent(mine)}`;
         creatorHost.append(a);
       }
       return;
     }
     const card = el('section', 'wapp-lb__creator');
-    const st = data?.setup === 'ok' ? creatorStats(data.launches, c) : null;
-    const isMe = myWallets().some((w) => sameCreator(w, c));
+    const c = list[0];
+    if (!c) {
+      card.append(el('h2', 'wapp-lb__headline', creatorName ? `@${creatorName}` : 'Creator'), el('p', 'wapp-lb__fine', 'No tokens launched with Aretia by this creator yet.'));
+      creatorHost.append(card);
+      return;
+    }
+    const st = data?.setup === 'ok' ? creatorStats(data.launches, list) : null;
+    const isMe = myWallets().some((w) => list.some((x) => sameCreator(w, x)));
+    const uname = creatorName ?? names.get(nameKey(c)) ?? null;
     const top = el('div', 'wapp-lb__creator-top');
     const back = el('a', 'wapp-lb__creator-back', '← All tokens');
     back.href = '#/launchbox';
-    top.append(back, el('span', 'wapp__eyebrow', isMe ? 'Your creator page' : 'Creator'), el('h2', 'wapp-lb__headline', `${c.slice(0, 6)}…${c.slice(-4)}`));
+    top.append(back, el('span', 'wapp__eyebrow', isMe ? 'Your creator page' : 'Creator'), el('h2', 'wapp-lb__headline', uname ? `@${uname}` : `${c.slice(0, 6)}…${c.slice(-4)}`));
     const figures = el('div', 'wapp-lb__creator-stats');
     const fig = (label: string, value: string): void => {
       const b = el('div', 'wapp-lb__stat');
@@ -655,7 +693,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     fig('Creating since', st?.first ? formatAge(Date.now() - st.first) : '–');
     const share = el('button', 'wapp__btn wapp__btn--primary', isMe ? 'Share my creator page' : 'Share this creator');
     share.type = 'button';
-    const url = creatorPageUrl(c);
+    const url = creatorPageUrl(c, uname);
     share.addEventListener('click', () => {
       const text = isMe ? 'My tokens on Aretia, with live charts and figures.' : 'Tokens by this creator on Aretia.';
       if (typeof navigator.share === 'function') void navigator.share({ title: 'Aretia creator', text, url }).catch(() => undefined);
@@ -665,13 +703,15 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     if (isMe) card.append(el('p', 'wapp-lb__fine', 'Your link carries your address as the referral: people who join and trade through it count toward your Invite earnings, as set out on the Invite page.'));
     creatorHost.append(card);
   }
-  /** Reads a creator page from the address: #/launchbox/creator/<address>. */
-  function creatorFromHash(): string | undefined {
+  /** Reads a creator page from the address: #/launchbox/creator/@name or #/launchbox/creator/<wallet>. */
+  function creatorFromHash(): { name: string } | { wallet: string } | undefined {
     const m = /^#\/launchbox\/creator\/([^/?#]+)/.exec(location.hash);
     if (!m) return undefined;
     const v = decodeURIComponent(m[1]!);
-    return /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(v) ? v : undefined;
+    if (/^@[a-z0-9_]{3,20}$/i.test(v)) return { name: v.slice(1).toLowerCase() };
+    return /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(v) ? { wallet: v } : undefined;
   }
+  let creatorRoute = '';
 
   function render(): void {
     root!.textContent = '';
@@ -724,9 +764,21 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   return {
     onShow() {
       const c = creatorFromHash();
-      if (c !== filter.creator) {
-        filter.creator = c;
+      const key = c ? ('name' in c ? `@${c.name}` : c.wallet) : '';
+      if (key !== creatorRoute) {
+        creatorRoute = key;
         chosen = null;
+        creatorName = c && 'name' in c ? c.name : null;
+        filter.creators = c ? ('wallet' in c ? [c.wallet] : []) : undefined;
+        // A page at @name: that person's wallets, then the list and figures again.
+        if (c && 'name' in c) {
+          void profilePost<{ wallets: string[] }>({ op: 'creators', username: c.name }).then((r) => {
+            if (creatorRoute !== key) return;
+            filter.creators = r?.wallets ?? [];
+            renderList();
+            drawCreator();
+          });
+        }
       }
       render();
       void load();

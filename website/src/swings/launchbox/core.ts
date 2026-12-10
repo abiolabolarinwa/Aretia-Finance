@@ -375,8 +375,8 @@ export interface Filter {
   tab: Tab;
   chain: LaunchChain | '';
   query: string;
-  /** A creator's page: only the tokens this wallet launched. */
-  creator?: string;
+  /** A creator's page: only the tokens these wallets launched (one creator, who may have several wallets under one @username). */
+  creators?: string[];
 }
 export type SortKey = 'age' | 'price' | 'change' | 'volume' | 'liquidity' | 'cap';
 export interface Sort {
@@ -388,8 +388,9 @@ export interface Sort {
 export const sameCreator = (a: string | null, b: string): boolean => !!a && (a.startsWith('0x') ? a.toLowerCase() === b.toLowerCase() : a === b);
 
 /** A creator's figures across the tokens they launched: count, combined day volume and liquidity, and the best mover today. */
-export function creatorStats(rows: readonly LaunchView[], creator: string): { tokens: number; volumeUsd: number | null; liquidityUsd: number | null; best: LaunchView | null; first: number | null } {
-  const mine = rows.filter((r) => sameCreator(r.creator, creator) && !isUnsafeName(r.symbol, r.name));
+export function creatorStats(rows: readonly LaunchView[], creator: string | readonly string[]): { tokens: number; volumeUsd: number | null; liquidityUsd: number | null; best: LaunchView | null; first: number | null } {
+  const list = typeof creator === 'string' ? [creator] : creator;
+  const mine = rows.filter((r) => list.some((c) => sameCreator(r.creator, c)) && !isUnsafeName(r.symbol, r.name));
   const sum = (k: 'volume24hUsd' | 'liquidityUsd'): number | null => {
     const v = mine.map((r) => r[k]).filter((x): x is number => x !== null && Number.isFinite(x));
     return v.length ? v.reduce((a, b) => a + b, 0) : null;
@@ -399,8 +400,10 @@ export function creatorStats(rows: readonly LaunchView[], creator: string): { to
   return { tokens: mine.length, volumeUsd: sum('volume24hUsd'), liquidityUsd: sum('liquidityUsd'), best, first: times.length ? Math.min(...times) : null };
 }
 
-/** A creator's page, shareable: their tokens in Launch Box, with their address as the referral, so traders they bring count for them. */
-export const creatorPageUrl = (creator: string, origin = 'https://aretiafinance.com'): string => `${origin}/wallet?ref=${encodeURIComponent(creator)}#/launchbox/creator/${encodeURIComponent(creator)}`;
+/** A creator's page, shareable: at @username when they have one (else their address), with their wallet as the referral, so traders
+ * they bring count for them. */
+export const creatorPageUrl = (wallet: string, username: string | null = null, origin = 'https://aretiafinance.com'): string =>
+  `${origin}/wallet?ref=${encodeURIComponent(wallet)}#/launchbox/creator/${username ? `@${username}` : encodeURIComponent(wallet)}`;
 
 export function filterLaunches(rows: readonly LaunchView[], f: Filter): LaunchView[] {
   const q = f.query.trim().toLowerCase();
@@ -408,7 +411,7 @@ export function filterLaunches(rows: readonly LaunchView[], f: Filter): LaunchVi
     // A name that is abusive or dressed up with look-alike letters is kept off the list, as on every other Aretia list.
     if (isUnsafeName(r.symbol, r.name)) return false;
     if (f.chain && r.chain !== f.chain) return false;
-    if (f.creator && !sameCreator(r.creator, f.creator)) return false;
+    if (f.creators && !f.creators.some((c) => sameCreator(r.creator, c))) return false;
     if (f.tab === 'curve' && !(r.curve && (r.curve.status === 'trading' || r.curve.status === 'soldOut'))) return false;
     if (f.tab === 'pool' && !r.pool) return false;
     if (!q) return true;

@@ -356,5 +356,7 @@ describe('creator pages', () => {
     expect(st.best?.symbol).toBe('B');
     expect(st.first).toBe(500);
     expect(creatorPageUrl('0xaa')).toBe('https://aretiafinance.com/wallet?ref=0xaa#/launchbox/creator/0xaa');
+    expect(creatorPageUrl('0xaa', 'ada')).toBe('https://aretiafinance.com/wallet?ref=0xaa#/launchbox/creator/@ada');
+    expect(creatorStats([row({}), row({ creator: '0xbb', address: '0x3' })], ['0xaa', '0xBB']).tokens).toBe(2);
   });
 });

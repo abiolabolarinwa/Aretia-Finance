@@ -137,6 +137,31 @@ export async function handleProfile(input: ProfileInput): Promise<ProfileOutput>
   const db = input.db;
   const dbDown = (): ProfileOutput => json(502, { error: 'database', message: 'Profiles are not available right now.' }, headers);
 
+  // Launch Box creators (public): wallet addresses to the @usernames chosen for them, or one @username to its wallets, so a token can say
+  // "by @name" and a creator page can live at @name. Only usernames people chose and their own proven wallets; nothing else is returned.
+  if (op === 'creators') {
+    if (overBudget(`profilecreators:${input.ip}`, input.now, 30)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
+    try {
+      if (typeof body.username === 'string') {
+        const u = normaliseUsername(body.username);
+        if (!/^[a-z0-9_]{3,20}$/.test(u)) return json(200, { wallets: [] }, headers);
+        const rows = await all(db, "select w.address from profile_wallets w join profiles p on p.id = w.profile_id where p.username = ? and p.status = 'active'", u);
+        return json(200, { username: u, wallets: rows.map((r) => String(r.address)) }, headers);
+      }
+      const list = Array.isArray(body.addresses) ? body.addresses.filter((a): a is string => typeof a === 'string' && a.length <= 64).slice(0, 100) : [];
+      const names: Record<string, string> = {};
+      for (const a of list) {
+        const kind = looksLikeAddress(a);
+        if (!kind) continue;
+        const r = (await all(db, "select p.username from profile_wallets w join profiles p on p.id = w.profile_id where w.network = ? and w.address_norm = ? and p.status = 'active' and p.username is not null", kind, norm(kind, a)))[0];
+        if (r?.username) names[a] = String(r.username);
+      }
+      return json(200, { names }, headers);
+    } catch {
+      return dbDown();
+    }
+  }
+
   if (op === 'nonce') {
     if (overBudget(`profilenonce:${input.ip}`, input.now, NONCES_PER_MINUTE)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
     const nonce = randomHex(16);

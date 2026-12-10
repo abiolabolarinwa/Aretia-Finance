@@ -5534,4 +5534,15 @@ const sendTips = [
   .wsd__card--skel .wsd__text { flex: 1 1 auto; }
   @keyframes wsd-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
   @media (prefers-reduced-motion: reduce) { .wsd__bone { animation: none; } }
+
+  /* Launch Box creator pages: "by …" under each token, the creator header with figures and a share button, and "My tokens". */
+  .wapp-lb__by { display: inline-block; margin-top: 2px; font-size: 11.5px; color: #818cf8; text-decoration: none; }
+  .wapp-lb__by:hover { text-decoration: underline; }
+  .wapp-lb__mine { margin: 0 0 10px; }
+  .wapp-lb__creator { display: grid; gap: 14px; margin-bottom: 14px; padding: 20px 22px; border-radius: 18px; background: linear-gradient(135deg, rgba(99, 102, 241, 0.16), rgba(99, 102, 241, 0.03)); border: 1px solid rgba(99, 102, 241, 0.3); }
+  .wapp-lb__creator-top { display: grid; gap: 4px; }
+  .wapp-lb__creator-back { font-size: 13px; color: var(--color-muted); text-decoration: none; }
+  .wapp-lb__creator-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .wapp-lb__creator > .wapp__btn { justify-self: start; }
+  .wapp-lb__fine { margin: 0; font-size: 12px; color: var(--color-muted); }
 </style>

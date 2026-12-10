@@ -68,6 +68,8 @@ export interface NetworkView {
   testnet: boolean;
   /** A public RPC the page may read from (receipts, balances); never a keyed one. */
   rpc: string;
+  /** The largest gift allowed now, in USDC units (capUnits). */
+  maxUnits: string;
 }
 
 export const MIN_UNITS = 1_000_000n; // 1 USDC
@@ -77,7 +79,16 @@ export const feeOf = (units: bigint): bigint => units / FEE_DIVISOR;
 /** The management fee wallets the contracts pay (contracts-evm/AretiaGiftCard.sol feeWallet, program FEE_WALLET). */
 export const FEE_WALLET_EVM = '0xeb8725e16e504036c2166aa47804d88ecc4d0945';
 export const FEE_WALLET_SOL = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
-export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC
+export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC: the contracts' own upper limit on test networks
+/** Until an independent audit, a mainnet gift is at most 100 USDC (the mainnet contracts are deployed with this maximum too). */
+export const MAINNET_CAP_UNITS = 100_000_000n;
+/** The largest gift the server accepts now: GIFTCARD_MAX_USDC if set (whole USDC, never above MAX_UNITS), else 10,000 on test
+ *  networks and 100 on mainnet. */
+export function capUnits(testnet: boolean, maxUsdc?: string): bigint {
+  const own = maxUsdc && /^\d{1,6}$/.test(maxUsdc) ? BigInt(maxUsdc) * 1_000_000n : null;
+  const cap = own ?? (testnet ? MAX_UNITS : MAINNET_CAP_UNITS);
+  return cap > MAX_UNITS ? MAX_UNITS : cap < MIN_UNITS ? MIN_UNITS : cap;
+}
 export const EXPIRY_DAYS = [7, 30, 60, 90] as const;
 export const THEMES = ['classic', 'celebration', 'birthday', 'thank-you', 'congratulations', 'love', 'festive', 'minimal', 'silver', 'jade', 'sapphire', 'ruby', 'platinum', 'gold', 'diamond'] as const;
 export type Theme = (typeof THEMES)[number];

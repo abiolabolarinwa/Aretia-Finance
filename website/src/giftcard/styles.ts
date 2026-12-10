@@ -102,6 +102,7 @@ const CSS = `
 .gc-kv span { color: var(--gc-mute); }
 .gc-kv strong { text-align: right; overflow-wrap: anywhere; }
 .gc-tick { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.gc-shop__item--locked { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .gc-actions-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .gc-actions-row > * { flex: 1 1 160px; }
 .gc-progress { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

@@ -18,6 +18,15 @@ describe('records', () => {
     await handleRecord({ ...base, fetchImpl: ok, body: { op: 'seen', address: SOL, network: 'solana', email: 'a@b.co' } });
     expect(rows[1]?.[2]).toBe('a@b.co');
   });
+  it('saves activity only when the chain shows it', async () => {
+    rows.length = 0;
+    const act = { op: 'activity', address: SOL, network: 'solana', chain: 'solana', kind: 'swap', tx: '5'.repeat(88) };
+    expect((await handleRecord({ ...base, fetchImpl: vi.fn(), verify: async () => 'pending', body: act })).status).toBe(202);
+    expect((await handleRecord({ ...base, fetchImpl: vi.fn(), verify: async () => 'no', body: act })).status).toBe(422);
+    expect(rows.length).toBe(0);
+    expect((await handleRecord({ ...base, fetchImpl: vi.fn(), verify: async () => 'ok', body: act })).status).toBe(204);
+    expect(rows.length).toBe(1);
+  });
   it('has no read and refuses other sites', async () => {
     expect((await handleRecord({ ...base, fetchImpl: vi.fn(), body: { op: 'list', address: SOL, network: 'solana' } })).status).toBe(400);
     expect((await handleRecord({ ...base, origin: 'https://x.example', fetchImpl: vi.fn(), body: {} })).status).toBe(403);

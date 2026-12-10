@@ -87,6 +87,7 @@ import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
+import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
 import { setSheetVerb, mountSwapSheet, rateLabel, stageFor, type SheetModel } from './walletSwapSheet';
 import { assessMevExposure } from '../swings/core/mev.js';
 import { normalizeTokenRef } from '../swings/core/token.js';
@@ -848,6 +849,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           if (s.gas.owner !== owner) return;
           s.gas.lamports = BigInt(r.value);
           render();
+          if (s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS) void sponsorTerms().then(() => render());
         })
         .catch(() => undefined);
     }
@@ -1699,7 +1701,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // A failed swap is told once, below, with what to try; it is not repeated here.
     if (s.error && !(s.phase === 'done' && s.execution?.status === 'failed')) card.append(banner('warn', s.error));
     if (s.notice) card.append(banner('info', s.notice));
-    if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress()) {
+    const gasFree = knownSponsorTerms();
+    if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress() && gasFree && s.from && gasFree.mints.includes(s.from.mint)) {
+      // Gas-free (src/swings/solana/sponsor.ts): Aretia pays the SOL fee, paid back in the coin being spent.
+      card.append(banner('info', `No SOL needed: Aretia pays the network fee and you pay it back in ${s.from.symbol}, about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)}, plus about $${(Number(gasFree.charge.perAccountUnits) / 1e6).toFixed(2)} the first time you hold a new token (its account).`));
+    } else if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress()) {
       card.append(banner('warn', s.gas.lamports === 0n
         ? 'This wallet has no SOL. Every Solana trade pays a small network fee in SOL (under $0.01), and buying a token for the first time also sets aside about 0.002 SOL for its account. Add about 0.01 SOL to this wallet, then trade.'
         : `This wallet has only ${fromSmallestUnit(s.gas.lamports, 9)} SOL, too little for the network fee and a new token account. Add about 0.01 SOL, then trade.`));

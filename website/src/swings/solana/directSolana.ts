@@ -22,6 +22,7 @@ import type { LiquidityPool } from '../engine/types.js';
 import { buildRouteTransaction, WSOL_MINT, type BuiltRoute, type RouteBuildOptions, type RouteStep } from './builder.js';
 import { checkTip, DEFAULT_TIP_LAMPORTS, pickTipAccount } from './jito.js';
 import type { SolRpc } from './raydiumCpmm.js';
+import { shouldSponsor, sponsorTransaction } from './sponsor.js';
 import { simulateSolanaSwap, type SolanaSimResult } from './simulate.js';
 import { createSolanaVenues, type SolanaVenue } from './venues.js';
 
@@ -166,7 +167,17 @@ export class DirectSolanaProvider implements DexProvider {
     };
   }
 
-  private build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute> {
+  private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint }> {
+    const built = await this.buildPlain(web3, user, legs, o, blockhash);
+    // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
+    const mint = legs[0]?.tokenIn.address;
+    const terms = mint ? await shouldSponsor(this.deps.rpc, user, mint, o.nativeIn) : null;
+    if (!terms || !mint) return built;
+    const s = sponsorTransaction(web3, built.transaction, terms, user, mint);
+    return { ...built, transaction: s.transaction, gasCharge: s.charge };
+  }
+
+  private buildPlain(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute> {
     return buildRouteTransaction(web3, { user, steps: legs.map((l) => this.stepOf(l, user)), nativeIn: o.nativeIn, nativeOut: o.nativeOut, closeWsol: o.closeWsol, recentBlockhash: blockhash, ...(o.priority !== undefined ? { priorityMicroLamports: o.priority } : {}), ...(o.tip ? { tip: o.tip } : {}), ...(o.prelude ? { prelude: o.prelude } : {}) });
   }
 
@@ -197,14 +208,15 @@ export class DirectSolanaProvider implements DexProvider {
     }
   }
 
-  private simulate(built: BuiltRoute, user: string, route: { nativeIn: boolean; outputIsNative: boolean; amountIn: bigint; minOut: bigint }, watch: string[] = []): Promise<SolanaSimResult> {
+  private simulate(built: BuiltRoute & { gasCharge?: bigint }, user: string, route: { nativeIn: boolean; outputIsNative: boolean; amountIn: bigint; minOut: bigint }, watch: string[] = []): Promise<SolanaSimResult> {
     return simulateSolanaSwap(this.deps.rpc, built.transaction, {
       user,
       inAccount: built.inAccount,
       outAccount: built.outAccount,
       inputIsSol: route.nativeIn,
       outputIsSol: route.outputIsNative,
-      amountIn: route.amountIn,
+      // A gas-free trade also pays the network fee back in the coin being spent.
+      amountIn: route.amountIn + (built.gasCharge ?? 0n),
       minOut: route.minOut,
       overheadLamports: OVERHEAD_LAMPORTS,
       watch,

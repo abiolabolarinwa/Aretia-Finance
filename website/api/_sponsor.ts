@@ -1,0 +1,210 @@
+/**
+ * POST /api/sponsor: gas-free Solana trades. Aretia's fee-payer wallet pays the network fee (and the rent of a new token account) so a
+ * wallet holding only USDC or USDT can trade; the same transaction pays Aretia back in that stablecoin. Owner decision 2026-12-10.
+ *
+ *   { op: 'terms' }                      -> { payer, mints, charge: { baseUnits, perAccountUnits } }   (public; prices in 6-decimal units)
+ *   { op: 'send', tx }                   -> { signature }   a transaction the user has signed; checked, co-signed as fee payer, sent
+ *
+ * THE FEE PAYER IS A HOT WALLET, so nothing is signed unless every rule below holds (checkSponsored):
+ *  - no address lookup tables (every account is visible), at most 2 signatures: the payer first, then the user, whose signature must verify;
+ *  - the payer appears in no instruction at all, except as the funding account (first account) of an Associated Token Account create;
+ *  - the priority fee is capped; the transaction carries a USDC/USDT transfer from the user to Aretia's fee wallet covering fee + rent;
+ *  - the network's own simulation (with signatures checked) succeeds; a per-wallet and a daily total cap hold (D1 table sponsored_tx).
+ * Off unless SOLANA_SPONSOR_SECRET (the fee payer's 64-byte secret key, base58) is set.
+ */
+import type * as Web3 from '@solana/web3.js';
+import nacl from 'tweetnacl';
+import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
+import type { D1Like } from './_d1Rest.js';
+
+export interface SponsorEnv extends ProxyEnv {
+  SOLANA_SPONSOR_SECRET?: string;
+  SOLANA_RPC_URL?: string;
+  /** Most lamports the fee payer may spend in a day (default 0.5 SOL). */
+  SPONSOR_DAILY_LAMPORTS?: string;
+}
+export interface SponsorInput {
+  method: string;
+  origin: string | null;
+  ip: string;
+  body: unknown;
+  db: D1Like | null;
+  env: SponsorEnv;
+  fetchImpl: typeof fetch;
+  now: number;
+}
+
+export const FEE_WALLET = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
+export const STABLE_MINTS = ['EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'];
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xT1Y1VdmB2L6sdgSH';
+const COMPUTE_BUDGET = 'ComputeBudget111111111111111111111111111111';
+export const RENT_LAMPORTS = 2_039_280;
+const BASE_FEE_LAMPORTS = 5_000;
+/** Highest priority price the payer will fund, in micro-lamports per compute unit. */
+export const MAX_CU_PRICE = 500_000;
+const DEFAULT_CU_LIMIT = 200_000;
+const MAX_CU_LIMIT = 1_400_000;
+/** What Aretia charges on top of the cost, in dollars: a cent, plus 20% for the SOL price moving. */
+const MARGIN_USD = 0.01;
+const PRICE_SLACK = 1.2;
+const PER_WALLET_PER_DAY = 40;
+const DAY = 86_400_000;
+
+const json = (status: number, data: unknown) => ({ status, body: JSON.stringify(data), headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+let solPrice: { at: number; usd: number } | null = null;
+/** SOL in dollars from Hyperliquid's free public prices, kept a minute. */
+export async function solUsd(fetchImpl: typeof fetch, now: number): Promise<number> {
+  if (solPrice && now - solPrice.at < 60_000) return solPrice.usd;
+  const res = await fetchImpl('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'allMids' }), signal: AbortSignal.timeout(6000) });
+  const usd = Number(((await res.json()) as Record<string, string>).SOL);
+  if (!Number.isFinite(usd) || usd <= 0) throw new Error('no SOL price');
+  solPrice = { at: now, usd };
+  return usd;
+}
+
+/** Charge in 6-decimal stablecoin units for this many lamports of cost. */
+export const chargeFor = (lamports: number, usd: number): bigint => BigInt(Math.ceil(((lamports / 1e9) * usd * PRICE_SLACK + MARGIN_USD) * 1e6));
+
+export interface Checked {
+  ok: boolean;
+  reason?: string;
+  user?: string;
+  costLamports?: number;
+  paidUnits?: bigint;
+  paidMint?: string;
+}
+
+/** Every rule but the simulation and the caps. Pure apart from web3 maths. */
+export function checkSponsored(web3: typeof Web3, tx: Web3.VersionedTransaction, payer: string, usd: number): Checked {
+  const m = tx.message;
+  const no = (reason: string): Checked => ({ ok: false, reason });
+  if ('addressTableLookups' in m && m.addressTableLookups.length > 0) return no('lookup tables are not allowed');
+  const keys = m.staticAccountKeys.map((k) => k.toBase58());
+  if (m.header.numRequiredSignatures !== 2 || keys[0] !== payer) return no('the fee payer must be first of exactly two signers');
+  const user = keys[1]!;
+  if (user === payer) return no('the user cannot be the fee payer');
+  const userSig = tx.signatures[1];
+  if (!userSig || !nacl.sign.detached.verify(m.serialize(), userSig, m.staticAccountKeys[1]!.toBytes())) return no('the user has not signed it');
+  const feeAtas = new Map(STABLE_MINTS.map((mint) => [web3.PublicKey.findProgramAddressSync([new web3.PublicKey(FEE_WALLET).toBuffer(), new web3.PublicKey(TOKEN_PROGRAM).toBuffer(), new web3.PublicKey(mint).toBuffer()], new web3.PublicKey(ATA_PROGRAM))[0].toBase58(), mint]));
+  let creates = 0;
+  let cuPrice = 0;
+  let cuLimit = DEFAULT_CU_LIMIT;
+  let limitSet = false;
+  let paid = 0n;
+  let paidMint: string | undefined;
+  for (const ix of m.compiledInstructions) {
+    const program = keys[ix.programIdIndex];
+    const accounts = ix.accountKeyIndexes;
+    const data = ix.data;
+    if (accounts.includes(0)) {
+      // The payer only ever funds a new associated token account (create = empty data or 0, idempotent = 1).
+      if (program !== ATA_PROGRAM || accounts[0] !== 0 || accounts.indexOf(0, 1) !== -1 || data.length > 1 || (data.length === 1 && data[0]! > 1)) return no('the fee payer is used by an instruction');
+      creates += 1;
+      continue;
+    }
+    if (program === COMPUTE_BUDGET) {
+      const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+      if (data[0] === 2 && data.length >= 5) {
+        cuLimit = view.getUint32(1, true);
+        limitSet = true;
+      }
+      else if (data[0] === 3 && data.length >= 9) cuPrice = Number(view.getBigUint64(1, true));
+      else return no('unexpected compute budget instruction');
+      continue;
+    }
+    if (program === TOKEN_PROGRAM && accounts.length >= 3) {
+      // transfer (3): source, destination, owner · transferChecked (12): source, mint, destination, owner
+      const dest = data[0] === 3 ? keys[accounts[1]!] : data[0] === 12 ? keys[accounts[2]!] : undefined;
+      const owner = data[0] === 3 ? keys[accounts[2]!] : data[0] === 12 ? keys[accounts[3]!] : undefined;
+      if (dest && feeAtas.has(dest) && owner === user && data.length >= 9) {
+        paid += new DataView(data.buffer, data.byteOffset, data.byteLength).getBigUint64(1, true);
+        paidMint = feeAtas.get(dest);
+      }
+    }
+  }
+  if (cuPrice > MAX_CU_PRICE || cuLimit > MAX_CU_LIMIT) return no('the priority fee is above the cap');
+  // Without a stated limit the network allows 200k units per instruction, so a priced transaction must state it.
+  if (cuPrice > 0 && !limitSet) return no('a priority fee needs a compute limit');
+  const costLamports = BASE_FEE_LAMPORTS * 2 + Math.ceil((cuPrice * cuLimit) / 1e6) + creates * RENT_LAMPORTS;
+  const need = chargeFor(costLamports, usd) * 10n / 12n; // the page priced it up to a minute earlier: accept down to the price without the slack
+  if (paid < need) return no(`the network fee is not paid back (needs ${need} units of USDC/USDT)`);
+  return { ok: true, user, costLamports, paidUnits: paid, paidMint };
+}
+
+function payerKeys(web3: typeof Web3, secret: string): Web3.Keypair | null {
+  try {
+    const ALPHA = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    let n = 0n;
+    for (const c of secret.trim()) {
+      const v = ALPHA.indexOf(c);
+      if (v < 0) return null;
+      n = n * 58n + BigInt(v);
+    }
+    const bytes = new Uint8Array(64);
+    for (let i = 63; i >= 0; i--) {
+      bytes[i] = Number(n & 255n);
+      n >>= 8n;
+    }
+    return web3.Keypair.fromSecretKey(bytes);
+  } catch {
+    return null;
+  }
+}
+
+async function rpc<T>(fetchImpl: typeof fetch, url: string, method: string, params: unknown[]): Promise<T> {
+  const res = await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(15_000) });
+  const b = (await res.json()) as { result?: T; error?: { message?: string } };
+  if (b.error) throw new Error(b.error.message ?? 'rpc error');
+  return b.result as T;
+}
+
+export async function handleSponsor(input: SponsorInput) {
+  if (input.method !== 'POST') return json(405, { error: 'method' });
+  if (!isOriginAllowed(input.origin, input.env)) return json(403, { error: 'origin' });
+  const secret = input.env.SOLANA_SPONSOR_SECRET;
+  if (!secret || !input.db) return json(503, { error: 'not-configured' });
+  const web3 = await import('@solana/web3.js');
+  const payer = payerKeys(web3, secret);
+  if (!payer) return json(503, { error: 'not-configured' });
+  const body = (typeof input.body === 'object' && input.body !== null ? input.body : {}) as { op?: unknown; tx?: unknown };
+  let usd: number;
+  try {
+    usd = await solUsd(input.fetchImpl, input.now);
+  } catch {
+    return json(503, { error: 'price', message: 'Gas-free trading is paused for a moment. Try again shortly.' });
+  }
+  if (body.op === 'terms') {
+    return json(200, { payer: payer.publicKey.toBase58(), feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } });
+  }
+  if (body.op !== 'send' || typeof body.tx !== 'string' || body.tx.length > 2400) return json(400, { error: 'bad-request' });
+  if (overLimit(`sponsor:${input.ip}`, input.now)) return json(429, { error: 'rate-limit', message: 'Too many trades at once. Wait a moment.' });
+  let tx: Web3.VersionedTransaction;
+  try {
+    tx = web3.VersionedTransaction.deserialize(Uint8Array.from(atob(body.tx), (c) => c.charCodeAt(0)));
+  } catch {
+    return json(400, { error: 'bad-request' });
+  }
+  const c = checkSponsored(web3, tx, payer.publicKey.toBase58(), usd);
+  if (!c.ok) return json(422, { error: 'refused', message: `Aretia could not pay the network fee for this trade: ${c.reason}.` });
+
+  const since = input.now - DAY;
+  const daily = Number(input.env.SPONSOR_DAILY_LAMPORTS ?? '') || 500_000_000;
+  const row = (await input.db.prepare('select coalesce(sum(lamports), 0) as spent, sum(case when user = ? then 1 else 0 end) as mine from sponsored_tx where at > ?').bind(c.user, since).all<{ spent?: number; mine?: number }>()).results[0] ?? null;
+  if (Number(row?.mine ?? 0) >= PER_WALLET_PER_DAY) return json(429, { error: 'wallet-cap', message: 'This wallet has used its gas-free trades for today. Add a little SOL to keep trading.' });
+  if (Number(row?.spent ?? 0) + c.costLamports! > daily) return json(429, { error: 'daily-cap', message: 'Gas-free trading is full for today. Add a little SOL to trade now.' });
+
+  tx.sign([payer]);
+  const url = input.env.SOLANA_RPC_URL?.trim() || 'https://solana-rpc.publicnode.com';
+  const wire = btoa(String.fromCharCode(...tx.serialize()));
+  try {
+    const sim = await rpc<{ value: { err: unknown } }>(input.fetchImpl, url, 'simulateTransaction', [wire, { encoding: 'base64', sigVerify: true, commitment: 'confirmed' }]);
+    if (sim.value.err !== null) return json(422, { error: 'simulation', message: `The network would reject this trade (${JSON.stringify(sim.value.err).slice(0, 120)}). Nothing was sent.` });
+    const signature = await rpc<string>(input.fetchImpl, url, 'sendTransaction', [wire, { encoding: 'base64', skipPreflight: true, maxRetries: 3 }]);
+    await input.db.prepare('insert into sponsored_tx (signature, user, lamports, paid_units, paid_mint, at) values (?, ?, ?, ?, ?, ?)').bind(signature, c.user, c.costLamports, String(c.paidUnits), c.paidMint ?? null, input.now).run();
+    return json(200, { signature });
+  } catch (e) {
+    return json(502, { error: 'upstream', message: `The trade could not be sent: ${e instanceof Error ? e.message.slice(0, 120) : 'network error'}` });
+  }
+}

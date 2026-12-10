@@ -200,6 +200,15 @@ export class SolanaContextWallet implements WalletAdapter {
   async sendTransaction(tx: SignedTransaction | UnsignedTransaction): Promise<TransactionHash> {
     const signed = 'serialized' in tx ? tx : await this.signTransaction(tx as UnsignedTransaction);
     if (signed.kind !== 'solana' || !('serialized' in signed)) throw new SwingsError('invalid', 'This wallet can only send Solana transactions.');
+    // Gas-free trade: Aretia's server checks it, adds its fee payer's signature and sends it (src/swings/solana/sponsor.ts).
+    const { isSponsored, sendSponsored } = await import('../solana/sponsor.js');
+    if (signed.transaction instanceof Object && 'message' in signed.transaction && 'staticAccountKeys' in (signed.transaction as Web3.VersionedTransaction).message && isSponsored(signed.transaction as Web3.VersionedTransaction, await this.getAddress())) {
+      try {
+        return await sendSponsored(signed.serialized);
+      } catch (e) {
+        throw new SwingsError('invalid', e instanceof Error ? e.message : 'The trade could not be sent.');
+      }
+    }
     // preflight stays on so the network refuses a transaction that cannot succeed before it costs a fee.
     return this.o.rpc<string>('sendTransaction', [toBase64(signed.serialized), { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 3 }]);
   }

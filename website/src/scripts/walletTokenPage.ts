@@ -181,6 +181,11 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
       const dock = el('div', 'wapp-tp__dock');
       // Sell and Buy open the swap card in a sheet from the bottom of the screen (it is put back under the chart when the sheet closes).
       const trade = (side: 'buy' | 'sell'): void => {
+        // Signed out (looking around from a shared link): ask to sign in, instead of a trade box that cannot work.
+        if (document.querySelector<HTMLElement>('[data-wapp]')?.dataset.connected !== 'true') {
+          window.dispatchEvent(new CustomEvent('aretia-ask-signin'));
+          return;
+        }
         if (swapHost && o.mountSwap) {
           o.mountSwap(swapHost, side);
           openInsight({ label: `${side === 'buy' ? 'Buy' : 'Sell'} ${o.symbol}`, el: swapHost });

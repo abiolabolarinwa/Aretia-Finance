@@ -339,7 +339,7 @@ const MAIL_ICON =
  * have a wallet.
  */
 /** Fills a box with the welcome: logo, one line, Google and email, and a quiet link for people who already have a wallet. */
-function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
+function fillWelcome(box: HTMLElement, connectWallet: () => void, browse?: () => void): void {
   const brand = el('div', 'aew__brand');
   const logo = el('img');
   logo.src = '/assets/logo-mark-white-inside.svg';
@@ -370,7 +370,15 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   wallet.type = 'button';
   wallet.addEventListener('click', connectWallet);
   const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
-  box.append(brand, showcase(), title, actions, wallet, fine);
+  box.append(brand, showcase(), title, actions, wallet);
+  // Phones: someone who opened a shared link (a token, a creator page) can look first; Buy or Pay brings the sign-in back.
+  if (browse) {
+    const look = el('button', 'aew__link aew__link--quiet', 'Look around first');
+    look.type = 'button';
+    look.addEventListener('click', browse);
+    box.append(look);
+  }
+  box.append(fine);
 }
 
 /**
@@ -465,7 +473,7 @@ function drawWelcome(): void {
   const screen = el('div', 'aew-screen');
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-label', 'Sign in to Aretia');
-  fillWelcome(screen, connectWallet);
+  fillWelcome(screen, connectWallet, () => { browsing = true; sync(); });
   document.body.append(screen);
 
   const html = document.documentElement;
@@ -474,8 +482,9 @@ function drawWelcome(): void {
   // full-screen sign-in is only for a device with nothing remembered, or right after signing out.
   let remembered = mayRestore();
   let wasConnected = root.dataset.connected === 'true';
+  let browsing = false;
   const sync = (): void => {
-    const show = root.dataset.connected !== 'true' && !remembered;
+    const show = root.dataset.connected !== 'true' && !remembered && !browsing;
     html.toggleAttribute('data-signin', show);
     // While a remembered wallet reconnects (a refresh, a pull to refresh), the welcome in the page stays out of sight too.
     html.toggleAttribute('data-restoring', root.dataset.connected !== 'true' && remembered);
@@ -489,8 +498,13 @@ function drawWelcome(): void {
     wasConnected = now;
     sync();
   }).observe(root, { attributes: true, attributeFilter: ['data-connected'] });
+  // Something that needs a wallet (Buy, Sell) was tapped while looking around: the sign-in comes back.
+  window.addEventListener(ASK_SIGNIN_EVENT, () => { browsing = false; remembered = false; sync(); });
   sync();
 }
+
+/** Asks for the sign-in screen (fired by pages when a signed-out visitor taps something that needs a wallet). */
+export const ASK_SIGNIN_EVENT = 'aretia-ask-signin';
 
 // ---------------------------------------------------------------- export keys
 
@@ -598,7 +612,7 @@ const CSS = `
 .aew__btn--google{background:#fff;color:#1f2937;border:1px solid #dadce0}
 .aew__btn--mail{background:var(--color-brand,#4f46e5);color:#fff;border:0}
 .aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:6px}
-.aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
+.aew__link--quiet{color:#9ca3af;font-weight:500}.aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
 .wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 16%,transparent),transparent 70%),var(--color-bg)}
 
 html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}

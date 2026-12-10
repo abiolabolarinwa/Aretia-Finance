@@ -370,7 +370,64 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void): void {
   wallet.type = 'button';
   wallet.addEventListener('click', connectWallet);
   const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
-  box.append(brand, title, actions, wallet, fine);
+  box.append(brand, showcase(), title, actions, wallet, fine);
+}
+
+/**
+ * Phones: what Aretia does, in four cards that slide by themselves (and by a swipe) between the logo and the sign-in buttons, so the
+ * first screen a new person sees is not an empty space. Still for people who ask for less motion; hidden on wider screens.
+ */
+function showcase(): HTMLElement {
+  const slides: [string, string, string][] = [
+    ['Trade any token', 'Thousands of tokens on 7 networks, with live charts.', '<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6 V64 H4 Z" fill="rgba(34,197,94,.16)"/></svg>'],
+    ['Launch your own token', 'Name it, set the supply, and it is live in minutes.', '<svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="26" fill="rgba(99,102,241,.22)"/><path d="M60 12c8 6 11 15 9 26l-9 8-9-8c-2-11 1-20 9-26z" fill="#818cf8"/><circle cx="60" cy="28" r="4" fill="#fff"/><path d="M51 38l-7 6 9 1M69 38l7 6-9 1" fill="#6366f1"/></svg>'],
+    ['Pay by @username', 'No long addresses. Friends pay you in seconds.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="14" y="14" width="92" height="36" rx="18" fill="rgba(99,102,241,.22)"/><circle cx="34" cy="32" r="11" fill="#6366f1"/><text x="52" y="38" font-size="16" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@you</text></svg>'],
+    ['Gift USDC', 'Send a GiftCard, even to friends new to Aretia.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="30" y="10" width="64" height="42" rx="8" fill="#b8860b" transform="rotate(-8 62 31)"/><rect x="26" y="14" width="64" height="42" rx="8" fill="#6366f1"/><text x="34" y="44" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">$100</text><path d="M58 14v42" stroke="#fde68a" stroke-width="3"/></svg>'],
+  ];
+  const wrap = el('div', 'aew-show');
+  wrap.setAttribute('aria-roledescription', 'carousel');
+  wrap.setAttribute('aria-label', 'What you can do with Aretia');
+  const track = el('div', 'aew-show__track');
+  const dots = el('div', 'aew-show__dots');
+  slides.forEach(([t, d, pic], i) => {
+    const card = el('div', 'aew-show__card');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', `${i + 1} of ${slides.length}: ${t}`);
+    const art = el('div', 'aew-show__art');
+    art.innerHTML = pic;
+    card.append(art, el('strong', 'aew-show__t', t), el('span', 'aew-show__d', d));
+    track.append(card);
+    const dot = el('button', 'aew-show__dot');
+    dot.type = 'button';
+    dot.setAttribute('aria-label', `Show ${t}`);
+    dot.addEventListener('click', () => go(i));
+    dots.append(dot);
+  });
+  wrap.append(track, dots);
+  let at = 0;
+  const mark = (): void => [...dots.children].forEach((d, i) => d.setAttribute('aria-current', String(i === at)));
+  const go = (i: number): void => {
+    at = (i + slides.length) % slides.length;
+    track.scrollTo({ left: at * track.clientWidth, behavior: 'smooth' });
+    mark();
+  };
+  track.addEventListener('scroll', () => {
+    const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (i !== at) {
+      at = i;
+      mark();
+    }
+  }, { passive: true });
+  mark();
+  let paused = false;
+  track.addEventListener('pointerdown', () => (paused = true));
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const timer = window.setInterval(() => {
+      if (!wrap.isConnected) return window.clearInterval(timer);
+      if (!paused && !document.hidden && track.clientWidth > 0) go(at + 1);
+    }, 4000);
+  }
+  return wrap;
 }
 
 /** How long a remembered wallet is given to reconnect before the welcome shows. */
@@ -546,9 +603,21 @@ const CSS = `
 
 html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-screen{display:none}
+.aew-show{display:none;gap:14px;width:100%;max-width:360px}
+.aew-show__track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.aew-show__track::-webkit-scrollbar{display:none}
+.aew-show__card{flex:0 0 100%;display:grid;justify-items:center;gap:8px;scroll-snap-align:center;padding:4px 8px}
+.aew-show__art{display:grid;place-items:center;width:100%;height:120px;border-radius:22px;background:linear-gradient(160deg,rgba(99,102,241,.22),rgba(99,102,241,.04));border:1px solid rgba(99,102,241,.28)}
+.aew-show__art svg{width:150px;height:80px}
+.aew-show__t{font-size:18px;color:#fff}
+.aew-show__d{font-size:14px;line-height:1.4;color:#a1a1aa;max-width:28ch}
+.aew-show__dots{display:flex;justify-content:center;gap:8px}
+.aew-show__dot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#3f3f46;cursor:pointer;transition:width .25s ease,background .25s ease}
+.aew-show__dot[aria-current='true']{width:22px;background:#6366f1}
 @media (max-width:720px){
   html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:#000;color:#fff;overflow:auto}
-  html[data-signin] .aew-screen .aew__brand{margin-bottom:auto;padding-top:8vh}
+  html[data-signin] .aew-screen .aew__brand{padding-top:4vh}
+  html[data-signin] .aew-screen .aew-show{display:grid;margin:auto 0}
   html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
   html[data-signin] .aew-screen .aew__name{color:#fff}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}

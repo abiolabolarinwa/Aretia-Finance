@@ -9,7 +9,7 @@
 import { ProfileClient, ProfileError, type FoundProfile, type ProfileSession } from '../profile/client.js';
 import { checkUsername } from '../profile/username.js';
 import { browserStorage } from '../swings/history.js';
-import { GiftClient, type GiftView, type GiftStats, type Notice, type SignValues, type GiftEvent } from './client.js';
+import { GiftClient, inviteLink, type InviteView, type GiftView, type GiftStats, type Notice, type SignValues, type GiftEvent } from './client.js';
 import { EXPIRY_DAYS, FREE_THEMES, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, type NetworkView, feeOf, TIERS, type Theme, type Tier, formatUsdc, parseUsdc, tierOf } from './networks.js';
 import { evmAction, evmApprove, evmCreate, solActionAccounts, solActionData, solCreateAccounts, solCreateData, type GiftAction } from './txs.js';
 import { installGiftStyles } from './styles.js';
@@ -101,10 +101,12 @@ interface Draft {
   message: string;
   expiryDays: number;
   understood: boolean;
+  /** Sending the gift an invite promised: the invite is marked done once the gift is on its way. */
+  inviteCode?: string;
 }
 const freshDraft = (): Draft => ({ recipient: null, amountText: '', network: null, senderAddress: null, balance: null, fee: null, theme: 'classic', tier: null, message: '', expiryDays: 90, understood: false });
 
-type Screen = { kind: 'home' } | { kind: 'send'; step: number } | { kind: 'progress' } | { kind: 'sent'; gift: GiftView } | { kind: 'gift'; id: string } | { kind: 'notices' };
+type Screen = { kind: 'invite' } | { kind: 'invited'; invite: InviteView } | { kind: 'claimed'; invite: InviteView } | { kind: 'home' } | { kind: 'send'; step: number } | { kind: 'progress' } | { kind: 'sent'; gift: GiftView } | { kind: 'gift'; id: string } | { kind: 'notices' };
 type Tab = 'overview' | 'sent' | 'received' | 'history';
 
 export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } {
@@ -124,6 +126,27 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   let next: number | null = null;
   let unread = 0;
   let draft = freshDraft();
+  let invites: InviteView[] | null = null;
+  /** An invite link this visitor opened (kept on the device until it is claimed), and what it says. */
+  const INVITE_KEY = 'aretia-gift-invite';
+  let pendingInvite: string | null = (() => {
+    try {
+      return localStorage.getItem(INVITE_KEY);
+    } catch {
+      return null;
+    }
+  })();
+  let pendingView: InviteView | null = null;
+  let claiming = false;
+  const forgetInvite = (): void => {
+    pendingInvite = null;
+    pendingView = null;
+    try {
+      localStorage.removeItem(INVITE_KEY);
+    } catch {
+      // nothing kept
+    }
+  };
   let error: string | null = null;
   let busy = false;
   const progress: { label: string; state: 'todo' | 'doing' | 'done' | 'failed' }[] = [];
@@ -154,6 +177,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       const box = tab === 'sent' ? 'sent' : tab === 'received' ? 'received' : 'all';
       const status = tab === 'history' ? filter : tab === 'overview' ? 'all' : 'all';
       const [s, l, n] = await Promise.all([api.stats(), api.list(box, status), api.notifications()]);
+      void api.invites().then((r) => { invites = r.invites; if (screen.kind === 'home') draw(); }).catch(() => undefined);
       stats = s;
       list = tab === 'overview' ? l.gifts.slice(0, 6) : l.gifts;
       next = tab === 'overview' ? null : l.next;
@@ -381,6 +405,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       : el('section', { class: 'gc-stats gc-skel' }, ...[1, 2, 3, 4, 5].map(() => el('div', { class: 'gc-stat' }))));
     if (stats) statsBox.append(el('p', { class: 'gc-fine', text: stats.basis }));
     shell.append(cardShop());
+    shell.append(invitesBox());
 
     const tabs = el('div', { class: 'gc-tabs', attrs: { role: 'tablist' } });
     for (const t of ['overview', 'sent', 'received', 'history'] as Tab[]) {
@@ -480,10 +505,12 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       const q = input.value.trim();
       if (q.length < 2) return void results.replaceChildren();
       timer = window.setTimeout(() => {
-        profiles.lookup(session!, q).then((r) => show(r, 'No Aretia user found. Gifts go only to Aretia users.')).catch((e) => show([], (e as Error).message));
+        profiles.lookup(session!, q).then((r) => show(r, 'No Aretia user found. Send them an invite link below.')).catch((e) => show([], (e as Error).message));
       }, 250);
     });
-    body.append(el('h3', { class: 'gc-h3', text: 'Who is it for?' }), input, results);
+    const inviteCard = btn('', 'gc-invite-cta', () => go({ kind: 'invite' }));
+    inviteCard.append(svg(ICON.gift, 22), el('span', { class: 'gc-row__main' }, el('strong', { text: 'Not on Aretia yet? Send an invite' }), el('small', { text: 'Share a link. They create a free wallet, claim it, and you send the gift. Nothing is locked until then.' })));
+    body.append(el('h3', { class: 'gc-h3', text: 'Who is it for?' }), input, results, inviteCard);
     // People sent to before, from the confirmed list.
     void api.list('sent').then(({ gifts }) => {
       const seen = new Set<string>();
@@ -736,6 +763,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       if (gift.status === 'failed') throw new Error('The gift could not be confirmed as you set it up. Open it from Sent to see the transaction.');
       progress.forEach((p) => (p.state = 'done'));
       busy = false;
+      if (draft.inviteCode) void api.inviteSent(draft.inviteCode, gift.id).catch(() => undefined);
       draft = freshDraft();
       go({ kind: 'sent', gift });
     } catch (e) {
@@ -874,14 +902,207 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     }
   }
 
+  // ---- invites (a gift for someone not on Aretia yet) -----------------------------------------------------------------------
+  const inviteUsd = (i: InviteView): string => formatUsdc(i.amountUnits);
+  const fromName = (i: InviteView): string => i.sender.displayName || (i.sender.username ? `@${i.sender.username}` : 'A friend');
+
+  /** Shown above everything when this visitor opened an invite link: the card, who it is from, and the next step. */
+  function inviteBanner(): HTMLElement {
+    const box = el('section', { class: 'gc-invite-hero' });
+    const v = pendingView;
+    if (!v) {
+      box.append(el('div', { class: 'gc-skel gc-invite-hero__skel' }));
+      return box;
+    }
+    const text = el('div', { class: 'gc-invite-hero__text' },
+      el('span', { class: 'gc-kicker', text: 'A GIFT FOR YOU' }),
+      el('h2', { class: 'gc-h1', text: `${fromName(v)} sent you $${inviteUsd(v)} USDC` }),
+      el('p', { class: 'gc-muted', text: v.status === 'open'
+        ? !session ? 'Create your free Aretia wallet to claim it: sign in with your email or a wallet you already have. Your wallet is yours alone; Aretia never holds your keys.' : !session.profile.username ? 'Choose your username, and the gift is claimed for you.' : 'Claiming…'
+        : v.status === 'expired' ? 'This invite has expired. Ask the sender for a new one.' : 'This invite was already claimed or withdrawn.' }),
+    );
+    box.append(giftCardVisual({ theme: v.theme as Theme, amount: inviteUsd(v), message: v.message, from: fromName(v), to: 'you', network: 'USDC' }), text);
+    if (v.status !== 'open') box.append(btn('Dismiss', 'gc-btn gc-btn--line', () => { forgetInvite(); draw(); }));
+    return box;
+  }
+
+  async function claimPending(): Promise<void> {
+    const code = pendingInvite;
+    if (!code || claiming) return;
+    claiming = true;
+    try {
+      const { invite } = await api.inviteClaim(code);
+      forgetInvite();
+      go({ kind: 'claimed', invite });
+    } catch (e) {
+      forgetInvite();
+      error = (e as Error).message;
+      draw();
+    } finally {
+      claiming = false;
+    }
+  }
+
+  function drawClaimed(i: InviteView): void {
+    shell.append(el('section', { class: 'gc-done' },
+      giftCardVisual({ theme: i.theme as Theme, amount: inviteUsd(i), message: i.message, from: fromName(i), to: `@${session!.profile.username}`, network: 'USDC' }),
+      el('h2', { class: 'gc-h1', text: 'Claimed. Welcome to Aretia!' }),
+      el('p', { class: 'gc-muted', text: `${fromName(i)} has been told you joined. As soon as they send it, the gift appears under Received, and you accept it into your own wallet.` }),
+      btn('Go to GiftCard', 'gc-btn gc-btn--solid', () => go({ kind: 'home' })),
+    ));
+  }
+
+  /** The sender picks an amount, a design and a message for a friend who is not on Aretia yet. */
+  function drawInvite(): void {
+    shell.append(el('div', { class: 'gc-bar' }, backBtn(() => go({ kind: 'send', step: 1 })), el('h2', { class: 'gc-h2', text: 'Invite a friend with a gift' })));
+    const body = el('section', { class: 'gc-panel' });
+    shell.append(body);
+    let tier: Tier | null = draft.tier;
+    let amountText = tier ? String(tier.usd) : draft.amountText;
+    let theme: Theme = draft.theme;
+    let message = draft.message;
+    const preview = el('div', { class: 'gc-preview' });
+    const note = el('p', { class: 'gc-hint' });
+    const create = nextBtn('Create invite link', false, () => void make());
+    const paint = (): void => {
+      const u = parseUsdc(amountText);
+      const ok = u !== null && u >= MIN_UNITS && u <= maxUnits() && (!tier || BigInt(tier.usd) * 1_000_000n === u);
+      preview.replaceChildren(giftCardVisual({ theme, amount: u ? formatUsdc(u) : '0.00', message, from: `@${session!.profile.username}`, to: 'a friend', network: 'USDC' }));
+      note.textContent = ok ? `No money moves now. You send $${formatUsdc(u!)} USDC once they join.` : `Between $${formatUsdc(MIN_UNITS)} and $${maxUsd()} USDC.`;
+      create.disabled = !ok || busy;
+    };
+    const chips = el('div', { class: 'gc-chips' });
+    for (const t of TIERS.filter((x) => BigInt(x.usd) * 1_000_000n <= maxUnits())) {
+      chips.append(btn(`${t.name} · $${t.usd.toLocaleString('en-US')}`, 'gc-chip', () => {
+        tier = t;
+        theme = t.theme;
+        amountText = String(t.usd);
+        amount.value = amountText;
+        paint();
+      }));
+    }
+    const amount = el('input', { class: 'gc-input', attrs: { inputmode: 'decimal', placeholder: 'Or your own amount, in USDC', 'aria-label': 'Amount in USDC' } });
+    amount.value = amountText;
+    amount.addEventListener('input', () => {
+      amountText = amount.value;
+      if (tier) {
+        tier = null;
+        theme = 'classic';
+      }
+      paint();
+    });
+    const msg = el('textarea', { class: 'gc-input', attrs: { maxlength: String(MESSAGE_MAX), rows: '2', placeholder: 'A note (optional)', 'aria-label': 'Message' } });
+    msg.value = message;
+    msg.addEventListener('input', () => {
+      message = msg.value;
+      paint();
+    });
+    async function make(): Promise<void> {
+      const u = parseUsdc(amountText);
+      if (!u) return;
+      busy = true;
+      paint();
+      try {
+        const { invite } = await api.inviteCreate({ amountUnits: u.toString(), theme, message });
+        busy = false;
+        go({ kind: 'invited', invite });
+      } catch (e) {
+        fail(e);
+      }
+    }
+    body.append(preview, el('h3', { class: 'gc-h3', text: 'Amount' }), chips, amount, el('h3', { class: 'gc-h3', text: 'Message' }), msg, note, create);
+    paint();
+  }
+
+  const shareInvite = (i: InviteView): HTMLElement => {
+    const link = inviteLink(i.code);
+    const field = el('input', { class: 'gc-input gc-invite-link', attrs: { readonly: '', 'aria-label': 'Invite link' } });
+    field.value = link;
+    const copy = btn('Copy link', 'gc-btn gc-btn--solid', () => {
+      void navigator.clipboard?.writeText(link).then(() => (copy.textContent = 'Copied'));
+    });
+    const text = `I sent you a $${inviteUsd(i)} USDC gift on Aretia. Create your free wallet and claim it: ${link}`;
+    const row = el('div', { class: 'gc-invite-acts' }, copy);
+    if (typeof navigator.share === 'function') row.append(btn('Share', 'gc-btn gc-btn--line', () => void navigator.share({ title: 'A gift for you on Aretia', text, url: link }).catch(() => undefined)));
+    row.append(
+      linkA('WhatsApp', `https://wa.me/?text=${encodeURIComponent(text)}`),
+      linkA('X', `https://x.com/intent/post?text=${encodeURIComponent(text)}`),
+      linkA('Email', `mailto:?subject=${encodeURIComponent('A gift for you on Aretia')}&body=${encodeURIComponent(text)}`),
+    );
+    return el('div', { class: 'gc-invite-share' }, field, row);
+  };
+  const linkA = (label: string, href: string): HTMLAnchorElement => {
+    const a = el('a', { class: 'gc-btn gc-btn--line', text: label, attrs: { href, target: '_blank', rel: 'noopener noreferrer' } }) as HTMLAnchorElement;
+    return a;
+  };
+
+  function drawInvited(i: InviteView): void {
+    shell.append(el('section', { class: 'gc-done' },
+      giftCardVisual({ theme: i.theme as Theme, amount: inviteUsd(i), message: i.message, from: `@${session!.profile.username}`, to: 'a friend', network: 'USDC' }),
+      el('h2', { class: 'gc-h1', text: 'Your invite is ready' }),
+      el('p', { class: 'gc-muted', text: `Send this link to your friend. When they join and claim it, you will see them under Invites, and send the $${inviteUsd(i)} gift in one step. The link lasts 30 days. Nothing has left your wallet.` }),
+      shareInvite(i),
+      btn('Back to GiftCard', 'gc-btn gc-btn--line', () => go({ kind: 'home' })),
+    ));
+  }
+
+  /** The sender's invites on the home screen; a friend who joined gets a "Send gift" button that fills in the usual steps. */
+  function invitesBox(): HTMLElement {
+    const box = el('section', { class: 'gc-invites' });
+    const live = (invites ?? []).filter((i) => i.status === 'open' || i.status === 'claimed');
+    const head = el('div', { class: 'gc-invites__head' }, el('h2', { class: 'gc-h2 gc-section-title', text: 'Invites' }), btn('Invite a friend', 'gc-btn gc-btn--line', () => go({ kind: 'invite' })));
+    box.append(head);
+    if (invites === null) return box;
+    if (live.length === 0) {
+      box.append(el('p', { class: 'gc-muted', text: 'Gift someone who is not on Aretia yet: they get a link, create a free wallet and claim it, and you send the gift.' }));
+      return box;
+    }
+    const list = el('div', { class: 'gc-list' });
+    for (const i of live) {
+      const row = el('div', { class: `gc-row gc-invite-row${i.status === 'claimed' ? ' is-joined' : ''}` });
+      const main = el('span', { class: 'gc-row__main' },
+        el('strong', { text: i.status === 'claimed' ? `@${i.claimedBy?.username ?? 'friend'} joined` : `$${inviteUsd(i)} invite, waiting` }),
+        el('small', { text: i.status === 'claimed' ? `Send the $${inviteUsd(i)} gift you promised.` : `Link made ${timeText(i.createdAt)} · lasts until ${timeText(i.expiresAt)}` }));
+      row.append(el('span', { class: 'gc-avatar', text: i.status === 'claimed' ? (i.claimedBy?.username ?? '?').slice(0, 2).toUpperCase() : '✉' }), main);
+      if (i.status === 'claimed') row.append(btn('Send gift', 'gc-btn gc-btn--solid', () => void sendFor(i)));
+      else row.append(btn('Copy link', 'gc-btn gc-btn--line', () => void navigator.clipboard?.writeText(inviteLink(i.code))), btn('Withdraw', 'gc-btn gc-btn--ghost', () => void api.inviteCancel(i.code).then(() => loadHome()).catch(fail)));
+      list.append(row);
+    }
+    box.append(list);
+    return box;
+  }
+
+  /** Fills in the usual send steps from a claimed invite: the friend, the amount and the design. */
+  async function sendFor(i: InviteView): Promise<void> {
+    try {
+      const found = (await profiles.lookup(session!, `@${i.claimedBy?.username ?? ''}`)).find((p) => p.username === i.claimedBy?.username);
+      if (!found) throw new Error('Your friend could not be found. Try again in a moment.');
+      draft = freshDraft();
+      draft.recipient = found;
+      draft.inviteCode = i.code;
+      draft.tier = tierOf(i.theme) ?? null;
+      draft.theme = i.theme as Theme;
+      draft.amountText = formatUsdc(i.amountUnits).replace(/,/g, '');
+      draft.message = i.message;
+      go({ kind: 'send', step: draft.tier ? 3 : 2 });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   // ---- drawing ------------------------------------------------------------------------------------------------------------
   function draw(): void {
     shell.replaceChildren();
     shell.dataset.screen = !session ? 'welcome' : !session.profile.username ? 'username' : screen.kind;
     if (error && screen.kind !== 'gift') shell.append(el('p', { class: 'gc-error', attrs: { role: 'alert' }, text: error }));
+    if (pendingInvite && screen.kind !== 'claimed') shell.append(inviteBanner());
     if (!session) return drawSignedOut();
     if (!session.profile.username) return drawUsername();
+    if (pendingInvite && !claiming) void claimPending();
     if (screen.kind === 'home') drawHome();
+    else if (screen.kind === 'invite') drawInvite();
+    else if (screen.kind === 'invited') drawInvited(screen.invite);
+    else if (screen.kind === 'claimed') drawClaimed(screen.invite);
     else if (screen.kind === 'send') drawSend(screen.step);
     else if (screen.kind === 'progress') drawProgress();
     else if (screen.kind === 'sent') drawSent(screen.gift);
@@ -898,6 +1119,17 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         void api.networks().then((n) => { networks = n; if (screen.kind === 'home') draw(); }).catch(() => undefined);
       }
       session = profiles.saved();
+      const code = /^#\/giftcard\/invite\/([a-z0-9]{10})/.exec(hash)?.[1];
+      if (code) {
+        pendingInvite = code;
+        try {
+          localStorage.setItem(INVITE_KEY, code);
+        } catch {
+          // kept for this visit only
+        }
+        history.replaceState(null, '', '#/giftcard');
+      }
+      if (pendingInvite && !pendingView) void api.invitePeek(pendingInvite).then((r) => { pendingView = r.invite; draw(); }).catch((e) => { error = (e as Error).message; forgetInvite(); draw(); });
       if (id) go({ kind: 'gift', id });
       else if (screen.kind !== 'send' && screen.kind !== 'progress') {
         screen = { kind: 'home' };

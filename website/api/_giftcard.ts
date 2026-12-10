@@ -24,6 +24,7 @@ import { profileSession } from './_profiles.js';
 import { ChainUnavailable, findEvmCreated, readEvmGift, readSolanaGift, type ChainGift, type Fetch } from './_giftChain.js';
 import { EXPIRY_DAYS, formatUsdc, isNetworkKey, capUnits, MESSAGE_MAX, MIN_UNITS, networkTable, THEMES, tierOf, type GiftNetwork, type GiftNetworkKey, type NetworkView } from '../src/giftcard/networks.js';
 import { giftNotifications } from '../src/giftcard/notify.js';
+import { CLAIM_TEXT, cancelInvite, checkInvite, claimInvite, createInvite, listInvites, markInviteSent, peekInvite } from './_giftInvites.js';
 
 export interface GiftEnv extends ProxyEnv {
   SWINGS_SESSION_SECRET?: string;
@@ -279,6 +280,15 @@ export async function handleGift(input: GiftInput): Promise<GiftOutput> {
   const { now } = input;
 
   if (op === 'networks') return json(200, { networks: nets }, headers);
+  // An invite link, shown to a friend who has not signed in yet: who it is from and what it is. No addresses.
+  if (op === 'invite-peek') {
+    try {
+      const v = await peekInvite(db, body.code, now);
+      return v ? json(200, { invite: v }, headers) : json(404, { error: 'missing', message: CLAIM_TEXT.missing }, headers);
+    } catch {
+      return json(502, { error: 'database', message: 'GiftCard is not available right now.' }, headers);
+    }
+  }
 
   let me: string;
   try {
@@ -293,6 +303,24 @@ export async function handleGift(input: GiftInput): Promise<GiftOutput> {
   const chainDown = (e: unknown): GiftOutput => json(503, { error: 'chain', message: e instanceof ChainUnavailable ? `${e.message} Your gift is safe on-chain; try again in a moment.` : 'The network could not be read. Try again in a moment.' }, headers);
 
   try {
+    if (op === 'invite-create') {
+      if (overBudget(`giftinvite:${me}`, now, 20, 3_600_000)) return json(429, { error: 'rate-limit', message: 'Too many invites made in the last hour.' }, headers);
+      const maxU = nets.reduce((m, n) => (n.maxUnits && BigInt(n.maxUnits) > m ? BigInt(n.maxUnits) : m), 0n) || 10_000_000_000n;
+      const bad = checkInvite(body.amountUnits, body.theme, body.message, maxU);
+      if (bad) return json(400, { error: 'invalid', message: bad }, headers);
+      const invite = await createInvite(db, me, { amountUnits: body.amountUnits as string, theme: body.theme as string, message: body.message as string }, now);
+      return json(200, { invite }, headers);
+    }
+    if (op === 'invite-list') return json(200, { invites: await listInvites(db, me, now) }, headers);
+    if (op === 'invite-cancel') return (await cancelInvite(db, me, body.code, now)) ? json(200, { ok: true }, headers) : json(409, { error: 'closed', message: CLAIM_TEXT.closed }, headers);
+    if (op === 'invite-claim') {
+      const r = await claimInvite(db, me, body.code, now);
+      return r.ok ? json(200, { invite: r.invite }, headers) : json(409, { error: r.reason, message: CLAIM_TEXT[r.reason] }, headers);
+    }
+    if (op === 'invite-sent') {
+      if (typeof body.giftId === 'string' && body.giftId.length <= 64) await markInviteSent(db, me, body.code, body.giftId, now);
+      return json(200, { ok: true }, headers);
+    }
     if (op === 'draft') {
       if (overBudget(`giftdraft:${me}`, now, 30, 3_600_000)) return json(429, { error: 'rate-limit', message: 'Too many gifts started in the last hour.' }, headers);
       const network = body.network;

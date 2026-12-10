@@ -70,6 +70,20 @@ export interface Notice {
   readAt: number | null;
 }
 
+/** A gift promised to someone not on Aretia yet (api/_giftInvites.ts). No money is locked by an invite. */
+export interface InviteView {
+  code: string;
+  amountUnits: string;
+  theme: string;
+  message: string;
+  status: 'open' | 'claimed' | 'sent' | 'cancelled' | 'expired';
+  createdAt: number;
+  expiresAt: number;
+  sender: { username: string | null; displayName: string | null };
+  claimedBy: { username: string | null; displayName: string | null } | null;
+}
+export const inviteLink = (code: string): string => `https://aretiafinance.com/giftcard?invite=${code}`;
+
 export class GiftError extends Error {
   constructor(message: string, readonly status: number, readonly code: string | null) {
     super(message);
@@ -126,6 +140,24 @@ export class GiftClient {
   }
   notifications(): Promise<{ items: Notice[]; unread: number }> {
     return this.post({ op: 'notifications' });
+  }
+  invitePeek(code: string): Promise<{ invite: InviteView }> {
+    return this.post({ op: 'invite-peek', code });
+  }
+  inviteCreate(d: { amountUnits: string; theme: string; message: string }): Promise<{ invite: InviteView }> {
+    return this.post({ op: 'invite-create', ...d });
+  }
+  invites(): Promise<{ invites: InviteView[] }> {
+    return this.post({ op: 'invite-list' });
+  }
+  inviteCancel(code: string): Promise<unknown> {
+    return this.post({ op: 'invite-cancel', code });
+  }
+  inviteClaim(code: string): Promise<{ invite: InviteView }> {
+    return this.post({ op: 'invite-claim', code });
+  }
+  inviteSent(code: string, giftId: string): Promise<unknown> {
+    return this.post({ op: 'invite-sent', code, giftId });
   }
   read(ids: number[] | 'all'): Promise<unknown> {
     return this.post(ids === 'all' ? { op: 'read', all: true } : { op: 'read', ids });

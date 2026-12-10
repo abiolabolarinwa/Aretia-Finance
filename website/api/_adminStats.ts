@@ -253,6 +253,10 @@ export async function readHoldings(fetchImpl: typeof fetch, solanaRpc: string = 
     const r = (await rpc(fetchImpl, solanaRpc, 'getTokenAccountsByOwner', [SOLANA_FEE_WALLET, { mint: SOLANA_USDC_MINT }, { encoding: 'jsonParsed' }])) as { value: { account: { data: { parsed: { info: { tokenAmount: { uiAmount: number | null } } } } } }[] };
     return r.value.reduce((s, a) => s + (a.account.data.parsed.info.tokenAmount.uiAmount ?? 0), 0);
   });
+  job('Solana', 'USDT', 1, async () => {
+    const r = (await rpc(fetchImpl, solanaRpc, 'getTokenAccountsByOwner', [SOLANA_FEE_WALLET, { mint: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB' }, { encoding: 'jsonParsed' }])) as { value: { account: { data: { parsed: { info: { tokenAmount: { uiAmount: number | null } } } } } }[] };
+    return r.value.reduce((s, a) => s + (a.account.data.parsed.info.tokenAmount.uiAmount ?? 0), 0);
+  });
   for (const c of EVM_CHAINS) {
     job(c.name, c.symbol, prices[c.coingecko] ?? null, async () => unit(BigInt((await rpc(fetchImpl, c.rpc, 'eth_getBalance', [EVM_FEE_ADDRESS, 'latest'])) as string), 18));
     for (const [asset, [token, decimals]] of [['USDC', c.usdc], ['USDT', c.usdt]] as const) {

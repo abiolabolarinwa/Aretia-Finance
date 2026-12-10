@@ -19,9 +19,11 @@
  *   /api/swings-mi-admin Market Indexer owner controls with an audit log (POST; 404 for anyone but ADMIN_WALLETS)
  *   /api/swings-beacon   anonymous visit and outcome counters (POST)
  *   /api/swings-admin    the owner's private numbers (POST; 404 for anyone but the wallets in ADMIN_WALLETS)
+ *   /api/owner-convert   prepares a fee-wallet swap to USDC/USDT for the owner to sign (POST; 404 for anyone but ADMIN_WALLETS)
  * The Cloudflare forwarder (api/_cfLocal.ts) sends each path here with `?route=`. The handlers themselves live in the _swings*.ts files.
  */
 import { handleAdmin, handleBeacon } from './_adminStats.js';
+import { handleOwnerConvert } from './_ownerConvert.js';
 import { handleAccount } from './_swingsAccount.js';
 import { handleAlertsRun, handleNotify } from './_swingsNotify.js';
 import { handleCandles } from './_swingsCandles.js';
@@ -93,6 +95,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'trades') out = await handleTrades({ ...common, query });
   else if (route === 'beacon') out = await handleBeacon({ ...common, body, country: one(req.headers['cf-ipcountry']) });
   else if (route === 'admin') out = await handleAdmin({ ...common, body });
+  else if (route === 'owner-convert') out = await handleOwnerConvert({ ...common, body });
   else if (route === 'upload') out = await handleUpload({ ...common, query, body });
   else if (route === 'meta') out = await handleMeta({ ...common, query, body });
   else if (route === 'profiles') out = await handleProfiles({ ...common, query, body });

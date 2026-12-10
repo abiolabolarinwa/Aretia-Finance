@@ -5,6 +5,7 @@
  */
 import { profilesSection } from './ownerAdminProfiles';
 import { checksSection } from './ownerAdminChecks';
+import { moveSection } from './ownerAdminMoney';
 import { AccountClient, type Session, type Signer } from '../swings/account/client';
 import { deeplinkWallet, deeplinksReady } from './walletDeeplink';
 import type { DeeplinkWallet } from './walletDeeplinkCore';
@@ -174,6 +175,8 @@ interface Controls {
   onDays(d: number): void;
   onRefresh(): void;
   onSignOut(): void;
+  /** The owner's current session token, for the actions that move revenue. */
+  token(): string;
 }
 
 /** A section of the page shown on its own, chosen from the menu. */
@@ -354,6 +357,7 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     perps.append(table(['', 'USD'], [['Waiting to be claimed in Hyperliquid', usd(p.unclaimedUsd)], ['Already claimed', usd(p.claimedUsd)]]));
   });
   revenue.grid.append(income, held, perps, fees);
+  if (stats.revenue.heldNow.status === 'ok') revenue.grid.prepend(moveSection(stats.revenue.heldNow.holdings, ctl.token, () => setTimeout(ctl.onRefresh, 4000)));
   revenue.box.insertBefore(revenueHero(stats), revenue.box.children[1] ?? null);
 
   // Issues.
@@ -496,6 +500,7 @@ function init(): void {
           void load();
         },
         onRefresh: () => void load(),
+        token: () => session.token,
         onSignOut: () => {
           account.signOut(signer.family, signer.address);
           showSignedOut();

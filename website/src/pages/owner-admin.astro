@@ -160,4 +160,22 @@ import Base from '../layouts/Base.astro';
     .oa-kpi-value { font-size: 22px; }
     .oa-btn, .oa-seg button { min-height: 44px; }
   }
+
+  /* Move revenue: convert and send from the fee wallets. */
+  .oa-move-list { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .oa-move-list > li { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+  .oa-move-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .oa-move-actions { display: flex; gap: 8px; }
+  .oa-move-panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+  .oa-move-form { display: grid; gap: 10px; max-width: 460px; }
+  .oa-move-form select, .oa-field input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; font: inherit; color: var(--color-text); background: var(--color-surface); box-sizing: border-box; }
+  .oa-field { display: grid; gap: 4px; font-size: 13px; color: var(--color-muted); }
+  .oa-field-row { display: flex; gap: 8px; }
+  .oa-btn--small { padding: 6px 12px; }
+  .oa-review { display: grid; gap: 6px; }
+  .oa-review:empty { display: none; }
+  .oa-review-line { margin: 0; font-size: 13px; color: var(--color-muted); }
+  .oa-review-big { margin: 0; font-size: 24px; font-weight: 700; color: var(--color-strong); font-variant-numeric: tabular-nums; }
+  .oa-review-addr { margin: 0; font-family: var(--font-mono); font-size: 12.5px; word-break: break-all; color: var(--color-strong); }
+  .oa-move > a.oa-btn { display: inline-flex; margin-top: 4px; text-decoration: none; }
 </style>

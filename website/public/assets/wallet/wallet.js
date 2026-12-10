@@ -917,7 +917,7 @@
       a.rel = "noopener";
       a.setAttribute("aria-label", "Open this page in " + w.name);
       a.innerHTML =
-        (known && known.icon ? '<img class="aw-item-icon" src="' + known.icon + '" alt="" />' : '<span class="aw-item-icon aw-item-letter">' + w.name.charAt(0) + '</span>') +
+        (known && known.icon ? '<img class="aw-item-icon" src="' + safeIconSrc(known.icon) + '" alt="" />' : '<span class="aw-item-icon aw-item-letter">' + w.name.charAt(0) + '</span>') +
         '<span class="aw-item-name"></span><span class="aw-item-state">Open</span>';
       a.querySelector(".aw-item-name").textContent = w.name;
       li.appendChild(a);
@@ -947,7 +947,7 @@
     if (autofocus) item.setAttribute("data-autofocus", "");
     var iconSrc = display.icon;
     item.innerHTML =
-      (iconSrc ? '<img class="aw-item-icon" src="' + iconSrc + '" alt="" />' : '<span class="aw-item-icon" aria-hidden="true"></span>') +
+      (iconSrc ? '<img class="aw-item-icon" src="' + safeIconSrc(iconSrc) + '" alt="" />' : '<span class="aw-item-icon" aria-hidden="true"></span>') +
       '<span class="aw-item-name">' + escapeHtml(display.name) + "</span>" +
       '<span class="aw-item-state">' + (display.installed ? "" : "Not installed") + '</span>' +
       '<span class="aw-item-chevron" aria-hidden="true">›</span>';
@@ -985,7 +985,7 @@
     item.className = "aw-icon-btn";
     item.title = known.name;
     item.setAttribute("aria-label", known.name + " -- not installed, opens install page in a new tab");
-    item.innerHTML = '<img src="' + known.icon + '" alt="" />';
+    item.innerHTML = '<img src="' + safeIconSrc(known.icon) + '" alt="" />';
     // A few wallets ship a white-only glyph with no background of their own
     // (drawn assuming an arbitrary colored backing); give those a dark
     // backing so the glyph doesn't disappear against the default white one.
@@ -1058,7 +1058,7 @@
     item.type = "button";
     item.className = "aw-item";
     item.innerHTML =
-      (icon ? '<img class="aw-item-icon" src="' + icon + '" alt="" />' : '<span class="aw-item-icon aw-item-icon--evm" aria-hidden="true">Ξ</span>') +
+      (icon ? '<img class="aw-item-icon" src="' + safeIconSrc(icon) + '" alt="" />' : '<span class="aw-item-icon aw-item-icon--evm" aria-hidden="true">Ξ</span>') +
       '<span class="aw-item-name">' + escapeHtml(name) + "</span>" +
       '<span class="aw-item-state">' + escapeHtml(stateText || "") + "</span>" +
       (onClick ? '<span class="aw-item-chevron" aria-hidden="true">›</span>' : "");
@@ -1080,7 +1080,7 @@
     item.title = name;
     var connecting = evm.busy && picked;
     item.setAttribute("aria-label", connecting ? name + ", connecting" : name);
-    item.innerHTML = icon ? '<img src="' + icon + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">Ξ</span>';
+    item.innerHTML = icon ? '<img src="' + safeIconSrc(icon) + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">Ξ</span>';
     if (connecting) item.dataset.connecting = "true";
     item.disabled = evm.busy;
     item.addEventListener("click", onClick);
@@ -1236,7 +1236,7 @@
       item.className = "aw-icon-btn";
       item.title = display.name;
       item.setAttribute("aria-label", display.name);
-      item.innerHTML = display.icon ? '<img src="' + display.icon + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">' + escapeHtml(display.name.charAt(0)) + "</span>";
+      item.innerHTML = display.icon ? '<img src="' + safeIconSrc(display.icon) + '" alt="" />' : '<span class="aw-item-icon--evm" aria-hidden="true">' + escapeHtml(display.name.charAt(0)) + "</span>";
       item.addEventListener("click", function () { handleWalletSelect(display.wallet, item, errorBox); });
       li.appendChild(item);
       li.appendChild(iconName(display.name));
@@ -1475,6 +1475,14 @@
   }
   function formatAct(n) {
     return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  }
+
+  // Wallet icons come from the wallets themselves (EIP-6963, Wallet Standard): only data:image or https pictures, quotes escaped,
+  // so an icon can never close the src attribute and add markup.
+  function safeIconSrc(src) {
+    var v = src == null ? "" : String(src);
+    if (!/^(data:image\/[a-z0-9.+-]+[;,]|https:\/\/)/i.test(v)) return "";
+    return v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
   function escapeHtml(str) {

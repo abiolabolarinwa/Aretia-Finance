@@ -31,6 +31,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     method: request.method,
     origin: requestOrigin(Object.fromEntries(request.headers)),
     authorization: request.headers.get('authorization'),
+    ip: request.headers.get('cf-connecting-ip') ?? 'unknown',
     body,
     db: env.ARETIA_DB,
     env: {

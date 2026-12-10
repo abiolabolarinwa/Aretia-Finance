@@ -27,6 +27,7 @@ export interface EmailWalletInput {
   method: string;
   origin: string | null;
   authorization: string | null;
+  ip?: string;
   body: unknown;
   db: D1Like;
   env: EmailWalletEnv;
@@ -80,6 +81,8 @@ export async function handleEmailWallet(input: EmailWalletInput): Promise<EmailW
   if (!email) return json(400, { error: 'bad-email', message: 'That is not an email address.' });
   const who = await profileSession(sessionKey, input.authorization, input.now, input.db);
   if (!who) return json(401, { error: 'signed-out', message: 'Sign in to send to an email.' });
+  // Profiles are free to make, so an IP limit too: each lookup may create a Privy user.
+  if (overBudget(`emailwallet-ip:${input.ip}`, input.now, RESOLVES_PER_HOUR, 3_600_000)) return json(429, { error: 'rate-limit', message: 'Too many email lookups. Try again in an hour.' });
   if (overBudget(`emailwallet:${who.profileId}`, input.now, RESOLVES_PER_HOUR, 3_600_000)) return json(429, { error: 'rate-limit', message: 'Too many email lookups. Try again in an hour.' });
 
   const headers = { authorization: `Basic ${btoa(`${appId}:${secret}`)}`, 'privy-app-id': appId, 'content-type': 'application/json' };

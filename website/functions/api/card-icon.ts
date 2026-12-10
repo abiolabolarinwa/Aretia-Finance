@@ -23,6 +23,8 @@ export async function onRequestGet(context: { request: Request }): Promise<Respo
   }
   const type = res.headers.get('content-type') ?? '';
   if (!res.ok || !/^image\/(png|jpe?g|gif|webp|avif|svg\+xml)/i.test(type)) return fail(502);
+  // Refuse a declared oversize picture before reading it, so a huge file is never pulled into memory.
+  if (Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) return fail(413);
   const body = await res.arrayBuffer();
   if (body.byteLength > MAX_BYTES) return fail(413);
   return new Response(body, {

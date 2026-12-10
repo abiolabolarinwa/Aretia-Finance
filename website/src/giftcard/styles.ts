@@ -167,7 +167,7 @@ const CSS = `
 @keyframes gc-spin { to { transform: rotate(360deg); } }
 @keyframes gc-rise { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @keyframes gc-shimmer { to { background-position: -200% 0; } }
-@media (max-width: 640px) { .gc-stats { grid-template-columns: repeat(2, 1fr); } .gc-stats > :last-child { grid-column: span 2; } .gc-themes { grid-template-columns: repeat(2, 1fr); } .gc-card__amount span { font-size: 34px; } .gc-actions { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .gc-stats { grid-template-columns: repeat(2, 1fr); } .gc-stats > :last-child { grid-column: span 2; } .gc-themes { grid-template-columns: repeat(2, 1fr); } .gc-card__amount span { font-size: 34px; } .gc-actions { gap: 10px; } .gc-action { padding: 14px; border-radius: 18px; } .gc-action strong { font-size: 15px; margin-top: 6px; } .gc-action small { font-size: 12px; line-height: 1.35; } }
 /* Computers: the dashboard and the welcome page use the full width (Apple-store style: one strong band, then a generous grid);
    the step-by-step screens keep a comfortable reading width. Phones are unchanged. */
 @media (min-width: 1024px) {

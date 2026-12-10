@@ -11,7 +11,7 @@ import { cachedLogo, registerLogo } from '../swings/tokens/logos.js';
 import type { TokenMeta } from '../swings/launchmeta/core.js';
 import { fetchTokenMetas } from './walletLaunchMeta';
 import { compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
-import { LAUNCH_CHAINS, defaultSort, tokenKey, viewLaunches, type Filter, type LaunchChain, type LaunchView, type Sort, type SortKey, type Tab } from '../swings/launchbox/core.js';
+import { LAUNCH_CHAINS, creatorPageUrl, creatorStats, sameCreator, defaultSort, tokenKey, viewLaunches, type Filter, type LaunchChain, type LaunchView, type Sort, type SortKey, type Tab } from '../swings/launchbox/core.js';
 import { verifiedChecker } from './launchBoxVerified';
 import { cleanText } from '../swings/tokens/safeText.js';
 import { imitationChip } from '../lib/imitationChip';
@@ -228,6 +228,13 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     const imitates = imitationChip(r.chain, r.address, symbol, name);
     if (imitates) line.append(imitates);
     names.append(line, el('small', 'wapp-mt__fullname', `${name || 'No name given'} · ${CHAINS[r.chain].name}`));
+    if (r.creator) {
+      const by = el('a', 'wapp-lb__by', `by ${r.creator.slice(0, 4)}…${r.creator.slice(-4)}`);
+      by.href = `#/launchbox/creator/${encodeURIComponent(r.creator)}`;
+      by.title = 'All tokens by this creator';
+      by.addEventListener('click', (e) => e.stopPropagation());
+      names.append(by);
+    }
     // Phones: one quiet line under the name, the market cap and the age (the other figures are left out there).
     // "No market yet" is said once, in the price's place; this line then only carries the age.
     names.append(el('small', 'wapp-lb__psub', [r.capUsd !== null ? `${compactUsd(r.capUsd)} MC` : r.curve ? 'On a curve' : '', r.createdAt === null ? '' : formatAge(h.now - r.createdAt)].filter(Boolean).join(' · ')));
@@ -605,6 +612,67 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     );
   }
 
+  const creatorHost = el('div', 'wapp-lb__creatorhost');
+  /** The connected wallets, so "My tokens" can open the person's own creator page. */
+  const myWallets = (): string[] => {
+    const out: string[] = [];
+    const sol = (window as unknown as { AretiaWallet?: { getState(): { account: { address: string } | null } } }).AretiaWallet?.getState().account?.address;
+    if (sol) out.push(sol);
+    const evm = document.querySelector<HTMLElement>('[data-wapp]')?.dataset.evmAccount;
+    if (evm) out.push(evm);
+    return out;
+  };
+  /** A creator's page: who launched these, their figures, and a link to share that counts traders they bring as their referrals. */
+  function drawCreator(): void {
+    creatorHost.textContent = '';
+    const c = filter.creator;
+    if (!c) {
+      const mine = data?.setup === 'ok' ? myWallets().find((w) => data!.launches.some((r) => sameCreator(r.creator, w))) : undefined;
+      if (mine) {
+        const a = el('a', 'wapp__btn wapp__btn--ghost wapp-lb__mine', 'My tokens and creator page');
+        a.href = `#/launchbox/creator/${encodeURIComponent(mine)}`;
+        creatorHost.append(a);
+      }
+      return;
+    }
+    const card = el('section', 'wapp-lb__creator');
+    const st = data?.setup === 'ok' ? creatorStats(data.launches, c) : null;
+    const isMe = myWallets().some((w) => sameCreator(w, c));
+    const top = el('div', 'wapp-lb__creator-top');
+    const back = el('a', 'wapp-lb__creator-back', '← All tokens');
+    back.href = '#/launchbox';
+    top.append(back, el('span', 'wapp__eyebrow', isMe ? 'Your creator page' : 'Creator'), el('h2', 'wapp-lb__headline', `${c.slice(0, 6)}…${c.slice(-4)}`));
+    const figures = el('div', 'wapp-lb__creator-stats');
+    const fig = (label: string, value: string): void => {
+      const b = el('div', 'wapp-lb__stat');
+      b.append(el('small', '', label), el('strong', '', value));
+      figures.append(b);
+    };
+    fig('Tokens launched', st ? String(st.tokens) : '–');
+    fig('Volume (24H)', st?.volumeUsd == null ? '–' : compactUsd(st.volumeUsd));
+    fig('Liquidity', st?.liquidityUsd == null ? '–' : compactUsd(st.liquidityUsd));
+    fig('Best today', st?.best ? `${st.best.symbol} ${formatChange(st.best.change24h)}` : '–');
+    fig('Creating since', st?.first ? formatAge(Date.now() - st.first) : '–');
+    const share = el('button', 'wapp__btn wapp__btn--primary', isMe ? 'Share my creator page' : 'Share this creator');
+    share.type = 'button';
+    const url = creatorPageUrl(c);
+    share.addEventListener('click', () => {
+      const text = isMe ? 'My tokens on Aretia, with live charts and figures.' : 'Tokens by this creator on Aretia.';
+      if (typeof navigator.share === 'function') void navigator.share({ title: 'Aretia creator', text, url }).catch(() => undefined);
+      else void navigator.clipboard?.writeText(url).then(() => (share.textContent = 'Link copied'));
+    });
+    card.append(top, figures, share);
+    if (isMe) card.append(el('p', 'wapp-lb__fine', 'Your link carries your address as the referral: people who join and trade through it count toward your Invite earnings, as set out on the Invite page.'));
+    creatorHost.append(card);
+  }
+  /** Reads a creator page from the address: #/launchbox/creator/<address>. */
+  function creatorFromHash(): string | undefined {
+    const m = /^#\/launchbox\/creator\/([^/?#]+)/.exec(location.hash);
+    if (!m) return undefined;
+    const v = decodeURIComponent(m[1]!);
+    return /^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$/.test(v) ? v : undefined;
+  }
+
   function render(): void {
     root!.textContent = '';
     const head = el('div', 'wapp-lb__hero');
@@ -614,7 +682,8 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     // The list on one side, the chart of the chosen token on the other (stacked on a narrow screen).
     const split = el('div', 'wapp-lb__split');
     split.append(listHost, chartHost);
-    root!.append(head, topHost, controls(), statusHost, split, footHost);
+    root!.append(head, creatorHost, topHost, controls(), statusHost, split, footHost);
+    drawCreator();
     // The chart node was taken out of the page with the rest; it is drawn again for the same token.
     shownChart = null;
     disposeChart();
@@ -642,6 +711,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       }
     }
     statusHost.replaceChildren(...[status()].filter((n): n is HTMLElement => n !== null));
+    drawCreator();
     pickDefault();
     renderList();
     footHost.textContent = '';
@@ -653,6 +723,11 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
 
   return {
     onShow() {
+      const c = creatorFromHash();
+      if (c !== filter.creator) {
+        filter.creator = c;
+        chosen = null;
+      }
       render();
       void load();
       if (timer === null) {

@@ -343,3 +343,18 @@ describe('token page links', () => {
     expect(tokenPageUrl('solana', 'AbCdEfGh')).toBe('https://aretiafinance.com/token#/solana/AbCdEfGh');
   });
 });
+
+describe('creator pages', () => {
+  it('matches Ethereum-style creators without case and Solana exactly, and sums their figures', async () => {
+    const { creatorStats, sameCreator, creatorPageUrl } = await import('./core');
+    expect(sameCreator('0xABC', '0xabc')).toBe(true);
+    expect(sameCreator('AbC', 'abc')).toBe(false);
+    const row = (o: Record<string, unknown>) => ({ chain: 'bnb', address: '0x1', name: 'A', symbol: 'A', decimals: 18, supply: '1', creator: '0xAa', createdAt: 1000, tx: null, priceUsd: 1, change24h: 5, volume24hUsd: 10, liquidityUsd: 100, capUsd: null, capKind: null, pool: null, curve: null, market: 'ok', curveRead: true, ...o }) as never;
+    const st = creatorStats([row({}), row({ address: '0x2', symbol: 'B', change24h: 9, volume24hUsd: 5, createdAt: 500 }), row({ creator: '0xbb' })], '0xaa');
+    expect(st.tokens).toBe(2);
+    expect(st.volumeUsd).toBe(15);
+    expect(st.best?.symbol).toBe('B');
+    expect(st.first).toBe(500);
+    expect(creatorPageUrl('0xaa')).toBe('https://aretiafinance.com/wallet?ref=0xaa#/launchbox/creator/0xaa');
+  });
+});

@@ -903,6 +903,29 @@ export function initWalletApp(): void {
 
   /** Tokens whose picture was already looked up this visit (found or not), so the list does not ask again on every redraw. */
   const logoAsked = new Set<string>();
+  /** A new wallet at $0: the three quickest ways to a first balance, before the list of popular coins. */
+  function firstDollars(): HTMLElement {
+    const box = el('section', { class: 'wapp-first', attrs: { 'aria-label': 'Add your first dollars' } });
+    const choice = (title: string, sub: string, glyph: string, on: () => void): HTMLElement => {
+      const b = el('button', { class: 'wapp-first__opt', attrs: { type: 'button' } });
+      const ic = el('span', { class: 'wapp-first__icon', attrs: { 'aria-hidden': 'true' } });
+      ic.textContent = glyph;
+      b.append(ic, el('span', { class: 'wapp-first__text' }, [el('strong', { text: title }), el('small', { text: sub })]));
+      b.addEventListener('click', on);
+      return b;
+    };
+    const deposit = (): void => $<HTMLButtonElement>('[data-dash-deposit]')?.click();
+    box.append(
+      el('div', { class: 'wapp-first__head' }, [el('h2', { class: 'wapp__h2', text: 'Add your first dollars' }), el('p', { class: 'wapp__fine', text: 'Your wallet is ready. Pick the quickest way in for you.' })]),
+      el('div', { class: 'wapp-first__grid' }, [
+        choice('Card, bank or Apple Pay', 'Turn local money into USDC', '💳', deposit),
+        choice('Get paid by a friend', 'Share your @username or pay link', '🤝', deposit),
+        choice('From an exchange', 'Coinbase, Binance, Kraken and others', '🏦', deposit),
+        choice('Invite a friend with a gift', 'They join, you both start with Aretia', '🎁', () => (location.hash = '#/giftcard')),
+      ]),
+    );
+    return box;
+  }
   function renderDashboard(error?: string): void {
     renderTopAssets();
     const total = $('[data-total]');
@@ -951,7 +974,7 @@ export function initWalletApp(): void {
             return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
           })();
     // A new, empty wallet: the best-known coins to buy instead of an empty list.
-    if (all.length === 0) body.append(popularList());
+    if (all.length === 0) body.append(firstDollars(), popularList());
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);
@@ -1592,6 +1615,30 @@ export function initWalletApp(): void {
     }
   }
   window.addEventListener('hashchange', onRoute);
+  // A pay link (/pay/<name> on the site opens #/send/@<name>): Pay opens with that username filled in as the recipient.
+  const prefillPayee = (): void => {
+    const m = /^#\/send\/@([a-z0-9_]{3,20})$/i.exec(location.hash);
+    if (!m) return;
+    const to = `@${m[1]!.toLowerCase()}`;
+    history.replaceState(null, '', '#/send');
+    const fill = (): boolean => {
+      const field = $<HTMLInputElement>('[data-send-to]');
+      if (!field) return false;
+      field.value = to;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    };
+    // The form may be cleared when the wallet reconnects a moment later: filled again for a few seconds.
+    let tries = 0;
+    const again = window.setInterval(() => {
+      const field = $<HTMLInputElement>('[data-send-to]');
+      if (field && field.value === '') fill();
+      if (++tries > 12) window.clearInterval(again);
+    }, 500);
+    fill();
+  };
+  prefillPayee();
+  window.addEventListener('hashchange', prefillPayee);
   // Only the wallet's own buttons navigate. The site's top bar also carries a data-nav attribute (for its own script), and the
   // Swings tabs and search box now sit inside it, so a bare [data-nav] selector sent every click there to the dashboard.
   document.querySelectorAll<HTMLElement>('[data-wapp] [data-nav]').forEach((b) => b.addEventListener('click', () => (location.hash = `#/${b.dataset.nav}`)));

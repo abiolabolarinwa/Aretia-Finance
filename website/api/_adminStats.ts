@@ -24,6 +24,9 @@ export interface AdminEnv extends ProxyEnv {
   /** Optional own node URLs, used for the income reading instead of the free public ones (same names as the private revenue report). */
   ETH_RPC_URL?: string;
   SOLANA_RPC_URL?: string;
+  EVM_RPC_ETHEREUM?: string;
+  EVM_RPC_BNB?: string;
+  EVM_RPC_POLYGON?: string;
   BNB_RPC_URL?: string;
   POLYGON_RPC_URL?: string;
 }
@@ -243,6 +246,17 @@ export async function readHoldings(fetchImpl: typeof fetch, solanaRpc: string = 
   } catch {
     for (const id of ids) prices[id] = null;
   }
+  // CoinGecko often refuses servers (rate limit), which left SOL and the EVM coins without a dollar value. Coinbase's public spot price fills the gaps.
+  const COINBASE: Record<string, string> = { solana: 'SOL', ethereum: 'ETH', binancecoin: 'BNB', 'polygon-ecosystem-token': 'POL' };
+  await Promise.all(ids.filter((id) => prices[id] == null && COINBASE[id]).map(async (id) => {
+    try {
+      const r = await fetchImpl(`https://api.coinbase.com/v2/prices/${COINBASE[id]}-USD/spot`, { signal: AbortSignal.timeout(5000) });
+      const v = Number(((await r.json()) as { data?: { amount?: string } }).data?.amount);
+      if (Number.isFinite(v) && v > 0) prices[id] = v;
+    } catch {
+      // stays without a price
+    }
+  }));
   const wallet = EVM_FEE_ADDRESS.slice(2).padStart(64, '0');
   const jobs: Promise<Holding>[] = [];
   const job = (chain: string, asset: string, price: number | null, read: () => Promise<number>): void => {
@@ -380,7 +394,7 @@ async function buildStats(db: Rest, input: AdminInput, days: number, since: numb
   const income = held
     ? await (async () => {
         if (incomeCache && incomeCache.days === days && input.now - incomeCache.at < 300_000) return incomeCache.value;
-        const value = await readIncome(input.fetchImpl, { solanaWallet: SOLANA_FEE_WALLET, solanaRpc: solanaRpcOf(input.env), usdcMint: SOLANA_USDC_MINT, flatFeeLamports: SOLANA_FLAT_FEE_LAMPORTS, evmAddress: EVM_FEE_ADDRESS, chains: EVM_CHAINS, rpcOverride: { ethereum: input.env.ETH_RPC_URL, bnb: input.env.BNB_RPC_URL, polygon: input.env.POLYGON_RPC_URL } }, input.now, days, held.prices);
+        const value = await readIncome(input.fetchImpl, { solanaWallet: SOLANA_FEE_WALLET, solanaRpc: solanaRpcOf(input.env), usdcMint: SOLANA_USDC_MINT, flatFeeLamports: SOLANA_FLAT_FEE_LAMPORTS, evmAddress: EVM_FEE_ADDRESS, chains: EVM_CHAINS, rpcOverride: { ethereum: input.env.ETH_RPC_URL || input.env.EVM_RPC_ETHEREUM, bnb: input.env.BNB_RPC_URL || input.env.EVM_RPC_BNB, polygon: input.env.POLYGON_RPC_URL || input.env.EVM_RPC_POLYGON } }, input.now, days, held.prices);
         incomeCache = { at: input.now, days, value };
         return value;
       })().catch(() => null)

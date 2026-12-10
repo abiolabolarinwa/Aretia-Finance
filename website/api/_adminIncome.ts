@@ -147,7 +147,32 @@ async function evmIncome(fetchImpl: typeof fetch, cfg: IncomeConfig, chain: Inco
         // try a shorter range
       }
     }
-    return { lines: [], notes: [`${chain.name}: stablecoin income could not be read from the free node.`] };
+    // Last resort: free nodes that refuse a wide range often still answer small ones, so read the newest blocks in small pieces.
+    const STEP = 2_000;
+    const PIECES = 10;
+    const got: { address: string; data: string }[] = [];
+    let read = 0;
+    for (let i = 0; i < PIECES; i++) {
+      const to = latest - i * STEP;
+      try {
+        const part = (await rpc(fetchImpl, url, 'eth_getLogs', [{ fromBlock: '0x' + Math.max(0, to - STEP + 1).toString(16), toBlock: '0x' + to.toString(16), address: [chain.usdc[0], chain.usdt[0]], topics: [TRANSFER, null, topic] }])) as { address: string; data: string }[];
+        got.push(...part);
+        read += STEP;
+      } catch {
+        break;
+      }
+    }
+    if (read > 0) {
+      const of = (token: string): bigint => sumTransferLogs(got.filter((l) => l.address.toLowerCase() === token.toLowerCase()));
+      const usdc = unit(of(chain.usdc[0]), chain.usdc[1]);
+      const usdt = unit(of(chain.usdt[0]), chain.usdt[1]);
+      const hours = Math.max(1, Math.round((read / chain.blocksPerDay) * 24));
+      return {
+        lines: [{ wallet, chain: chain.name, stream: `USDC and USDT received (last ${hours} hours)`, amount: `${fmt(usdc, 2)} USDC, ${fmt(usdt, 2)} USDT`, usd: usdc + usdt, note: 'Includes the pool fee and any stablecoin sent to the address.' }],
+        notes: [`${chain.name}: the free node only allowed the last ${hours} hours. Set EVM_RPC_${chain.key === 'ethereum' ? 'ETHEREUM' : chain.key.toUpperCase()} (a provider URL, e.g. Alchemy) in Cloudflare for the full ${days} days.`],
+      };
+    }
+    return { lines: [], notes: [`${chain.name}: stablecoin income could not be read from the free node. Set EVM_RPC_${chain.key === 'ethereum' ? 'ETHEREUM' : chain.key.toUpperCase()} (a provider URL, e.g. Alchemy) in Cloudflare.`] };
   } catch {
     return { lines: [], notes: [`${chain.name}: the public node could not be reached.`] };
   }

@@ -159,6 +159,15 @@ import Base from '../layouts/Base.astro';
     .oa-kpi { padding: 12px; }
     .oa-kpi-value { font-size: 22px; }
     .oa-btn, .oa-seg button { min-height: 44px; }
+    /* The toolbar does not stick on phones: under the site bar it covered a third of the screen and the page showed through. */
+    .oa-bar { position: static; padding: 0; gap: 8px; }
+    .oa-bar-left, .oa-bar-right { width: 100%; }
+    .oa-seg { flex: 1; display: flex; }
+    .oa-seg button { flex: 1; }
+    .oa-bar-right .oa-btn { flex: 1; }
+    .oa-updated { width: 100%; font-size: 12px; }
+    /* Income lines: plain text, not the code font, and wrapping between words. */
+    .oa td.m { font-family: inherit; font-size: 13px; word-break: normal; overflow-wrap: anywhere; }
   }
 
   /* Move revenue: convert and send from the fee wallets. */

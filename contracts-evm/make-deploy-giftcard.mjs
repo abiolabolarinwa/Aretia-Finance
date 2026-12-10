@@ -11,17 +11,11 @@ const MAINNETS = [
   ['Ethereum', 1, '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 'ETHEREUM', 'https://etherscan.io/address/'],
   ['Base', 8453, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'BASE', 'https://basescan.org/address/'],
   ['Polygon', 137, '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', 'POLYGON', 'https://polygonscan.com/address/'],
-  ['Arbitrum', 42161, '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', 'ARBITRUM', 'https://arbiscan.io/address/'],
-  ['Optimism', 10, '0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85', 'OPTIMISM', 'https://optimistic.etherscan.io/address/'],
-  ['Avalanche', 43114, '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E', 'AVALANCHE', 'https://snowtrace.io/address/'],
 ];
 const TESTNETS = [
   ['Sepolia', 11155111, '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', 'ETHEREUM', 'https://sepolia.etherscan.io/address/'],
   ['Base Sepolia', 84532, '0x036CbD53842c5426634e7929541eC2318f3dCF7e', 'BASE', 'https://sepolia.basescan.org/address/'],
   ['Polygon Amoy', 80002, '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582', 'POLYGON', 'https://amoy.polygonscan.com/address/'],
-  ['Arbitrum Sepolia', 421614, '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d', 'ARBITRUM', 'https://sepolia.arbiscan.io/address/'],
-  ['OP Sepolia', 11155420, '0x5fd84259d66Cd46123540766Be93DFE6D43130D7', 'OPTIMISM', 'https://sepolia-optimism.etherscan.io/address/'],
-  ['Avalanche Fuji', 43113, '0x5425890298aed601595a70AB815c96711a31Bc65', 'AVALANCHE', 'https://testnet.snowtrace.io/address/'],
 ];
 const FEE_WALLET = '0xeb8725e16e504036c2166aa47804d88ecc4d0945'; // Aretia management fee wallet: 1% of each accepted gift
 const NETS = MAIN ? MAINNETS : TESTNETS;

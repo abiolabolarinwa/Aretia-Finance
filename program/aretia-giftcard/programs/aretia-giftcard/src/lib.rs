@@ -1,4 +1,4 @@
-//! Aretia GiftCard for Solana. UNAUDITED. NOT deployed (devnet build only, for testing). Read docs/ARETIA_GIFTCARD.md first.
+//! Aretia GiftCard for Solana. UNAUDITED. Devnet build live for testing; the mainnet build (100 USDC cap) is not deployed. Read docs/ARETIA_GIFTCARD.md first.
 //!
 //! The same rules as contracts-evm/AretiaGiftCard.sol: a sender locks USDC for ONE named recipient wallet; only that wallet can accept
 //! it, by signing; the sender can cancel before expiry; after a decline or expiry anyone may refund it, and the refund always goes to
@@ -19,7 +19,11 @@ use anchor_lang::solana_program::pubkey;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{self, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
+// Devnet and mainnet are separate programs. The mainnet id's keypair is ~/.config/solana/aretia-giftcard-mainnet-program.json.
+#[cfg(feature = "devnet")]
 declare_id!("JEC5k7cK3bAM5ujX4193Kf2vKgcehHJSMjSaApdY3qy1");
+#[cfg(not(feature = "devnet"))]
+declare_id!("CncSr1ksFWmg5iK8tWdi1MPUMrZPyrtahkV6sof2vdJt");
 
 /// Circle's USDC. Mainnet by default; Circle's devnet USDC with the `devnet` feature.
 #[cfg(not(feature = "devnet"))]
@@ -36,7 +40,11 @@ pub fn fee_of(amount: u64) -> u64 {
 }
 
 pub const MIN_AMOUNT: u64 = 1_000_000; // 1 USDC
-pub const MAX_AMOUNT: u64 = 10_000_000_000; // 10,000 USDC
+/// 10,000 USDC on devnet. 100 USDC on mainnet until an independent audit; raising it needs a program upgrade.
+#[cfg(feature = "devnet")]
+pub const MAX_AMOUNT: u64 = 10_000_000_000;
+#[cfg(not(feature = "devnet"))]
+pub const MAX_AMOUNT: u64 = 100_000_000;
 pub const MIN_LIFETIME: i64 = 86_400;
 pub const MAX_LIFETIME: i64 = 365 * 86_400;
 

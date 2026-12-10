@@ -221,3 +221,32 @@ fuzz with fees in the conservation check), Solana LiteSVM 11/11 (adds: a gift ma
 is refused). Live on devnet: `life-sol.mjs run` 17/17 (sender paid 1.01, recipient got 1.00, fee wallet got 0.01, refunds
 and cancels returned 1.01). Live on Sepolia: the same, checked from each transaction's own transfer logs (the public RPC lags
 behind receipts; see `read-evm.mjs`). Still unaudited; never tried with real money.
+
+## Mainnet launch (prepared 2026-12-10, NOT deployed)
+
+The owner decided to launch on mainnet before the audit, with **at most 100 USDC per gift** until an independent audit is done.
+The cap is enforced three times: in each mainnet contract (constructor maximum `100000000` on EVM; `MAX_AMOUNT` in the Solana
+mainnet build), by the server (`capUnits`: 100 USDC whenever `GIFTCARD_TESTNET` is unset, or `GIFTCARD_MAX_USDC`, never above
+the contract's limit), and on the page (larger cards show "After audit"). Raising it later means redeploying the EVM contracts and
+upgrading the Solana program, then setting `GIFTCARD_MAX_USDC`.
+
+Steps, all signed by the owner (Claude never holds mainnet keys):
+
+1. **EVM** (Ethereum, Base, Polygon, Arbitrum, Optimism, Avalanche): open `contracts-evm/deploy-giftcard-mainnet.html`
+   (made by `node contracts-evm/make-deploy-giftcard.mjs mainnet`) in a browser with your wallet and press Deploy per network.
+   Constructor: `(Circle USDC, 1000000, 100000000, 0xeb8725e16e504036c2166aa47804d88ecc4d0945)`. Check each USDC address on
+   Circle's page first. Verify on the explorer with `AretiaGiftCard.standard-input.json`. Each deploy costs that chain's gas
+   (Ethereum is the expensive one). Copy the printed `GIFTCARD_CONTRACT_*` lines back.
+2. **Solana**: program id `CncSr1ksFWmg5iK8tWdi1MPUMrZPyrtahkV6sof2vdJt` (keypair `~/.config/solana/aretia-giftcard-mainnet-program.json`,
+   on the owner's machine only). Artifact `program/aretia-giftcard/artifacts/aretia_giftcard-mainnet.so` (`cargo build-sbf`, default
+   SBPF format: mainnet has not activated SIMD-0500 as of 2026-12-10; sha256 in the `.sha256` file). About 1.9 SOL of rent. With your
+   own funded key as payer and upgrade authority:
+   `solana program deploy program/aretia-giftcard/artifacts/aretia_giftcard-mainnet.so --program-id ~/.config/solana/aretia-giftcard-mainnet-program.json -um -k <your key>`.
+   Consider moving the upgrade authority to a hardware wallet or multisig afterwards.
+3. **Cloudflare Pages**: delete `GIFTCARD_TESTNET`, set the mainnet `GIFTCARD_CONTRACT_*` values (Solana: the program id above),
+   keep `GIFTCARD_ENABLED=1`. Gifts made on the test networks then stop showing on the page (their records stay in D1).
+4. **First real gift**: $1 between two of the owner's own accounts on each network: create, accept (check 1% reached the fee wallet),
+   another create + cancel. Only then tell users.
+
+What is not proven: no audit; the mainnet Solana build is the same code as the tested devnet build but was not itself run in tests;
+no mainnet transaction has ever been made.

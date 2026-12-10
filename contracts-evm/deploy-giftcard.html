@@ -1,8 +1,8 @@
-<!doctype html><meta charset="utf-8"><title>Deploy Aretia GiftCard (TEST networks)</title>
+<!doctype html><meta charset="utf-8"><title>Deploy Aretia GiftCard — test networks only</title>
 <style>body{font:15px system-ui;max-width:760px;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem .9rem;margin:.2rem}td,th{padding:.35rem .5rem;text-align:left;border-bottom:1px solid #ddd}code{word-break:break-all}.warn{background:#fff4e0;border:1px solid #e0b060;padding:.6rem .8rem;border-radius:8px}</style>
 <h1>Deploy Aretia GiftCard — test networks only</h1>
 <p class="warn">TEST networks and Circle's test USDC only. Unaudited contract. Your wallet asks you to approve each deployment and pays the test gas.
-Constructor: (network's Circle test USDC, 1 USDC minimum, 10,000 USDC maximum, Aretia fee wallet 0xeb87…0945). Built with solc 0.8.26, optimizer 200 runs, evm paris.</p>
+Constructor: (network's Circle USDC, 1 USDC minimum, 10,000 USDC maximum, Aretia fee wallet 0xeb8725e16e504036c2166aa47804d88ecc4d0945). Built with solc 0.8.26, optimizer 200 runs, evm paris.</p>
 <table><thead><tr><th>Network</th><th>Test USDC</th><th></th><th>Contract</th></tr></thead><tbody id="rows"></tbody></table>
 <h2>Cloudflare settings</h2><p>Copy these lines back to Claude when every network you want is done:</p><pre id="env"></pre>
 <script>
@@ -10,8 +10,8 @@ const OPTS = [{"name":"Sepolia","chainId":11155111,"usdc":"0x1c7D4B196Cb0C7B01d7
 const done = {};
 const eth = () => { if (!window.ethereum) throw new Error('No browser wallet found.'); return window.ethereum; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function env() { document.getElementById('env').textContent = 'GIFTCARD_TESTNET=1
-' + Object.entries(done).map(([k, v]) => 'GIFTCARD_CONTRACT_' + k + '=' + v).join('
+function env() { document.getElementById('env').textContent = (false ? '' : 'GIFTCARD_TESTNET=1
+') + Object.entries(done).map(([k, v]) => 'GIFTCARD_CONTRACT_' + k + '=' + v).join('
 '); }
 OPTS.forEach((o) => {
   const tr = document.createElement('tr');

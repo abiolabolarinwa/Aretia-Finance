@@ -179,7 +179,12 @@ describe('draft', () => {
     expect(diamond.data.message).toContain('10,000');
     expect((await gift(ada.token, draftBody({ theme: 'gold', amount: '5000000001' }))).status).toBe(400);
     expect((await gift(ada.token, draftBody({ theme: 'silver', amount: '100000000' }))).status).toBe(200);
-    expect((await gift(ada.token, draftBody({ theme: 'diamond', amount: '10000000000' }))).status).toBe(200);
+    // Mainnet (no GIFTCARD_TESTNET): at most 100 USDC per gift until the audit, so the Diamond card is refused even at its own amount.
+    const big = await gift(ada.token, draftBody({ theme: 'diamond', amount: '10000000000' }));
+    expect(big.status).toBe(400);
+    expect(big.data.message).toContain('100.00 USDC for now');
+    expect((await gift(ada.token, draftBody({ amount: '100000001' }))).status).toBe(400);
+    expect((await gift(ada.token, draftBody({ amount: '100000000' }))).status).toBe(200);
   });
   it('a recipient never sees a draft', async () => {
     await gift(ada.token, draftBody());

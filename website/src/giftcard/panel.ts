@@ -113,6 +113,9 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   let session: ProfileSession | null = profiles.saved();
   const api = new GiftClient(() => session?.token ?? null);
   let networks: NetworkView[] = [];
+  /** The largest gift allowed now (100 USDC on mainnet until the audit), as the server reports it. */
+  const maxUnits = (): bigint => (networks[0]?.maxUnits ? BigInt(networks[0].maxUnits) : MAX_UNITS);
+  const maxUsd = (): string => Number(maxUnits() / 1_000_000n).toLocaleString('en-US');
   let screen: Screen = { kind: 'home' };
   let tab: Tab = 'overview';
   let filter = 'all';
@@ -236,25 +239,27 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   function cardShop(): HTMLElement {
     const grid = el('div', { class: 'gc-shop__grid' });
     for (const t of TIERS) {
-      const b = btn('', 'gc-shop__item', () => pickTier(t), { 'aria-label': `${t.name} card, $${t.usd.toLocaleString('en-US')} USDC` });
+      const locked = BigInt(t.usd) * 1_000_000n > maxUnits();
+      const b = btn('', 'gc-shop__item' + (locked ? ' gc-shop__item--locked' : ''), () => { if (!locked) pickTier(t); }, { 'aria-label': `${t.name} card, $${t.usd.toLocaleString('en-US')} USDC${locked ? ', available after the audit' : ''}` });
+      if (locked) b.disabled = true;
       b.append(
         giftCardVisual({ theme: t.theme, amount: t.usd.toLocaleString('en-US'), message: '', from: 'you', to: 'them', network: 'USDC' }, 'sm'),
-        el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: t.name }), el('small', { text: t.line })), el('span', { class: 'gc-shop__price', text: `$${t.usd.toLocaleString('en-US')}` })),
+        el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: t.name }), el('small', { text: t.line })), el('span', { class: 'gc-shop__price', text: locked ? 'After audit' : `$${t.usd.toLocaleString('en-US')}` })),
       );
       grid.append(b);
     }
     // Last: any amount the person chooses, with any of the everyday designs.
-    const any = btn('', 'gc-shop__item', () => pickCustom(), { 'aria-label': 'Your amount: any gift from $1 to $10,000 USDC' });
+    const any = btn('', 'gc-shop__item', () => pickCustom(), { 'aria-label': `Your amount: any gift from $1 to $${maxUsd()} USDC` });
     any.append(
       el('div', { class: 'gc-card gc-card--sm gc-card--custom' },
         el('div', { class: 'gc-card__top' }, el('span', { class: 'gc-card__brand', text: 'ARETIA · YOUR AMOUNT' }), el('span', { class: 'gc-card__mark' }, svg('M12 5v14|M5 12h14', 18))),
         el('div', { class: 'gc-card__amount' }, el('span', { text: '$ ___' }), el('small', { text: 'USDC' })),
-        el('div', { class: 'gc-card__foot' }, el('span', { text: 'You choose' }), el('span', { text: '$1 to $10,000' }))),
+        el('div', { class: 'gc-card__foot' }, el('span', { text: 'You choose' }), el('span', { text: `$1 to $${maxUsd()}` }))),
       el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: 'Your amount' }), el('small', { text: 'Any amount, any design' })), el('span', { class: 'gc-shop__price', text: 'Custom' })),
     );
     grid.append(any);
     return el('section', { class: 'gc-shop', attrs: { 'aria-label': 'Choose a card' } },
-      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: 'Fixed cards from $100 to $10,000 USDC, or choose your own amount.' })),
+      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: maxUnits() < MAX_UNITS ? `Gifts up to $${maxUsd()} for now. Larger cards open after the independent audit.` : 'Fixed cards from $100 to $10,000 USDC, or choose your own amount.' })),
       grid);
   }
   function pickCustom(): void {
@@ -514,8 +519,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const cont = nextBtn('Continue', false, () => go({ kind: 'send', step: 3 }));
     const check = (): void => {
       const u = units();
-      const ok = u !== null && u >= MIN_UNITS && u <= MAX_UNITS;
-      note.textContent = draft.amountText === '' ? `Between $${formatUsdc(MIN_UNITS)} and $${formatUsdc(MAX_UNITS)} USDC.` : ok ? `$${formatUsdc(u!)} USDC to @${draft.recipient?.username}` : `Enter between $${formatUsdc(MIN_UNITS)} and $${formatUsdc(MAX_UNITS)}, at most 6 decimal places.`;
+      const ok = u !== null && u >= MIN_UNITS && u <= maxUnits();
+      note.textContent = draft.amountText === '' ? `Between $${formatUsdc(MIN_UNITS)} and $${formatUsdc(maxUnits())} USDC.` : ok ? `$${formatUsdc(u!)} USDC to @${draft.recipient?.username}` : `Enter between $${formatUsdc(MIN_UNITS)} and $${formatUsdc(maxUnits())}, at most 6 decimal places.`;
       cont.disabled = !ok;
     };
     input.addEventListener('input', () => {
@@ -890,7 +895,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       const id = /^#\/giftcard\/([0-9a-f-]{36})/.exec(hash)?.[1];
       if (!started) {
         started = true;
-        void api.networks().then((n) => (networks = n)).catch(() => undefined);
+        void api.networks().then((n) => { networks = n; if (screen.kind === 'home') draw(); }).catch(() => undefined);
       }
       session = profiles.saved();
       if (id) go({ kind: 'gift', id });

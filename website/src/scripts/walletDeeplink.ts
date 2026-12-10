@@ -70,10 +70,30 @@ function open(url: string): void {
   window.location.href = url;
 }
 
+/** How long a request waits for the wallet's answer. Without a limit, a wallet closed without answering left Aretia waiting forever. */
+export const ASK_TIMEOUT_MS = 5 * 60_000;
+
 function ask(wallet: DeeplinkWallet, step: string, url: string): Promise<ReturnAnswer> {
   return new Promise((resolve, reject) => {
-    waiting.get(`${wallet}:${step}`)?.reject(new Error('A newer request replaced this one.'));
-    waiting.set(`${wallet}:${step}`, { resolve, reject });
+    const key = `${wallet}:${step}`;
+    waiting.get(key)?.reject(new Error('A newer request replaced this one.'));
+    const timer = setTimeout(() => {
+      if (waiting.get(key)?.reject !== fail) return;
+      waiting.delete(key);
+      if (step === 'connect') setPending(wallet, null);
+      reject(new Error(`No answer came back from ${NAMES[wallet]}. Please try again.`));
+    }, ASK_TIMEOUT_MS);
+    const fail = (e: Error): void => {
+      clearTimeout(timer);
+      reject(e);
+    };
+    waiting.set(key, {
+      resolve: (a) => {
+        clearTimeout(timer);
+        resolve(a);
+      },
+      reject: fail,
+    });
     open(url);
   });
 }

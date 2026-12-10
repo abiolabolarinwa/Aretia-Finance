@@ -12,6 +12,7 @@ import { isOriginAllowed, type ProxyEnv } from './_rpcProxy.js';
 import { overBudget } from './_limits.js';
 import type { D1Like } from './_d1Rest.js';
 import { cleanEmail, walletsOf } from './_emailWallet.js';
+import { checkActivity } from './_recordVerify.js';
 
 export interface RecordEnv extends ProxyEnv {
   PRIVY_APP_ID?: string;
@@ -32,6 +33,8 @@ export interface RecordInput {
   place: Place;
   fetchImpl: typeof fetch;
   now: number;
+  /** The on-chain check; tests replace it. */
+  verify?: typeof checkActivity;
 }
 
 const out = (status: number) => ({ status, body: status === 204 ? '' : JSON.stringify({ ok: status < 300 }), headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -92,6 +95,10 @@ export async function handleRecord(input: RecordInput) {
     const kind = plain(b.kind, 20);
     const chain = plain(b.chain, 30);
     if (!tx || !kind || !chain) return out(400);
+    // Saved only when the chain shows this address made it and it succeeded (api/_recordVerify.ts). 202: not on chain yet, ask again.
+    const seen = await (input.verify ?? checkActivity)(input.fetchImpl, { chain, tx, address, network });
+    if (seen === 'pending') return out(202);
+    if (seen === 'no') return out(422);
     await input.db
       .prepare(
         `insert into user_activity (id, address, network, chain, kind, tx, token_in, token_out, amount_in, amount_out, country, city, at)

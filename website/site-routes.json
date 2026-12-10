@@ -3,6 +3,10 @@
     {
       "source": "/wallet/:chain/:address",
       "destination": "/wallet"
+    },
+    {
+      "source": "/pay/:name",
+      "destination": "/pay"
     }
   ],
   "redirects": [

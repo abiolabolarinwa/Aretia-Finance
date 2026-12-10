@@ -213,6 +213,26 @@ const CSS = `
 .gc-home__art { width: 72px; aspect-ratio: 1.586; border-radius: 10px; background: linear-gradient(160deg, #3a3a3a, #111); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transform: rotate(-8deg); display: grid; place-items: center; }
 .gc-home__art svg { fill: none; stroke: #fafafa; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .gc-home__badge { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 2px 8px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-size: 12px; font-weight: 700; }
+
+/* Invites: a gift for someone not on Aretia yet. */
+.gc-invite-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:14px 16px;text-align:left;color:inherit;font:inherit;background:rgba(99,102,241,.08);border:1px dashed rgba(99,102,241,.55);border-radius:14px;cursor:pointer}
+.gc-invite-cta:hover{background:rgba(99,102,241,.14)}
+.gc-invite-cta svg{flex:none;color:#6366f1}
+.gc-invite-hero{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:22px;padding:28px;border-radius:24px;background:linear-gradient(135deg,rgba(99,102,241,.18),rgba(99,102,241,.04));border:1px solid rgba(99,102,241,.3)}
+.gc-invite-hero__text{display:grid;gap:10px}
+.gc-invite-hero__skel{height:180px;grid-column:1/-1;border-radius:16px}
+.gc-kicker{font-size:12px;font-weight:700;letter-spacing:.14em;color:#818cf8}
+@media (max-width:720px){.gc-invite-hero{grid-template-columns:1fr;padding:20px}}
+.gc-invite-share{display:grid;gap:10px;width:100%;max-width:520px}
+.gc-invite-link{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.gc-invite-acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.gc-invite-acts .gc-btn{width:auto;flex:1 1 auto;text-decoration:none;text-align:center}
+.gc-invites{margin-top:28px}
+.gc-invites__head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.gc-invites__head .gc-btn{width:auto}
+.gc-invite-row{display:flex;align-items:center;gap:12px;cursor:default}
+.gc-invite-row .gc-btn{width:auto;flex:none;padding-inline:14px}
+.gc-invite-row.is-joined{border-color:rgba(34,197,94,.5);background:rgba(34,197,94,.06)}
 `;
 
 export function installGiftStyles(): void {

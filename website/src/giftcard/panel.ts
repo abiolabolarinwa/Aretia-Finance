@@ -577,8 +577,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         const fee = n.family === 'evm' ? await w.evmFeeWei(n, 180_000n) : null;
         draft.fee = n.family === 'evm' ? (fee === null ? 'Shown by your wallet' : `About ${(Number(fee) / 1e18).toPrecision(2)} in network coin (approval + gift)`) : 'About 0.003 SOL (record and vault rent, mostly returned when the gift ends)';
         const enough = draft.balance >= (units() ?? 0n) + feeOf(units() ?? 0n);
-        wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC`), el('p', { class: 'gc-hint', text: `Network fee: ${draft.fee}` }));
-        if (!enough) wallet.append(el('p', { class: 'gc-error', text: `Not enough USDC on ${n.name} for $${formatUsdc(units()!)} plus the 1% Aretia fee ($${formatUsdc(feeOf(units()!))}).` }));
+        wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC`));
+        if (!enough) wallet.append(el('p', { class: 'gc-error', text: `Not enough USDC. You pay $${formatUsdc(units()! + feeOf(units()!))} in total.` }));
         cont.disabled = !enough;
       } catch {
         wallet.replaceChildren(el('p', { class: 'gc-error', text: `Your USDC on ${n.name} could not be read. Try again.` }), btn('Try again', 'gc-btn gc-btn--line', () => void settle(address)));
@@ -652,11 +652,11 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       el('h3', { class: 'gc-h3', text: 'Review your gift' }),
       giftCardVisual({ theme: draft.theme, amount: formatUsdc(u), message: draft.message, from: `@${session!.profile.username}`, to: `@${draft.recipient!.username}`, network: n.name }, 'sm'),
       el('div', { class: 'gc-kvs' },
-        line('Recipient', `@${draft.recipient!.username}`), line('Recipient wallet', short(rw.address)), line('Gift amount', `$${formatUsdc(u)}`), line('Aretia fee (1%)', `$${formatUsdc(feeOf(u))}`), line('Asset', 'USDC'), line('Network', n.name),
-        line('Message', draft.message || '—'), line('Expires', `${dateText(Date.now() + draft.expiryDays * 86_400_000)} (${draft.expiryDays} days)`), line('Estimated network fee', draft.fee ?? 'Shown by your wallet'),
-        line('Total required', `$${formatUsdc(u + feeOf(u))} USDC + network fee`), line('Paying from', short(draft.senderAddress!)),
+        line('Recipient', `@${draft.recipient!.username}`), line('Recipient wallet', short(rw.address)), line('Gift amount', `$${formatUsdc(u)}`), line('Asset', 'USDC'), line('Network', n.name),
+        line('Message', draft.message || '—'), line('Expires', `${dateText(Date.now() + draft.expiryDays * 86_400_000)} (${draft.expiryDays} days)`),
+        line('You pay', `$${formatUsdc(u + feeOf(u))}`), line('Paying from', short(draft.senderAddress!)),
       ),
-      el('p', { class: 'gc-note', text: 'Your USDC will be locked in the Aretia GiftCard smart contract once you confirm. The recipient gets the full gift amount; the 1% fee goes to Aretia only if the gift is accepted. If it is declined, cancelled or expires, you get everything back, fee included.' }),
+      el('p', { class: 'gc-note', text: 'Your USDC will be locked in the Aretia GiftCard smart contract once you confirm. The recipient gets the full gift amount. If it is declined, cancelled or expires, you get everything back.' }),
       n.testnet ? el('p', { class: 'gc-note', text: 'This is a test network: test USDC only.' }) : el('p', { class: 'gc-note', text: 'The GiftCard contract has not been independently audited yet.' }),
       el('label', { class: 'gc-tick' }, tick, ' I understand my USDC is locked until the gift is accepted, cancelled or refunded.'),
       confirm,
@@ -703,7 +703,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       const w = await import('./wallet.js');
       let gift: GiftView;
       if (n.family === 'evm') {
-        setProgress(1, 'doing', 'Approve in your wallet. Only this gift amount plus the 1% fee is approved.');
+        setProgress(1, 'doing', 'Approve in your wallet. Only this gift total is approved.');
         if ((await w.evmAllowance(n, s.sender)) < u + feeOf(u)) {
           const approveHash = await w.evmSend(n, evmApprove(s.sender, n.usdc!, n.contract!, u + feeOf(u), n.chainId!));
           const a = await w.evmWait(n, approveHash);

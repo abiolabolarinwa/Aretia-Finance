@@ -29,6 +29,10 @@ const UPSTREAM_TIMEOUT_MS = 12_000;
 const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const DIGITS = /^[0-9]{1,78}$/;
 const REQUEST_ID = /^0x[0-9a-fA-F]{64}$/;
+const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+/** USDC on Solana straight into the perps balance on Hyperliquid (Relay's ids). */
+export const RELAY_SOLANA = { chainId: 792703809, usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' } as const;
+export const RELAY_PERPS = { chainId: 1337, currency: '0x00000000000000000000000000000000' } as const;
 
 export interface RelayEnv extends ProxyEnv {
   RELAY_API_KEY?: string;
@@ -95,6 +99,18 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     if (typeof p.requestId !== 'string' || !REQUEST_ID.test(p.requestId)) return fail(400, 'request', 'Invalid request id.', headers);
     url = `${RELAY_STATUS_URL}?${new URLSearchParams({ requestId: p.requestId })}`;
     init = { headers: { 'x-api-key': key } };
+  } else if (p.action === 'solana-quote') {
+    // Solana USDC to the perps balance of the person's own perps account (`account`); the browser checks the answer again.
+    const { solanaUser, account, amount } = p;
+    if (typeof solanaUser !== 'string' || !SOLANA_ADDRESS.test(solanaUser)) return fail(400, 'user', 'Invalid Solana address.', headers);
+    if (typeof account !== 'string' || !EVM_ADDRESS.test(account)) return fail(400, 'account', 'Invalid perps account.', headers);
+    if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    url = RELAY_QUOTE_URL;
+    init = {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ user: solanaUser, recipient: account, originChainId: RELAY_SOLANA.chainId, destinationChainId: RELAY_PERPS.chainId, originCurrency: RELAY_SOLANA.usdc, destinationCurrency: RELAY_PERPS.currency, amount, tradeType: 'EXACT_INPUT' }),
+    };
   } else {
     const { originChainId, amount, user } = p;
     if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);

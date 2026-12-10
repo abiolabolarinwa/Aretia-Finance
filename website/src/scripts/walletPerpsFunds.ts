@@ -14,6 +14,7 @@ import { checkMove, formatUnits as moveUnits, moveState, MOVE_SOURCES, parseAmou
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { closeInsight, openInsight } from './walletInsights';
+import { solanaAddress, solanaPanel, solanaUsdc } from './walletPerpsSolana';
 
 interface Eip1193 {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -95,6 +96,7 @@ export function openFunds(o: FundsOptions): void {
       step = 'choose';
       swapOpen = false;
       moveOpen = false;
+      solOpen = false;
       cardOpen = false;
       draw();
     });
@@ -132,6 +134,16 @@ export function openFunds(o: FundsOptions): void {
     return ((await r.json()) as { result?: unknown }).result;
   };
   let moveOpen = false;
+  /** USDC on Solana, moved by Relay straight into the perps balance (mainnet only). */
+  let solOpen = false;
+  const solOwner = o.mode === 'mainnet' ? solanaAddress() : null;
+  let solUnits: bigint | null | undefined;
+  if (solOwner) {
+    void solanaUsdc(solOwner).then((u) => {
+      solUnits = u;
+      if (tab === 'deposit' && step === 'choose' && !busy) draw();
+    });
+  }
   /** Pay by card (Crossmint), shown only when the server has its keys. */
   let cardOpen = false;
   let cardCfg: Awaited<ReturnType<typeof import('./walletCardBuy').cardConfig>> = null;
@@ -533,8 +545,24 @@ export function openFunds(o: FundsOptions): void {
           }, true),
         );
       }
+      const solHas = typeof solUnits === 'bigint' && solUnits >= 5_000_000n;
+      const arbEmpty = walletUnits !== null && walletUnits < 5_000_000n;
+      const solOption = solOwner
+        ? option(
+            'Move USDC from Solana',
+            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, no ETH needed' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · straight into perps`,
+            () => {
+              solOpen = true;
+              step = 'amount';
+              draw();
+            },
+            solHas && arbEmpty && !cardCfg,
+          )
+        : null;
+      // USDC on Solana and none here: that is the way in, so it comes first.
+      if (solOption && solHas && arbEmpty) body.append(solOption);
       body.append(
-        option('From this wallet', ready, toAmount, !cardCfg),
+        option('From this wallet', walletUnits === 0n ? 'No USDC on Arbitrum in this wallet' : ready, toAmount, !cardCfg && !(solHas && arbEmpty)),
         option('From an exchange or another wallet', 'Send USDC to your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click())),
       );
       if (o.mode === 'mainnet') {
@@ -550,6 +578,7 @@ export function openFunds(o: FundsOptions): void {
             draw();
           }),
         );
+        if (solOption && !(solHas && arbEmpty)) body.append(solOption);
       }
       return;
     }
@@ -566,6 +595,29 @@ export function openFunds(o: FundsOptions): void {
     if (prefill) step = 'amount';
     if (step === 'choose' && !busy) {
       drawChoices();
+      return;
+    }
+    if (solOpen && solOwner) {
+      const back = el('button', 'wpp-funds__back', '‹ Other ways');
+      back.type = 'button';
+      back.addEventListener('click', () => {
+        step = 'choose';
+        solOpen = false;
+        draw();
+      });
+      body.append(
+        back,
+        solanaPanel({
+          account: o.account,
+          owner: solOwner,
+          balance: solUnits ?? null,
+          relay,
+          onArrived: () => {
+            void solanaUsdc(solOwner).then((u) => (solUnits = u));
+            o.onDone?.();
+          },
+        }),
+      );
       return;
     }
     const amountWrap = el('label', 'wpp-funds__amount');
@@ -636,6 +688,7 @@ export function openFunds(o: FundsOptions): void {
         step = 'choose';
         swapOpen = false;
         moveOpen = false;
+        solOpen = false;
         cardOpen = false;
         draw();
       });

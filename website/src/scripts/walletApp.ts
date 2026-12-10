@@ -419,7 +419,7 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard';
 const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard'];
-const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Swap', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', giftcard: 'GiftCard' };
+const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', giftcard: 'GiftCard' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one

@@ -165,7 +165,30 @@ export function parseBars(body: unknown): TvBar[] {
     if (![ts, o, h, l, c].every(Number.isFinite) || o <= 0 || h <= 0 || l <= 0 || c <= 0 || h < l) continue;
     bars.set(ts, { time: ts * 1000, open: o, high: h, low: l, close: c, volume: Number.isFinite(v) && v > 0 ? v : 0 });
   }
-  return [...bars.values()].sort((a, b) => a.time - b.time);
+  return tameOutliers([...bars.values()].sort((a, b) => a.time - b.time));
+}
+
+/**
+ * Bad prints out of a pool (a dust trade at a silly price, a trade read with the wrong decimals) drew candles from $0.08 to $10,000
+ * on a $59 coin and squashed the real chart into a line. Each candle is judged against the median close of the candles around it:
+ * a candle whose open or close is more than 3x away is dropped, and a wick is cut to at most 50% beyond its body and that median.
+ * Real moves survive: the median follows the price as it goes, a few candles behind at most. Pure.
+ */
+export function tameOutliers(bars: TvBar[], window = 10, bodyX = 3, wickX = 1.5): TvBar[] {
+  if (bars.length < 5) return bars;
+  const closes = bars.map((b) => b.close);
+  const out: TvBar[] = [];
+  for (let i = 0; i < bars.length; i++) {
+    const near = closes.slice(Math.max(0, i - window), Math.min(closes.length, i + window + 1)).sort((x, y) => x - y);
+    const ref = near[Math.floor(near.length / 2)]!;
+    const b = bars[i]!;
+    const far = (v: number): boolean => v > ref * bodyX || v < ref / bodyX;
+    if (far(b.open) || far(b.close)) continue;
+    const top = Math.max(b.open, b.close, ref) * wickX;
+    const bottom = Math.min(b.open, b.close, ref) / wickX;
+    out.push({ ...b, high: Math.min(b.high, top), low: Math.max(b.low, bottom) });
+  }
+  return out;
 }
 
 /**

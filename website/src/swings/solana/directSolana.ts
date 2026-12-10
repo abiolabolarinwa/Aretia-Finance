@@ -22,7 +22,7 @@ import type { LiquidityPool } from '../engine/types.js';
 import { buildRouteTransaction, WSOL_MINT, type BuiltRoute, type RouteBuildOptions, type RouteStep } from './builder.js';
 import { checkTip, DEFAULT_TIP_LAMPORTS, pickTipAccount } from './jito.js';
 import type { SolRpc } from './raydiumCpmm.js';
-import { shouldSponsor, sponsorTransaction } from './sponsor.js';
+import { shouldSponsor, sponsorTransaction, type SponsorTerms } from './sponsor.js';
 import { simulateSolanaSwap, type SolanaSimResult } from './simulate.js';
 import { createSolanaVenues, type SolanaVenue } from './venues.js';
 
@@ -45,6 +45,8 @@ export interface DirectSolanaDeps {
   rpc: SolRpc;
   registry: AretiaDexRegistry;
   health?: ProviderHealth;
+  /** Gas-free trading terms (src/swings/solana/sponsor.ts); on the server they are made from its own settings. */
+  sponsorTerms?: () => Promise<SponsorTerms | null>;
   /** The Aretia fee policy. Defaults to the shipped neutral one, which is off. */
   fee?: AretiaFeeConfig;
   now?: () => number;
@@ -171,7 +173,7 @@ export class DirectSolanaProvider implements DexProvider {
     const built = await this.buildPlain(web3, user, legs, o, blockhash);
     // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
     const mint = legs[0]?.tokenIn.address;
-    const terms = mint ? await shouldSponsor(this.deps.rpc, user, mint, o.nativeIn) : null;
+    const terms = mint ? await shouldSponsor(this.deps.rpc, user, mint, o.nativeIn, this.now(), this.deps.sponsorTerms) : null;
     if (!terms || !mint) return built;
     const s = sponsorTransaction(web3, built.transaction, terms, user, mint);
     return { ...built, transaction: s.transaction, gasCharge: s.charge };

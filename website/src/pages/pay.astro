@@ -1,0 +1,47 @@
+---
+// /pay/<username>: a person's public Aretia pay page. Anyone can open it; it shows the username and two ways in: pay them in Aretia
+// (the wallet's Pay, with the username filled in), or create a free wallet first. Served for every /pay/<name> by public/_redirects.
+// Nothing private is shown or looked up here: Pay itself finds the person's wallet when the payment is made.
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Pay on Aretia" description="Pay someone on Aretia with just their username, or create your own free self-custodial wallet." ctaBands={false}>
+  <section class="payme" data-payme>
+    <div class="payme__card">
+      <div class="payme__avatar" data-payme-initials aria-hidden="true">A</div>
+      <p class="payme__kicker">PAY ON ARETIA</p>
+      <h1 class="payme__name" data-payme-name>@username</h1>
+      <p class="payme__lead">Send USDC or any coin to this person with just their username. No long address to copy.</p>
+      <a class="payme__btn payme__btn--solid" data-payme-pay href="/wallet#/send">Pay</a>
+      <a class="payme__btn" href="/wallet">New to Aretia? Create a free wallet</a>
+      <p class="payme__fine">Your wallet is yours alone: Aretia never holds your keys. Check the username before you send; payments on a blockchain cannot be reversed.</p>
+    </div>
+  </section>
+  <script>
+    const raw = decodeURIComponent(location.pathname.replace(/^\/pay\/?/, '').replace(/\/$/, '')).replace(/^@/, '').toLowerCase();
+    const name = /^[a-z0-9_]{3,20}$/.test(raw) ? raw : null;
+    const nameEl = document.querySelector('[data-payme-name]');
+    const initials = document.querySelector('[data-payme-initials]');
+    const pay = document.querySelector<HTMLAnchorElement>('[data-payme-pay]');
+    if (name) {
+      if (nameEl) nameEl.textContent = `@${name}`;
+      if (initials) initials.textContent = name.slice(0, 2).toUpperCase();
+      if (pay) {
+        pay.href = `/wallet#/send/@${name}`;
+        pay.textContent = `Pay @${name}`;
+      }
+      document.title = `Pay @${name} · Aretia Finance`;
+    } else if (nameEl) nameEl.textContent = 'This link has no username';
+  </script>
+  <style>
+    .payme { display: grid; place-items: center; min-height: 72vh; padding: 48px 16px; }
+    .payme__card { display: grid; gap: 14px; justify-items: center; width: min(440px, 100%); padding: 36px 28px; text-align: center; border-radius: 28px; background: linear-gradient(160deg, rgba(99, 102, 241, 0.18), rgba(99, 102, 241, 0.03)); border: 1px solid rgba(99, 102, 241, 0.3); }
+    .payme__avatar { display: grid; place-items: center; width: 84px; height: 84px; font-size: 30px; font-weight: 700; color: #fff; background: #6366f1; border-radius: 50%; box-shadow: 0 10px 30px rgba(99, 102, 241, 0.45); }
+    .payme__kicker { margin: 6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; color: #818cf8; }
+    .payme__name { margin: 0; font-size: clamp(30px, 6vw, 42px); letter-spacing: -0.02em; overflow-wrap: anywhere; }
+    .payme__lead { margin: 0; color: var(--color-muted); line-height: 1.5; }
+    .payme__btn { display: block; width: 100%; padding: 14px 18px; font-weight: 600; text-align: center; text-decoration: none; color: inherit; border: 1px solid var(--color-border); border-radius: 14px; }
+    .payme__btn--solid { color: #fff; background: #6366f1; border-color: #6366f1; }
+    .payme__fine { margin: 4px 0 0; font-size: 12px; color: var(--color-muted); }
+  </style>
+</Base>

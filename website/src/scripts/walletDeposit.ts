@@ -128,12 +128,12 @@ export function openDeposit(o: DepositOptions): void {
     const body = el('div', 'wdep__friend');
     if (name) {
       body.append(el('p', 'wdep__big', `@${name}`), el('p', 'wdep__fine', 'Anyone on Aretia can pay you with just your username. Share it, or send a friend a GiftCard invite to bring them in.'));
-      const share = el('button', 'wapp__btn wapp__btn--primary wdep__wide', typeof navigator.share === 'function' ? 'Share my username' : 'Copy my username');
+      const share = el('button', 'wapp__btn wapp__btn--primary wdep__wide', typeof navigator.share === 'function' ? 'Share my username' : 'Copy my pay link');
       share.type = 'button';
       share.addEventListener('click', () => {
         const text = `Pay me on Aretia: @${name}`;
-        if (typeof navigator.share === 'function') void navigator.share({ title: 'Pay me on Aretia', text: `${text} · https://aretiafinance.com/wallet` }).catch(() => undefined);
-        else void navigator.clipboard?.writeText(`@${name}`).then(() => (share.textContent = 'Copied'));
+        if (typeof navigator.share === 'function') void navigator.share({ title: 'Pay me on Aretia', text, url: `https://aretiafinance.com/pay/${name}` }).catch(() => undefined);
+        else void navigator.clipboard?.writeText(`https://aretiafinance.com/pay/${name}`).then(() => (share.textContent = 'Copied'));
       });
       body.append(share);
     } else {

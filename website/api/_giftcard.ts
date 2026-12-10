@@ -22,7 +22,7 @@ import { sessionSecret } from './_swingsAuth.js';
 import type { D1Like } from './_d1Rest.js';
 import { profileSession } from './_profiles.js';
 import { ChainUnavailable, findEvmCreated, readEvmGift, readSolanaGift, type ChainGift, type Fetch } from './_giftChain.js';
-import { EXPIRY_DAYS, formatUsdc, isNetworkKey, capUnits, MESSAGE_MAX, MIN_UNITS, networkTable, THEMES, tierOf, type GiftNetwork, type GiftNetworkKey, type NetworkView } from '../src/giftcard/networks.js';
+import { HIDDEN_KEYS, EXPIRY_DAYS, formatUsdc, isNetworkKey, capUnits, MESSAGE_MAX, MIN_UNITS, networkTable, THEMES, tierOf, type GiftNetwork, type GiftNetworkKey, type NetworkView } from '../src/giftcard/networks.js';
 import { giftNotifications } from '../src/giftcard/notify.js';
 import { CLAIM_TEXT, cancelInvite, checkInvite, claimInvite, createInvite, listInvites, markInviteSent, peekInvite } from './_giftInvites.js';
 
@@ -73,7 +73,7 @@ const envKey = (k: GiftNetworkKey): string => k.toUpperCase();
 export function networkViews(env: GiftEnv): NetworkView[] {
   const testnet = env.GIFTCARD_TESTNET === '1';
   const maxUnits = capUnits(testnet, env.GIFTCARD_MAX_USDC).toString();
-  return networkTable(testnet).map((n) => {
+  return networkTable(testnet).filter((n) => !HIDDEN_KEYS.includes(n.key)).map((n) => {
     const contract = str(env[`GIFTCARD_CONTRACT_${envKey(n.key)}`]) || null;
     const valid = contract !== null && (n.family === 'evm' ? /^0x[0-9a-fA-F]{40}$/.test(contract) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(contract));
     const reason = n.blocked ?? (!n.usdc ? 'No native USDC here.' : !valid ? 'GiftCard is not deployed on this network yet.' : null);

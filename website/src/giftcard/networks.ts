@@ -51,6 +51,8 @@ export function networkTable(testnet: boolean): GiftNetwork[] {
   return testnet ? TESTNET : MAINNET;
 }
 
+/** Not offered (owner, 2026-12-10): Arbitrum, Optimism and Avalanche are left out of the page and the deploy page. */
+export const HIDDEN_KEYS: GiftNetworkKey[] = ['arbitrum', 'optimism', 'avalanche'];
 export const isNetworkKey = (v: unknown): v is GiftNetworkKey => typeof v === 'string' && (NETWORK_KEYS as string[]).includes(v);
 
 /** What the page is told about a network. `contract` is null when GiftCard is not deployed there, and then it cannot be chosen. */

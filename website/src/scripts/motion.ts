@@ -17,6 +17,9 @@ export const getLenis = (): Lenis | null => lenis;
 /** Inertial smooth scrolling on fine-pointer devices only; touch keeps native scrolling. */
 function initSmoothScroll(): void {
   if (reducedMotion() || !finePointer()) return;
+  // The wallet is an app, not a scrolling story: its lists grow and redraw with live data and it has its own scroll areas, and smooth
+  // scrolling there pulled the page back down after the person scrolled up. It keeps the browser's own scrolling.
+  if (location.pathname.startsWith('/wallet')) return;
   lenis = new Lenis({ duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 4), smoothWheel: true });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis?.raf(time * 1000));

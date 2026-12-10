@@ -246,3 +246,21 @@ describe('unlink', () => {
     expect(r.data.profile.wallets).toHaveLength(1);
   });
 });
+
+describe('Launch Box creator names (public)', () => {
+  it('names only wallets that launched a token with Aretia', async () => {
+    const { resetCreatorCache } = await import('./_profiles.js');
+    resetCreatorCache();
+    const a = await login(evmSigner());
+    const b = await login(solanaSigner());
+    await call({ op: 'set-username', username: 'maker' }, a.data.token);
+    await call({ op: 'set-username', username: 'quiet' }, b.data.token);
+    const aAddr: string = a.data.profile.wallets[0].address;
+    const bAddr: string = b.data.profile.wallets[0].address;
+    const fetchImpl = (async () => new Response(JSON.stringify({ launches: [{ creator: aAddr.toUpperCase().replace('0X', '0x') }] }))) as unknown as typeof fetch;
+    const names = await call({ op: 'creators', addresses: [aAddr, bAddr] }, undefined, { fetchImpl });
+    expect(names.data.names).toEqual({ [aAddr]: 'maker' });
+    expect((await call({ op: 'creators', username: 'maker' }, undefined, { fetchImpl })).data.wallets).toEqual([aAddr]);
+    expect((await call({ op: 'creators', username: 'quiet' }, undefined, { fetchImpl })).data.wallets).toEqual([]);
+  });
+});

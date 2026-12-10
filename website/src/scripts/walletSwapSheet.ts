@@ -85,12 +85,17 @@ export function rateLabel(paid: number, received: number, paySymbol: string, rec
   return `1 ${paySymbol} ≈ ${new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 }).format(received / paid)} ${receiveSymbol}`;
 }
 
+/** Buy or Sell, set by the trade box (common trading words instead of "swap"). */
+let verb: { word: 'Buy' | 'Sell'; symbol: string } = { word: 'Buy', symbol: '' };
+export function setSheetVerb(word: 'Buy' | 'Sell', symbol: string): void {
+  verb = { word, symbol };
+}
 const TITLES: Record<SheetStage, [string, string]> = {
-  review: ['Confirm swap', 'Review the details before sending'],
+  review: ['Confirm order', 'Review the details before sending'],
   signing: ['Confirm in your wallet', 'Approve the request in your wallet to send it'],
   tracking: ['Sent', 'Waiting for the network to confirm'],
-  done: ['Swap complete', 'Confirmed on the network'],
-  failed: ['Swap failed', 'Your tokens were not swapped'],
+  done: ['Order complete', 'Confirmed on the network'],
+  failed: ['Order failed', 'Nothing was bought or sold'],
   unconfirmed: ['Not confirmed yet', 'Check the transaction before trying again'],
 };
 
@@ -192,7 +197,8 @@ export function mountSwapSheet(actions: SheetActions, doc: Document = document):
 
     const head = el('div', 'wapp-ssh__head');
     const titles = el('div', 'wapp-ssh__titles');
-    const [title, sub] = TITLES[m.stage];
+    const [base, sub] = TITLES[m.stage];
+    const title = m.stage === 'review' ? `Confirm ${verb.word.toLowerCase()} ${verb.symbol}`.trim() : m.stage === 'done' ? `${verb.word === 'Buy' ? 'Bought' : 'Sold'} ${verb.symbol}`.trim() : base;
     const h = el('h2', 'wapp-ssh__title', title);
     h.id = 'wapp-ssh-title';
     titles.append(h, el('p', 'wapp-ssh__sub', m.stage === 'done' ? `Confirmed on ${m.chainName}` : m.stage === 'review' ? `${sub} · ${m.chainName}` : sub));

@@ -860,3 +860,16 @@ describe('a pool whose index history is short', () => {
     expect(bars.at(-1)!.close).toBe(9); // the newest candle is the index's
   });
 });
+
+describe('tameOutliers', () => {
+  it('drops bad prints and cuts wild wicks, keeps real moves', async () => {
+    const { tameOutliers } = await import('./tvDatafeed');
+    const bar = (t: number, o: number, h: number, l: number, c: number) => ({ time: t, open: o, high: h, low: l, close: c, volume: 1 });
+    const bars = [bar(1, 59, 59.1, 58.9, 59), bar(2, 59, 10000, 0.08, 59.1), bar(3, 59.1, 59.2, 59, 59.2), bar(4, 0.2, 0.3, 0.1, 0.2), bar(5, 59.2, 59.3, 59.1, 59.3), bar(6, 59.3, 61, 59.2, 60.9)];
+    const out = tameOutliers(bars);
+    expect(out.map((b) => b.time)).toEqual([1, 2, 3, 5, 6]);
+    expect(out[1]!.high).toBeLessThan(100);
+    expect(out[1]!.low).toBeGreaterThan(30);
+    expect(out[4]!.high).toBe(61);
+  });
+});

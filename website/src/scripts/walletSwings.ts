@@ -87,7 +87,7 @@ import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
-import { mountSwapSheet, rateLabel, stageFor, type SheetModel } from './walletSwapSheet';
+import { setSheetVerb, mountSwapSheet, rateLabel, stageFor, type SheetModel } from './walletSwapSheet';
 import { assessMevExposure } from '../swings/core/mev.js';
 import { normalizeTokenRef } from '../swings/core/token.js';
 import { assessTokenSafety, createLiveRouter, onchainDecimals, registerEvmWallet } from '../swings/live.js';
@@ -103,6 +103,8 @@ import { cushionUnits, FEE_CUSHION, shareOfBalance, SHARES, type Share } from '.
 import { imitationChip } from '../lib/imitationChip';
 
 /** Fired on the window when the Ethereum-style account connected in the swap changes; `detail` is the address or null. */
+/** Below this much SOL a Solana trade can fail for its fee or a new token account's rent (about 0.00204 SOL). */
+const SOLANA_GAS_MIN_LAMPORTS = 3_000_000n;
 export { EVM_ACCOUNT_EVENT } from './walletEvmEvent';
 import { EVM_ACCOUNT_EVENT, setEvmProvider, type Eip1193Like } from './walletEvmEvent';
 
@@ -522,6 +524,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     execution: null as SwapExecution | null,
     error: null as string | null,
     notice: null as string | null,
+    /** Solana only: the wallet's SOL, which pays every network fee (null until read). */
+    gas: { owner: '', lamports: null as bigint | null },
     picker: null as null | { side: 'from' | 'to'; query: string; results: TokenInfo[]; loading: boolean },
     walletChoices: null as null | { uuid: string; name: string }[],
     /** The safety assessment of the token being bought, keyed so a slow answer for an old token is ignored. */
@@ -823,10 +827,30 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
    * The Solana balance of the token being paid, read on its own: one call, not the whole-wallet scan the dashboard does (which
    * also looks up names and prices, and can take many seconds). A token the wallet has no account for reads as zero.
    */
+  /** Buy or Sell in plain trading words: spending a stablecoin (or the network's coin) on something else is a buy of it; the other way, a sale. */
+  function side(): { word: 'Buy' | 'Sell'; symbol: string } {
+    const rank = (sym: string | undefined): number => (!sym ? 0 : /^(USDC|USDT|USDC\.E|DAI|USD1|PYUSD|FDUSD|USDS)$/i.test(sym) ? 2 : /^(W?SOL|W?ETH|W?BNB|W?POL|MATIC)$/i.test(sym) ? 1 : 0);
+    const from = s.from?.symbol;
+    const to = s.to?.symbol;
+    return rank(to) > rank(from) ? { word: 'Sell', symbol: from ?? '' } : { word: 'Buy', symbol: to ?? '' };
+  }
+
   function loadSolanaBalance(): void {
     const owner = host.getAddress();
     const from = s.from;
     if (!owner || !from) return;
+    // SOL pays the network fee of every Solana trade, whatever is being spent. A wallet with none cannot trade at all
+    // (Solana answers "InvalidAccountForFee"), so it is read once per wallet and said before anything is reviewed.
+    if (s.gas.owner !== owner) {
+      s.gas = { owner, lamports: null };
+      void rpcCall<{ value: number }>('getBalance', [owner])
+        .then((r) => {
+          if (s.gas.owner !== owner) return;
+          s.gas.lamports = BigInt(r.value);
+          render();
+        })
+        .catch(() => undefined);
+    }
     if ((host.getHoldings() ?? []).some((h) => h.mint === from.mint && h.raw)) return;
     const key = `solana:${owner}:${from.mint}`;
     if (s.balance.key === key) return;
@@ -1675,6 +1699,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // A failed swap is told once, below, with what to try; it is not repeated here.
     if (s.error && !(s.phase === 'done' && s.execution?.status === 'failed')) card.append(banner('warn', s.error));
     if (s.notice) card.append(banner('info', s.notice));
+    if (!isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress()) {
+      card.append(banner('warn', s.gas.lamports === 0n
+        ? 'This wallet has no SOL. Every Solana trade pays a small network fee in SOL (under $0.01), and buying a token for the first time also sets aside about 0.002 SOL for its account. Add about 0.01 SOL to this wallet, then trade.'
+        : `This wallet has only ${fromSmallestUnit(s.gas.lamports, 9)} SOL, too little for the network fee and a new token account. Add about 0.01 SOL, then trade.`));
+    }
     if (s.phase === 'tracking') card.append(banner('info', 'Sent. Waiting for the network to confirm. Do not send it again.'));
     if (s.phase === 'done' && s.execution) {
       const ex = s.execution;
@@ -1868,7 +1897,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       blockers: stage === 'review' ? [...(s.prepared?.simulation.blockers ?? []), ...s.extraBlockers] : [],
       notices: stage === 'review' ? [...(q.notes ?? []), ...(s.notice ? [s.notice] : [])] : [],
       canConfirm: ok,
-      confirmLabel: safetyNeedsAck() ? 'Tick the box to continue' : 'Confirm & swap',
+      confirmLabel: safetyNeedsAck() ? 'Tick the box to continue' : `Confirm ${side().word.toLowerCase()}`,
       ack: stage === 'review' ? safetyBlock() : null,
       details: null,
       walletName: isEvm(q.request.chain) ? (evm.walletName ?? null) : host.getWalletName(),
@@ -1950,7 +1979,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     // A price is on screen and its transaction has been checked: one button.
     const ok = s.prepared?.simulation.ok === true && s.extraBlockers.length === 0 && !safetyNeedsAck();
-    actions.append(btn(safetyNeedsAck() ? 'Tick the box above to continue' : 'Review swap', () => {
+    actions.append(btn(safetyNeedsAck() ? 'Tick the box above to continue' : `${side().word} ${side().symbol}`, () => {
+      setSheetVerb(side().word, side().symbol);
       sheetOpen = true;
       syncSheet();
     }, !ok));
@@ -2919,7 +2949,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       startStats();
       const bar = el('div', { class: 'wapp-mt__bar' });
       // A swap can be started from here without picking a token first; the Swap page itself has no sidebar entry.
-      const swapButton = el('button', { class: 'wapp__btn wapp__btn--primary', text: 'Swap', attrs: { type: 'button', 'data-markets-swap': '' } });
+      const swapButton = el('button', { class: 'wapp__btn wapp__btn--primary', text: 'Buy / Sell', attrs: { type: 'button', 'data-markets-swap': '' } });
       swapButton.addEventListener('click', openSwapDialog);
       bar.append(swapButton);
       const kinds: [Kind, string, string][] = [['favourites', '★ Favourites', 'Tokens you have starred'], ['liquidity', 'All', 'Every token Aretia knows on each network, the most recently traded first, then pools with no trade yet'], ['trending', 'Trending', 'Busiest right now'], ['rising', 'Rising', 'Tokens whose number of buyers is growing, top ten on every network'], ['top', 'Top', 'Most traded in 24 hours'], ['gainers', 'Gainers', 'Biggest price rises'], ['new', 'New', 'Tokens Aretia has just detected, with a trading pool']];

@@ -1,0 +1,116 @@
+/**
+ * Gas-free Solana trades, page side (server: api/_sponsor.ts). When a wallet has almost no SOL and pays with USDC or USDT, the trade is
+ * rebuilt so Aretia's fee-payer wallet pays the network fee and any new token account's rent, and one more instruction pays Aretia back
+ * in that stablecoin. The user signs it as usual; the server checks it, adds the fee payer's signature and sends it.
+ */
+import type * as Web3 from '@solana/web3.js';
+import type { SolRpc } from './raydiumCpmm.js';
+
+export interface SponsorTerms {
+  payer: string;
+  feeWallet: string;
+  mints: string[];
+  maxCuPrice: number;
+  charge: { baseUnits: string; perAccountUnits: string };
+}
+
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xT1Y1VdmB2L6sdgSH';
+const SYSTEM_PROGRAM = '11111111111111111111111111111111';
+const COMPUTE_BUDGET = 'ComputeBudget111111111111111111111111111111';
+/** Below this much SOL, a stablecoin trade is sponsored. */
+export const SPONSOR_BELOW_LAMPORTS = 3_000_000;
+
+let terms: { at: number; value: Promise<SponsorTerms | null> } | null = null;
+let known: SponsorTerms | null = null;
+
+/** The server's terms, kept five minutes; null when gas-free trading is off. Never throws. */
+export function sponsorTerms(now = Date.now()): Promise<SponsorTerms | null> {
+  if (terms && now - terms.at < 300_000) return terms.value;
+  const value = fetch('/api/sponsor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"op":"terms"}' })
+    .then(async (r) => (r.ok ? ((await r.json()) as SponsorTerms) : null))
+    .catch(() => null)
+    .then((t) => (known = t));
+  terms = { at: now, value };
+  return value;
+}
+/** The terms if already read (for the trade box's wording). */
+export const knownSponsorTerms = (): SponsorTerms | null => known;
+
+const balances = new Map<string, { at: number; lamports: Promise<number> }>();
+/** Sponsored when the server offers it, the trade is paid in USDC/USDT, and the wallet holds almost no SOL. */
+export async function shouldSponsor(rpc: SolRpc, user: string, inputMint: string, nativeIn: boolean, now = Date.now()): Promise<SponsorTerms | null> {
+  if (nativeIn) return null;
+  const t = await sponsorTerms(now);
+  if (!t || !t.mints.includes(inputMint)) return null;
+  let b = balances.get(user);
+  if (!b || now - b.at > 30_000) {
+    b = { at: now, lamports: rpc<{ value: number }>('getBalance', [user, { commitment: 'confirmed' }]).then((r) => r.value).catch(() => Number.MAX_SAFE_INTEGER) };
+    balances.set(user, b);
+  }
+  return (await b.lamports) < SPONSOR_BELOW_LAMPORTS ? t : null;
+}
+
+const ata = (web3: typeof Web3, owner: string, mint: string): Web3.PublicKey =>
+  web3.PublicKey.findProgramAddressSync([new web3.PublicKey(owner).toBuffer(), new web3.PublicKey(TOKEN_PROGRAM).toBuffer(), new web3.PublicKey(mint).toBuffer()], new web3.PublicKey(ATA_PROGRAM))[0];
+
+/**
+ * The same trade with Aretia's fee payer: it pays the fee and funds new token accounts; SOL transfers from the user (a Jito tip) are
+ * left out (the user has no SOL); the priority price is held to the server's cap; and the stablecoin charge is added. Returns the new
+ * transaction and the charge in the input token's units. The transaction must not use lookup tables (Aretia's builder does not).
+ */
+export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransaction, t: SponsorTerms, user: string, mint: string): { transaction: Web3.VersionedTransaction; charge: bigint } {
+  const msg = web3.TransactionMessage.decompile(tx.message);
+  const payer = new web3.PublicKey(t.payer);
+  let creates = 0;
+  const out: Web3.TransactionInstruction[] = [];
+  for (const ix of msg.instructions) {
+    const program = ix.programId.toBase58();
+    if (program === SYSTEM_PROGRAM && ix.data.length >= 4 && ix.data.readUInt32LE(0) === 2) continue;
+    if (program === ATA_PROGRAM) {
+      creates += 1;
+      out.push(new web3.TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k, i) => (i === 0 ? { pubkey: payer, isSigner: true, isWritable: true } : k)) }));
+      continue;
+    }
+    if (program === COMPUTE_BUDGET && ix.data[0] === 3 && ix.data.length >= 9) {
+      const price = ix.data.readBigUInt64LE(1);
+      if (price > BigInt(t.maxCuPrice)) {
+        const data = Buffer.from(ix.data);
+        data.writeBigUInt64LE(BigInt(t.maxCuPrice), 1);
+        out.push(new web3.TransactionInstruction({ programId: ix.programId, data, keys: ix.keys }));
+        continue;
+      }
+    }
+    out.push(ix);
+  }
+  const charge = BigInt(t.charge.baseUnits) + BigInt(t.charge.perAccountUnits) * BigInt(creates);
+  const data = Buffer.alloc(9);
+  data[0] = 3; // SPL Token transfer
+  data.writeBigUInt64LE(charge, 1);
+  out.push(
+    new web3.TransactionInstruction({
+      programId: new web3.PublicKey(TOKEN_PROGRAM),
+      keys: [
+        { pubkey: ata(web3, user, mint), isSigner: false, isWritable: true },
+        { pubkey: ata(web3, t.feeWallet, mint), isSigner: false, isWritable: true },
+        { pubkey: new web3.PublicKey(user), isSigner: true, isWritable: false },
+      ],
+      data,
+    }),
+  );
+  const message = new web3.TransactionMessage({ payerKey: payer, recentBlockhash: msg.recentBlockhash, instructions: out }).compileToV0Message();
+  return { transaction: new web3.VersionedTransaction(message), charge };
+}
+
+/** Is this transaction paid by someone other than the user (so it goes to Aretia's server, which adds the fee payer's signature)? */
+export const isSponsored = (tx: Web3.VersionedTransaction, user: string): boolean => tx.message.staticAccountKeys[0]?.toBase58() !== user;
+
+/** Sends a user-signed sponsored transaction through Aretia's server. Returns the signature. */
+export async function sendSponsored(serialized: Uint8Array): Promise<string> {
+  let bin = '';
+  for (const b of serialized) bin += String.fromCharCode(b);
+  const res = await fetch('/api/sponsor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'send', tx: btoa(bin) }) });
+  const b = (await res.json().catch(() => null)) as { signature?: string; message?: string } | null;
+  if (!res.ok || !b?.signature) throw new Error(b?.message ?? 'The trade could not be sent. Nothing was sent.');
+  return b.signature;
+}

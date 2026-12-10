@@ -17,4 +17,3 @@
 /countdown / 302
 /wallet/app /wallet 302
 /wallet/:chain/:address /wallet 200
-/pay/:name /pay 200

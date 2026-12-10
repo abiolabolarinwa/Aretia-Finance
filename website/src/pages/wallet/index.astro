@@ -5557,4 +5557,21 @@ const sendTips = [
   .wapp-first__text { display: grid; gap: 2px; min-width: 0; }
   .wapp-first__text strong { font-size: 14px; }
   .wapp-first__text small { font-size: 12px; color: var(--color-muted); }
+
+  /* Phone Home (2026-12-10): the balance is the hero (large, on its own line under the avatar), the three shortcuts are compact
+     icon-and-name tiles instead of tall empty ones, and perps cards keep the coin logo clear of the change and leverage figures. */
+  @media (max-width: 720px) {
+    .wapp-dash__hero .wapp__total { font-size: clamp(34px, 10vw, 44px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+    .wapp-dash__hero .wapp__sub { font-size: 14px; margin-top: 4px; }
+    .wapp-dash__main .wapp-home__rows > .wapp-home__row { min-height: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px; }
+    .wapp-dash__main .wapp-home__rows .wapp-home__row-t { font-size: 14px; line-height: 1.2; }
+    .wapp-home__rows > .wapp-home__row::after { position: absolute; top: 12px; right: 12px; }
+    .wapp-dash__main .wapp-home__rows > .wapp-home__row > * { flex: none; margin: 0; }
+    .wapp-dash__main .wapp-home__rows > .wapp-home__row .wapp-home__row-s { display: none; }
+    .wapp-dash__main .wapp-home__rows > .wapp-home__row .wapp-home__row-i { width: 30px; height: 30px; padding: 6px; }
+    .wpp-hcard { position: relative; }
+    .wpp-hcard > .wpp-pic { position: absolute; right: 12px; top: 12px; width: 26px !important; height: 26px !important; }
+    .wpp-hcard > .wpp-pic img { width: 26px; height: 26px; }
+    .wpp-hcard__line { white-space: nowrap; }
+  }
 </style>

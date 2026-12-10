@@ -1,0 +1,127 @@
+{
+ "steps": [
+  {
+   "id": "deposit",
+   "action": "Confirm transaction in your wallet",
+   "description": "Depositing funds to the relayer to execute the swap for USDC",
+   "kind": "transaction",
+   "items": [
+    {
+     "status": "incomplete",
+     "data": {
+      "instructions": [
+       {
+        "keys": [
+         {
+          "pubkey": "Dodg2HifwU8rmaVVyMyUZDGTRbqAJTyVYxXPwcbNpBKc",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "isSigner": true,
+          "isWritable": true
+         },
+         {
+          "pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "7uTT8Xi5RWXzy7h9XL244GRgEycDYDhLjr3ZyNdXi8pZ",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "FGETo8T8wMcN2wCjav8VK6eh3dLk63evNDPxzLSJra8B",
+          "isSigner": false,
+          "isWritable": true
+         },
+         {
+          "pubkey": "4nvJ5zWdVspxJiNZzB127U6amPH98SFFkBx2JZrAduia",
+          "isSigner": false,
+          "isWritable": true
+         },
+         {
+          "pubkey": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+          "isSigner": false,
+          "isWritable": false
+         },
+         {
+          "pubkey": "11111111111111111111111111111111",
+          "isSigner": false,
+          "isWritable": false
+         }
+        ],
+        "programId": "99vQwtBwYtrqqD9YSXbdum3KBdxPAVxYTaQ3cfnJSrN2",
+        "data": "0b9c60da27a3b4138096980000000000762a02ddfddeea2531e6caeff08990a2e2ebc63b1f90271c516dbbbc9f5dcbea"
+       }
+      ],
+      "addressLookupTableAddresses": [
+       "Hm9fUgcn7qwDaiNTFiGh6pNtVATgnaRcmK6Bbx6EMZfP"
+      ]
+     },
+     "check": {
+      "endpoint": "/intents/status?requestId=0x1796932972716f72743e8e3787e97356da9dda6553873da609f75ec2ac98d622",
+      "method": "GET"
+     }
+    }
+   ],
+   "requestId": "0x1796932972716f72743e8e3787e97356da9dda6553873da609f75ec2ac98d622",
+   "depositAddress": ""
+  }
+ ],
+ "fees": {
+  "relayer": {
+   "amountUsd": "0.022249"
+  }
+ },
+ "details": {
+  "currencyIn": {
+   "currency": {
+    "chainId": 792703809,
+    "address": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "symbol": "USDC",
+    "name": "USD Coin",
+    "decimals": 6,
+    "metadata": {
+     "logoURI": "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png?1696506694",
+     "verified": true
+    }
+   },
+   "amount": "10000000",
+   "amountFormatted": "10.0",
+   "amountUsd": "9.998070",
+   "minimumAmount": "10000000"
+  },
+  "currencyOut": {
+   "currency": {
+    "chainId": 1337,
+    "address": "0x00000000000000000000000000000000",
+    "symbol": "USDC",
+    "name": "USDC (Perps)",
+    "decimals": 8,
+    "metadata": {
+     "logoURI": "https://ethereum-optimism.github.io/data/USDC/logo.png",
+     "verified": true
+    }
+   },
+   "amount": "997774700",
+   "amountFormatted": "9.977747",
+   "amountUsd": "9.976263",
+   "minimumAmount": "977819200"
+  },
+  "recipient": "0x1111111111111111111111111111111111111111",
+  "sender": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM"
+ }
+}

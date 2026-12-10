@@ -41,3 +41,16 @@ describe('relay-move', () => {
     expect(sent[2]!.url).toContain('/execute/permits/v2?signature=0x');
   });
 });
+
+describe('solana-quote', () => {
+  it('asks Relay for Solana USDC into the perps account, nothing else', async () => {
+    let sent: Record<string, unknown> = {};
+    const f = (async (_u: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const ok = await handleRelayMove({ method: 'POST', origin: 'https://aretiafinance.org', ip: '1.1.1.2', contentType: 'application/json', body: JSON.stringify({ action: 'solana-quote', solanaUser: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', account: ME, amount: '10000000', destinationCurrency: 'evil' }), env: { RELAY_API_KEY: 'k', ALLOWED_ORIGINS: 'https://aretiafinance.org' } as never, fetchImpl: f, now: Date.now() });
+    expect(ok.status).toBe(200);
+    expect(sent).toEqual({ user: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', recipient: ME, originChainId: 792703809, destinationChainId: 1337, originCurrency: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', destinationCurrency: '0x00000000000000000000000000000000', amount: '10000000', tradeType: 'EXACT_INPUT' });
+  });
+});

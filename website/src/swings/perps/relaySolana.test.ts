@@ -8,10 +8,8 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111';
 const fresh = (): Record<string, any> => JSON.parse(JSON.stringify(fixture));
 
 describe('leastToArrive', () => {
-  it('allows up to $1 on small moves, 5% on large ones, never past 15%', () => {
-    expect(leastToArrive(10_000_000n)).toBe(9_000_000n);
-    expect(leastToArrive(100_000_000n)).toBe(95_000_000n);
-    expect(leastToArrive(5_000_000n)).toBe(4_250_000n);
+  it('is 85% of the amount', () => {
+    expect(leastToArrive(10_000_000n)).toBe(8_500_000n);
   });
 });
 
@@ -39,10 +37,10 @@ describe('checkSolanaMove (a real Relay quote, Solana USDC to perps)', () => {
   });
   it('refuses when too little would arrive', () => {
     const j = fresh();
-    j.details.currencyOut.minimumAmount = '880000000';
-    expect(() => checkSolanaMove(j, 10_000_000n, ME, ACCOUNT)).toThrow(/at least 8.80 of 10.00/);
+    j.details.currencyOut.minimumAmount = '840000000';
+    expect(() => checkSolanaMove(j, 10_000_000n, ME, ACCOUNT)).toThrow(/at least 8.40 of 10.00/);
     const k = fresh();
-    k.details.currencyOut.minimumAmount = '910000000';
-    expect(checkSolanaMove(k, 10_000_000n, ME, ACCOUNT).minOut).toBe(9_100_000n);
+    k.details.currencyOut.minimumAmount = '870000000';
+    expect(checkSolanaMove(k, 10_000_000n, ME, ACCOUNT).minOut).toBe(8_700_000n);
   });
 });

@@ -143,7 +143,7 @@ export function solanaPanel(o: SolanaPanelOptions): HTMLElement {
       const c = checkSolanaMove(data, amount, o.owner, o.account);
       if (quoteFor !== key) return;
       checked = c;
-      out.textContent = `About ${six(c.expectedOut)} USDC arrives in perps (at least ${six(c.minOut)})${c.feeUsd !== null ? `, fee about $${c.feeUsd.toFixed(2)}` : ''}. Needs a tiny bit of SOL for the network fee.`;
+      out.textContent = `About ${six(c.expectedOut)} USDC arrives in perps (at least ${six(c.minOut)}); moving costs about $${six(amount > c.expectedOut ? amount - c.expectedOut : 0n)}. Needs a tiny bit of SOL for the network fee.`;
     } catch (e) {
       if (quoteFor !== key) return;
       checked = null;

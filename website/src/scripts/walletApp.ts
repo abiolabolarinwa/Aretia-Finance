@@ -1244,7 +1244,38 @@ export function initWalletApp(): void {
   // Phones: the coin sheet, dollar value, quick shares, recipient chips and checks on top of this form (walletPaySend.ts).
   initPaySend(browserStorage());
   // Everyone is asked for an @username once connected, and Pay accepts @username as a recipient (src/profile/onboard.ts).
-  void import('../profile/onboard').then((m) => m.initOnboarding());
+  // The username step needs a way to sign with the connected wallet from the very first page, not only once Markets has loaded (whose
+  // own signer replaces this one when it loads): first-time users landing on Home are asked for their username straight away.
+  void import('../profile/onboard').then((m) => {
+    m.registerProfileSigner(() => {
+      const sol = (window as unknown as { AretiaWallet?: { getState(): { account: { address: string } | null }; getWalletContextState(): { signMessage?: (m: Uint8Array) => Promise<unknown> } } }).AretiaWallet;
+      const solAddr = sol?.getState().account?.address;
+      const signMessage = sol?.getWalletContextState().signMessage;
+      if (solAddr && signMessage) {
+        return {
+          family: 'solana' as const,
+          address: solAddr,
+          sign: async (msg: string) => {
+            const r = await signMessage(new TextEncoder().encode(msg));
+            const pick = (v: unknown): Uint8Array | null => (v instanceof Uint8Array ? v : Array.isArray(v) ? pick(v[0]) : v && typeof v === 'object' && 'signature' in v ? pick((v as { signature: unknown }).signature) : typeof v === 'string' ? Uint8Array.from(atob(v), (c) => c.charCodeAt(0)) : null);
+            const bytes = pick(r);
+            if (!bytes) throw new Error('The wallet did not return a signature.');
+            let bin = '';
+            for (const b of bytes) bin += String.fromCharCode(b);
+            return btoa(bin);
+          },
+        };
+      }
+      const account = evmSession.account;
+      const adapter = evmSession.adapter;
+      if (account && adapter) {
+        const hex = (t: string): string => '0x' + [...new TextEncoder().encode(t)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        return { family: 'evm' as const, address: account, sign: (msg: string) => adapter.signMessage(hex(msg), account) };
+      }
+      return null;
+    });
+    m.initOnboarding();
+  });
 
   /** The wallet that signs for the Ethereum-style account: the one already allowed on this page, or the sidebar's wallet asked now. */
   async function ensureEvmWallet(): Promise<NonNullable<EvmSession['adapter']>> {

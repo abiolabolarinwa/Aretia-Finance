@@ -285,8 +285,8 @@ export function initOnboarding(): void {
     asked = true;
     void askUsername(true).then(() => (asked = false));
   };
-  setInterval(tick, 4000);
-  setTimeout(tick, 2500);
+  setInterval(tick, 2500);
+  setTimeout(tick, 1200);
   initPayByUsername();
 }
 

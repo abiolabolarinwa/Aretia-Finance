@@ -250,3 +250,13 @@ Steps, all signed by the owner (Claude never holds mainnet keys):
 
 What is not proven: no audit; the mainnet Solana build is the same code as the tested devnet build but was not itself run in tests;
 no mainnet transaction has ever been made.
+
+## Mainnet deployments
+
+| Network | Address | Notes |
+|---|---|---|
+| Polygon | `0x8bed6801fef794922922326a805fbe0c9b4fd15a` | 2026-12-10, deployed by the owner from the fee wallet via /giftcard-deploy.html. Read back: Circle USDC `0x3c49…3359`, min 1, max 100 USDC, feeWallet `0xeB87…0945`, FEE_DIVISOR 100, runtime 4,634 bytes like our build |
+
+**2026-12-10:** Pages switched to mainnet: `GIFTCARD_TESTNET`, `GIFTCARD_CONTRACT_ETHEREUM` (Sepolia) and `GIFTCARD_CONTRACT_SOLANA` (devnet)
+deleted; `GIFTCARD_CONTRACT_POLYGON` set. Base and Ethereum deploys failed in Phantom ("Unexpected error": no ETH for gas on Base;
+too little ETH on Ethereum). Solana mainnet not deployed. No real gift made yet.

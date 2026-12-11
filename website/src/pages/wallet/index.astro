@@ -5928,4 +5928,11 @@ const sendTips = [
   /* The island opens over the page from the stats bar: nothing around it may clip it. */
   :has(> .wapp-mt__islandslot) { overflow: visible !important; position: relative; z-index: 60; }
   .wapp-mt__islandslot .wapp-island { position: relative; z-index: 80; height: 40px; }
+
+  /* The island fills its stats cell, the same size as 24H VOLUME and 24H TXNS (owner 2026-12-11). */
+  .wapp-mt__islandslot { align-self: stretch; }
+  .wapp-mt__islandslot .wapp-island { width: 100% !important; max-width: none !important; height: 100% !important; min-height: 42px; }
+  .wapp-mt__islandslot .wapp-island:not(.is-open) .wapp-island__body { position: absolute; inset: 0; width: 100% !important; height: 100% !important; transform: none !important; border-radius: 12px; }
+  .wapp-mt__islandslot .wapp-island:not(.is-open) .wapp-island__head { width: 100%; height: 100%; justify-content: center; }
+  .wapp-mt__islandslot .wapp-island.is-open .wapp-island__body { left: 50%; transform: translateX(-50%) !important; }
 </style>

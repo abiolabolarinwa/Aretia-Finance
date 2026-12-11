@@ -41,12 +41,13 @@ export function initBackButton(): void {
   const press = (e: { canGoBack: boolean }): void => {
     const step = backStep({
       overlayOpen: OVERLAYS.some((s) => document.querySelector(s) !== null),
-      tokenOpen: document.querySelector('.wapp-tp:not([hidden]) .wapp-tp__back') !== null,
+      // A token page, or a perps market's page, goes back to its list.
+      tokenOpen: document.querySelector('.wapp-tp:not([hidden]) .wapp-tp__back, .wpp-detail .wpp-detail__back') !== null,
       canGoBack: e?.canGoBack === true && window.history.length > 1,
       onHome: (root?.dataset.view ?? 'dashboard') === 'dashboard',
     });
     if (step === 'overlay') document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    else if (step === 'token') document.querySelector<HTMLElement>('.wapp-tp:not([hidden]) .wapp-tp__back')?.click();
+    else if (step === 'token') document.querySelector<HTMLElement>('.wapp-tp:not([hidden]) .wapp-tp__back, .wpp-detail .wpp-detail__back')?.click();
     else if (step === 'history') window.history.back();
     else if (step === 'home') location.hash = '#/dashboard';
     else void Promise.resolve(app.minimizeApp ? app.minimizeApp() : app.exitApp?.()).catch(() => undefined);

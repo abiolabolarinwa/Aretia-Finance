@@ -176,6 +176,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let detail: { coin: string; dispose(): void } | null = null;
   const priceCells = new Map<string, HTMLElement>();
   /** Under each open position in the account: Close position, and Take profit / Stop loss set in place. Null when trading is off here. */
+  const lastSaid = new Map<string, { text: string; until: number }>();
   function positionActions(p: Parameters<typeof positionRow>[0]): HTMLElement | null {
     const a = o.evmAccount?.() ?? null;
     const mode = tradingMode(a);
@@ -184,6 +185,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     if (mode === 'off' || !a || !provider || !market) return null;
     const box = el('div', 'wpp-pos__actions');
     const said = el('p', 'wpp-acct__said');
+    // The list is redrawn every few seconds: the last answer for this market is kept and shown again for 20 seconds.
+    const keep = lastSaid.get(p.coin);
+    if (keep && keep.until > Date.now()) said.textContent = keep.text;
+    new MutationObserver(() => lastSaid.set(p.coin, { text: said.textContent ?? '', until: Date.now() + 20_000 })).observe(said, { childList: true, characterData: true, subtree: true });
     const had = acct.exitsFor(p.coin);
     const tpsl = el('button', 'wpp-acct__act', had.tp || had.sl ? 'Edit TP / SL' : 'TP / SL');
     tpsl.type = 'button';
@@ -231,13 +236,22 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       said.textContent = 'Setting…';
       void import('./walletPerpsTrade')
         .then(async (m) => {
-          // A changed or cleared exit: the old order is cancelled first, then the new one placed.
-          for (const [o2, now] of [[old.tp, t], [old.sl, s]] as const) {
-            if (o2 && now !== o2.trigger?.px) await m.cancelOrder({ asset: market.asset, oid: o2.oid, mode, account: a, provider });
+          // A changed exit moves in place (one request); a cleared one is cancelled; a new one is placed.
+          const steps: string[] = [];
+          for (const [kind, o2, now] of [['tp', old.tp, t], ['sl', old.sl, s]] as const) {
+            if (!o2 || now === o2.trigger?.px) continue;
+            if (now) await m.moveExit({ market, oid: o2.oid, size: p.size, kind, price: now, mode, account: a, provider });
+            else await m.cancelOrder({ asset: market.asset, oid: o2.oid, mode, account: a, provider });
+            steps.push(`${kind === 'tp' ? 'Take profit' : 'Stop loss'} ${now ? `moved to ${formatPrice(now)}` : 'removed'}`);
           }
-          const tNew = t && t !== old.tp?.trigger?.px ? t : null;
-          const sNew = s && s !== old.sl?.trigger?.px ? s : null;
-          return tNew || sNew ? m.setExits({ market, size: p.size, takeProfit: tNew, stopLoss: sNew, mode, account: a, provider }) : 'Saved.';
+          const tNew = t && !old.tp ? t : null;
+          const sNew = s && !old.sl ? s : null;
+          if (tNew || sNew) {
+            const msg = await m.setExits({ market, size: p.size, takeProfit: tNew, stopLoss: sNew, mode, account: a, provider });
+            if (/error|reject|invalid|cannot|must/i.test(msg)) throw new Error(msg);
+            steps.push(`${tNew ? 'Take profit' : 'Stop loss'} set`);
+          }
+          return steps.length ? `${steps.join(' · ')}.` : 'Nothing changed.';
         })
         .then((msg) => {
           said.textContent = msg || 'Set.';

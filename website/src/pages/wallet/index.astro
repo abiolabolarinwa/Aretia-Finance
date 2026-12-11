@@ -5574,4 +5574,23 @@ const sendTips = [
     .wpp-hcard > .wpp-pic img { width: 26px; height: 26px; }
     .wpp-hcard__line { white-space: nowrap; }
   }
+
+  /* Phone Home, part 2 (2026-12-11): GiftCard as a slim strip (icon, one line, chevron) and the shortcuts as compact tiles, so the
+     person's tokens show without scrolling. */
+  @media (max-width: 720px) {
+    .wapp-home__gift .gc-home { display: flex !important; align-items: center; gap: 12px; min-height: 0 !important; padding: 12px 14px !important; border-radius: 16px !important; }
+    .wapp-home__gift .gc-home > span:first-child { order: 2; flex: 1; display: grid; gap: 2px; min-width: 0; }
+    .wapp-home__gift .gc-home__kicker, .wapp-home__gift .gc-home small, .wapp-home__gift .gc-home__cta { display: none !important; }
+    .wapp-home__gift .gc-home strong { font-size: 15px !important; line-height: 1.25; }
+    .wapp-home__gift .gc-home__art { order: 1; position: static !important; transform: none !important; flex: none; display: grid; place-items: center; width: 40px !important; height: 40px !important; margin: 0 !important; border-radius: 12px !important; }
+    .wapp-home__gift .gc-home__art svg { width: 20px; height: 20px; }
+    .wapp-home__gift .gc-home::after { content: '›'; order: 3; position: static !important; inset: auto !important; transform: none !important; margin-left: auto; font-size: 22px; color: var(--color-muted); }
+    .wapp-home__gift .gc-home__badge { order: 2; position: static !important; }
+    .wapp-home__gift .gc-home__badge[hidden] { display: none !important; }
+    .wapp-dash__main .wapp-home__rows > a.wapp-home__row { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; min-height: 0 !important; height: auto !important; padding: 10px !important; }
+    .wapp-dash__main .wapp-home__rows > a.wapp-home__row::after { display: none !important; }
+    .wapp-dash__main .wapp-home__rows > a.wapp-home__row > .wapp-home__row-i { flex: none !important; width: 30px !important; height: 30px !important; padding: 6px !important; margin: 0 !important; }
+    .wapp-dash__main .wapp-home__rows > a.wapp-home__row > .wapp-home__row-t { font-size: 13px !important; line-height: 1.2 !important; margin: 0 !important; }
+    .wapp-dash__main .wapp-home__rows > a.wapp-home__row > :not(.wapp-home__row-i, .wapp-home__row-t) { display: none !important; }
+  }
 </style>

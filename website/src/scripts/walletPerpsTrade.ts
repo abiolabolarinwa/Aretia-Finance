@@ -912,7 +912,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const availBtn = el('button', 'wpp-tk__avail2');
   availBtn.type = 'button';
   availBtn.title = 'Add funds';
-  availBtn.textContent = o.available !== null ? `${usd(o.available)} available ⊕` : 'Add funds ⊕';
+  availBtn.textContent = o.available !== null ? `${usd(o.available)} Add Fund ⊕` : 'Add Fund ⊕';
   availBtn.addEventListener('click', () => addFunds());
   shareFoot.append(marginText, availBtn);
   share.append(shareTrack, shareFoot);

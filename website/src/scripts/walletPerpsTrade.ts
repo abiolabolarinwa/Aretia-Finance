@@ -66,6 +66,8 @@ export interface TradeSession {
   place(market: PerpMarket, o: { isBuy: boolean; kind: 'market' | 'limit'; size: number; price: number; leverage?: number; cross?: boolean; takeProfit?: number | null; stopLoss?: number | null; reduceOnly?: boolean }): Promise<string>;
   cancel(asset: number, oid: number): Promise<void>;
   exits(market: PerpMarket, o: { long: boolean; size: number; takeProfit: number | null; stopLoss: number | null }): Promise<string>;
+  /** Moves one resting take profit or stop loss to a new trigger price, in place (Hyperliquid's modify). */
+  moveExit(market: PerpMarket, oid: number, o: { long: boolean; size: number; kind: 'tp' | 'sl'; price: number }): Promise<void>;
 }
 
 /** Hyperliquid's answer to an order, in plain words. Pure. */
@@ -162,6 +164,10 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       const { orders, grouping } = buildExits({ asset: m.asset, szDecimals: m.szDecimals, long: t.long, size: t.size, takeProfit: t.takeProfit, stopLoss: t.stopLoss });
       const res = await agentExchange().order({ orders, grouping });
       return describeStatuses((res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses);
+    },
+    async moveExit(m, oid, t) {
+      const { orders } = buildExits({ asset: m.asset, szDecimals: m.szDecimals, long: t.long, size: t.size, takeProfit: t.kind === 'tp' ? t.price : null, stopLoss: t.kind === 'sl' ? t.price : null });
+      await agentExchange().modify({ oid, order: orders[0]! });
     },
     async cancel(asset, oid) {
       // Hyperliquid can answer "ok" with an error inside (for example: the order already filled or was cancelled): say so.
@@ -1029,6 +1035,13 @@ export async function setExits(o: { market: PerpMarket; size: number; takeProfit
   const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
   if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
   return s.exits(o.market, { long: o.size > 0, size: Math.abs(o.size), takeProfit: o.takeProfit, stopLoss: o.stopLoss });
+}
+
+/** Moves a resting take profit or stop loss to a new price. */
+export async function moveExit(o: { market: PerpMarket; oid: number; size: number; kind: 'tp' | 'sl'; price: number; mode: Mode; account: string; provider: Eip1193 }): Promise<void> {
+  const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
+  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
+  await s.moveExit(o.market, o.oid, { long: o.size > 0, size: Math.abs(o.size), kind: o.kind, price: o.price });
 }
 
 /** Cancels one open order. */

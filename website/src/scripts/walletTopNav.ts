@@ -45,9 +45,17 @@ export function initTopNav(): void {
   });
   const links = el('div', 'wtn__links');
   const items: { key: string; b: HTMLButtonElement }[] = [];
+  /** The sidebar button's own icon, copied, then the label. */
+  const withIcon = (b: HTMLButtonElement, from: Element | null, label: string): void => {
+    const svg = from?.querySelector('svg');
+    b.textContent = '';
+    if (svg) b.append(svg.cloneNode(true));
+    b.append(el('span', '', label));
+  };
   for (const [key, label] of MAIN) {
     if (!sideBtn(key)) continue;
     const b = el('button', 'wtn__link', label);
+    withIcon(b, sideBtn(key), label);
     b.type = 'button';
     b.addEventListener('click', () => sideBtn(key)?.click());
     links.append(b);
@@ -55,6 +63,7 @@ export function initTopNav(): void {
   }
   const more = el('div', 'wtn__more');
   const moreBtn = el('button', 'wtn__link wtn__morebtn', 'More');
+  moreBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>More</span>';
   moreBtn.type = 'button';
   moreBtn.setAttribute('aria-haspopup', 'menu');
   moreBtn.setAttribute('aria-expanded', 'false');
@@ -69,6 +78,7 @@ export function initTopNav(): void {
   for (const [key, label] of MORE) {
     if (!sideBtn(key)) continue;
     const b = el('button', 'wtn__item', label);
+    withIcon(b, sideBtn(key), label);
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.addEventListener('click', () => {
@@ -82,6 +92,7 @@ export function initTopNav(): void {
   const lock = document.querySelector<HTMLButtonElement>('.wapp__side [data-lock]');
   if (lock) {
     const b = el('button', 'wtn__item wtn__item--lock', 'Lock wallet');
+    withIcon(b, lock, 'Lock wallet');
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.addEventListener('click', () => {

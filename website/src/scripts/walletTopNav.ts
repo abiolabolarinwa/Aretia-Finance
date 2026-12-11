@@ -146,11 +146,14 @@ export function initTopNav(): void {
   const homeIsland = (): void => {
     island = document.querySelector<HTMLElement>('[data-wapp-island]') ?? island;
     if (!island) return;
-    const slot = document.querySelector<HTMLElement>('[data-stats-island]');
-    const slotLive = !!slot && slot.isConnected && root.dataset.page === 'swings';
-    if (slotLive) {
-      if (island.parentElement !== slot) slot!.append(island);
-    } else if (island.parentElement !== bar) bar.append(island);
+    // On Discover it belongs to the stats slot (which Discover rebuilds and moves): never pull it out while there.
+    if (root.dataset.page === 'swings') {
+      if (island.closest('[data-stats-island]')) return;
+      const slot = document.querySelector<HTMLElement>('[data-stats-island]');
+      if (slot) slot.append(island);
+      return;
+    }
+    if (island.parentElement !== bar) bar.append(island);
   };
   new MutationObserver(homeIsland).observe(root, { attributes: true, attributeFilter: ['data-page'] });
   setInterval(homeIsland, 1500);

@@ -377,6 +377,8 @@ export function mountIsland(deps: IslandDeps): void {
     // redraw can find it.
     const slot = document.querySelector<HTMLElement>('[data-disc-island]');
     // Computers on Discover: in the middle of the stats bar (walletSwings.ts makes the place); elsewhere in the top bar.
+    // Already in Discover's stats slot (even while Discover is redrawing it off the page): stay put, or it jumps to the bar and back.
+    if (wide && root.closest('[data-stats-island]')) return;
     const statSlot = document.querySelector<HTMLElement>('[data-stats-island]');
     if (wide && statSlot?.isConnected) {
       if (root.parentElement !== statSlot) statSlot.append(root);

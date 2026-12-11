@@ -4522,8 +4522,12 @@ const sendTips = [
     .wpd-bar { padding: 6px 14px; gap: 18px; }
     .wpd-bar .wpp-detail__price strong { font-size: 19px; }
     .wpd-chart { padding: 6px; }
-    .wpd-chart .wpp-detail__chart { min-height: 0; height: 100%; }
+    /* The chart gets an explicit height (the window less the price bar and the account strip): a percentage height left it collapsed. */
+    .wpd-chart .wpp-detail__chart { min-height: 0; height: max(340px, calc(100dvh - var(--nav-height) - 330px)); }
     .wpd-grid .wpp-book { min-height: 0; max-height: none; }
+    /* Order-book rows keep their height; the ladder shows as many as fit and hides the rest (they were squeezed on top of each other). */
+    .wpd-grid .wpp-lad__side { grid-auto-rows: 20px; }
+    .wpd-grid .wpp-lad__row { min-height: 20px; }
     .wpd-order { padding: 10px 12px; top: calc(var(--nav-height) + 4px); max-height: calc(100dvh - var(--nav-height) - 12px); overflow: auto; overscroll-behavior: contain; }
     .wpd-order .wpp-tk { gap: 8px; }
     .wpd-bottom { padding: 6px 10px; max-height: 34dvh; overflow: auto; overscroll-behavior: contain; }

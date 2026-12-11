@@ -113,10 +113,17 @@ function reloadHere(): void {
 }
 
 /** How far the indicator moves for a pull of `dy` pixels: it follows the finger, then slows down, like a rubber band. */
+/**
+ * How far the indicator moves for a finger pulled `dy` pixels: half as far, so a reload takes a deliberate pull of about 160 pixels
+ * (owner, 2026-12-11: the old one-to-one 80 pixels reloaded by accident), and it slows further past that point. Pure.
+ */
 export function pullDistance(dy: number): number {
   if (dy <= 0) return 0;
-  return dy < PULL_AT ? dy : PULL_AT + (dy - PULL_AT) * 0.35;
+  const raw = PULL_AT / RESIST;
+  return dy < raw ? dy * RESIST : PULL_AT + (dy - raw) * 0.15;
 }
+/** The indicator moves this share of the finger's travel. */
+export const RESIST = 0.5;
 
 function scrolledTop(start: EventTarget | null): boolean {
   if (window.scrollY > 0) return false;
@@ -136,10 +143,13 @@ export function initPullRefresh(reload: () => void = reloadHere): void {
   let startX = 0;
   let dy = 0;
   let active = false;
+  // A fling that has just carried the page back to the top is not a pull: wait until the page has been still for a moment.
+  let lastScroll = 0;
+  window.addEventListener('scroll', () => (lastScroll = Date.now()), { passive: true });
   document.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
     // Not while a dialog, sheet or the search box is open.
-    if (!t || e.touches.length > 1 || document.querySelector('dialog[open], .wapp[data-more-open]') || document.documentElement.classList.contains('is-searching') || !scrolledTop(e.target)) return;
+    if (!t || e.touches.length > 1 || document.querySelector('dialog[open], .wapp[data-more-open]') || document.documentElement.classList.contains('is-searching') || !scrolledTop(e.target) || Date.now() - lastScroll < 400) return;
     startY = t.clientY;
     startX = t.clientX;
     dy = 0;
@@ -151,18 +161,18 @@ export function initPullRefresh(reload: () => void = reloadHere): void {
     const my = t.clientY - startY;
     if (my <= 0 || Math.abs(t.clientX - startX) > my) {
       if (dy === 0) active = false;
-      return;
-    }
-    dy = my;
+      // Pulled and then pushed back up: no reload.
+      dy = Math.max(0, my);
+    } else dy = my;
     const d = pullDistance(dy);
     dot.style.transform = `translate(-50%, ${d - 48}px) rotate(${d * 3}deg)`;
     dot.style.opacity = String(Math.min(1, d / PULL_AT));
-    dot.classList.toggle('is-ready', dy >= PULL_AT);
+    dot.classList.toggle('is-ready', d >= PULL_AT);
   }, { passive: true });
   const end = (): void => {
     if (!active) return;
     active = false;
-    if (dy >= PULL_AT) {
+    if (pullDistance(dy) >= PULL_AT) {
       dot.classList.add('is-loading');
       dot.style.transform = `translate(-50%, ${PULL_AT - 40}px)`;
       reload();

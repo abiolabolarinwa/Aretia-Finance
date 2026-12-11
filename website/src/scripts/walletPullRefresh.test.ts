@@ -4,9 +4,10 @@ import { parsePlace, PULL_AT, pullDistance } from './walletPullRefresh';
 describe('pull to refresh', () => {
   it('follows the finger, then slows down past the point where it loads', () => {
     expect(pullDistance(-10)).toBe(0);
-    expect(pullDistance(40)).toBe(40);
-    expect(pullDistance(PULL_AT)).toBe(PULL_AT);
-    expect(pullDistance(PULL_AT + 100)).toBeCloseTo(PULL_AT + 35);
+    expect(pullDistance(40)).toBe(20);
+    expect(pullDistance(PULL_AT)).toBe(PULL_AT / 2);
+    expect(pullDistance(PULL_AT * 2)).toBe(PULL_AT);
+    expect(pullDistance(PULL_AT * 2 + 100)).toBeCloseTo(PULL_AT + 15);
   });
 });
 

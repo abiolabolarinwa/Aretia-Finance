@@ -3747,6 +3747,12 @@ const sendTips = [
     .wsb:not([hidden]) { transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); transition-duration: 380ms; }
     .wapp-ins, .wapp-ssh__card { transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
   }
+  /* Phones (owner, 2026-12-11: the app slowed and hung while scrolling): bars that stay on screen while the page scrolls are solid,
+     with no live blur behind them. Redrawing a blur over moving content every frame was the costliest part of scrolling in the app's
+     web view. Sheets and dialogs keep theirs: nothing scrolls under them. */
+  @media (max-width: 720px) {
+    .nav.nav--wallet, .wapp__side, .wapp-search-fab, .wapp-tp__dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: var(--color-bg) !important; }
+  }
   @media (max-width: 720px) and (prefers-reduced-transparency: reduce) {
     .nav.nav--wallet, .wapp__side, .wapp-search-fab, .wapp-tp__dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-bg) !important; }
   }
@@ -4581,7 +4587,13 @@ const sendTips = [
   /* Long and Short float above the bottom bar while the page scrolls. */
   .wpp-detail__trade { display: contents; }
   .wpp-detail__bar { position: sticky; bottom: 12px; z-index: 5; display: grid; grid-template-columns: 1fr minmax(84px, 0.8fr) 1fr; gap: 8px; padding: 6px; border-radius: 22px; background: color-mix(in srgb, var(--color-bg, #fff) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 8px 28px rgb(0 0 0 / 0.16); }
-  @media (max-width: 720px) { .wpp-detail__bar { bottom: calc(12px + env(safe-area-inset-bottom)); } }
+  /* Phones (owner, 2026-12-11: Long and Short were hard to find): the bar is pinned to the bottom of the screen, larger, and the page
+     leaves room for it. */
+  @media (max-width: 720px) {
+    .wpp-detail__bar { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 60; background: var(--color-bg, #fff); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -2px 24px rgb(0 0 0 / 0.28); }
+    .wpp-detail__bar > button { min-height: 60px; font-size: 17px; }
+    body:has(.wpp-detail .wpp-detail__bar) .wapp__main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  }
   /* A perp market open on a phone: its Long / Quantity / Short bar is the bottom bar, so the app's navigation and search button step
      aside (the page's back arrow and the system back still leave). */
   @media (max-width: 720px) {

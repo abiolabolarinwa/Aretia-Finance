@@ -42,14 +42,28 @@ export interface CctpSolanaPanelOptions {
   onArrived(): void;
 }
 
-async function burnAndSend(owner: string, account: string, amount: bigint, maxFee: bigint): Promise<string> {
+/** Aretia's fee payer, when gas-free deposits are switched on (api/_sponsor.ts); null otherwise. */
+async function sponsorPayer(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/sponsor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'terms' }) });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { payer?: string };
+    return typeof j.payer === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(j.payer) ? j.payer : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `sponsor`: Aretia's fee payer pays the network fee and the record's rent (a gas-free deposit); the person still signs the burn. */
+async function burnAndSend(owner: string, account: string, amount: bigint, maxFee: bigint, sponsor: string | null = null): Promise<string> {
   const web3 = await loadWeb3();
   const ctx = window.AretiaWallet?.getWalletContextState() as { signTransaction?: (tx: Web3.VersionedTransaction) => Promise<Web3.VersionedTransaction> } | undefined;
   if (!ctx?.signTransaction) throw new Error('The connected Solana wallet cannot sign from this page.');
-  const payer = new web3.PublicKey(owner);
+  const person = new web3.PublicKey(owner);
+  const payer = sponsor ? new web3.PublicKey(sponsor) : person;
   const event = web3.Keypair.generate();
   const { value } = await rpcCall<{ value: { blockhash: string } }>('getLatestBlockhash', [{ commitment: 'confirmed' }]);
-  const ix = burnInstruction(web3, payer, event.publicKey, account, amount, maxFee);
+  const ix = burnInstruction(web3, person, event.publicKey, account, amount, maxFee, payer);
   const planned = new web3.VersionedTransaction(new web3.TransactionMessage({ payerKey: payer, recentBlockhash: value.blockhash, instructions: [ix] }).compileToV0Message());
   // The record's key signs first; the wallet adds the person's signature.
   planned.sign([event]);
@@ -58,7 +72,12 @@ async function burnAndSend(owner: string, account: string, amount: bigint, maxFe
   if (!checked.ok) throw new Error(`The wallet returned a different transaction from the one shown (${checked.reason}). Nothing was sent.`);
   // A wallet that rebuilt the transaction may have dropped the record's signature: add it again.
   signed.sign([event]);
-  return rpcCall<string>('sendTransaction', [toBase64(signed.serialize()), { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 }]);
+  if (!sponsor) return rpcCall<string>('sendTransaction', [toBase64(signed.serialize()), { encoding: 'base64', preflightCommitment: 'confirmed', maxRetries: 3 }]);
+  // Aretia checks it, adds the fee payer's signature and sends it.
+  const res = await fetch('/api/sponsor', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: 'cctp', tx: toBase64(signed.serialize()) }) });
+  const j = (await res.json().catch(() => null)) as { signature?: string; message?: string } | null;
+  if (!res.ok || !j?.signature) throw new Error(j?.message ?? 'Aretia could not send the deposit. Try again shortly.');
+  return j.signature;
 }
 
 /** Circle's status for the burn: 'complete' once it is attested (the deposit into perps follows within moments). */
@@ -94,6 +113,12 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
   note.setAttribute('role', 'status');
   let fee: bigint | null = null;
   let lamports: number | null = null;
+  /** Aretia's fee payer when gas-free deposits are on: used when this wallet has too little SOL. */
+  let sponsor: string | null = null;
+  void sponsorPayer().then((p) => {
+    sponsor = p;
+    refresh();
+  });
   let moving = false;
   void solanaMaxFeeFor(10_000_000n).then((f) => {
     fee = f.maxFee;
@@ -119,8 +144,9 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
       else if (o.balance !== null && amount > o.balance) why = `You have ${six(o.balance)} USDC on Solana.`;
       else if (amount < MIN_SOLANA_CCTP) why = 'Add at least 1 USDC.';
     }
-    if (!why && lamports !== null && lamports < SOL_NEEDED_LAMPORTS) why = 'Add about $1 of SOL to your wallet to cover the network fee.';
-    out.textContent = why ?? (amount && fee !== null ? `You get about $${Number(six(amount > fee ? amount - fee : 0n)).toFixed(2)}` : '');
+    const gasFree = lamports !== null && lamports < SOL_NEEDED_LAMPORTS && sponsor !== null;
+    if (!why && !gasFree && lamports !== null && lamports < SOL_NEEDED_LAMPORTS) why = 'Add about $1 of SOL to your wallet to cover the network fee.';
+    out.textContent = why ?? (amount && fee !== null ? `You get about $${Number(six(amount > fee ? amount - fee : 0n)).toFixed(2)}${gasFree ? ' · no SOL needed, Aretia pays the network fee' : ''}` : '');
     out.classList.toggle('is-bad', !!why);
     go.textContent = moving ? 'Adding…' : amount && !why ? `Add $${Number(six(amount)).toFixed(2)}` : 'Add funds';
     go.disabled = moving || !!why || !amount || fee === null;
@@ -140,7 +166,8 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
       const { maxFee } = await solanaMaxFeeFor(amount);
       if (maxFee >= amount) throw new Error('The amount is too small for Circle’s fee.');
       note.textContent = 'Confirm in your Solana wallet…';
-      const sig = await burnAndSend(o.owner, o.account, amount, maxFee);
+      const useSponsor = lamports !== null && lamports < SOL_NEEDED_LAMPORTS ? sponsor : null;
+      const sig = await burnAndSend(o.owner, o.account, amount, maxFee, useSponsor);
       note.textContent = 'Waiting for Solana to confirm…';
       if ((await waitForConfirmation(sig)) === 'failed') throw new Error('The Solana transaction failed. Nothing was moved.');
       note.textContent = 'On its way. Usually under a minute…';

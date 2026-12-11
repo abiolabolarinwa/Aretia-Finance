@@ -4,6 +4,8 @@
  *
  *   { op: 'terms' }                      -> { payer, mints, charge: { baseUnits, perAccountUnits } }   (public; prices in 6-decimal units)
  *   { op: 'send', tx }                   -> { signature }   a transaction the user has signed; checked, co-signed as fee payer, sent
+ *   { op: 'cctp', tx }                   -> { signature }   a perps deposit from Solana through Circle, paid in full by Aretia (_sponsorCctp.ts)
+ *   GET ?reclaim=1 (Bearer CRON_SECRET)  -> closes Circle's deposit records older than 5 days, returning their rent to the payer
  *
  * THE FEE PAYER IS A HOT WALLET, so nothing is signed unless every rule below holds (checkSponsored):
  *  - no address lookup tables (every account is visible), at most 2 signatures: the payer first, then the user, whose signature must verify;
@@ -16,13 +18,17 @@ import type * as Web3 from '@solana/web3.js';
 import nacl from 'tweetnacl';
 import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
 import type { D1Like } from './_d1Rest.js';
+import { checkSponsoredCctp, RECLAIM_AFTER_MS, reclaimInstruction } from './_sponsorCctp.js';
 
 export interface SponsorEnv extends ProxyEnv {
   SOLANA_SPONSOR_SECRET?: string;
   SOLANA_RPC_URL?: string;
   /** Most lamports the fee payer may spend in a day (default 0.5 SOL). */
   SPONSOR_DAILY_LAMPORTS?: string;
+  CRON_SECRET?: string;
 }
+/** Gas-free deposits per wallet per day. */
+const DEPOSITS_PER_WALLET_PER_DAY = 5;
 export interface SponsorInput {
   method: string;
   origin: string | null;
@@ -37,7 +43,7 @@ export interface SponsorInput {
 export const FEE_WALLET = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
 export const STABLE_MINTS = ['EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB'];
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xT1Y1VdmB2L6sdgSH';
+const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 const COMPUTE_BUDGET = 'ComputeBudget111111111111111111111111111111';
 export const RENT_LAMPORTS = 2_039_280;
 const BASE_FEE_LAMPORTS = 5_000;
@@ -178,7 +184,8 @@ function termsOf(payer: string, usd: number) {
   return { payer, feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } };
 }
 
-export async function handleSponsor(input: SponsorInput) {
+export async function handleSponsor(input: SponsorInput & { auth?: string | null; reclaim?: boolean }) {
+  if (input.method === 'GET' && input.reclaim) return reclaimRecords(input);
   if (input.method !== 'POST') return json(405, { error: 'method' });
   if (!isOriginAllowed(input.origin, input.env)) return json(403, { error: 'origin' });
   const secret = input.env.SOLANA_SPONSOR_SECRET;
@@ -196,7 +203,7 @@ export async function handleSponsor(input: SponsorInput) {
   if (body.op === 'terms') {
     return json(200, termsOf(payer.publicKey.toBase58(), usd));
   }
-  if (body.op !== 'send' || typeof body.tx !== 'string' || body.tx.length > 2400) return json(400, { error: 'bad-request' });
+  if ((body.op !== 'send' && body.op !== 'cctp') || typeof body.tx !== 'string' || body.tx.length > 2400) return json(400, { error: 'bad-request' });
   if (overLimit(`sponsor:${input.ip}`, input.now)) return json(429, { error: 'rate-limit', message: 'Too many trades at once. Wait a moment.' });
   let tx: Web3.VersionedTransaction;
   try {
@@ -204,6 +211,7 @@ export async function handleSponsor(input: SponsorInput) {
   } catch {
     return json(400, { error: 'bad-request' });
   }
+  if (body.op === 'cctp') return sendCctp(input, web3, payer, tx);
   const c = checkSponsored(web3, tx, payer.publicKey.toBase58(), usd);
   if (!c.ok) return json(422, { error: 'refused', message: `Aretia could not pay the network fee for this trade: ${c.reason}.` });
 
@@ -225,4 +233,65 @@ export async function handleSponsor(input: SponsorInput) {
   } catch (e) {
     return json(502, { error: 'upstream', message: `The trade could not be sent: ${e instanceof Error ? e.message.slice(0, 120) : 'network error'}` });
   }
+}
+
+const rpcUrl = (env: SponsorEnv): string => env.SOLANA_RPC_URL?.trim() || 'https://solana-rpc.publicnode.com';
+
+/** A gas-free perps deposit: checked, co-signed, simulated, sent, and its record kept for the rent to be reclaimed. */
+async function sendCctp(input: SponsorInput, web3: typeof Web3, payer: Web3.Keypair, tx: Web3.VersionedTransaction) {
+  const c = checkSponsoredCctp(web3, tx, payer.publicKey.toBase58());
+  if (!c.ok) return json(422, { error: 'refused', message: `Aretia could not pay for this deposit: ${c.reason}.` });
+  const db = input.db!;
+  const since = input.now - DAY;
+  const daily = Number(input.env.SPONSOR_DAILY_LAMPORTS ?? '') || 500_000_000;
+  const row = (await db.prepare("select coalesce(sum(lamports), 0) as spent, sum(case when user = ? and paid_mint = 'cctp' then 1 else 0 end) as mine from sponsored_tx where at > ?").bind(c.user, since).all<{ spent?: number; mine?: number }>()).results[0] ?? null;
+  if (Number(row?.mine ?? 0) >= DEPOSITS_PER_WALLET_PER_DAY) return json(429, { error: 'wallet-cap', message: 'This wallet has used its gas-free deposits for today. Add a little SOL to deposit now.' });
+  if (Number(row?.spent ?? 0) + c.costLamports! > daily) return json(429, { error: 'daily-cap', message: 'Gas-free deposits are full for today. Add a little SOL to deposit now.' });
+  tx.sign([payer]);
+  const url = rpcUrl(input.env);
+  const wire = btoa(String.fromCharCode(...tx.serialize()));
+  try {
+    const sim = await rpc<{ value: { err: unknown } }>(input.fetchImpl, url, 'simulateTransaction', [wire, { encoding: 'base64', sigVerify: true, commitment: 'confirmed' }]);
+    if (sim.value.err !== null) return json(422, { error: 'simulation', message: `The network would reject this deposit (${JSON.stringify(sim.value.err).slice(0, 120)}). Nothing was sent.` });
+    const signature = await rpc<string>(input.fetchImpl, url, 'sendTransaction', [wire, { encoding: 'base64', skipPreflight: true, maxRetries: 3 }]);
+    await db.prepare('insert into sponsored_tx (signature, user, lamports, paid_units, paid_mint, at) values (?, ?, ?, ?, ?, ?)').bind(signature, c.user, c.costLamports, '0', 'cctp', input.now).run();
+    await db.prepare('insert into cctp_records (event, signature, at) values (?, ?, ?)').bind(c.event, signature, input.now).run();
+    return json(200, { signature });
+  } catch (e) {
+    return json(502, { error: 'upstream', message: `The deposit could not be sent: ${e instanceof Error ? e.message.slice(0, 120) : 'network error'}` });
+  }
+}
+
+/** The daily job: closes Circle's deposit records older than 5 days, so their rent returns to the fee payer. */
+async function reclaimRecords(input: SponsorInput & { auth?: string | null }) {
+  const secret = input.env.CRON_SECRET?.trim();
+  if (!secret || input.auth !== `Bearer ${secret}`) return json(401, { error: 'unauthorized' });
+  if (!input.env.SOLANA_SPONSOR_SECRET || !input.db) return json(503, { error: 'not-configured' });
+  const web3 = await import('@solana/web3.js');
+  const payer = payerKeys(web3, input.env.SOLANA_SPONSOR_SECRET);
+  if (!payer) return json(503, { error: 'not-configured' });
+  const due = (await input.db.prepare('select event, signature from cctp_records where reclaimed_at is null and at < ? order by at limit 10').bind(input.now - RECLAIM_AFTER_MS).all<{ event: string; signature: string }>()).results;
+  const url = rpcUrl(input.env);
+  const done: string[] = [];
+  const skipped: string[] = [];
+  for (const r of due) {
+    try {
+      const res = await input.fetchImpl(`https://iris-api.circle.com/v2/messages/5?transactionHash=${encodeURIComponent(r.signature)}`, { signal: AbortSignal.timeout(10_000) });
+      const m = ((await res.json()) as { messages?: { status?: string; message?: string; attestation?: string }[] }).messages?.[0];
+      if (m?.status !== 'complete' || !m.message || !m.attestation) {
+        skipped.push(r.signature);
+        continue;
+      }
+      const { blockhash } = (await rpc<{ value: { blockhash: string } }>(input.fetchImpl, url, 'getLatestBlockhash', [{ commitment: 'confirmed' }])).value;
+      const ix = reclaimInstruction(web3, payer.publicKey, new web3.PublicKey(r.event), m.attestation, m.message);
+      const tx = new web3.VersionedTransaction(new web3.TransactionMessage({ payerKey: payer.publicKey, recentBlockhash: blockhash, instructions: [ix] }).compileToV0Message());
+      tx.sign([payer]);
+      await rpc<string>(input.fetchImpl, url, 'sendTransaction', [btoa(String.fromCharCode(...tx.serialize())), { encoding: 'base64', maxRetries: 3 }]);
+      await input.db.prepare('update cctp_records set reclaimed_at = ? where event = ?').bind(input.now, r.event).run();
+      done.push(r.signature);
+    } catch {
+      skipped.push(r.signature);
+    }
+  }
+  return json(200, { reclaimed: done.length, skipped: skipped.length });
 }

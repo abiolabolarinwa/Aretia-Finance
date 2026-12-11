@@ -75,7 +75,8 @@ async function circleStatus(signature: string): Promise<string | null> {
 
 export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
   const wrap = el('div', 'wpp-funds__swap');
-  const amountWrap = el('label', 'wpp-funds__swap-amount');
+  // One large dollar amount in the middle, how much is on Solana with Max under it, and one button: nothing else to read.
+  const amountWrap = el('label', 'wpp-funds__amount wpp-funds__sol-amount');
   const input = el('input', 'wapp__input');
   input.inputMode = 'decimal';
   input.placeholder = '0';
@@ -83,8 +84,9 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
   input.setAttribute('aria-label', 'USDC to add from Solana');
   const maxBtn = el('button', 'wpp-tk__chip', 'Max');
   maxBtn.type = 'button';
-  amountWrap.append(input, el('span', 'wpp-funds__swap-unit', 'USDC'), maxBtn);
-  const have = el('p', 'wpp-funds__have', o.balance === null ? 'Your USDC on Solana could not be read.' : `${six(o.balance)} USDC on Solana`);
+  amountWrap.append(el('span', 'wpp-tk__cur', '$'), input);
+  const have = el('div', 'wpp-funds__sol-have');
+  have.append(el('span', '', o.balance === null ? 'Your Solana balance could not be read' : `$${Number(six(o.balance)).toFixed(2)} available on Solana`), maxBtn);
   const out = el('p', 'wpp-funds__swap-out');
   const go = el('button', 'wpp-tk__go is-funds-go');
   go.type = 'button';
@@ -110,14 +112,15 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
       else if (o.balance !== null && amount > o.balance) why = `You have ${six(o.balance)} USDC on Solana.`;
       else if (amount < MIN_SOLANA_CCTP) why = 'Add at least 1 USDC.';
     }
-    if (!why && lamports !== null && lamports < SOL_NEEDED_LAMPORTS) why = 'Needs about 0.005 SOL in this wallet for the Solana network fee. Add a little SOL, then try again.';
-    out.textContent = why ?? (amount && fee !== null ? `About ${six(amount > fee ? amount - fee : 0n)} USDC arrives in perps. Circle's fee is at most $${six(fee)}; no other charge.` : fee === null ? 'Reading Circle’s fee…' : '');
-    go.textContent = moving ? 'Adding…' : amount && !why ? `Add ${six(amount)} USDC to perps` : 'Add USDC';
+    if (!why && lamports !== null && lamports < SOL_NEEDED_LAMPORTS) why = 'Add about $1 of SOL to your wallet to cover the network fee.';
+    out.textContent = why ?? (amount && fee !== null ? `You get about $${Number(six(amount > fee ? amount - fee : 0n)).toFixed(2)}` : '');
+    out.classList.toggle('is-bad', !!why);
+    go.textContent = moving ? 'Adding…' : amount && !why ? `Add $${Number(six(amount)).toFixed(2)}` : 'Add funds';
     go.disabled = moving || !!why || !amount || fee === null;
   }
   input.addEventListener('input', refresh);
   maxBtn.addEventListener('click', () => {
-    if (o.balance) input.value = six(o.balance, 6);
+    if (o.balance) input.value = (Math.floor(Number(six(o.balance, 6)) * 100) / 100).toFixed(2);
     refresh();
   });
   go.addEventListener('click', () => {
@@ -133,17 +136,17 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
       const sig = await burnAndSend(o.owner, o.account, amount, maxFee);
       note.textContent = 'Waiting for Solana to confirm…';
       if ((await waitForConfirmation(sig)) === 'failed') throw new Error('The Solana transaction failed. Nothing was moved.');
-      note.textContent = 'Sent. Circle is adding it to your perps balance (usually under a minute)…';
+      note.textContent = 'On its way. Usually under a minute…';
       for (let i = 0; i < 120; i++) {
         await new Promise((r) => setTimeout(r, 5000));
         if ((await circleStatus(sig)) === 'complete') {
           await new Promise((r) => setTimeout(r, 8000));
-          note.textContent = 'Done. The USDC is in your perps balance.';
+          note.textContent = 'Done. Your funds are ready to trade.';
           o.onArrived();
           return;
         }
       }
-      note.textContent = 'Still on its way. It will show in your perps balance when Circle finishes.';
+      note.textContent = 'Still on its way. It will show in your balance shortly.';
     })()
       .catch((e: unknown) => {
         const m = e instanceof Error ? e.message : String(e ?? '');
@@ -155,6 +158,7 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
       });
   });
   refresh();
-  wrap.append(el('strong', 'wpp-funds__swap-title', 'Add USDC from Solana'), amountWrap, have, out, go, note, el('p', 'wpp-funds__have', 'Moved by Circle, the issuer of USDC (CCTP), straight into your perps balance.'));
+  wrap.classList.add('wpp-funds__sol');
+  wrap.append(amountWrap, have, out, go, note);
   return wrap;
 }

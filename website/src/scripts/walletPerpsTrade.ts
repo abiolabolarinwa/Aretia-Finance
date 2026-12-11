@@ -10,7 +10,7 @@
 import { ExchangeClient, HttpTransport, InfoClient } from '@nktkas/hyperliquid';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { compactUsd, formatPrice } from '../swings/market/types.js';
-import { buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
+import { buildExits, buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';
 import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
@@ -65,6 +65,7 @@ export interface TradeSession {
   forget(): void;
   place(market: PerpMarket, o: { isBuy: boolean; kind: 'market' | 'limit'; size: number; price: number; leverage?: number; cross?: boolean; takeProfit?: number | null; stopLoss?: number | null; reduceOnly?: boolean }): Promise<string>;
   cancel(asset: number, oid: number): Promise<void>;
+  exits(market: PerpMarket, o: { long: boolean; size: number; takeProfit: number | null; stopLoss: number | null }): Promise<string>;
 }
 
 /** Hyperliquid's answer to an order, in plain words. Pure. */
@@ -156,6 +157,11 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       const oid = Array.isArray(statuses) ? ((statuses[0] as { filled?: { oid?: number }; resting?: { oid?: number } })?.filled?.oid ?? (statuses[0] as { resting?: { oid?: number } })?.resting?.oid) : undefined;
       void import('../lib/records').then((r) => r.recordActivity({ address: o.account, network: 'evm', chain: `hyperliquid-${o.mode}`, kind: t.reduceOnly ? 'perps-close' : t.isBuy ? 'perps-long' : 'perps-short', tx: `hl-${oid ?? Date.now()}`, tokenIn: m.coin, amountIn: String(t.size), amountOut: String(t.price) }));
       return describeStatuses(statuses);
+    },
+    async exits(m, t) {
+      const { orders, grouping } = buildExits({ asset: m.asset, szDecimals: m.szDecimals, long: t.long, size: t.size, takeProfit: t.takeProfit, stopLoss: t.stopLoss });
+      const res = await agentExchange().order({ orders, grouping });
+      return describeStatuses((res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses);
     },
     async cancel(asset, oid) {
       await agentExchange().cancel({ cancels: [{ a: asset, o: oid }] });
@@ -1012,6 +1018,13 @@ export async function closePosition(o: { market: PerpMarket; size: number; mid: 
   const side = o.size > 0 ? 'long' : 'short';
   if (!window.confirm(`Close your ${o.market.coin} ${side} of ${Math.abs(o.size)} at the market price?`)) return null;
   return s.place(o.market, { isBuy: o.size < 0, kind: 'market', size: Math.abs(o.size), price: o.mid, reduceOnly: true });
+}
+
+/** Sets a take profit and/or stop loss on an open position. */
+export async function setExits(o: { market: PerpMarket; size: number; takeProfit: number | null; stopLoss: number | null; mode: Mode; account: string; provider: Eip1193 }): Promise<string> {
+  const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
+  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
+  return s.exits(o.market, { long: o.size > 0, size: Math.abs(o.size), takeProfit: o.takeProfit, stopLoss: o.stopLoss });
 }
 
 /** Cancels one open order. */

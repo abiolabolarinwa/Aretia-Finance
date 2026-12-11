@@ -59,7 +59,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -258,7 +258,14 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     const list = el('div', 'wpp-acct__list');
     if (tab === 'positions') {
       if (account.positions.length === 0) list.append(emptyState('No open positions', 'Pick a market and go long or short.', true));
-      for (const p of account.positions) list.append(positionRow(p, mids[p.coin] ?? null, () => o.openMarket(p.coin)));
+      for (const p of account.positions) {
+        // Each position with its own buttons (close, take profit / stop loss) under it, when trading is possible here.
+        const item = el('div', 'wpp-acct__positem');
+        item.append(positionRow(p, mids[p.coin] ?? null, () => o.openMarket(p.coin)));
+        const act = o.actions?.(p);
+        if (act) item.append(act);
+        list.append(item);
+      }
     } else if (tab === 'orders') {
       if (orders.length === 0) list.append(emptyState('No open orders', 'Limit, take-profit and stop orders wait here.', false));
       for (const r of orders) {

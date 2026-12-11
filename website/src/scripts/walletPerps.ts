@@ -964,6 +964,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       detailView.classList.remove('is-desk');
       // Phones: the price sits on the coin's line, on the right (owner, 2026-12-11).
       top.append(head);
+      // Room for the price: the coin alone ("DOGE"), not "DOGE-USD".
+      if (line.firstElementChild) line.firstElementChild.textContent = coin;
       detailView.append(top, mine, tfs, chartHost, stats, bookBox, trade);
       return;
     }

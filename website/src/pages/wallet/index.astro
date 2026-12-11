@@ -5800,4 +5800,15 @@ const sendTips = [
     .wpd-grid.has-rail { grid-template-columns: 230px minmax(0, 1fr) 300px !important;
       grid-template-areas: 'rail bar order' 'rail chart order' 'rail chart book' 'rail bottom book' !important; }
   }
+
+  /* Perps desk v4 (owner 2026-12-11): no order book or trades; the order panel takes the whole right column. */
+  @media (min-width: 1081px) {
+    .wpd-grid .wpp-book { display: none !important; }
+    .wpd-grid, .wpd-grid.has-rail { grid-template-rows: auto minmax(0, 1fr) minmax(0, 28%) !important;
+      grid-template-areas: 'bar order' 'chart order' 'bottom order' !important; }
+    .wpd-order { align-self: stretch !important; max-height: none !important; }
+  }
+  @media (min-width: 1440px) {
+    .wpd-grid.has-rail { grid-template-areas: 'rail bar order' 'rail chart order' 'rail bottom order' !important; }
+  }
 </style>

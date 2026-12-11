@@ -184,7 +184,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     if (mode === 'off' || !a || !provider || !market) return null;
     const box = el('div', 'wpp-pos__actions');
     const said = el('p', 'wpp-acct__said');
-    const tpsl = el('button', 'wpp-acct__act', 'TP / SL');
+    const had = acct.exitsFor(p.coin);
+    const tpsl = el('button', 'wpp-acct__act', had.tp || had.sl ? 'Edit TP / SL' : 'TP / SL');
     tpsl.type = 'button';
     const close = el('button', 'wpp-acct__act is-close', 'Close position');
     close.type = 'button';
@@ -203,7 +204,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     };
     const tp = field('Take profit', long ? 'Price above entry' : 'Price below entry');
     const sl = field('Stop loss', long ? 'Price below entry' : 'Price above entry');
-    const save = el('button', 'wpp-acct__act is-save', 'Set');
+    // Editing: the current prices are filled in; clearing a box removes that exit.
+    if (had.tp?.trigger) tp.value = String(had.tp.trigger.px);
+    if (had.sl?.trigger) sl.value = String(had.sl.trigger.px);
+    const save = el('button', 'wpp-acct__act is-save', had.tp || had.sl ? 'Save' : 'Set');
     save.type = 'submit';
     form.append(save);
     tpsl.addEventListener('click', () => {
@@ -218,15 +222,23 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       };
       const t = num(tp);
       const s = num(sl);
-      if (!t && !s) return void (said.textContent = 'Enter a take profit or a stop loss price.');
-      const entry = p.entryPx;
-      if (t && (long ? t <= entry : t >= entry)) return void (said.textContent = `Take profit must be ${long ? 'above' : 'below'} your entry of ${formatPrice(entry)}.`);
+      const old = acct.exitsFor(p.coin);
+      if (!t && !s && !old.tp && !old.sl) return void (said.textContent = 'Enter a take profit or a stop loss price.');
       const mark = market.midPx ?? market.markPx;
+      if (t && (long ? t <= mark : t >= mark)) return void (said.textContent = `Take profit must be ${long ? 'above' : 'below'} the current price of ${formatPrice(mark)}.`);
       if (s && (long ? s >= mark : s <= mark)) return void (said.textContent = `Stop loss must be ${long ? 'below' : 'above'} the current price of ${formatPrice(mark)}.`);
       save.disabled = true;
       said.textContent = 'Setting…';
       void import('./walletPerpsTrade')
-        .then((m) => m.setExits({ market, size: p.size, takeProfit: t, stopLoss: s, mode, account: a, provider }))
+        .then(async (m) => {
+          // A changed or cleared exit: the old order is cancelled first, then the new one placed.
+          for (const [o2, now] of [[old.tp, t], [old.sl, s]] as const) {
+            if (o2 && now !== o2.trigger?.px) await m.cancelOrder({ asset: market.asset, oid: o2.oid, mode, account: a, provider });
+          }
+          const tNew = t && t !== old.tp?.trigger?.px ? t : null;
+          const sNew = s && s !== old.sl?.trigger?.px ? s : null;
+          return tNew || sNew ? m.setExits({ market, size: p.size, takeProfit: tNew, stopLoss: sNew, mode, account: a, provider }) : 'Saved.';
+        })
         .then((msg) => {
           said.textContent = msg || 'Set.';
           form.hidden = true;
@@ -494,7 +506,21 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     detailView.replaceChildren();
     const ctl = new AbortController();
     const stops: (() => void)[] = [];
-    let chart: { dispose(): void; setInterval?(i: string): void } | null = null;
+    let chart: { dispose(): void; setInterval?(i: string): void; setLines?(l: readonly { price: number; text: string; color: string }[]): void } | null = null;
+    // Your position on the chart, kept in step with the account: entry, liquidation, take profit and stop loss.
+    const chartLines = (): void => {
+      const p = acct.positionFor(coin);
+      if (!p) return chart?.setLines?.([]);
+      const x = acct.exitsFor(coin);
+      const lines: { price: number; text: string; color: string }[] = [{ price: p.entryPx, text: `Entry · ${p.size > 0 ? 'Long' : 'Short'}`, color: '#8b8fa3' }];
+      if (p.liquidationPx) lines.push({ price: p.liquidationPx, text: 'Liquidation', color: '#f59e0b' });
+      if (x.tp?.trigger) lines.push({ price: x.tp.trigger.px, text: 'Take profit', color: '#16c784' });
+      if (x.sl?.trigger) lines.push({ price: x.sl.trigger.px, text: 'Stop loss', color: '#ea3943' });
+      chart?.setLines?.(lines);
+    };
+    acct.onChange(() => detail?.coin === coin && chartLines());
+    const linesTimer = setInterval(chartLines, 3000);
+    stops.push(() => clearInterval(linesTimer));
     detail = {
       coin,
       dispose: () => {

@@ -49,6 +49,8 @@ export interface AccountView {
   setMids(mids: Record<string, number>): void;
   /** The open position in one market, if any (the market page shows it). */
   positionFor(coin: string): PerpPosition | null;
+  /** The take profit and stop loss orders resting on one market's position (newest of each), if any. */
+  exitsFor(coin: string): { tp: PerpOrder | null; sl: PerpOrder | null };
   /** Called when the account's figures change, so a market page can redraw its position. */
   onChange(fn: () => void): void;
   /** Margin free to use, or null while unknown. */
@@ -342,6 +344,10 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
       }
     },
     positionFor: (coin) => account?.positions.find((p) => p.coin === coin) ?? null,
+    exitsFor: (coin) => {
+      const mine = orders.filter((x) => x.coin === coin && x.trigger);
+      return { tp: mine.find((x) => /take profit/i.test(x.type)) ?? null, sl: mine.find((x) => /stop/i.test(x.type)) ?? null };
+    },
     onChange: (fn) => void listeners.add(fn),
     available: () => account?.withdrawable ?? null,
     address: () => address(),

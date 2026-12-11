@@ -862,6 +862,14 @@ describe('a pool whose index history is short', () => {
 });
 
 describe('tameOutliers', () => {
+  it('trims a lone 1.5x wick on a calm chart', async () => {
+    const { tameOutliers } = await import('./tvDatafeed');
+    const bars = Array.from({ length: 21 }, (_, k) => ({ time: k * 60_000, open: 58.8, close: 58.8, high: k === 10 ? 88 : 59, low: 58.6, volume: 1 }));
+    const out = tameOutliers(bars);
+    expect(out[10]!.high).toBeLessThan(61);
+    expect(out[3]!.high).toBe(59);
+  });
+
   it('drops bad prints and cuts wild wicks, keeps real moves', async () => {
     const { tameOutliers } = await import('./tvDatafeed');
     const bar = (t: number, o: number, h: number, l: number, c: number) => ({ time: t, open: o, high: h, low: l, close: c, volume: 1 });

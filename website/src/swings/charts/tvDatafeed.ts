@@ -184,8 +184,21 @@ export function tameOutliers(bars: TvBar[], window = 10, bodyX = 3, wickX = 1.5)
     const b = bars[i]!;
     const far = (v: number): boolean => v > ref * bodyX || v < ref / bodyX;
     if (far(b.open) || far(b.close)) continue;
-    const top = Math.max(b.open, b.close, ref) * wickX;
-    const bottom = Math.min(b.open, b.close, ref) / wickX;
+    // A wick may reach as far as its neighbours' wicks usually do (4× their median, at least 2%), never past wickX: one bad print in a
+    // pool (a 58 → 88 wick on SOL) no longer stretches the whole chart.
+    const lo = Math.max(0, i - window), hi = Math.min(bars.length, i + window + 1);
+    const ups: number[] = [], downs: number[] = [];
+    for (let j = lo; j < hi; j++) {
+      if (j === i) continue;
+      const n = bars[j]!;
+      ups.push(n.high / Math.max(n.open, n.close) - 1);
+      downs.push(1 - n.low / Math.min(n.open, n.close));
+    }
+    const med = (v: number[]): number => (v.sort((x, y) => x - y), v[Math.floor(v.length / 2)] ?? 0);
+    const upX = Math.min(wickX, 1 + Math.max(0.02, 4 * Math.max(0, med(ups))));
+    const downX = Math.min(wickX, 1 / Math.max(1 / wickX, 1 - Math.max(0.02, 4 * Math.max(0, med(downs)))));
+    const top = Math.max(b.open, b.close) * upX;
+    const bottom = Math.min(b.open, b.close) / downX;
     out.push({ ...b, high: Math.min(b.high, top), low: Math.max(b.low, bottom) });
   }
   return out;

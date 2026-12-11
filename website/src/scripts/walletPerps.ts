@@ -374,7 +374,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let homeBoard: HTMLElement | null = null;
   /** Set while the Perps tab is drawn: updates it in place on the 15-second refresh. */
   let homeRefresh: (() => void) | null = null;
+  /** Each drawing of the Perps tab has a number: one that was overtaken while it waited stops (two ran at once and doubled Top movers). */
+  let homeDraw = 0;
   async function drawHome(): Promise<void> {
+    const my = ++homeDraw;
     homeRefresh = null;
     priceCells.clear();
     listView.replaceChildren();
@@ -389,6 +392,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     listView.append(head);
     if (!homeBoard) {
       const m = await import('./walletPerpsInline');
+      if (my !== homeDraw) return;
       // No Tokens · Stocks switch here: Perps is a tab of its own.
       const none = el('span');
       none.hidden = true;
@@ -397,6 +401,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     if (appHash().replace(/\/$/, '') !== '#/perps') return;
     // Top movers first (once the markets are in), then every market under its own heading.
     const m = await import('./walletPerpsInline');
+    if (my !== homeDraw) return;
     const moversHost = el('section', 'wpp-home__sec');
     let moversKey = '';
     const paintMovers = (): void => {

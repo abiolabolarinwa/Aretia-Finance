@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkSendInput, sendAssetLabel } from './walletSendInput';
+import { checkSendInput, explainSendError, sendAssetLabel } from './walletSendInput';
 
 const FROM = '8s2TcBz5e8jvFZDVx9gJqW175JK3kpVGX1a6D4WnDRHz';
 const OTHER = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -38,5 +38,17 @@ describe('sendAssetLabel', () => {
     expect(sendAssetLabel({ mint: 'C', symbol: 'SOL', name: 'Solana', amount: 1 }, all, '1', 'C', short)).toBe('SOL (Solana) · 1');
     expect(sendAssetLabel({ mint: 'A', symbol: 'USDC', name: 'USD Coin', amount: 1 }, all, '5', 'C', short)).toBe('USDC (USD Coin) · 5 · A');
     expect(sendAssetLabel({ mint: 'Z', symbol: 'ZED', name: '', amount: 1 }, [{ mint: 'Z', symbol: 'ZED' }], '2', 'C', short)).toBe('ZED · 2 · Z');
+  });
+});
+
+describe('explainSendError', () => {
+  it('never shows the raw program log', () => {
+    const raw = 'Program TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA failed: custom program error: 0x1';
+    expect(explainSendError(raw)).not.toContain('Program');
+    expect(explainSendError(raw)).toMatch(/balance is lower/);
+    expect(explainSendError('Transfer: insufficient lamports 10, need 20')).toMatch(/more SOL/);
+    expect(explainSendError('"AccountNotFound"')).toMatch(/never held SOL/);
+    expect(explainSendError('{"InstructionError":[0,{"Custom":99}]}')).toMatch(/would not accept/);
+    expect(explainSendError(null)).toMatch(/Nothing was sent/);
   });
 });

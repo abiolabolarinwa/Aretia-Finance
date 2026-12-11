@@ -166,7 +166,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     side.id = 'wapp-tp-side';
     grid.append(chart, side);
     root.append(bar, grid);
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1440px)').matches) mountRail(grid, o.chain, o.address);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1600px)').matches) mountRail(grid, o.chain, o.address);
     const nameEl = el('strong', 'wapp-tp__name', o.symbol);
     const placeCheck = (): void => {
       if (title.querySelector('.avb')) return;

@@ -74,6 +74,24 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
   let loadedFor = '';
   let editing = false;
   const listeners = new Set<() => void>();
+  // Disconnecting the wallet ends perps on this device too: the remembered account, its cached figures and this device's trading
+  // keys are forgotten, so nothing keeps showing (or can trade for) the account. Open positions stay open on Hyperliquid itself.
+  window.addEventListener('aretia:disconnect-evm', () => {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && (k === SAVED_ADDRESS_KEY || k.startsWith('aretia-perps-agent:') || k.startsWith('aretia:perps-acct:'))) localStorage.removeItem(k);
+      }
+    } catch {
+      // storage blocked: nothing kept to forget
+    }
+    account = null;
+    orders = [];
+    fills = [];
+    loadedFor = '';
+    draw();
+    for (const fn of listeners) fn();
+  });
 
   const address = (): string | null => {
     const evm = o.evmAccount();

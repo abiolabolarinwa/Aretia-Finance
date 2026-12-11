@@ -95,6 +95,27 @@ export function buildOrders(i: OrderIntent): { orders: OrderWire[]; grouping: 'n
 }
 
 /**
+ * Take profit and stop loss for a position already open: trigger orders that close it at the market when the price is reached, reducing
+ * only. `long` is the position's side. Pure.
+ */
+export function buildExits(i: { asset: number; szDecimals: number; long: boolean; size: number; takeProfit: number | null; stopLoss: number | null }): { orders: OrderWire[]; grouping: 'positionTpsl' } {
+  const s = roundSize(i.size, i.szDecimals);
+  const isBuy = !i.long;
+  const exit = (px: number, tpsl: 'tp' | 'sl'): OrderWire => ({
+    a: i.asset,
+    b: isBuy,
+    p: roundPrice(px * (isBuy ? 1 + TRIGGER_SLIPPAGE : 1 - TRIGGER_SLIPPAGE), i.szDecimals),
+    s,
+    r: true,
+    t: { trigger: { isMarket: true, triggerPx: roundPrice(px, i.szDecimals), tpsl } },
+  });
+  const orders: OrderWire[] = [];
+  if (i.takeProfit) orders.push(exit(i.takeProfit, 'tp'));
+  if (i.stopLoss) orders.push(exit(i.stopLoss, 'sl'));
+  return { orders, grouping: 'positionTpsl' };
+}
+
+/**
  * Where an isolated position would be liquidated, by Hyperliquid's published formula: the maintenance margin is half the initial margin at
  * the market's maximum leverage. `side` is +1 for a long, -1 for a short. Pure.
  */

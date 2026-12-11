@@ -5703,4 +5703,26 @@ const sendTips = [
   .wpp-tk__dollar { padding: 7px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 9px; cursor: pointer; }
   .wpp-tk__dollar:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand, #4f46e5) 16%, var(--ap-fill, var(--color-bg-alt))); }
   .wpp-tk__dollar:disabled { opacity: 0.4; cursor: default; }
+
+  /* Perps desk (2026-12-11): compact account row, then Positions / Orders / History; each position carries its own buttons. */
+  .wpd-grid .wpd-bottom .wpp-acct { row-gap: 8px !important; }
+  .wpd-grid .wpd-bottom .wpp-acct__hero { padding: 8px 16px 8px 14px !important; row-gap: 0 !important; }
+  .wpd-grid .wpd-bottom .wpp-acct__value { font-size: 20px !important; }
+  .wpd-grid .wpd-bottom .wpp-acct__tile { padding-top: 6px !important; padding-bottom: 6px !important; }
+  .wpd-grid .wpd-bottom .wpp-acct__funds { min-height: 34px !important; padding: 6px 16px !important; }
+  .wpp-acct__positem { display: grid; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--color-border); }
+  .wpp-acct__actrow { display: flex; gap: 8px; justify-content: flex-end; }
+  .wpp-acct__act { padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 9px; cursor: pointer; }
+  .wpp-acct__act.is-close { color: var(--ap-red, #ea3943); }
+  .wpp-acct__act.is-save { color: #fff; background: var(--color-brand, #4f46e5); align-self: end; }
+  .wpp-acct__act:disabled { opacity: .5; cursor: default; }
+  .wpp-acct__exits { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; justify-content: flex-end; }
+  .wpp-acct__exits[hidden] { display: none; }
+  .wpp-acct__exit { display: grid; gap: 3px; font-size: 11px; color: var(--color-muted); }
+  .wpp-acct__exit input { width: 140px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 8px; outline: none; }
+  .wpp-acct__said { margin: 0; font-size: 12px; color: var(--color-muted); text-align: right; }
+  .wpp-acct__said:empty { display: none; }
+  .wpd-rail__row { align-items: center; }
+  .wpd-rail__row > .wpp-pic { flex: none; }
+  .wpd-rail__name { flex: 1; }
 </style>

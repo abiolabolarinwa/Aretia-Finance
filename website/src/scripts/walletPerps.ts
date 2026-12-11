@@ -175,6 +175,82 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   let stopMids: (() => void) | null = null;
   let detail: { coin: string; dispose(): void } | null = null;
   const priceCells = new Map<string, HTMLElement>();
+  /** Under each open position in the account: Close position, and Take profit / Stop loss set in place. Null when trading is off here. */
+  function positionActions(p: Parameters<typeof positionRow>[0]): HTMLElement | null {
+    const a = o.evmAccount?.() ?? null;
+    const mode = tradingMode(a);
+    const provider = evmProvider();
+    const market = markets?.find((x) => x.coin === p.coin);
+    if (mode === 'off' || !a || !provider || !market) return null;
+    const box = el('div', 'wpp-acct__actions');
+    const said = el('p', 'wpp-acct__said');
+    const tpsl = el('button', 'wpp-acct__act', 'TP / SL');
+    tpsl.type = 'button';
+    const close = el('button', 'wpp-acct__act is-close', 'Close position');
+    close.type = 'button';
+    const form = el('form', 'wpp-acct__exits');
+    form.hidden = true;
+    const long = p.size > 0;
+    const field = (label: string, hint: string): HTMLInputElement => {
+      const l = el('label', 'wpp-acct__exit');
+      const i = el('input');
+      i.inputMode = 'decimal';
+      i.placeholder = hint;
+      i.autocomplete = 'off';
+      l.append(el('span', '', label), i);
+      form.append(l);
+      return i;
+    };
+    const tp = field('Take profit', long ? 'Price above entry' : 'Price below entry');
+    const sl = field('Stop loss', long ? 'Price below entry' : 'Price above entry');
+    const save = el('button', 'wpp-acct__act is-save', 'Set');
+    save.type = 'submit';
+    form.append(save);
+    tpsl.addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      if (!form.hidden) tp.focus();
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const num = (i: HTMLInputElement): number | null => {
+        const n = Number(i.value.replace(/[,$\s]/g, ''));
+        return i.value.trim() && Number.isFinite(n) && n > 0 ? n : null;
+      };
+      const t = num(tp);
+      const s = num(sl);
+      if (!t && !s) return void (said.textContent = 'Enter a take profit or a stop loss price.');
+      const entry = p.entryPx;
+      if (t && (long ? t <= entry : t >= entry)) return void (said.textContent = `Take profit must be ${long ? 'above' : 'below'} your entry of ${formatPrice(entry)}.`);
+      const mark = market.midPx ?? market.markPx;
+      if (s && (long ? s >= mark : s <= mark)) return void (said.textContent = `Stop loss must be ${long ? 'below' : 'above'} the current price of ${formatPrice(mark)}.`);
+      save.disabled = true;
+      said.textContent = 'Setting…';
+      void import('./walletPerpsTrade')
+        .then((m) => m.setExits({ market, size: p.size, takeProfit: t, stopLoss: s, mode, account: a, provider }))
+        .then((msg) => {
+          said.textContent = msg || 'Set.';
+          form.hidden = true;
+          acct.refresh();
+        })
+        .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not set: ${err.message.slice(0, 160)}` : 'Not set.'))
+        .finally(() => (save.disabled = false));
+    });
+    close.addEventListener('click', () => {
+      close.disabled = true;
+      void import('./walletPerpsTrade')
+        .then((m) => m.closePosition({ market, size: p.size, mid: market.midPx ?? market.markPx, mode, account: a, provider }))
+        .then((msg) => {
+          if (msg) said.textContent = msg;
+          acct.refresh();
+        })
+        .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not closed: ${err.message.slice(0, 160)}` : 'Not closed.'))
+        .finally(() => (close.disabled = false));
+    });
+    const row = el('div', 'wpp-acct__actrow');
+    row.append(tpsl, close);
+    box.append(row, form, said);
+    return box;
+  }
   // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
@@ -191,6 +267,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
     },
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
+    actions: (p) => positionActions(p),
     client: createHlAccountClient({ testnet }),
     testnet,
     cancel: (coin, oid) => {
@@ -834,7 +911,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     chartCol.append(chartHost);
     const panel = el('aside', 'wpd-order');
     const bottom = el('section', 'wpd-bottom');
-    bottom.append(mine, acct.el);
+    // Positions, orders and history live in the account below; the separate position card is not shown on computers.
+    bottom.append(acct.el);
     const grid = el('div', 'wpd-grid');
     grid.append(barTop, chartCol, bookBox, panel, bottom);
     // Wide screens: every market down the left, searchable and sorted, so another one is a click away (the CSS shows it from 1440px).
@@ -870,6 +948,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         list.replaceChildren(
           ...rows.map((x) => {
             const a = el('a', `wpd-rail__row${x.coin === coin ? ' is-on' : ''}`);
+            a.append(coinPic(x.coin, 24));
             a.setAttribute('href', `#/perps/${encodeURIComponent(x.coin)}`);
             const c = x.change24h;
             const name = el('span', 'wpd-rail__name');

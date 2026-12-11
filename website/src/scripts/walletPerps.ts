@@ -882,31 +882,29 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     // The person's own position in this market, kept live.
     const mine = el('section', 'wpp-mine');
     let markNow: number | null = m?.midPx ?? m?.markPx ?? null;
+    // Phones: the figures are redrawn with the price; the buttons (Edit TP / SL, Close position, as on computers) only when the position
+    // itself changes, so a take profit being typed is not wiped by the next price tick.
+    const mineFigures = el('div');
+    const mineActions = el('div');
+    let actionsFor = '';
     const drawMine = (): void => {
       const p = acct.positionFor(coin);
-      mine.replaceChildren();
       mine.hidden = !p;
-      if (!p) return;
-      mine.append(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
-      const a = account();
-      const provider = evmProvider();
-      if (m && mode !== 'off' && a && provider && a.toLowerCase() === acct.address()?.toLowerCase()) {
-        const close = el('button', 'wpp-mine__close', 'Close position');
-        close.type = 'button';
-        const said = el('p', 'wpp-detail__note');
-        close.addEventListener('click', () => {
-          close.disabled = true;
-          void import('./walletPerpsTrade')
-            .then((t) => t.closePosition({ market: m, size: p.size, mid: markNow ?? m.markPx, mode, account: a, provider }))
-            .then((msg) => {
-              if (msg) said.textContent = msg;
-              acct.refresh();
-            })
-            .catch((e: unknown) => (said.textContent = e instanceof Error ? `Not closed: ${e.message.slice(0, 160)}` : 'Not closed.'))
-            .finally(() => (close.disabled = false));
-        });
-        mine.append(close, said);
+      if (!p) {
+        mine.replaceChildren();
+        actionsFor = '';
+        return;
       }
+      mineFigures.replaceChildren(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
+      const a = account();
+      const ex = acct.exitsFor(coin);
+      const key = a && a.toLowerCase() === acct.address()?.toLowerCase() ? `${p.size}|${ex.tp?.oid ?? ''}|${ex.tp?.trigger?.px ?? ''}|${ex.sl?.oid ?? ''}|${ex.sl?.trigger?.px ?? ''}` : '';
+      if (key !== actionsFor && !mineActions.contains(document.activeElement)) {
+        actionsFor = key;
+        const box = key ? positionActions(p) : null;
+        mineActions.replaceChildren(...(box ? [box] : []));
+      }
+      if (mine.firstChild !== mineFigures) mine.replaceChildren(mineFigures, mineActions);
     };
     drawMine();
     let mineQueued = false;

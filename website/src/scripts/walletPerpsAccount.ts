@@ -299,7 +299,13 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
                 x.disabled = false;
                 x.textContent = 'Try again';
                 const why = e instanceof Error ? e.message : '';
-                const note = row.querySelector('.wpp-acct__cancelnote') ?? row.appendChild(el('small', 'wpp-acct__cancelnote'));
+                // Its own line under the order (inside the row it was squeezed out of sight); the full error goes to the console too.
+                console.warn('[perps] cancel failed', e);
+                let note = row.nextElementSibling;
+                if (!note?.classList.contains('wpp-acct__cancelnote')) {
+                  note = el('p', 'wpp-acct__cancelnote');
+                  row.after(note);
+                }
                 note.textContent = /never placed|already canceled|filled/i.test(why) ? 'This order already filled or was cancelled.' : /enable trading|not enabled/i.test(why) ? 'Enable trading on this device first (open Long or Short once).' : `Not cancelled: ${why.slice(0, 140) || 'no answer from Hyperliquid.'}`;
                 if (/never placed|already canceled|filled/i.test(why)) void load();
               });

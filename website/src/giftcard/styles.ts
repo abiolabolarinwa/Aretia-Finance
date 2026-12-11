@@ -206,12 +206,19 @@ const CSS = `
 /* The home page entry (src/giftcard/home.ts). */
 .gc-home { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 12px 16px; border-radius: 18px; border: 0; background: #0b0b0b; color: #fafafa; text-align: left; cursor: pointer; position: relative; overflow: hidden; }
 .gc-home::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(255,255,255,.12), transparent 45%); pointer-events: none; }
-.gc-home__kicker { font-size: 11px; letter-spacing: .18em; font-weight: 700; opacity: .75; }
+.gc-home__kicker { font-size: 11px; letter-spacing: .18em; font-weight: 700; color: #818cf8; }
 .gc-home strong { display: block; font-size: 16px; line-height: 1.25; margin: 2px 0 1px; }
 .gc-home small { display: block; font-size: 12.5px; line-height: 1.3; opacity: .75; }
 .gc-home__cta { display: inline-block; margin-top: 8px; padding: 5px 11px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-weight: 600; font-size: 12.5px; }
-.gc-home__art { width: 72px; aspect-ratio: 1.586; border-radius: 10px; background: linear-gradient(160deg, #3a3a3a, #111); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); transform: rotate(-8deg); display: grid; place-items: center; }
-.gc-home__art svg { fill: none; stroke: #fafafa; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.gc-home { background: radial-gradient(120% 140% at 100% 0%, #222, #111 60%); border: 1px solid rgba(255,255,255,.08); }
+.gc-home__art { position: relative; width: 150px; height: 104px; }
+.gc-home__mini { position: absolute; right: 0; top: 10px; width: 132px; aspect-ratio: 1.586; border-radius: 10px; padding: 9px 10px; display: grid; align-content: space-between; box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.12); }
+.gc-home__mini--diamond { background: linear-gradient(135deg, #f1f5ff, #c9d4f2 55%, #e9e4ff); color: #2a3550; transform: translate(10px, -12px) rotate(10deg) scale(.9); }
+.gc-home__mini--gold { background: linear-gradient(135deg, #f7d77c, #b98a2a 55%, #6b4a12); color: #3a2a08; transform: translate(4px, -6px) rotate(5deg) scale(.95); }
+.gc-home__mini--front { background: radial-gradient(90% 120% at 100% 0%, #3a3a3a, #141414 55%); color: #fafafa; transform: rotate(-4deg); }
+.gc-home__mini-brand { font-size: 6.5px; font-weight: 700; letter-spacing: .16em; white-space: nowrap; overflow: hidden; }
+.gc-home__mini-amount { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.gc-home__mini-amount small { display: inline; margin-left: 4px; font-size: 7px; font-weight: 600; opacity: .8; }
 .gc-home__badge { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 2px 8px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-size: 12px; font-weight: 700; }
 
 /* Invites: a gift for someone not on Aretia yet. */

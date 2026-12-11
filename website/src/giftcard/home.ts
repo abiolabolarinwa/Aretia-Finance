@@ -23,21 +23,30 @@ export function mountGiftHome(slot: HTMLElement): { refresh(): void } {
   sub.textContent = 'Send and receive USDC-backed gifts directly through Aretia.';
   const cta = document.createElement('span');
   cta.className = 'gc-home__cta';
-  cta.textContent = 'Explore GiftCard';
+  cta.textContent = 'Send a gift';
   text.append(kicker, title, sub, cta);
+  // A small fan of cards, like the GiftCard page's hero: Diamond and Gold behind, the dark $100 card in front.
   const art = document.createElement('span');
   art.className = 'gc-home__art';
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '26');
-  svg.setAttribute('height', '26');
-  svg.setAttribute('aria-hidden', 'true');
-  for (const d of ['M20 12v9H4v-9', 'M2 7h20v5H2z', 'M12 22V7', 'M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z', 'M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z']) {
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', d);
-    svg.append(p);
+  art.setAttribute('aria-hidden', 'true');
+  for (const [cls, brand, amount] of [['gc-home__mini gc-home__mini--diamond', 'ARETIA · DIAMOND', ''], ['gc-home__mini gc-home__mini--gold', 'ARETIA · GOLD', ''], ['gc-home__mini gc-home__mini--front', 'ARETIA GIFTCARD', '$100']] as const) {
+    const c = document.createElement('span');
+    c.className = cls;
+    const top = document.createElement('span');
+    top.className = 'gc-home__mini-brand';
+    top.textContent = brand;
+    c.append(top);
+    if (amount) {
+      const a = document.createElement('span');
+      a.className = 'gc-home__mini-amount';
+      a.textContent = amount;
+      const u = document.createElement('small');
+      u.textContent = 'USDC';
+      a.append(u);
+      c.append(a);
+    }
+    art.append(c);
   }
-  art.append(svg);
   const badge = document.createElement('span');
   badge.className = 'gc-home__badge';
   badge.hidden = true;

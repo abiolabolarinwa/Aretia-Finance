@@ -535,8 +535,9 @@ export function pollIntervalMs(lastTradeAt: number | null, now: number, fastMs: 
 
 export async function followWatchedPools(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; maxPools: number; fastMs?: number; lastPolled?: Map<string, number> }): Promise<{ eligible: number; polled: number; traded: number; unavailable: number }> {
   const deadline = d.now() + o.budgetMs;
-  const day = d.now() - 86_400_000;
-  const eligible = pools.filter((p) => p.state === 'active' && !p.paused && p.quoteVault && (p.lastTradeAt === null || p.lastTradeAt >= day));
+  // Any active pool someone has on screen, however old its last stored trade: a pool that fell behind for a day (SOL/USDC on Orca, 8 Dec)
+  // must be readable again when it is looked at, not left out for good because it is behind.
+  const eligible = pools.filter((p) => p.state === 'active' && !p.paused && p.quoteVault);
   // A pool with no stored trade yet (a big pool the seed registered, say) is followed too: otherwise it never gets its first trade.
   const fastMs = o.fastMs ?? 2_000;
   const due = o.lastPolled ? eligible.filter((p) => d.now() - (o.lastPolled!.get(p.key) ?? 0) >= pollIntervalMs(p.lastTradeAt, d.now(), fastMs)) : eligible;

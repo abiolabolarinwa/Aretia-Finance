@@ -5811,4 +5811,20 @@ const sendTips = [
   @media (min-width: 1440px) {
     .wpd-grid.has-rail { grid-template-areas: 'rail bar order' 'rail chart order' 'rail bottom order' !important; }
   }
+
+  /* Perps desk v5 (owner 2026-12-11): a bigger chart: narrower markets list and order panel, a shorter account row, tighter gaps. */
+  @media (min-width: 1081px) {
+    .wpd-grid, .wpd-grid.has-rail { gap: 4px !important; grid-template-columns: minmax(0, 1fr) 272px !important; grid-template-rows: auto minmax(0, 1fr) minmax(0, 22%) !important; }
+    .wpd-chart { padding: 2px !important; }
+    .wpd-order { padding: 8px 10px !important; }
+  }
+  @media (min-width: 1440px) {
+    .wpd-grid.has-rail { grid-template-columns: 196px minmax(0, 1fr) 272px !important; }
+    .wpd-rail__row small:first-child, .wpd-rail__name small { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @media (min-width: 1081px) and (max-width: 1599px) {
+    /* Not enough width for both: the markets list gives way to the chart. */
+    .wpd-grid.has-rail > .wpd-rail { display: none !important; }
+    .wpd-grid.has-rail { grid-template-columns: minmax(0, 1fr) 272px !important; grid-template-areas: 'bar order' 'chart order' 'bottom order' !important; }
+  }
 </style>

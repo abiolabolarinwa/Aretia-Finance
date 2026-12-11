@@ -125,6 +125,8 @@ export function initBalanceMood(): void {
   svg.setAttribute('width', String(W));
   svg.setAttribute('height', String(H));
   svg.setAttribute('aria-hidden', 'true');
+  // Stretches to the dropdown's width on computers (walletTopNav.ts moves it there).
+  svg.setAttribute('preserveAspectRatio', 'none');
   const area = document.createElementNS(SVG, 'polygon');
   area.setAttribute('class', 'nav-trend__area');
   const line = document.createElementNS(SVG, 'polyline');

@@ -4705,10 +4705,15 @@ const sendTips = [
   .wpp-mcard__grid dt { font-size: 11.5px; color: var(--color-muted); }
   .wpp-mcard__grid dd { margin: 0; font-size: 15px; font-weight: 600; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wpp-mcard__grid .is-liq dd { color: #ff9f0a; }
-  .wpp-detail .wpp-pos__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .wpp-detail .wpp-pos__actions > .wpp-acct__said, .wpp-detail .wpp-pos__actions > form { grid-column: 1 / -1; }
-  .wpp-detail .wpp-pos__actions .wpp-acct__act { min-height: 44px; font-weight: 600; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-bg); }
-  .wpp-detail .wpp-pos__actions .wpp-acct__act.is-close { color: var(--ap-red, #ea3943); border-color: color-mix(in srgb, var(--ap-red, #ea3943) 40%, transparent); }
+  /* Phones: TP / SL and Close as two equal, full-width buttons; the TP / SL form as two boxes side by side and a full-width Save. */
+  .wpp-detail .wpp-pos__actions { display: grid; gap: 10px; margin-top: 10px; }
+  .wpp-detail .wpp-acct__actrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wpp-detail .wpp-acct__actrow .wpp-acct__act { min-height: 46px; font-size: 15px; white-space: nowrap; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-bg); }
+  .wpp-detail .wpp-acct__actrow .wpp-acct__act.is-close { color: var(--ap-red, #ea3943); border-color: color-mix(in srgb, var(--ap-red, #ea3943) 40%, transparent); }
+  .wpp-detail .wpp-acct__exits:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .wpp-detail .wpp-acct__exit input { width: 100%; box-sizing: border-box; min-height: 46px; }
+  .wpp-detail .wpp-acct__exits .wpp-acct__act.is-save { grid-column: 1 / -1; min-height: 46px; font-size: 15px; border-radius: 12px; color: #fff; background: var(--color-brand, #4f46e5); }
+  .wpp-detail .wpp-acct__said { margin: 0; text-align: left; }
   .wpp-mine { display: grid; gap: 6px; padding: 4px 14px 8px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
   .wpp-mine[hidden] { display: none; }
   .wpp-mine:has(.wpp-mcard) { padding: 0; background: none; }

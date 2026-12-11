@@ -127,4 +127,19 @@ export function initTopNav(): void {
   const rail = document.querySelector<HTMLElement>('.wapp__rail[data-rail]');
   if (rail) bar.append(rail);
   document.documentElement.classList.add('has-topnav');
+  // The Assets button shows the balance itself; pointing at it opens the list with the balance's trend line at the top.
+  const follow = (): void => {
+    const btn = bar.querySelector<HTMLElement>('.nav-assets__btn');
+    const value = bar.querySelector<HTMLElement>('.nav-balance__value');
+    const panel = bar.querySelector<HTMLElement>('.nav-assets__panel');
+    const trend = bar.querySelector<HTMLElement>('.nav-balance .nav-trend');
+    if (btn && value) {
+      const t = (value.textContent ?? '').trim();
+      const label = t && t !== '—' ? t : 'Assets';
+      if (btn.textContent !== label) btn.textContent = label;
+    }
+    if (panel && trend && trend.parentElement !== panel) panel.prepend(trend);
+  };
+  follow();
+  new MutationObserver(follow).observe(bar, { childList: true, subtree: true, characterData: true });
 }

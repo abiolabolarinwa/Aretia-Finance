@@ -946,8 +946,22 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   availBtn.textContent = o.available !== null ? `${usd(o.available)} Add Fund ⊕` : 'Add Fund ⊕';
   availBtn.addEventListener('click', () => addFunds());
   shareFoot.append(marginText, availBtn);
-  share.append(shareTrack, shareFoot);
   const availNow = o.available !== null && o.available > 0 ? o.available : null;
+  // One tap for a dollar amount of margin, as on the quickest trading screens; an amount above what is available is greyed out.
+  const dollars = el('div', 'wpp-tk__dollars');
+  for (const d of [10, 50, 100, 500]) {
+    const b = el('button', 'wpp-tk__dollar', `$${d}`);
+    b.type = 'button';
+    b.disabled = availNow === null || d > availNow;
+    b.addEventListener('click', () => {
+      markTarget(marginIn);
+      marginIn.value = d.toFixed(2);
+      if (availNow) shareRange.value = String(Math.min(100, Math.round((d / availNow) * 100)));
+      update();
+    });
+    dollars.append(b);
+  }
+  share.append(dollars, shareTrack, shareFoot);
   shareRange.disabled = availNow === null;
   shareRange.addEventListener('input', () => {
     if (availNow === null) return;

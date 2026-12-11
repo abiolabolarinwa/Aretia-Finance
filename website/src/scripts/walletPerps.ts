@@ -837,6 +837,59 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     bottom.append(mine, acct.el);
     const grid = el('div', 'wpd-grid');
     grid.append(barTop, chartCol, bookBox, panel, bottom);
+    // Wide screens: every market down the left, searchable and sorted, so another one is a click away (the CSS shows it from 1440px).
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1440px)').matches) {
+      grid.classList.add('has-rail');
+      const rail = el('nav', 'wpd-rail');
+      rail.setAttribute('aria-label', 'Markets');
+      const find = el('input', 'wpd-rail__find');
+      find.type = 'search';
+      find.placeholder = 'Search markets';
+      find.setAttribute('aria-label', 'Search markets');
+      const tabs = el('div', 'wpd-rail__tabs');
+      type RailSort = 'volume' | 'gainers' | 'losers';
+      let sortBy: RailSort = 'volume';
+      const tabBtns = (['volume', 'gainers', 'losers'] as const).map((k) => {
+        const b = el('button', 'wpd-rail__tab', k === 'volume' ? 'Volume' : k === 'gainers' ? 'Gainers' : 'Losers');
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          sortBy = k;
+          drawRail();
+        });
+        return b;
+      });
+      tabs.append(...tabBtns);
+      const list = el('div', 'wpd-rail__list');
+      const drawRail = (): void => {
+        tabBtns.forEach((b, i) => b.setAttribute('aria-pressed', String((['volume', 'gainers', 'losers'] as const)[i] === sortBy)));
+        const q = find.value.trim().toUpperCase();
+        const rows = (markets ?? [])
+          .filter((x) => !q || x.coin.toUpperCase().includes(q))
+          .sort((a, b) => (sortBy === 'volume' ? (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0) : sortBy === 'gainers' ? (b.change24h ?? -1e9) - (a.change24h ?? -1e9) : (a.change24h ?? 1e9) - (b.change24h ?? 1e9)))
+          .slice(0, 80);
+        list.replaceChildren(
+          ...rows.map((x) => {
+            const a = el('a', `wpd-rail__row${x.coin === coin ? ' is-on' : ''}`);
+            a.setAttribute('href', `#/perps/${encodeURIComponent(x.coin)}`);
+            const c = x.change24h;
+            const name = el('span', 'wpd-rail__name');
+            name.append(el('strong', '', x.coin), el('small', '', `${x.maxLeverage}x · Vol ${compactUsd(x.volume24hUsd ?? 0)}`));
+            const nums = el('span', 'wpd-rail__nums');
+            nums.append(el('strong', '', formatPrice(x.midPx ?? x.markPx)), el('small', c === null ? '' : c >= 0 ? 'is-up' : 'is-down', pct(c)));
+            a.append(name, nums);
+            return a;
+          }),
+        );
+      };
+      find.addEventListener('input', drawRail);
+      rail.append(find, tabs, list);
+      grid.prepend(rail);
+      drawRail();
+      const railTimer = setInterval(() => {
+        if (document.activeElement !== find) drawRail();
+      }, 5000);
+      stops.push(() => clearInterval(railTimer));
+    }
     detailView.append(grid);
     // Computers: a row of markets with their price and day's change along the bottom; a click opens that market.
     if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1081px)').matches) {

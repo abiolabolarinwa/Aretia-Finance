@@ -796,6 +796,12 @@ export function initWalletApp(): void {
     const evmLine = $('[data-evm-line]');
     if (name) name.textContent = address ? (usernameOn(address) ? `@${usernameOn(address)}` : (walletName ?? 'Wallet')) : '—';
     const all = dashboardHoldings()?.filter((h) => !h.suspect) ?? null;
+    // What is held on every network, for the swap card's "Pay with: Your balance" (src/swings/balance/payWith.ts).
+    if (all) {
+      const rows = all.filter((h) => (h.value ?? 0) > 0).map((h) => ({ ...whereOf(h), symbol: h.symbol, decimals: h.decimals, value: h.value ?? 0, name: h.name, icon: iconOf(h) }));
+      (window as unknown as { AretiaHoldings?: unknown }).AretiaHoldings = { rows };
+      window.dispatchEvent(new Event('aretia:holdings'));
+    }
     if (count) count.textContent = all ? `${all.length} token${all.length === 1 ? '' : 's'}` : '';
     if (evmLine) {
       evmLine.hidden = !(address && evmAccount);

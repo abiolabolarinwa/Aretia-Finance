@@ -85,6 +85,7 @@ import { avatar, createChartPanel } from './walletChart';
 import { createTokenPage } from './walletTokenPage';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
+import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/balance/payWith.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
 import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
@@ -1186,14 +1187,42 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     });
   }
 
+  /** What the dashboard says is held on every network (walletApp publishes it), as rows for payWith.ts. */
+  function heldRows(): HeldRow[] {
+    const h = (window as unknown as { AretiaHoldings?: { rows: (HeldRow & { name: string; icon: string | null })[] } }).AretiaHoldings;
+    return h?.rows ?? [];
+  }
+  /** Networks and buys the card has already switched what to pay with for, so a person's own choice afterwards is kept. */
+  const autoPaid = new Set<string>();
+  /** "Pay with: Your balance $10.99": nothing on this network in the chosen token, so Aretia picks what is held here instead. */
+  function autoPayWith(): boolean {
+    const key = `${s.chain}:${s.to?.mint ?? ''}`;
+    if (autoPaid.has(key)) return false;
+    const best = bestPayWith(heldRows(), s.chain, s.to?.mint ?? null);
+    if (!best || best.decimals === null) return false;
+    const mint = best.address ?? (s.chain === 'solana' ? SOL_MINT : EVM_NATIVE_ADDRESS);
+    if (s.from && s.from.mint.toLowerCase() === mint.toLowerCase()) return false;
+    autoPaid.add(key);
+    const held = heldRows().find((r) => r === best) as (HeldRow & { name?: string; icon?: string | null }) | undefined;
+    void pick('from', { mint, symbol: best.symbol, name: held?.name ?? best.symbol, decimals: best.decimals, icon: held?.icon ?? null, verified: true });
+    return true;
+  }
+  window.addEventListener('aretia:holdings', () => {
+    if (s.from && currentBalance() === 0n && autoPayWith()) return;
+  });
+
   /** Under "You pay": what is held, and 10% / 50% / Max buttons for filling the amount in one tap. */
   function shareRow(): HTMLElement {
     const row = el('div', { class: 'wapp__swap-quick' });
     if (!s.from) return row;
+    const held = heldRows();
+    const total = totalOf(held);
+    if (held.length > 0) row.append(el('span', { class: 'wapp__swap-total', text: `Pay with: Your balance ${total.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` }));
     loadBalance();
     const bal = currentBalance();
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
     // Nothing to spend: say so plainly and offer the way to add some, instead of a row of switched-off buttons.
+    if (bal === 0n && autoPayWith()) return row;
     if (bal === 0n) {
       const from = s.from;
       const add = el('button', { class: 'wapp__btn wapp__btn--primary wapp__swap-add', text: `Add ${from.symbol}`, attrs: { type: 'button' } });
@@ -1205,7 +1234,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         };
         void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
       });
-      row.append(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text: `You have no ${from.symbol} on ${CHAINS[s.chain].name} yet.` }), add]));
+      // Say where the money is, not what is missing: "Your $10.99 is on Solana".
+      const where = richestChain(held);
+      const whereName = where ? (CHAINS as Record<string, { name: string }>)[where.chain]?.name ?? where.chain : null;
+      const text = where && where.chain !== s.chain && whereName
+        ? `Your ${where.value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} is on ${whereName}. Add money on ${CHAINS[s.chain].name} to buy this token.`
+        : `Add money to buy this token.`;
+      add.textContent = 'Add money';
+      row.append(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text }), add]));
       return row;
     }
     const chips = el('div', { class: 'wapp__swap-shares', attrs: { role: 'group', 'aria-label': 'Fill in part of your balance' } });

@@ -85,6 +85,20 @@ export function describeStatuses(statuses: unknown): string {
 /** Hyperliquid's minimum perps balance for a builder address to be approved. */
 export const BUILDER_MIN_USDC = 100;
 
+/** A short random name for this device, kept, so each computer or phone gets its own trading key on Hyperliquid. */
+function deviceTag(): string {
+  try {
+    let t = localStorage.getItem('aretia-hl-device');
+    if (!t) {
+      t = Math.random().toString(36).slice(2, 6);
+      localStorage.setItem('aretia-hl-device', t);
+    }
+    return t;
+  } catch {
+    return 'web';
+  }
+}
+
 export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193 }): TradeSession {
   const transport = new HttpTransport({ isTestnet: o.mode === 'testnet' });
   const info = new InfoClient({ transport });
@@ -118,6 +132,23 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       return false;
     }
   };
+  /**
+   * Runs a trading request; when Hyperliquid no longer knows this device's key (it was replaced, expired, or never approved), the
+   * person's wallet is asked once to approve a new one, and the request runs again.
+   */
+  const gone = (m: string): boolean => /does not exist|not enabled on this device/i.test(m);
+  const renewing = async <T>(run: () => Promise<T>, said?: (r: T) => string): Promise<T> => {
+    try {
+      const r = await run();
+      if (said && gone(said(r))) throw new Error(said(r));
+      return r;
+    } catch (e) {
+      if (!gone(e instanceof Error ? e.message : String(e))) throw e;
+      s.forget();
+      await s.enable();
+      return run();
+    }
+  };
   const s: TradeSession = {
     mode: o.mode,
     account: o.account,
@@ -135,7 +166,14 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       // 2. A new agent key for this device, approved by the person's wallet under Aretia's name (a new approval replaces an old one).
       const key = generatePrivateKey();
       const agent = privateKeyToAccount(key);
-      await main().approveAgent({ agentAddress: agent.address, agentName: 'Aretia' });
+      // Each device has its own name, so trading set up on another computer no longer replaces this one ("User or API Wallet
+      // ... does not exist"). Hyperliquid allows a few named keys per account; past that, the shared name is used.
+      try {
+        await main().approveAgent({ agentAddress: agent.address, agentName: `Aretia ${deviceTag()}` });
+      } catch (e) {
+        if (/reject|denied|cancel/i.test(e instanceof Error ? e.message : String(e))) throw e;
+        await main().approveAgent({ agentAddress: agent.address, agentName: 'Aretia' });
+      }
       localStorage.setItem(agentKeyName(o.mode, o.account), key);
       s.ready = true;
     },
@@ -147,7 +185,20 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       }
       s.ready = false;
     },
-    async place(m, t) {
+    place(m, t) {
+      return renewing(() => placeNow(m, t), (r) => r);
+    },
+    exits(m, t) {
+      return renewing(() => exitsNow(m, t), (r) => r);
+    },
+    moveExit(m, oid, t) {
+      return renewing(() => moveNow(m, oid, t));
+    },
+    cancel(asset, oid) {
+      return renewing(() => cancelNow(asset, oid));
+    },
+  };
+  const placeNow: TradeSession['place'] = async (m, t) => {
       const ex = agentExchange();
       // A closing order keeps the position's own leverage; only a new position sets it.
       if (t.leverage !== undefined) await ex.updateLeverage({ asset: m.asset, isCross: t.cross ?? true, leverage: Math.round(t.leverage) });
@@ -159,23 +210,22 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       const oid = Array.isArray(statuses) ? ((statuses[0] as { filled?: { oid?: number }; resting?: { oid?: number } })?.filled?.oid ?? (statuses[0] as { resting?: { oid?: number } })?.resting?.oid) : undefined;
       void import('../lib/records').then((r) => r.recordActivity({ address: o.account, network: 'evm', chain: `hyperliquid-${o.mode}`, kind: t.reduceOnly ? 'perps-close' : t.isBuy ? 'perps-long' : 'perps-short', tx: `hl-${oid ?? Date.now()}`, tokenIn: m.coin, amountIn: String(t.size), amountOut: String(t.price) }));
       return describeStatuses(statuses);
-    },
-    async exits(m, t) {
+  };
+  const exitsNow: TradeSession['exits'] = async (m, t) => {
       const { orders, grouping } = buildExits({ asset: m.asset, szDecimals: m.szDecimals, long: t.long, size: t.size, takeProfit: t.takeProfit, stopLoss: t.stopLoss });
       const res = await agentExchange().order({ orders, grouping });
       return describeStatuses((res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses);
-    },
-    async moveExit(m, oid, t) {
+  };
+  const moveNow: TradeSession['moveExit'] = async (m, oid, t) => {
       const { orders } = buildExits({ asset: m.asset, szDecimals: m.szDecimals, long: t.long, size: t.size, takeProfit: t.kind === 'tp' ? t.price : null, stopLoss: t.kind === 'sl' ? t.price : null });
       await agentExchange().modify({ oid, order: orders[0]! });
-    },
-    async cancel(asset, oid) {
+  };
+  const cancelNow: TradeSession['cancel'] = async (asset, oid) => {
       // Hyperliquid can answer "ok" with an error inside (for example: the order already filled or was cancelled): say so.
       const res = await agentExchange().cancel({ cancels: [{ a: asset, o: oid }] });
       const st = (res as { response?: { data?: { statuses?: unknown[] } } }).response?.data?.statuses?.[0];
       const err = st && typeof st === 'object' && 'error' in st ? String((st as { error: unknown }).error) : null;
       if (err) throw new Error(err);
-    },
   };
   return s;
 }

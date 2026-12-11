@@ -5327,6 +5327,35 @@ const sendTips = [
     .nav-assets__empty { margin: 0; padding: 14px 8px; font-size: 13px; color: var(--color-muted); }
     .nav-assets__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--color-border); }
     .nav-assets__foot .nav-balance__btn { justify-content: center; width: 100%; height: 40px; }
+    /* Assets drop-down, Bybit-like (2026-12-11): overview card, Deposit / Withdraw, accounts, holdings, more. */
+    .nav-assets__panel { position: fixed; top: 64px; right: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 84px); padding: 12px; overflow-y: auto; }
+    .nav-assets__over { display: grid; gap: 4px; padding: 14px 16px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }
+    .nav-assets__overhead { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-muted); }
+    .nav-assets__eye { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; color: var(--color-muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+    .nav-assets__eye:hover { color: var(--color-strong); }
+    .nav-assets__total { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+    .nav-assets__usd { font-size: 13px; color: var(--color-muted); }
+    .nav-assets__usd:empty { display: none; }
+    .nav-assets__panel .nav-assets__foot { padding: 12px 0; border-top: 0; border-bottom: 1px solid var(--color-border); }
+    .nav-assets__panel .nav-assets__foot .nav-balance__deposit { color: #fff; background: #6366f1; border-color: #6366f1; border-radius: 999px; }
+    .nav-assets__panel .nav-assets__foot .nav-balance__withdraw { color: var(--color-strong); background: transparent; border: 1px solid var(--color-border-strong, var(--color-border)); border-radius: 999px; }
+    .nav-assets__sec { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+    .nav-assets__sectitle { display: block; padding: 10px 8px 4px; font-size: 12px; color: var(--color-muted); }
+    .nav-assets__sec .nav-assets__sectitle { padding-top: 0; }
+    .nav-assets__link { display: grid; gap: 1px; padding: 9px 10px; text-align: left; font: inherit; color: var(--color-strong); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+    .nav-assets__link strong { font-size: 14px; }
+    .nav-assets__link span { font-size: 12px; color: var(--color-muted); }
+    .nav-assets__link:hover { background: var(--ap-fill, var(--color-bg-alt)); }
+    .nav-assets__panel .nav-assets__list { flex: none; max-height: 220px; padding: 0; border-bottom: 1px solid var(--color-border); }
+    .nav-assets__panel .nav-assets__sec:last-child { border-bottom: 0; padding-bottom: 0; }
+    .nav-assets__panel > .nav-trend { display: none; }
+    .nav-deposit-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-left: 10px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #6366f1, #818cf8); border: 0; border-radius: 999px; box-shadow: 0 6px 18px -6px rgba(99, 102, 241, .7); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+    .nav-deposit-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -8px rgba(99, 102, 241, .85); }
+    .nav-deposit-btn:active { transform: scale(.97); }
+    .nav-deposit-btn[hidden] { display: none; }
+    .nav--wallet .nav__bar > .nav-cash { margin-left: 8px; }
+    .nav-assets__btn { background: transparent; color: var(--color-strong); border: 1px solid var(--color-border-strong, var(--color-border)); }
+    .nav-cash.is-open .nav-assets__btn { color: #818cf8; border-color: #818cf8; }
     html:not(.is-searching) .nav--wallet .nav__bar > .wapp-search { display: none !important; }
     html.is-searching .nav--wallet .nav__bar > .wapp-search { display: block !important; position: fixed; top: 14vh; left: 50%; z-index: 210; width: min(620px, calc(100vw - 48px)); max-width: none !important; flex: none !important; margin: 0; transform: translateX(-50%); }
     html.is-searching .nav--wallet .nav__bar > .wapp-search .wapp-search__input { height: 52px; font-size: 16px; }
@@ -5883,6 +5912,8 @@ const sendTips = [
     html.has-topnav .nav--wallet .nav__bar > .wapp__rail { order: -4; }
     html.has-topnav .nav--wallet .nav__bar > .nav-balance { order: -3; position: static !important; transform: none !important; flex: 0 1 auto !important; margin: 0 0 0 8px !important; }
     html.has-topnav .nav--wallet .nav__bar > .wapp-island { order: -2; flex: 0 0 auto; width: 220px; margin: 0; }
+    /* Up to 1600px the bar is full (sections, networks, Deposit, Assets): the island steps aside (it still shows on Discover's stats bar) so Assets stays on screen. */
+    @media (max-width: 1600px) { html.has-topnav .nav--wallet .nav__bar > .wapp-island { display: none; } }
     html.has-topnav .wapp__rail { display: none !important; }
     html.has-topnav:has(.wapp:is([data-view='swings'], [data-view='swap'])) .nav--wallet .nav__bar > .wapp__rail { display: flex !important; flex-direction: row; align-items: center; gap: 6px; position: static; height: auto; padding: 0; margin: 0; overflow: visible; background: none; border: 0; }
     html.has-topnav .nav--wallet .nav__bar > .wapp__rail > * { width: 30px !important; height: 30px !important; min-width: 0; padding: 0; flex: none; }

@@ -135,8 +135,9 @@ export function initTopNav(): void {
     const trend = bar.querySelector<HTMLElement>('.nav-balance .nav-trend');
     if (btn && value) {
       const t = (value.textContent ?? '').trim();
-      const label = t && t !== '—' ? t : 'Assets';
-      if (btn.textContent !== label) btn.textContent = label;
+      // The bar already shows the value beside the logo; the button just says Assets, as on big exchanges.
+      void t;
+      if (btn.textContent !== 'Assets') btn.textContent = 'Assets';
     }
     if (panel && trend && trend.parentElement !== panel) panel.prepend(trend);
   };

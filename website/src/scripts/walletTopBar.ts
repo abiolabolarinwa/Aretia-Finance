@@ -46,6 +46,7 @@ export function initTopBar(): void {
   // Deposit asks how the money is coming in: crypto (an address per network), a card or PayPal, or an exchange.
   const openDepositSheet = (): void => void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
   deposit.addEventListener('click', openDepositSheet);
+  // (the bar's own Deposit, on computers, is wired below once it exists)
   // Home's two buttons (phones).
   document.querySelector('[data-dash-deposit]')?.addEventListener('click', openDepositSheet);
   document.querySelector('[data-dash-withdraw]')?.addEventListener('click', () => openPay('ramp'));
@@ -128,8 +129,49 @@ export function initTopBar(): void {
   panel.setAttribute('aria-label', 'Your assets');
   const list = el('div', 'nav-assets__list');
   const foot = el('div', 'nav-assets__foot');
-  panel.append(el('div', 'nav-assets__head', 'Your assets'), list, foot);
+  // The overview card (as on big exchanges): the total, with an eye to hide it, and what it is in dollars when another currency is shown.
+  const over = el('div', 'nav-assets__over');
+  const overHead = el('div', 'nav-assets__overhead');
+  const overEye = el('button', 'nav-assets__eye');
+  overEye.type = 'button';
+  overEye.addEventListener('click', () => eye.click());
+  overHead.append(el('span', '', 'Assets overview'), overEye);
+  const overTotal = el('strong', 'nav-assets__total', '—');
+  const overUsd = el('span', 'nav-assets__usd');
+  over.append(overHead, overTotal, overUsd);
+  // Accounts: where each part of the money lives; a click opens that page.
+  const go = (key: string): void => {
+    setOpen(false);
+    document.querySelector<HTMLButtonElement>(`#wapp-nav [data-nav="${key}"]`)?.click();
+  };
+  const section = (title: string, rows: [string, string, string][]): HTMLElement => {
+    const s = el('div', 'nav-assets__sec');
+    s.append(el('span', 'nav-assets__sectitle', title));
+    for (const [key, label, sub] of rows) {
+      const b = el('button', 'nav-assets__link');
+      b.type = 'button';
+      b.append(el('strong', '', label), el('span', '', sub));
+      b.addEventListener('click', () => go(key));
+      s.append(b);
+    }
+    return s;
+  };
+  const accounts = section('Accounts', [
+    ['dashboard', 'Wallet', 'Tokens on every network'],
+    ['perps', 'Perps account', 'Margin and open positions'],
+  ]);
+  const products = section('More', [
+    ['giftcard', 'GiftCards', 'Cards you sent and received'],
+    ['launchbox', 'Launch Box', 'Tokens you launched'],
+    ['activity', 'Transactions', 'Everything you did'],
+  ]);
+  const holdTitle = el('span', 'nav-assets__sectitle', 'Holdings');
+  panel.append(over, foot, accounts, holdTitle, list, products);
   cash.append(assetsBtn, panel);
+  // Computers: Deposit on its own beside Assets, the first thing to see.
+  const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');
+  barDeposit.type = 'button';
+  barDeposit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Deposit</span>';
   const setOpen = (on: boolean): void => {
     cash.classList.toggle('is-open', on);
     assetsBtn.setAttribute('aria-expanded', String(on));
@@ -155,6 +197,7 @@ export function initTopBar(): void {
     if (!cash.contains(e.target as Node)) setOpen(false);
   });
   window.addEventListener('hashchange', () => setOpen(false));
+  barDeposit.addEventListener('click', openDepositSheet);
   for (const b of [deposit, withdraw]) b.addEventListener('click', () => setOpen(false));
   const money = (n: number): string => formatFiat(n) ?? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   const paintAssets = (): void => {
@@ -222,11 +265,13 @@ export function initTopBar(): void {
         if (end) end.before(cash);
         else bar.append(cash);
       }
-      if (theme && theme.nextElementSibling !== cash) cash.before(theme);
+      if (cash.previousElementSibling !== barDeposit) cash.before(barDeposit);
+      if (theme && theme.nextElementSibling !== barDeposit) barDeposit.before(theme);
     } else {
       if (deposit.parentElement !== box) box.append(deposit, withdraw);
       searchBtn.remove();
       cash.remove();
+      barDeposit.remove();
       if (brand) {
         if (brand.nextElementSibling !== box) brand.after(box);
       } else if (bar.firstElementChild !== box) bar.prepend(box);
@@ -243,12 +288,17 @@ export function initTopBar(): void {
     deposit.hidden = !on;
     withdraw.hidden = !on;
     cash.hidden = !on;
+    barDeposit.hidden = !on;
     paintAssets();
     connect.hidden = on;
     eye.hidden = !on;
     const shown = balanceText(total?.textContent);
     const usd = currency() === 'USD' ? null : parseUsd(shown);
     value.textContent = hidden() ? '••••••' : ((usd !== null ? formatFiat(usd) : null) ?? shown);
+    overTotal.textContent = value.textContent;
+    overUsd.textContent = !hidden() && usd !== null ? `≈ ${shown} USD`.replace('$', '') : '';
+    overEye.innerHTML = eye.innerHTML;
+    overEye.setAttribute('aria-label', eye.getAttribute('aria-label') ?? 'Hide balance');
   };
   window.addEventListener(CURRENCY_EVENT, () => sync());
   if (currency() !== 'USD') void loadRates();

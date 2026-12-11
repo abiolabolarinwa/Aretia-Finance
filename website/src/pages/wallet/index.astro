@@ -953,8 +953,6 @@ const sendTips = [
   @media (max-width: 720px) {
     .wapp-home__gift { margin: 12px 0 0; }
     .wapp-home__gift + .wapp-home__rows, .wapp-dash__main .wapp-home__gift + .wapp-home__rows { margin-top: 12px; }
-    .wapp-home__gift .gc-home { min-height: 152px; padding: 18px 18px; }
-    .wapp-home__gift .gc-home__art { width: 92px; }
   }
   /* Perps draws its own title and has nothing to refresh by hand (it is live). */
   .wapp[data-view='perps'] :is([data-title], [data-refresh]) { display: none; }
@@ -5578,14 +5576,22 @@ const sendTips = [
   /* Phone Home, part 2 (2026-12-11): GiftCard as a slim strip (icon, one line, chevron) and the shortcuts as compact tiles, so the
      person's tokens show without scrolling. */
   @media (max-width: 720px) {
-    .wapp-home__gift .gc-home { display: flex !important; align-items: center; gap: 12px; min-height: 0 !important; padding: 12px 14px !important; border-radius: 16px !important; }
-    .wapp-home__gift .gc-home > span:first-child { order: 2; flex: 1; display: grid; gap: 2px; min-width: 0; }
-    .wapp-home__gift .gc-home__kicker, .wapp-home__gift .gc-home small, .wapp-home__gift .gc-home__cta { display: none !important; }
-    .wapp-home__gift .gc-home strong { font-size: 15px !important; line-height: 1.25; }
-    .wapp-home__gift .gc-home__art { order: 1; position: static !important; transform: none !important; flex: none; display: grid; place-items: center; width: 40px !important; height: 40px !important; margin: 0 !important; border-radius: 12px !important; }
-    .wapp-home__gift .gc-home__art svg { width: 20px; height: 20px; }
-    .wapp-home__gift .gc-home::after { content: '›'; order: 3; position: static !important; inset: auto !important; transform: none !important; margin-left: auto; font-size: 22px; color: var(--color-muted); }
-    .wapp-home__gift .gc-home__badge { order: 2; position: static !important; }
+    /* GiftCard (owner, 2026-12-11): a small version of the GiftCard page's hero: kicker, title, one line, white button, card fan. */
+    .wapp-home__gift .gc-home { display: grid !important; grid-template-columns: minmax(0, 1fr) 118px; gap: 10px; align-items: center; min-height: 0 !important; padding: 16px 14px 16px 16px !important; border-radius: 20px !important; }
+    .wapp-home__gift .gc-home::after { display: none !important; }
+    .wapp-home__gift .gc-home > span:first-child { display: grid; gap: 4px; min-width: 0; }
+    .wapp-home__gift .gc-home__kicker { font-size: 9.5px !important; }
+    .wapp-home__gift .gc-home strong { font-size: 17px !important; line-height: 1.2; margin: 0 !important; }
+    .wapp-home__gift .gc-home small { font-size: 11.5px !important; line-height: 1.35; opacity: .7; }
+    .wapp-home__gift .gc-home__cta { justify-self: start; margin-top: 6px !important; padding: 7px 14px !important; font-size: 12px !important; }
+    .wapp-home__gift .gc-home__art { width: 118px !important; height: 84px !important; }
+    .wapp-home__gift .gc-home__mini { width: 104px; top: 8px; padding: 7px 8px; border-radius: 8px; }
+    .wapp-home__gift .gc-home__mini-brand { font-size: 5.5px; }
+    .wapp-home__gift .gc-home__mini--diamond { transform: translate(12px, -16px) rotate(14deg) scale(.9); }
+    .wapp-home__gift .gc-home__mini--gold { transform: translate(4px, -9px) rotate(7deg) scale(.95); }
+    .wapp-home__gift .gc-home__mini--front { transform: translate(-6px, 6px) rotate(-6deg); }
+    .wapp-home__gift .gc-home__mini-amount { font-size: 16px; }
+    .wapp-home__gift .gc-home__badge { top: 10px; right: 10px; }
     .wapp-home__gift .gc-home__badge[hidden] { display: none !important; }
     .wapp-dash__main .wapp-home__rows > a.wapp-home__row { display: flex !important; flex-direction: column !important; align-items: flex-start !important; gap: 8px !important; min-height: 0 !important; height: auto !important; padding: 10px !important; }
     .wapp-dash__main .wapp-home__rows > a.wapp-home__row::after { display: none !important; }

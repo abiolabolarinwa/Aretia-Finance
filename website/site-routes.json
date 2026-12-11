@@ -6,7 +6,83 @@
     },
     {
       "source": "/pay/:name",
-      "destination": "/pay"
+      "destination": "/payme"
+    },
+    {
+      "source": "/discover",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/discover/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/perps",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/perps/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/pay",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/launch",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/launch/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/launchbox",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/launchbox/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/giftcard",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/giftcard/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/watchlist",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/invite",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/transactions",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/settings",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/settings/*",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/portfolio",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/swap",
+      "destination": "/wallet"
+    },
+    {
+      "source": "/swap/*",
+      "destination": "/wallet"
     }
   ],
   "redirects": [

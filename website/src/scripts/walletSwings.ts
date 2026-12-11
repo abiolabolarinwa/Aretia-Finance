@@ -71,7 +71,7 @@ import { FavouriteStore, type Favourite } from '../swings/account/favourites.js'
 import { compactUsd, formatAge, formatChange, formatPrice, sortRows, type MarketRow } from '../swings/market/types.js';
 import { dedupeBySymbol } from '../swings/market/credible.js';
 import { BULLISH_TEXT, isBullish } from '../swings/market/bullish.js';
-import { agoText, blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto } from '../swings/market/marketStats.js';
+import { blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto } from '../swings/market/marketStats.js';
 import { AlertStore, evaluateMoves, PCT_CHOICES, watchKey } from '../swings/account/priceAlerts.js';
 import { createToaster } from './walletToast.js';
 import { featuredForMarkets } from './walletFeatured';

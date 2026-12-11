@@ -15,7 +15,9 @@ import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '
 import { cachedLogo } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { onAretiaChecks } from '../lib/aretiaChecks.js';
-import { tokenShare } from './tokenPageCore';
+import { tokenShare, walletTokenPath } from './tokenPageCore';
+import { fetchIndexedRows } from '../swings/mi/clientRows.js';
+import type { MarketRow } from '../swings/market/types.js';
 import { rememberToken } from './walletRecentTokens';
 import { shareButton } from './walletShareButton';
 import { openInsight } from './walletInsights';
@@ -164,6 +166,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     side.id = 'wapp-tp-side';
     grid.append(chart, side);
     root.append(bar, grid);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1440px)').matches) mountRail(grid, o.chain, o.address);
     const nameEl = el('strong', 'wapp-tp__name', o.symbol);
     const placeCheck = (): void => {
       if (title.querySelector('.avb')) return;
@@ -539,4 +542,97 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
 
   root.hidden = true;
   return { element: root, open, close, prefetch };
+}
+
+/**
+ * Wide screens: the network's busiest tokens down the left of a token page, from Aretia's own index, with search and Volume / Gainers /
+ * Losers. The open token is highlighted; another is a click away. Redrawn every 5 seconds, read again every 30.
+ */
+function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
+  grid.classList.add('has-rail');
+  const rail = el('nav', 'wpd-rail wapp-tp__rail');
+  rail.setAttribute('aria-label', 'Tokens');
+  const find = el('input', 'wpd-rail__find');
+  find.type = 'search';
+  find.placeholder = 'Search tokens';
+  find.setAttribute('aria-label', 'Search tokens');
+  const tabs = el('div', 'wpd-rail__tabs');
+  const kinds = ['volume', 'gainers', 'losers'] as const;
+  let sortBy: (typeof kinds)[number] = 'volume';
+  const btns = kinds.map((k) => {
+    const b = el('button', 'wpd-rail__tab', k === 'volume' ? 'Volume' : k === 'gainers' ? 'Gainers' : 'Losers');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      sortBy = k;
+      draw();
+    });
+    return b;
+  });
+  tabs.append(...btns);
+  const list = el('div', 'wpd-rail__list');
+  rail.append(find, tabs, list);
+  grid.prepend(rail);
+  let rows: MarketRow[] = [];
+  const same = (a: string): boolean => a.toLowerCase() === current.toLowerCase();
+  const draw = (): void => {
+    btns.forEach((b, i) => b.setAttribute('aria-pressed', String(kinds[i] === sortBy)));
+    const q = find.value.trim().toLowerCase();
+    const seen = new Set<string>();
+    const shown = rows
+      .filter((r) => !seen.has(r.address.toLowerCase()) && seen.add(r.address.toLowerCase()))
+      .filter((r) => !q || r.symbol.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.address.toLowerCase() === q)
+      .sort((a, b) => {
+        const ca = a.change.h24 ?? null;
+        const cb = b.change.h24 ?? null;
+        if (sortBy === 'volume') return (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0);
+        if (sortBy === 'gainers') return (cb ?? -1e9) - (ca ?? -1e9);
+        return (ca ?? 1e9) - (cb ?? 1e9);
+      })
+      .slice(0, 80);
+    if (shown.length === 0) {
+      list.replaceChildren(el('p', 'wpd-rail__empty', rows.length ? 'No match.' : 'Loading tokens…'));
+      return;
+    }
+    list.replaceChildren(
+      ...shown.map((r) => {
+        const a = el('a', `wpd-rail__row${same(r.address) ? ' is-on' : ''}`);
+        a.setAttribute('href', walletTokenPath(r.chain, r.address));
+        const pic = el('span', 'wpp-pic');
+        pic.style.width = pic.style.height = '24px';
+        if (r.icon) {
+          const img = el('img');
+          img.src = r.icon;
+          img.alt = '';
+          img.loading = 'lazy';
+          img.addEventListener('error', () => img.remove());
+          pic.append(img);
+        } else pic.append(el('span', 'wpp-pic__letters', r.symbol.slice(0, 3)));
+        const c = r.change.h24 ?? null;
+        const name = el('span', 'wpd-rail__name');
+        name.append(el('strong', '', r.symbol), el('small', '', `Vol ${compactUsd(r.volume24hUsd ?? 0)}`));
+        const nums = el('span', 'wpd-rail__nums');
+        nums.append(el('strong', '', r.priceUsd === null ? '—' : formatPrice(r.priceUsd)), el('small', c === null ? '' : c >= 0 ? 'is-up' : 'is-down', c === null ? '—' : formatChange(c)));
+        a.append(pic, name, nums);
+        return a;
+      }),
+    );
+  };
+  const load = (): void => {
+    void fetchIndexedRows('trending', chain, Date.now())
+      .then((r) => {
+        rows = r;
+        draw();
+      })
+      .catch(() => draw());
+  };
+  find.addEventListener('input', draw);
+  draw();
+  load();
+  let n = 0;
+  const timer = setInterval(() => {
+    if (!grid.isConnected) return clearInterval(timer);
+    if (document.hidden || document.activeElement === find) return;
+    if (++n % 6 === 0) load();
+    else draw();
+  }, 5000);
 }

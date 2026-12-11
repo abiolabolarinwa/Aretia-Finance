@@ -116,7 +116,8 @@ export function initTopBar(): void {
   searchBtn.type = 'button';
   searchBtn.setAttribute('aria-label', 'Search any token');
   searchBtn.title = 'Search any token';
-  searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="nav-search-btn__text">Search tokens</span>';
+  searchBtn.classList.add('nav-search-btn--bar');
   const cash = el('div', 'nav-cash');
   // Computers: one Assets button; pointing at it (or tapping, or focusing it) opens a list of what the wallet holds and its value,
   // with Deposit and Withdraw at the bottom.
@@ -265,8 +266,8 @@ export function initTopBar(): void {
         if (end) end.before(cash);
         else bar.append(cash);
       }
-      if (cash.previousElementSibling !== barDeposit) cash.before(barDeposit);
-      if (theme && theme.nextElementSibling !== barDeposit) barDeposit.before(theme);
+      barDeposit.remove();
+      if (theme && theme.nextElementSibling !== cash) cash.before(theme);
     } else {
       if (deposit.parentElement !== box) box.append(deposit, withdraw);
       searchBtn.remove();
@@ -359,4 +360,48 @@ export function initTopBar(): void {
     close();
   });
   window.addEventListener('hashchange', close);
+}
+
+/** Computers: the signed-in wallet button opens one choice, Sign out, instead of the wallet pop-up (owner 2026-12-11). */
+export function initSignOutMenu(): void {
+  if (!window.matchMedia('(min-width: 1081px)').matches) return;
+  let menu: HTMLElement | null = null;
+  const closeMenu = (): void => {
+    menu?.remove();
+    menu = null;
+  };
+  const signOut = async (): Promise<void> => {
+    const w = window as unknown as { AretiaEmailLogin?: { signedIn?: () => boolean; signOut?: () => void }; AretiaWallet?: { disconnect?: () => Promise<unknown> } };
+    window.dispatchEvent(new Event('aretia:disconnect-evm'));
+    if (w.AretiaEmailLogin?.signedIn?.()) w.AretiaEmailLogin.signOut?.();
+    try {
+      await w.AretiaWallet?.disconnect?.();
+    } catch {
+      // the wallet's own disconnect failed: the page has still forgotten it
+    }
+  };
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as Element | null)?.closest?.('header.nav .aw-connect-btn');
+    if (menu && !(e.target as Element).closest('.nav-signout')) closeMenu();
+    if (!btn || btn.getAttribute('data-connected') !== 'true') return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (menu) return;
+    menu = document.createElement('div');
+    menu.className = 'nav-signout';
+    const out = document.createElement('button');
+    out.type = 'button';
+    out.textContent = 'Sign out';
+    out.addEventListener('click', () => {
+      out.disabled = true;
+      out.textContent = 'Signing out…';
+      void signOut().finally(closeMenu);
+    });
+    menu.append(out);
+    const r = btn.getBoundingClientRect();
+    menu.style.top = `${Math.round(r.bottom + 8)}px`;
+    menu.style.right = `${Math.round(window.innerWidth - r.right)}px`;
+    document.body.append(menu);
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 }

@@ -2944,11 +2944,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** The bar above the lists: 24-hour volume and transactions, and the latest block, read from Aretia's own index. */
     let statsData: MarketStatsDto | null = null;
     let statsHost: HTMLElement | null = null;
+    let islandSlotEl: HTMLElement | null = null;
     let statsTimer: ReturnType<typeof setInterval> | undefined;
     function renderStats(): void {
       const host = statsHost;
       if (!host) return;
-      host.replaceChildren();
+      // Everything but the island's slot is redrawn; the slot is moved, not rebuilt.
+      for (const c of [...host.children]) if (c !== islandSlotEl) c.remove();
       const s = statsFor(statsData, m.chain);
       const blocks = blocksFor(statsData, m.chain);
       host.hidden = s === null && blocks.length === 0;
@@ -2956,14 +2958,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const where = m.chain === '' ? 'all networks' : (CHAIN_SHORT[m.chain] ?? m.chain);
       const cell = (label: string, value: string, title: string): HTMLElement => el('div', { class: 'wapp-mt__stat', attrs: { title } }, [el('span', { class: 'wapp__fine', text: label }), el('strong', { text: value })]);
       const scope = `across the ${s?.pools ?? 0} pools Aretia's index has a stored trade for on ${where}. It counts the pools the index follows, with $1,000 or more of liquidity, that pass the same wash-trading checks as the busiest-venues card (so the two add up to one figure), not the whole market.${s && s.excludedPools > 0 ? ` Left out: ${s.excludedPools} pool${s.excludedPools === 1 ? '' : 's'} claiming ${compactUsd(s.excludedVolume24hUsd)} of volume, because a pool trading more than 100 times its own liquidity in a day, trading hundreds of times from a handful of accounts, or whose few accounts each turn its liquidity over several times a day, is wash trading or a broken price.` : ''}${s && s.cappedPools > 0 ? ` ${s.cappedPools} busy pool${s.cappedPools === 1 ? '' : 's'} traded more than 5,000 times, and only the newest 5,000 are counted, so these figures are a floor.` : ''}`;
-      host.append(cell('24H VOLUME', s ? compactUsd(s.volume24hUsd) : '–', `Money traded in the last 24 hours ${scope}`));
+      host.insertBefore(cell('24H VOLUME', s ? compactUsd(s.volume24hUsd) : '–', `Money traded in the last 24 hours ${scope}`), islandSlotEl?.parentElement === host ? islandSlotEl : null);
       // Computers: the new-tokens island sits in the middle of this bar (owner 2026-12-11), then the day's transactions.
       if (window.matchMedia('(min-width: 1081px)').matches) {
-        const islandSlot = el('div', { class: 'wapp-mt__stat wapp-mt__islandslot', attrs: { 'data-stats-island': '' } });
+        // One slot, kept across the bar's redraws, so the island is never taken out and put back (it used to jump each refresh).
+        islandSlotEl ??= el('div', { class: 'wapp-mt__stat wapp-mt__islandslot', attrs: { 'data-stats-island': '' } });
         const island = document.querySelector<HTMLElement>('[data-wapp-island]');
-        if (island) islandSlot.append(island);
-        host.append(islandSlot);
-        // The island places itself (walletIsland.ts); tell it its place is here now.
+        if (island && island.parentElement !== islandSlotEl) islandSlotEl.append(island);
+        host.append(islandSlotEl);
         window.dispatchEvent(new Event('aretia:island-place'));
       }
       host.append(cell('24H TXNS', s ? `${s.txns24h.toLocaleString('en-US')}${s.cappedPools > 0 ? '+' : ''}` : '–', `Buys plus sells in the last 24 hours ${scope}`));

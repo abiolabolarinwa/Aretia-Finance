@@ -227,7 +227,9 @@ export function initTopBar(): void {
           pic.append(img);
         } else pic.textContent = initials;
         const text = el('span', 'nav-assets__text');
-        text.append(el('strong', '', a.symbol), el('span', '', hide ? '••••' : a.amount + ' ' + a.symbol));
+        // The name tells two rows of the same coin apart (Perps account USDC and the wallet's USDC looked like a duplicate).
+        const where = a.name && a.name !== a.symbol ? a.name + ' · ' : '';
+        text.append(el('strong', '', a.symbol), el('span', '', where + (hide ? '••••' : a.amount + ' ' + a.symbol)));
         row.append(pic, text, el('span', 'nav-assets__value', hide ? '••••' : a.value === null ? '—' : money(a.value)));
         return row;
       }),

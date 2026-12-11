@@ -5839,4 +5839,38 @@ const sendTips = [
   @media (max-width: 1599px) {
     .wapp .wapp-tp__grid.has-rail > .wapp-tp__rail { display: none !important; }
   }
+
+  /* Computers (owner 2026-12-11): the sections across the top bar, like the clearest trading sites; no sidebar. */
+  @media (min-width: 1081px) {
+    html.has-topnav .wapp { grid-template-columns: minmax(0, 1fr) !important; }
+    html.has-topnav .wapp__side { display: none !important; }
+    html.has-topnav .nav--wallet .nav__brand { display: none !important; }
+    .wtn { display: flex; align-items: center; gap: 18px; flex: 0 0 auto; margin-right: 8px; }
+    .wtn__logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--ap-fill, var(--color-bg-alt)); }
+    .wtn__logo img { width: 26px; height: 26px; display: block; }
+    .wtn__links { display: flex; align-items: center; gap: 2px; }
+    .wtn__link { position: relative; padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 600; color: var(--color-muted); background: none; border: 0; border-radius: 10px; cursor: pointer; white-space: nowrap; transition: color .15s ease, background-color .15s ease; }
+    .wtn__link:hover { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); }
+    .wtn__link.is-on { color: var(--color-strong); }
+    .wtn__morebtn::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; transform: rotate(45deg); }
+    .wtn__more { position: relative; }
+    .wtn__menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 200; display: grid; min-width: 200px; padding: 6px; background: var(--color-surface, var(--color-bg)); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 18px 40px -12px rgba(0,0,0,.45); }
+    .wtn__menu[hidden] { display: none; }
+    .wtn__item { padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 500; text-align: left; color: var(--color-strong); background: none; border: 0; border-radius: 9px; cursor: pointer; }
+    .wtn__item:hover { background: var(--ap-fill, var(--color-bg-alt)); }
+    .wtn__item--lock { margin-top: 4px; border-top: 1px solid var(--color-border); border-radius: 0 0 9px 9px; }
+    html.has-topnav .nav--wallet .nav__bar > .theme-toggle { position: static !important; width: 40px !important; height: 40px !important; clip-path: none !important; opacity: 1 !important; pointer-events: auto !important; }
+  }
+
+  @media (min-width: 1081px) {
+    html.has-topnav .nav--wallet .nav__bar > .wtn { order: -3; }
+    html.has-topnav .nav--wallet .nav__bar > .nav-search-btn { order: -2; }
+    html.has-topnav .nav--wallet .nav__bar > .theme-toggle { order: 7; margin-left: auto; }
+    html.has-topnav .nav--wallet .nav__bar > .nav-cash { order: 8; }
+    html.has-topnav .nav--wallet .nav__bar > .nav__connect { order: 9; }
+  }
+
+  @media (min-width: 1081px) {
+    html.has-topnav .nav--wallet .nav__bar > .nav__connect { position: static !important; inset: auto !important; transform: none !important; }
+  }
 </style>

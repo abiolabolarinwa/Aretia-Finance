@@ -201,7 +201,7 @@ export function initTopBar(): void {
   const place = (): void => {
     if (theme && side) {
       if (wide?.matches) {
-        if (theme.parentElement !== side) side.append(theme);
+        // Computers: beside Assets (placed below, once Assets is in the bar).
       } else if (theme.parentElement !== bar) {
         const conn = bar.querySelector(':scope > .nav__connect');
         if (conn) conn.before(theme);
@@ -209,7 +209,10 @@ export function initTopBar(): void {
       }
     }
     if (wide?.matches) {
-      if (brand) {
+      const topNav = bar.querySelector(':scope > .wtn');
+      if (topNav) {
+        if (topNav.nextElementSibling !== box) topNav.after(box);
+      } else if (brand) {
         if (brand.nextElementSibling !== box) brand.after(box);
       } else if (bar.firstElementChild !== box) bar.prepend(box);
       if (box.nextElementSibling !== searchBtn) box.after(searchBtn);
@@ -219,6 +222,7 @@ export function initTopBar(): void {
         if (end) end.before(cash);
         else bar.append(cash);
       }
+      if (theme && theme.nextElementSibling !== cash) cash.before(theme);
     } else {
       if (deposit.parentElement !== box) box.append(deposit, withdraw);
       searchBtn.remove();

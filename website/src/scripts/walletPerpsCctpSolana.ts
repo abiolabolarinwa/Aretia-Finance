@@ -99,10 +99,17 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
     fee = f.maxFee;
     refresh();
   });
-  void rpcCall<{ value: number }>('getBalance', [o.owner, { commitment: 'confirmed' }])
-    .then((b) => (lamports = b.value))
-    .catch(() => (lamports = null))
-    .finally(refresh);
+  // The SOL for the network fee is read again every few seconds while the panel is open, so adding SOL clears the message by itself.
+  const readSol = (): void =>
+    void rpcCall<{ value: number }>('getBalance', [o.owner, { commitment: 'confirmed' }])
+      .then((b) => (lamports = b.value))
+      .catch(() => undefined)
+      .finally(refresh);
+  readSol();
+  const solTimer = window.setInterval(() => {
+    if (!wrap.isConnected) return window.clearInterval(solTimer);
+    if (lamports !== null && lamports < SOL_NEEDED_LAMPORTS) readSol();
+  }, 5000);
 
   function refresh(): void {
     const amount = parseSix(input.value);

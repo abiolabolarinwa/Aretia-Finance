@@ -43,9 +43,19 @@ export const PROFILE_EVENT = 'aretia-profile-changed';
 export function usernameOn(address: string | null): string | null {
   if (!address) return null;
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || 'null') as { address?: string; profile?: { username?: string | null } } | null;
-    const same = s?.address && (s.address === address || (address.startsWith('0x') && s.address.toLowerCase() === address.toLowerCase()));
-    return same ? (s!.profile?.username ?? null) : null;
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null') as { address?: string; profile?: { username?: string | null; wallets?: { address?: string }[] } } | null;
+    const eq = (a: string | undefined): boolean => !!a && (a === address || (address.startsWith('0x') && a.toLowerCase() === address.toLowerCase()));
+    // The username belongs to every wallet on the profile, not only the one that signed in; remembered per wallet on this device.
+    const same = eq(s?.address) || (s?.profile?.wallets ?? []).some((w) => eq(w.address));
+    const memo = 'aretia-username-of';
+    const known = JSON.parse(localStorage.getItem(memo) || '{}') as Record<string, string>;
+    const k = address.startsWith('0x') ? address.toLowerCase() : address;
+    const name = same ? (s!.profile?.username ?? null) : null;
+    if (name && known[k] !== name) {
+      known[k] = name;
+      localStorage.setItem(memo, JSON.stringify(known));
+    }
+    return name ?? known[k] ?? null;
   } catch {
     return null;
   }

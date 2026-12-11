@@ -4,6 +4,7 @@
  * (recently viewed tokens, saved recipients) and help. Every row uses the control the page already has (the theme switch, the eye
  * button, the bell, the lock, the wallet button), so each setting behaves exactly as it does elsewhere.
  */
+import { receiveSources } from './walletReceive';
 import { clearRecent, loadRecent } from './walletRecentTokens';
 import { CURRENCIES, currency, setCurrency } from './walletCurrency';
 import { BOOK_KEY } from './walletAddressBook';
@@ -33,6 +34,31 @@ function savedCount(): number {
   } catch {
     return 0;
   }
+}
+
+/** "Solana address" and "Ethereum-style address" rows for the connected wallets, each with a Copy button. */
+function addressRows(): HTMLElement[] {
+  const src = receiveSources();
+  const out: HTMLElement[] = [];
+  const add = (name: string, address: string | null | undefined): void => {
+    if (!address) return;
+    const copy = el('button', 'wst__link', 'Copy');
+    copy.type = 'button';
+    copy.setAttribute('aria-label', `Copy your ${name}`);
+    copy.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void navigator.clipboard?.writeText(address).then(() => {
+        copy.textContent = 'Copied';
+        window.setTimeout(() => (copy.textContent = 'Copy'), 1200);
+      });
+    });
+    const r = row(name, `${address.slice(0, 6)}…${address.slice(-6)}`, copy);
+    r.title = address;
+    out.push(r);
+  };
+  add('Solana address', src?.solana());
+  add('Ethereum-style address', src?.evm());
+  return out;
 }
 
 function section(title: string, rows: HTMLElement[]): HTMLElement {
@@ -187,6 +213,8 @@ export function settingsPage(): HTMLElement {
       row('Username', savedUsername() ? `@${savedUsername()}` : 'Choose your @username so friends can pay you', null, then(() => void import('../profile/onboard').then((m) => m.askUsername()))),
       row(connected ? 'Connected wallet' : 'Connect a wallet', connected ? 'Switch or disconnect' : 'Phantom, Solflare and others', null, then(() => press('header.nav .aw-connect-btn'))),
       row('Lock wallet', 'Protect this wallet on this device', null, then(() => press('[data-lock]'))),
+      // The wallet's addresses (moved here from the sidebar card, owner 2026-12-11), each copied with a tap.
+      ...addressRows(),
       // Signed in with email or Google (walletEmail.ts): the keys can be exported, and signing out ends the session on this device.
       ...(emailLogin()?.signedIn()
         ? [

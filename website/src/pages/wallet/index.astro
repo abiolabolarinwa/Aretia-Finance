@@ -5910,4 +5910,13 @@ const sendTips = [
     html.has-topnav .nav-assets__panel > .nav-trend:not([hidden]) { display: flex !important; width: calc(100% - 8px); cursor: pointer; border: 0; color: inherit; font: inherit; align-items: center; gap: 10px; margin: 2px 4px 10px; padding: 10px 12px; border-radius: 12px; background: var(--ap-fill, var(--color-bg-alt)); }
     html.has-topnav .nav-assets__panel > .nav-trend svg, html.has-topnav .nav-assets__panel > .nav-trend canvas { flex: 1; width: 100% !important; height: 44px !important; }
   }
+
+  /* Perps markets list on every computer from 1200px (owner 2026-12-11: it was hidden on smaller laptop screens); narrower there. */
+  @media (min-width: 1200px) {
+    .wpd-grid.has-rail > .wpd-rail { display: flex !important; }
+    .wpd-grid.has-rail { grid-template-columns: 180px minmax(0, 1fr) 272px !important; grid-template-areas: 'rail bar order' 'rail chart order' 'rail bottom order' !important; }
+  }
+  @media (min-width: 1600px) {
+    .wpd-grid.has-rail { grid-template-columns: 196px minmax(0, 1fr) 272px !important; }
+  }
 </style>

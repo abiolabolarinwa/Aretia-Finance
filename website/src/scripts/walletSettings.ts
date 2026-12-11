@@ -281,8 +281,8 @@ export function settingsPage(): HTMLElement {
   const perpsOn = labOn(PERPS_LAB_KEY);
   page.append(
     section('Labs', [
-      row('Perps preview', 'Hyperliquid perpetual markets. Shows Perps in the menu.', toggle(perpsOn, 'Perps preview', () => flipLab(PERPS_LAB_KEY))),
-      row('Perps on the test network', 'Trade Hyperliquid perps with play money, to try it out. Reopen Perps after switching.', toggle(labOn(PERPS_TESTNET_KEY), 'Perps on the test network', () => flipLab(PERPS_TESTNET_KEY))),
+      row('Perps preview', 'Perpetual markets. Shows Perps in the menu.', toggle(perpsOn, 'Perps preview', () => flipLab(PERPS_LAB_KEY))),
+      row('Perps on the test network', 'Trade perps with play money, to try it out. Reopen Perps after switching.', toggle(labOn(PERPS_TESTNET_KEY), 'Perps on the test network', () => flipLab(PERPS_TESTNET_KEY))),
     ]),
   );
   page.append(

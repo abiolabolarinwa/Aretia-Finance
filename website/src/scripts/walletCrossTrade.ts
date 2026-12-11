@@ -493,7 +493,7 @@ export function initCrossTrade(root: HTMLElement, rt: CrossChainRuntime, router:
     if (pendingReview) root.append(swapReviewCard(pendingReview));
     if (s.plan) return void root.append(planView(s.plan));
     const card = el('div', { class: 'wapp__card' });
-    card.append(el('h2', { class: 'wapp__h2', text: 'Buy on another network' }), el('p', { class: 'wapp__fine', text: 'Pay with a token on one network and receive a token on another. Aretia swaps into USDC, moves it with Circle, and swaps it into the token you want. Your wallet signs every step and Aretia never holds your money.' }));
+    card.append(el('h2', { class: 'wapp__h2', text: 'Buy on another network' }), el('p', { class: 'wapp__fine', text: 'Pay with a token on one network and receive a token on another. Aretia swaps into USDC, moves it across, and swaps it into the token you want. Your wallet signs every step and Aretia never holds your money.' }));
     const fromChoices = [{ value: native(s.fromChain), label: CHAINS[s.fromChain].nativeSymbol }, { value: usdc(s.fromChain)!, label: 'USDC' }, { value: 'custom', label: 'Another token (paste its address)' }];
     card.append(
       select('Pay from', chainOptions, s.fromChain, (v) => { s.fromChain = v as ChainId; s.fromToken = native(s.fromChain); s.review = null; draw(); }),

@@ -82,7 +82,7 @@ export function balanceOfData(owner: string): `0x${string}` {
 /** Why a deposit cannot go ahead, in plain words, or null when it can. Pure. */
 export function depositProblem(units: bigint | null, walletUnits: bigint | null): string | null {
   if (units === null) return 'Enter an amount of USDC.';
-  if (units < BigInt(MIN_DEPOSIT_USDC) * 10n ** BigInt(DECIMALS)) return `The smallest deposit is ${MIN_DEPOSIT_USDC} USDC: Hyperliquid does not credit less, and it would be lost.`;
+  if (units < BigInt(MIN_DEPOSIT_USDC) * 10n ** BigInt(DECIMALS)) return `The smallest deposit is ${MIN_DEPOSIT_USDC} USDC: less is not credited, and it would be lost.`;
   if (walletUnits !== null && units > walletUnits) return 'That is more USDC than this wallet holds.';
   return null;
 }
@@ -90,8 +90,8 @@ export function depositProblem(units: bigint | null, walletUnits: bigint | null)
 /** Why a withdrawal cannot go ahead, or null when it can. `available` is the account's withdrawable USDC. Pure. */
 export function withdrawProblem(units: bigint | null, available: number | null): string | null {
   if (units === null) return 'Enter an amount of USDC.';
-  if (units <= BigInt(WITHDRAW_FEE_USDC) * 10n ** BigInt(DECIMALS)) return `Withdraw more than the $${WITHDRAW_FEE_USDC} Hyperliquid fee.`;
-  if (available !== null && Number(fromUnits(units)) > available + 1e-9) return 'That is more than your Hyperliquid account can withdraw right now.';
+  if (units <= BigInt(WITHDRAW_FEE_USDC) * 10n ** BigInt(DECIMALS)) return `Withdraw more than the $${WITHDRAW_FEE_USDC} withdrawal fee.`;
+  if (available !== null && Number(fromUnits(units)) > available + 1e-9) return 'That is more than your perps account can withdraw right now.';
   return null;
 }
 

@@ -47,7 +47,7 @@ export async function renderPerpsActivity(host: HTMLElement, o: { address: strin
   host.hidden = false;
   const head = el('div', 'wpp-act__head');
   const title = el('h2', 'wapp__h2', 'Perps');
-  const sub = el('p', 'wpp-act__sub', `Your orders on Hyperliquid${o.testnet ? ' (test network)' : ''}`);
+  const sub = el('p', 'wpp-act__sub', `Your perps orders${o.testnet ? ' (test network)' : ''}`);
   const titles = el('div');
   titles.append(title, sub);
   const total = el('div', 'wpp-act__total');
@@ -81,6 +81,6 @@ export async function renderPerpsActivity(host: HTMLElement, o: { address: strin
       list.append(row(r));
     }
   } catch {
-    list.replaceChildren(el('p', 'wpp__empty', 'Hyperliquid did not answer. Open Activity again to try once more.'));
+    list.replaceChildren(el('p', 'wpp__empty', 'Perps did not answer. Open Activity again to try once more.'));
   }
 }

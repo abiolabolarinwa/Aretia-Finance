@@ -446,7 +446,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     listView.replaceChildren();
     const head = el('header', 'wpp__head');
     const titles = el('div', 'wpp__titles');
-    titles.append(el('h2', 'wpp__title', 'Perpetual Market'), el('p', 'wpp__sub', testnet ? 'Hyperliquid test network: play money, for trying trading out.' : 'Long or short with leverage, on Hyperliquid. Prices in US dollars.'));
+    titles.append(el('h2', 'wpp__title', 'Perpetual Market'), el('p', 'wpp__sub', testnet ? 'Test network: play money, for trying trading out.' : 'Long or short with leverage. Prices in US dollars.'));
     head.append(titles, el('span', 'wpp__badge', testnet ? 'Testnet' : 'Preview'));
     // Tokens · Perps · Stocks, as on Markets: Tokens and Stocks go back to Markets with that list.
     listView.append(head, acct.el);

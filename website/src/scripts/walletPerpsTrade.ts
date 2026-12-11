@@ -855,7 +855,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const liqVal = el('strong', '', '–');
   const liqGap = el('span', 'wpp-tk__gap');
   liqBox.title = 'Estimated liquidation price, and how far the price may move before it';
-  liqBox.append(el('span', 'wpp-tk__k', 'Liq.'), liqVal, liqGap);
+  liqBox.append(el('span', 'wpp-tk__k', 'Liq.'), liqVal);
   const exitBtn = el('button', 'wpp-tk__exitbtn');
   exitBtn.type = 'button';
   const paintExitBtn = (): void => {

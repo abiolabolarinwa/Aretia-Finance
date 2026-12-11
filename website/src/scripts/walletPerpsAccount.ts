@@ -324,7 +324,7 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
                   note = el('p', 'wpp-acct__cancelnote');
                   row.after(note);
                 }
-                note.textContent = /never placed|already canceled|filled/i.test(why) ? 'This order already filled or was cancelled.' : /enable trading|not enabled/i.test(why) ? 'Enable trading on this device first (open Long or Short once).' : `Not cancelled: ${why.slice(0, 140) || 'no answer from Hyperliquid.'}`;
+                note.textContent = /never placed|already canceled|filled/i.test(why) ? 'This order already filled or was cancelled.' : /enable trading|not enabled/i.test(why) ? 'Enable trading on this device first (open Long or Short once).' : `Not cancelled: ${why.slice(0, 140) || 'no answer from the perps market.'}`;
                 if (/never placed|already canceled|filled/i.test(why)) void load();
               });
           });

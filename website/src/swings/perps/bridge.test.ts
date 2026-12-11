@@ -31,7 +31,7 @@ describe('Hyperliquid bridge helpers', () => {
   it('keeps withdrawals above the fee and within what can be withdrawn', () => {
     expect(withdrawProblem(toUnits('1'), 50)).toMatch(/more than the \$1/);
     expect(withdrawProblem(toUnits('20'), 50)).toBeNull();
-    expect(withdrawProblem(toUnits('60'), 50)).toMatch(/more than your Hyperliquid account/);
+    expect(withdrawProblem(toUnits('60'), 50)).toMatch(/more than your perps account/);
   });
 
   it('reads the wallet USDC from a public node, or null when it cannot', async () => {

@@ -513,6 +513,13 @@ export function mountTvChart(
         // no storage: nothing to clear
       }
     }
+    // TradingView asks for a text link to tradingview.com outside the chart canvas: one caption just under each chart.
+    if (host.parentElement && !host.parentElement.querySelector(':scope > .tv-credit')) {
+      const credit = document.createElement('p');
+      credit.className = 'tv-credit';
+      credit.innerHTML = 'Charts powered by <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>';
+      host.after(credit);
+    }
     try {
         const w = new TradingView.widget({
           container: host,

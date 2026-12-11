@@ -564,7 +564,7 @@ function openExport(): void {
 function chooseKey(): void {
   // Privy only allows key export through its React library, so the keys are shown on Aretia's small /keys page, which uses it.
   const { box } = exportFrame('Export keys');
-  const p = el('p', '', 'Choose which wallet key to see. It opens on a secure Aretia page, where Privy shows the key with a copy button.');
+  const p = el('p', '', 'Choose which wallet key to see. It opens on a secure Aretia page, with a copy button.');
   const btn = (label: string, chain: 'ethereum' | 'solana'): HTMLAnchorElement => {
     const b = el('a', 'aem__go', label);
     b.href = `/keys/?chain=${chain}`;
@@ -714,7 +714,7 @@ function openSheet(): void {
     const err = el('div', 'aem__err', said);
     const go = el('button', 'aem__go', 'Send code');
     go.type = 'submit';
-    const fine = el('p', 'aem__fine', 'Sign-in and wallets are provided by Privy. Only you can approve what your wallet signs.');
+    const fine = el('p', 'aem__fine', 'Only you can approve what your wallet signs.');
     form.append(input, err, go);
     box.append(p, form, fine);
     form.addEventListener('submit', (e) => {

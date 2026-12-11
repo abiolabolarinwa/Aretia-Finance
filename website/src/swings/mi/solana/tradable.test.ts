@@ -140,7 +140,7 @@ describe('Solana lists: only what can be bought now', () => {
     const a = await readList(reader(records), q(), NOW, jupiterCheck(impl, () => NOW));
     expect(a.rows.map((r) => r.address)).toEqual([mint(0), mint(1)]);
     expect(a.total).toBe(2);
-    expect(a.note).toContain('Jupiter can swap now');
+    expect(a.note).toContain('can be swapped now');
     expect(a.note).toContain('2 of the 5 pools checked');
   });
 

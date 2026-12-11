@@ -21,6 +21,26 @@ async function jsonRpc(url: string, method: string, params: unknown[]): Promise<
 // ---- Ethereum-style -----------------------------------------------------------------------------------------------------------
 let evmSession: EvmSession | null = null;
 /** The wallet page hands over its own EvmSession, so GiftCard uses the wallet Aretia already has connected (email wallet included). */
+/**
+ * True for the email wallet's (Privy) "not ready yet" error: its hidden wallet page had not finished loading, and Privy guarantees
+ * nothing was sent. Only that stage is retried; a request that may have reached the wallet is never sent twice.
+ */
+export function notReadyYet(e: unknown): boolean {
+  const x = e as { stage?: unknown; message?: unknown } | null;
+  return !!x && (x.stage === 'ready' || (typeof x.message === 'string' && x.message.includes('took too long to become ready')));
+}
+/** Runs a wallet request, waiting for the email wallet to finish loading (up to about 30 s more) when it was not ready yet. */
+export async function whenReady<T>(run: () => Promise<T>, tries = 6, gapMs = 5_000): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await run();
+    } catch (e) {
+      if (i >= tries || !notReadyYet(e)) throw e;
+      await new Promise((ok) => setTimeout(ok, gapMs));
+    }
+  }
+}
+
 export function usePageEvm(s: EvmSession): void {
   evmSession = s;
 }
@@ -40,7 +60,7 @@ export async function connectEvm(id: string): Promise<{ address: string; name: s
   const s = await session();
   const address = await s.connect(id);
   const hex = (m: string): string => '0x' + [...new TextEncoder().encode(m)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return { address, name: s.walletName, sign: (m) => s.adapter!.signMessage(hex(m), address) };
+  return { address, name: s.walletName, sign: (m) => whenReady(() => s.adapter!.signMessage(hex(m), address)) };
 }
 export async function evmAccount(): Promise<string | null> {
   return evmSession?.account ?? null;
@@ -71,7 +91,7 @@ export async function evmSend(net: NetworkView, tx: EvmTx): Promise<string> {
   if (!account || account.toLowerCase() !== tx.from.toLowerCase()) throw new Error('The account selected in your wallet changed. Review the gift again.');
   if ((await a.getChainId()) !== net.chainId) await a.switchChain(net.chainId!);
   if ((await a.getChainId()) !== net.chainId) throw new Error(`Switch your wallet to ${net.name} and try again.`);
-  return a.sendTransaction(tx);
+  return whenReady(() => a.sendTransaction(tx));
 }
 export async function evmWait(net: NetworkView, hash: string, timeoutMs = 180_000): Promise<TxOutcome> {
   const end = Date.now() + timeoutMs;
@@ -94,7 +114,7 @@ export function connectedSigner(): { family: 'evm' | 'solana'; address: string; 
   const account = s?.account;
   if (account && s.adapter) {
     const hex = (m: string): string => '0x' + [...new TextEncoder().encode(m)].map((b) => b.toString(16).padStart(2, '0')).join('');
-    return { family: 'evm', address: account, sign: (m) => s.adapter!.signMessage(hex(m), account) };
+    return { family: 'evm', address: account, sign: (m) => whenReady(() => s.adapter!.signMessage(hex(m), account)) };
   }
   return null;
 }
@@ -117,7 +137,7 @@ export function solanaSigner(): { address: string; sign(m: string): Promise<stri
   const address = w?.getState().account?.address;
   const ctx = w?.getWalletContextState() as { signMessage?: (m: Uint8Array) => Promise<Uint8Array> } | undefined;
   if (!address || !ctx?.signMessage) return null;
-  return { address, sign: async (m) => btoa(String.fromCharCode(...(await ctx.signMessage!(new TextEncoder().encode(m))))) };
+  return { address, sign: async (m) => btoa(String.fromCharCode(...(await whenReady(() => ctx.signMessage!(new TextEncoder().encode(m)))))) };
 }
 
 async function solRpc<T>(net: NetworkView, method: string, params: unknown[]): Promise<T> {
@@ -165,7 +185,7 @@ export async function solSend(net: NetworkView, payer: string, accounts: Meta[],
   const ix = new w3.TransactionInstruction({ programId: new w3.PublicKey(net.contract!), keys: accounts.map(([a, isWritable, isSigner]) => ({ pubkey: new w3.PublicKey(a), isWritable, isSigner })), data: data as unknown as Buffer });
   const { value } = await solRpc<{ value: { blockhash: string; lastValidBlockHeight: number } }>(net, 'getLatestBlockhash', [{ commitment: 'confirmed' }]);
   const tx = new w3.Transaction({ feePayer: new w3.PublicKey(payer), blockhash: value.blockhash, lastValidBlockHeight: value.lastValidBlockHeight }).add(ix);
-  const signed = await ctx.signTransaction(tx);
+  const signed = await whenReady(() => ctx.signTransaction!(tx));
   const checked = checkSignedTransaction(w3, tx, signed);
   if (!checked.ok) throw new Error(`The wallet returned a different transaction from the one shown (${checked.reason}). Nothing was sent.`);
   const wire = signed.serialize();

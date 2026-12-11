@@ -4,7 +4,7 @@ import nacl from 'tweetnacl';
 import { checkSponsored, FEE_WALLET, STABLE_MINTS } from './_sponsor';
 import { sponsorTransaction } from '../src/swings/solana/sponsor';
 
-const ATA = new web3.PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xT1Y1VdmB2L6sdgSH');
+const ATA = new web3.PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
 const payer = web3.Keypair.generate();
 const user = web3.Keypair.generate();
 const USDC = STABLE_MINTS[0]!;

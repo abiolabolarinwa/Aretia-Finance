@@ -13,15 +13,18 @@ interface Env {
   SPONSOR_DAILY_LAMPORTS?: string;
   SOLANA_RPC_URL?: string;
   RPC_ALLOWED_ORIGINS?: string;
+  CRON_SECRET?: string;
 }
 
 export async function onRequest(context: { request: Request; env: Env }): Promise<Response> {
   const { request, env } = context;
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    body = {};
+  let body: unknown = {};
+  if (request.method === 'POST') {
+    try {
+      body = await request.json();
+    } catch {
+      body = {};
+    }
   }
   const out = await handleSponsor({
     method: request.method,
@@ -29,7 +32,9 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     ip: request.headers.get('cf-connecting-ip') ?? 'unknown',
     body,
     db: env.ARETIA_DB ?? null,
-    env: { SOLANA_SPONSOR_SECRET: env.SOLANA_SPONSOR_SECRET, SPONSOR_DAILY_LAMPORTS: env.SPONSOR_DAILY_LAMPORTS, SOLANA_RPC_URL: env.SOLANA_RPC_URL, RPC_ALLOWED_ORIGINS: env.RPC_ALLOWED_ORIGINS },
+    env: { SOLANA_SPONSOR_SECRET: env.SOLANA_SPONSOR_SECRET, SPONSOR_DAILY_LAMPORTS: env.SPONSOR_DAILY_LAMPORTS, SOLANA_RPC_URL: env.SOLANA_RPC_URL, RPC_ALLOWED_ORIGINS: env.RPC_ALLOWED_ORIGINS, CRON_SECRET: env.CRON_SECRET },
+    auth: request.headers.get('authorization'),
+    reclaim: new URL(request.url).searchParams.get('reclaim') === '1',
     fetchImpl: (...a) => fetch(...a),
     now: Date.now(),
   });

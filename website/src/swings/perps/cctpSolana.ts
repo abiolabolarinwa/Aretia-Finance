@@ -54,7 +54,7 @@ export function burnData(recipient: string, amount: bigint, maxFee: bigint): Uin
 }
 
 /** The burn instruction. `event` is a fresh keypair's public key; it must sign too. */
-export function burnInstruction(web3: typeof Web3, owner: Web3.PublicKey, event: Web3.PublicKey, recipient: string, amount: bigint, maxFee: bigint): Web3.TransactionInstruction {
+export function burnInstruction(web3: typeof Web3, owner: Web3.PublicKey, event: Web3.PublicKey, recipient: string, amount: bigint, maxFee: bigint, rentPayer: Web3.PublicKey = owner): Web3.TransactionInstruction {
   const tmm = new web3.PublicKey(TOKEN_MESSENGER_MINTER_V2);
   const mt = new web3.PublicKey(MESSAGE_TRANSMITTER_V2);
   const mint = new web3.PublicKey(SOLANA_USDC);
@@ -66,7 +66,7 @@ export function burnInstruction(web3: typeof Web3, owner: Web3.PublicKey, event:
     programId: tmm,
     keys: [
       k(owner, true, false),
-      k(owner, true, true), // event rent payer
+      k(rentPayer, true, true), // event rent payer (Aretia's fee payer on a gas-free deposit)
       k(pda(tmm, 'sender_authority')),
       k(ata, false, true),
       k(pda(tmm, 'denylist_account', owner.toBytes())),

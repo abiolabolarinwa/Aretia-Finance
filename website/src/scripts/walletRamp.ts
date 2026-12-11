@@ -213,8 +213,11 @@ export function initRamp(root: HTMLElement, evm: EvmSession, solanaAddress: () =
         return void root.append(card);
       }
       const d = s.diag;
-      card.append(banner('warn', d.summary));
-      if (d.steps.length > 0) card.append(el('ul', { class: 'wapp__list' }, d.steps.map((x) => el('li', { text: x }))));
+      // Setup details are for the team, not for users: they go to the console only.
+      console.info('[ramp]', d.state, d.summary, d.steps);
+      const passing = d.state === 'unreachable' || d.state === 'catalog-failed';
+      card.append(banner('warn', passing ? 'Cash out and top up are not reachable right now. Please try again in a minute.' : 'Cash out and top up are not available yet. We are setting up a licensed provider and will switch it on soon.'));
+      card.append(el('p', { class: 'wapp__fine', text: 'Meanwhile you can add USDC by sending it to your wallet from an exchange: open Receive to see your address.' }));
       const again = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Check again', attrs: { type: 'button' } });
       again.addEventListener('click', () => {
         moonpay.reset();

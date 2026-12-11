@@ -1,0 +1,116 @@
+/**
+ * Computers (1081px and wider): the wallet's sections across the top bar instead of a sidebar, after the logo:
+ * Discover, Perps, Pay, Launch, Launch Box, GiftCard and More (Watchlist, Invite friends, Transactions, Settings, Lock wallet).
+ * Each link presses the sidebar's own button, so routing stays in one place; the sidebar itself is hidden by CSS on computers.
+ */
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+const MAIN: [string, string][] = [
+  ['swings', 'Discover'],
+  ['perps', 'Perps'],
+  ['send', 'Pay'],
+  ['launch', 'Launch'],
+  ['launchbox', 'Launch Box'],
+  ['giftcard', 'GiftCard'],
+];
+const MORE: [string, string][] = [
+  ['favourites', 'Watchlist'],
+  ['referrals', 'Invite friends'],
+  ['activity', 'Transactions'],
+  ['settings', 'Settings'],
+];
+
+export function initTopNav(): void {
+  const bar = document.querySelector<HTMLElement>('header.nav .nav__bar');
+  const root = document.querySelector<HTMLElement>('[data-wapp]');
+  if (!bar || !root) return;
+  const sideBtn = (key: string): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>(`#wapp-nav [data-nav="${key}"]`);
+  const nav = el('nav', 'wtn');
+  nav.setAttribute('aria-label', 'Wallet sections');
+  const logo = el('a', 'wtn__logo');
+  logo.href = '/wallet';
+  logo.setAttribute('aria-label', 'Aretia Finance');
+  logo.innerHTML = '<img src="/assets/logo-mark.png" width="30" height="30" alt="" />';
+  logo.addEventListener('click', (e) => {
+    const home = sideBtn('dashboard');
+    if (home) {
+      e.preventDefault();
+      home.click();
+    }
+  });
+  const links = el('div', 'wtn__links');
+  const items: { key: string; b: HTMLButtonElement }[] = [];
+  for (const [key, label] of MAIN) {
+    if (!sideBtn(key)) continue;
+    const b = el('button', 'wtn__link', label);
+    b.type = 'button';
+    b.addEventListener('click', () => sideBtn(key)?.click());
+    links.append(b);
+    items.push({ key, b });
+  }
+  const more = el('div', 'wtn__more');
+  const moreBtn = el('button', 'wtn__link wtn__morebtn', 'More');
+  moreBtn.type = 'button';
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  const menu = el('div', 'wtn__menu');
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  const setOpen = (on: boolean): void => {
+    menu.hidden = !on;
+    moreBtn.setAttribute('aria-expanded', String(on));
+  };
+  const moreKeys: string[] = [];
+  for (const [key, label] of MORE) {
+    if (!sideBtn(key)) continue;
+    const b = el('button', 'wtn__item', label);
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.addEventListener('click', () => {
+      setOpen(false);
+      sideBtn(key)?.click();
+    });
+    menu.append(b);
+    moreKeys.push(key);
+  }
+  // Lock wallet has nowhere else to live once the sidebar is hidden.
+  const lock = document.querySelector<HTMLButtonElement>('.wapp__side [data-lock]');
+  if (lock) {
+    const b = el('button', 'wtn__item wtn__item--lock', 'Lock wallet');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    b.addEventListener('click', () => {
+      setOpen(false);
+      lock.click();
+    });
+    menu.append(b);
+  }
+  moreBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setOpen(menu.hidden === true);
+  });
+  document.addEventListener('click', (e) => {
+    if (!more.contains(e.target as Node)) setOpen(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setOpen(false);
+  });
+  more.append(moreBtn, menu);
+  links.append(more);
+  nav.append(logo, links);
+  // The open section is underlined; More is marked when one of its sections is open.
+  const mark = (): void => {
+    const page = root.dataset.page ?? '';
+    for (const { key, b } of items) b.classList.toggle('is-on', key === page);
+    moreBtn.classList.toggle('is-on', moreKeys.includes(page));
+  };
+  mark();
+  new MutationObserver(mark).observe(root, { attributes: true, attributeFilter: ['data-page'] });
+  bar.prepend(nav);
+  document.documentElement.classList.add('has-topnav');
+}

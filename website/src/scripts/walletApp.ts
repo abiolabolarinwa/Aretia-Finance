@@ -31,6 +31,7 @@ import { initMoreSheet } from './walletMoreSheet';
 import { initLaunchSteps } from './launchSteps';
 import { initInsights, openInsight } from './walletInsights';
 import { initTopBar } from './walletTopBar';
+import { initTopNav } from './walletTopNav';
 import { initPullRefresh, restorePullReturn } from './walletPullRefresh';
 import { initPaySend } from './walletPaySend';
 import { initSystemBars } from './walletSystemBars';
@@ -1899,6 +1900,7 @@ export function initWalletApp(): void {
   initMoreSheet();
   initLaunchSteps();
   initInsights();
+  if (window.matchMedia('(min-width: 1081px)').matches) initTopNav();
   initTopBar();
   initPullRefresh();
   initPhoneSidebar();

@@ -645,7 +645,22 @@ export function initWalletApp(): void {
           logo.src = walletIcon;
           chip.append(logo);
         }
-        chip.append(el('div', {}, [el('strong', { text: usernameOn(address) ? `@${usernameOn(address)}` : (walletName ?? 'Wallet') }), el('span', { class: 'wapp-mono', text: shorten(address) })]));
+        // Both addresses when both wallets are connected (email sign-in makes a Solana and an Ethereum-style one), each copied with a tap.
+        const uname = usernameOn(address) ?? usernameOn(evmAccount);
+        const line = (tag: string, a: string): HTMLElement => {
+          const b = el('button', { class: 'wapp-mono wapp-chip__addr', attrs: { type: 'button', title: `Copy your ${tag === 'SOL' ? 'Solana' : 'Ethereum-style (Ethereum, BNB Chain, Polygon, Base)'} address`, 'aria-label': `Copy ${tag} address ${a}` } });
+          b.append(el('em', { text: tag }), document.createTextNode(` ${shorten(a)}`));
+          b.addEventListener('click', (e) => {
+            e.stopPropagation();
+            void navigator.clipboard?.writeText(a).then(() => {
+              const was = b.lastChild!.textContent;
+              b.lastChild!.textContent = ' Copied';
+              window.setTimeout(() => (b.lastChild!.textContent = was), 1200);
+            });
+          });
+          return b;
+        };
+        chip.append(el('div', {}, [el('strong', { text: uname ? `@${uname}` : (walletName ?? 'Wallet') }), ...(evmAccount ? [line('SOL', address), line('EVM', evmAccount)] : [el('span', { class: 'wapp-mono', text: shorten(address) })])]));
       } else if (evmAccount) chip.append(el('div', {}, [el('strong', { text: usernameOn(evmAccount) ? `@${usernameOn(evmAccount)}` : (evmWalletName ?? 'Wallet') }), el('span', { class: 'wapp-mono', text: shorten(evmAccount) })]));
       else chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
     }

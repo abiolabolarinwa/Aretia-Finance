@@ -112,5 +112,8 @@ export function initTopNav(): void {
   mark();
   new MutationObserver(mark).observe(root, { attributes: true, attributeFilter: ['data-page'] });
   bar.prepend(nav);
+  // The network buttons (Discover and Swap) move from their own column into this bar, beside search.
+  const rail = document.querySelector<HTMLElement>('.wapp__rail[data-rail]');
+  if (rail) bar.append(rail);
   document.documentElement.classList.add('has-topnav');
 }

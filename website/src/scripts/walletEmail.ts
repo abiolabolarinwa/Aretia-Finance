@@ -813,7 +813,14 @@ export function initEmailWallet(id: unknown): void {
   if (!isPrivyAppId(id)) return;
   appId = id.trim();
   // The Connect picker shows "Continue with email" when this is here (public/assets/wallet/wallet.js).
-  (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut(), signedIn: () => store.get(), exportKeys: openExport };
+  // connectEvm: perps asks for the email wallet's Ethereum account (its perps account). True when it was asked; false when this device
+  // is not signed in by email or the wallet is not ready yet.
+  const connectEvm = (): boolean => {
+    if (!store.get() || !announced) return false;
+    window.dispatchEvent(new CustomEvent(CONNECT_EVM_EVENT, { detail: { uuid: announced.uuid, rdns: EMAIL_WALLET_RDNS } }));
+    return true;
+  };
+  (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut(), signedIn: () => store.get(), exportKeys: openExport, connectEvm };
   drawWelcome();
   listenForAppAnswer();
   if (new URLSearchParams(location.search).get('privy_oauth_code')) return takeGoogleAnswer();

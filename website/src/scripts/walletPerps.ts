@@ -916,7 +916,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const grid = el('div', 'wpd-grid');
     grid.append(barTop, chartCol, bookBox, panel, bottom);
     // Wide screens: every market down the left, searchable and sorted, so another one is a click away (the CSS shows it from 1440px).
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1440px)').matches) {
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1200px)').matches) {
       grid.classList.add('has-rail');
       const rail = el('nav', 'wpd-rail');
       rail.setAttribute('aria-label', 'Markets');

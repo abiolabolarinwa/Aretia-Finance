@@ -182,7 +182,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const provider = evmProvider();
     const market = markets?.find((x) => x.coin === p.coin);
     if (mode === 'off' || !a || !provider || !market) return null;
-    const box = el('div', 'wpp-acct__actions');
+    const box = el('div', 'wpp-pos__actions');
     const said = el('p', 'wpp-acct__said');
     const tpsl = el('button', 'wpp-acct__act', 'TP / SL');
     tpsl.type = 'button';

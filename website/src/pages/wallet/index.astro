@@ -5733,4 +5733,56 @@ const sendTips = [
   }
   .wpd-rail__empty { margin: 12px 8px; font-size: 13px; color: var(--color-muted); }
   .wpd-rail__row .wpp-pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+
+  /* Perps desk layout (2026-12-11, v2): the chart dominates. One slim header row; the order book runs the full height beside the chart
+     and the account; the account sits under the chart only. Everything around the chart is small and compact. */
+  @media (min-width: 1081px) {
+    .wpd-grid, .wpd-grid.has-rail { gap: 6px !important; height: calc(100dvh - var(--nav-height, 64px) - 44px) !important; min-height: 560px !important;
+      grid-template-columns: minmax(0, 1fr) 250px 290px !important; grid-template-rows: auto minmax(0, 1fr) minmax(0, 30%) !important;
+      grid-template-areas: 'bar bar bar' 'chart book order' 'bottom book order' !important; }
+    .wpd-bar { flex-wrap: nowrap !important; gap: 16px !important; padding: 6px 12px !important; min-height: 0; }
+    .wpd-bar .wpp-pic { width: 28px !important; height: 28px !important; }
+    .wpd-bar .wpp-detail__price strong { font-size: 18px !important; min-width: 6.5em; }
+    .wpd-bar .wpp-detail__price > :not(strong) { font-size: 12px; padding: 2px 8px; min-width: 0; }
+    .wpd-bar .wpp-detail__stats { flex-wrap: nowrap !important; gap: 16px !important; overflow-x: auto; scrollbar-width: none; padding: 0 !important; background: none !important; border: 0 !important; }
+    .wpd-bar .wpp-detail__stats > div { flex: none; }
+    .wpd-bar .wpp-detail__stats dt { font-size: 10.5px !important; white-space: nowrap; }
+    .wpd-bar .wpp-detail__stats dd { font-size: 12px !important; min-width: 0 !important; white-space: nowrap; }
+    .wpd-chart { padding: 4px !important; min-height: 0; overflow: hidden; }
+    .wpd-chart .wpp-detail__tfs { margin-bottom: 4px; }
+    .wpd-chart .wpp-detail__chart { min-height: 0 !important; height: 100% !important; }
+    .wpd-grid .wpp-book { height: auto !important; min-height: 0 !important; max-height: none !important; padding: 8px !important; overflow: hidden !important; font-size: 12px; }
+    .wpd-grid .wpp-lad__side { grid-auto-rows: 19px !important; }
+    .wpd-grid .wpp-lad__row { min-height: 19px !important; font-size: 11.5px; }
+    .wpd-order { position: static !important; align-self: stretch !important; max-height: none !important; min-height: 0; overflow: auto !important; padding: 10px 12px !important; font-size: 13px; }
+    .wpd-order .wpp-tk { gap: 8px !important; }
+    .wpd-bottom { min-height: 0; max-height: none !important; overflow: auto !important; overscroll-behavior: contain; padding: 6px 10px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct { row-gap: 6px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__hero { padding: 6px 14px 6px 12px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__cap { font-size: 11px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__value, .wpd-bottom [class*='__value'] { font-size: 18px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__pnl { font-size: 11px !important; padding: 2px 7px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__tile { padding: 0 14px !important; gap: 2px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__tile small { font-size: 11px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__tile strong { font-size: 14px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__actions { padding: 0 10px !important; gap: 6px !important; }
+    .wpd-grid .wpd-bottom .wpp-acct__funds { min-height: 30px !important; padding: 0 14px !important; font-size: 12.5px !important; }
+    .wpd-grid .wpd-bottom [role='tablist'] button, .wpd-grid .wpd-bottom .wpp-acct__tab { font-size: 13px !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+    .wpd-tape { font-size: 11.5px; }
+  }
+  @media (min-width: 1440px) {
+    .wpd-grid.has-rail { grid-template-columns: 220px minmax(0, 1fr) 250px 290px !important;
+      grid-template-areas: 'rail bar bar bar' 'rail chart book order' 'rail bottom book order' !important; }
+  }
+  .wpd-rail { padding: 8px !important; gap: 6px !important; }
+  .wpd-rail__find { padding: 6px 10px !important; font-size: 12px !important; }
+  .wpd-rail__tab { font-size: 11.5px !important; padding: 4px 0 !important; }
+  .wpd-rail__row { padding: 6px !important; gap: 8px !important; }
+  .wpd-rail__row strong { font-size: 12px !important; }
+  .wpd-rail__row small { font-size: 10.5px !important; }
+  .wpd-rail__row > .wpp-pic { width: 22px !important; height: 22px !important; }
+  .wpp-pos__actions { display: grid; gap: 6px; }
+
+  /* No floating island on Perps (owner 2026-12-11). */
+  body:has([data-wapp][data-view='perps']) .wapp-island { display: none !important; }
 </style>

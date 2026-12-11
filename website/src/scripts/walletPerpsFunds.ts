@@ -14,7 +14,8 @@ import { checkMove, formatUnits as moveUnits, moveState, MOVE_SOURCES, parseAmou
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { closeInsight, openInsight } from './walletInsights';
-import { solanaAddress, solanaPanel, solanaUsdc } from './walletPerpsSolana';
+import { solanaAddress, solanaUsdc } from './walletPerpsSolana';
+import { cctpSolanaPanel } from './walletPerpsCctpSolana';
 
 interface Eip1193 {
   request(args: { method: string; params?: unknown[] }): Promise<unknown>;
@@ -549,8 +550,8 @@ export function openFunds(o: FundsOptions): void {
       const arbEmpty = walletUnits !== null && walletUnits < 5_000_000n;
       const solOption = solOwner
         ? option(
-            'Move USDC from Solana',
-            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, no ETH needed' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · straight into perps`,
+            'Add USDC from Solana',
+            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, Circle fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`,
             () => {
               solOpen = true;
               step = 'amount';
@@ -607,11 +608,10 @@ export function openFunds(o: FundsOptions): void {
       });
       body.append(
         back,
-        solanaPanel({
+        cctpSolanaPanel({
           account: o.account,
           owner: solOwner,
           balance: solUnits ?? null,
-          relay,
           onArrived: () => {
             void solanaUsdc(solOwner).then((u) => (solUnits = u));
             o.onDone?.();

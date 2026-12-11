@@ -19,7 +19,7 @@ export const ALLOWED_SOLANA_PROGRAMS: ReadonlySet<string> = new Set([
   RELAY_SOLANA_PROGRAM,
   'ComputeBudget111111111111111111111111111111',
   'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
-  'ATokenGPvbdGVxr1b2hvZbsiqW5xXWBo1o3RzWXWxNcuR',
+  'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL',
   '11111111111111111111111111111111',
 ]);
 /** Least share of the amount that must arrive, in basis points. */

@@ -164,7 +164,7 @@ export function cctpSolanaPanel(o: CctpSolanaPanelOptions): HTMLElement {
     void (async (): Promise<void> => {
       // Circle's fee for this exact amount, read again just before signing.
       const { maxFee } = await solanaMaxFeeFor(amount);
-      if (maxFee >= amount) throw new Error('The amount is too small for Circle’s fee.');
+      if (maxFee >= amount) throw new Error('The amount is too small for the transfer fee.');
       note.textContent = 'Confirm in your Solana wallet…';
       const useSponsor = lamports !== null && lamports < SOL_NEEDED_LAMPORTS ? sponsor : null;
       const sig = await burnAndSend(o.owner, o.account, amount, maxFee, useSponsor);

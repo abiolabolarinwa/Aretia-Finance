@@ -96,7 +96,7 @@ describe('checking an order before it is signed', () => {
   const base = { notional: 100, margin: 20, available: 50, leverage: 5, maxLeverage: 40, size: 0.002, szDecimals: 5 };
   it('passes a sound order', () => expect(checkTicket(base).ok).toBe(true));
   it('refuses too small, too much leverage, too little margin and over the cap', () => {
-    expect(checkTicket({ ...base, notional: 5 }).problem).toMatch(/smallest order/);
+    expect(checkTicket({ ...base, notional: 5 }).problem).toMatch(/Smallest order/);
     expect(checkTicket({ ...base, leverage: 50 }).problem).toMatch(/Leverage/);
     expect(checkTicket({ ...base, margin: 60 }).problem).toMatch(/Not enough/);
     expect(checkTicket({ ...base, capUsd: 10 }).problem).toMatch(/capped/);

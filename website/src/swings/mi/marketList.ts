@@ -484,7 +484,7 @@ export async function readList(reader: Reader, q: ListQuery, now: number, tradab
       if (kept.length > 0) {
         const start = (q.page - 1) * q.size;
         const a = wrap(kept.slice(start, start + q.size).map((x) => x.row), kept.length, ranked.mints.length);
-        return { ...a, note: `Ranked by what Jupiter, the Solana swap router, sees traded ${q.kind === 'trending' ? 'and trending' : ''} across every venue; the figures in each row are Aretia's own reading of the token's deepest pool. Only tokens Jupiter can swap now (at least $${TRADABLE_MIN_LIQUIDITY_USD.toLocaleString('en-US')} of liquidity, not flagged as suspicious, no freeze authority) and that Aretia's index has a pool for: ${kept.length} of Jupiter's ${ranked.mints.length}.` };
+        return { ...a, note: `Ranked by what is traded ${q.kind === 'trending' ? 'and trending' : ''} across every venue; the figures in each row are Aretia's own reading of the token's deepest pool. Only tokens that can be swapped now (at least $${TRADABLE_MIN_LIQUIDITY_USD.toLocaleString('en-US')} of liquidity, not flagged as suspicious, no freeze authority) and that Aretia's index has a pool for: ${kept.length} of Jupiter's ${ranked.mints.length}.` };
       }
     }
   }
@@ -497,7 +497,7 @@ export async function readList(reader: Reader, q: ListQuery, now: number, tradab
     const kept = checked ? dedupeSymbols(examined.filter((x) => isBuyable(checked.get(x.row.address)))) : raw;
     const start = (q.page - 1) * q.size;
     const a = wrap(kept.slice(start, start + q.size).map((x) => x.row), kept.length, raw.length);
-    return checked ? { ...a, note: `${a.note} Only tokens Jupiter can swap now are listed: $${TRADABLE_MIN_LIQUIDITY_USD.toLocaleString('en-US')}+ of liquidity, not flagged as suspicious, no freeze authority. ${kept.length} of the ${examined.length} pools checked pass (the ${raw.length} best-ranked, with each symbol's ${PER_SYMBOL} best asked about).` } : a;
+    return checked ? { ...a, note: `${a.note} Only tokens that can be swapped now are listed: $${TRADABLE_MIN_LIQUIDITY_USD.toLocaleString('en-US')}+ of liquidity, not flagged as suspicious, no freeze authority. ${kept.length} of the ${examined.length} pools checked pass (the ${raw.length} best-ranked, with each symbol's ${PER_SYMBOL} best asked about).` } : a;
   }
   if (usesCandidates(q)) {
     const got = await reader.get(candidatePath(q, now), false);

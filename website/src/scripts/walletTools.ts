@@ -512,7 +512,7 @@ const u64At = (d: Uint8Array, at: number): bigint | null => (d.length >= at + 8 
  */
 export function vetSwapInstructions(list: { role: 'swap' | 'support'; ix: PlainInstruction }[], ctx: { user: string; wsolAccount: string; maxPriorityLamports: number }): string[] {
   const problems = new Set<string>();
-  const refuse = (what: string): void => void problems.add(`The swap from Jupiter includes ${what}, which Aretia does not allow in a swap. It was blocked.`);
+  const refuse = (what: string): void => void problems.add(`The swap includes ${what}, which Aretia does not allow in a swap. It was blocked.`);
   const user = base58Bytes(ctx.user);
   const key = (ix: PlainInstruction, i: number): string | null => ix.accounts[i]?.pubkey ?? null;
   let unitLimit: number | null = null;

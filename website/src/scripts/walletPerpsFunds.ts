@@ -225,7 +225,7 @@ export function openFunds(o: FundsOptions): void {
     go.type = 'button';
     const note = el('p', 'wpp-tk__status');
     note.setAttribute('role', 'status');
-    const small = el('p', 'wpp-funds__have', 'Moved by Circle, the issuer of USDC (CCTP), straight into your perps balance.');
+    const small = el('p', 'wpp-funds__have', 'Moved as native USDC, straight into your perps balance.');
 
     const paintChips = (): void => {
       chips.replaceChildren(
@@ -256,7 +256,7 @@ export function openFunds(o: FundsOptions): void {
       }
       const key = `${source.chainId}:${amount ?? ''}`;
       if (key !== feeFor) fee = null;
-      out.textContent = why ?? (amount && fee !== null ? `About ${moveUnits(amount > fee ? amount - fee : 0n, 6)} USDC arrives in perps. Circle's fee is at most ${usd(Number(moveUnits(fee, 6, 6)))}; your wallet also pays a little ${source.native} for gas on ${source.name}.` : amount ? 'Reading Circle’s fee…' : '');
+      out.textContent = why ?? (amount && fee !== null ? `About ${moveUnits(amount > fee ? amount - fee : 0n, 6)} USDC arrives in perps. Circle's fee is at most ${usd(Number(moveUnits(fee, 6, 6)))}; your wallet also pays a little ${source.native} for gas on ${source.name}.` : amount ? 'Reading the transfer fee…' : '');
       go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(amount, 6)} USDC to perps` : 'Move USDC';
       go.disabled = moving || !!why || !amount || fee === null;
       if (!why && amount && key !== feeFor && !moving) {
@@ -299,7 +299,7 @@ export function openFunds(o: FundsOptions): void {
         const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.tokenMessenger, data: depositForBurnData(net, o.account, amount, maxFee), value: '0x0' }] }));
         note.textContent = 'Waiting for it to confirm…';
         if (!(await minedOn(src, h))) throw new Error('The move did not confirm. Check your wallet before trying again.');
-        note.textContent = `Sent. Circle adds it to your perps balance in about a minute. ${src.explorer}${h}`;
+        note.textContent = `Sent. It reaches your perps balance in about a minute. ${src.explorer}${h}`;
         input.value = '';
         otherBal.set(src.chainId, null);
         void readOther(src).then(refresh);
@@ -508,7 +508,7 @@ export function openFunds(o: FundsOptions): void {
       const solOption = solOwner
         ? option(
             'Add USDC from Solana',
-            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, Circle fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`,
+            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, transfer fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`,
             () => {
               solOpen = true;
               step = 'amount';
@@ -530,7 +530,7 @@ export function openFunds(o: FundsOptions): void {
             step = 'amount';
             draw();
           }),
-          option('Move USDC from another network', 'From Ethereum, Base or Polygon, through Circle', () => {
+          option('Move USDC from another network', 'From Ethereum, Base or Polygon', () => {
             moveOpen = true;
             step = 'amount';
             draw();
@@ -627,7 +627,7 @@ export function openFunds(o: FundsOptions): void {
         card.type = 'button';
         card.append(
           el('strong', '', `You have ${usd(Number(moveUnits(best.six, 6, 2)))} USDC on ${best.s.name}`),
-          el('span', '', `Bring it into perps through Circle. Needs a little ${best.s.native} for gas.`),
+          el('span', '', `Bring it into perps. Needs a little ${best.s.native} for gas.`),
         );
         card.addEventListener('click', () => {
           movePreset = best.s;

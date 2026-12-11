@@ -78,9 +78,9 @@ async function jupJson<T>(path: string, init?: RequestInit): Promise<T> {
       if (res.status === 400 || res.status === 404) {
         // A real answer ("no route", "bad amount"): retrying will not change it.
         const code = body?.errorCode ?? '';
-        throw new JupiterError(code === 'COULD_NOT_FIND_ANY_ROUTE' || /route/i.test(body?.error ?? '') ? 'Jupiter found no route for this pair and amount.' : (body?.error ?? 'Jupiter could not quote this swap.'));
+        throw new JupiterError(code === 'COULD_NOT_FIND_ANY_ROUTE' || /route/i.test(body?.error ?? '') ? 'No route was found for this pair and amount.' : (body?.error ?? 'This swap could not be quoted.'));
       }
-      lastError = new Error(`Jupiter answered ${res.status}`);
+      lastError = new Error(`The swap route answered ${res.status}`);
       // Jupiter's free service allows about one request a second per visitor: wait a moment before the one retry instead of asking again at once.
       if (res.status === 429) await new Promise((resolve) => setTimeout(resolve, 1_200));
     } catch (e) {
@@ -90,7 +90,7 @@ async function jupJson<T>(path: string, init?: RequestInit): Promise<T> {
       clearTimeout(timer);
     }
   }
-  throw lastError instanceof Error && lastError.name !== 'AbortError' ? lastError : new Error('Jupiter did not answer in time. Try again in a moment.');
+  throw lastError instanceof Error && lastError.name !== 'AbortError' ? lastError : new Error('The swap route did not answer in time. Try again in a moment.');
 }
 
 interface JupQuote {
@@ -246,7 +246,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
       prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: MAX_PRIORITY_LAMPORTS, priorityLevel: 'high' } },
     }),
   });
-  if (!built.swapInstruction) throw new Error('Jupiter did not return a swap for this pair.');
+  if (!built.swapInstruction) throw new Error('No swap was returned for this pair.');
 
   const blockers: string[] = [];
 
@@ -306,7 +306,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
   ]);
   const tables = tableAddresses.map((address, n) => {
     const account = tableAccounts.value[n];
-    if (!account) throw new Error('A lookup table Jupiter needs could not be read. Try again.');
+    if (!account) throw new Error('A lookup table the swap needs could not be read. Try again.');
     return new web3.AddressLookupTableAccount({ key: new web3.PublicKey(address), state: web3.AddressLookupTableAccount.deserialize(bytesFromBase64(account.data[0])) });
   });
   const instructions = [

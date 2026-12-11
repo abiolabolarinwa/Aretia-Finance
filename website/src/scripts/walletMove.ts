@@ -299,7 +299,7 @@ export function openMove(): void {
         addrOk = c.tone === 'ok' || c.tone === 'warn';
       }
       route.textContent =
-        p.kind === 'bridge' ? `Moved by Circle from ${netName(p.from)} to ${netName(p.to)}. You see the fee and the amount that arrives before you start.` : p.kind === 'send' && o ? `Sent on ${netName(net())}. For someone on another network, move it to your own wallet there first.` : '';
+        p.kind === 'bridge' ? `Moved as native USDC from ${netName(p.from)} to ${netName(p.to)}. You see the fee and the amount that arrives before you start.` : p.kind === 'send' && o ? `Sent on ${netName(net())}. For someone on another network, move it to your own wallet there first.` : '';
       const ready = p.kind !== 'blocked' && now !== null && now > 0 && !over && addrOk;
       go.disabled = !ready;
       go.textContent = !o ? 'Choose what to move' : now === null || now <= 0 ? 'Enter an amount' : over ? 'Not enough balance' : p.kind === 'blocked' ? p.reason : !addrOk ? 'Check the address' : `Review moving ${sym}`;

@@ -205,8 +205,8 @@ export function checkTicket(o: { notional: number; margin: number; available: nu
   if (!(o.margin > 0)) return no('Enter an amount.');
   if (o.leverage < 1 || o.leverage > o.maxLeverage) return no(`Leverage must be between 1x and ${o.maxLeverage}x on this market.`);
   if (Number(roundSize(o.size, o.szDecimals)) <= 0) return no('The amount is too small for this market.');
-  if (o.notional < MIN_ORDER_USD) return no(`Hyperliquid's smallest order is $${MIN_ORDER_USD} (amount x leverage).`);
-  if (o.available !== null && o.margin > o.available) return no('Not enough available margin. Deposit USDC to your Hyperliquid account first.');
+  if (o.notional < MIN_ORDER_USD) return no(`Smallest order is $${MIN_ORDER_USD} (amount x leverage).`);
+  if (o.available !== null && o.margin > o.available) return no('Not enough available margin. Add funds to your perps account first.');
   if (o.capUsd != null && o.margin > o.capUsd) return no(`During the early access, margin per order is capped at $${o.capUsd}.`);
   return { ok: true, problem: null };
 }

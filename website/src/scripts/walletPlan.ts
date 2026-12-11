@@ -430,7 +430,7 @@ export function initPlan(root: HTMLElement, rt: CrossChainRuntime): { draw(): vo
     more.addEventListener('toggle', () => { s.advanced = more.open; if (!more.open) { s.buyOn = s.deliverTo; s.review = null; } });
     more.append(
       el('summary', { text: 'Buy on a different network first, then move it' }),
-      el('p', { class: 'wapp__fine', text: 'Only useful if the provider charges less on another network. It adds a second step (a Circle transfer that you also approve), so it takes longer.' }),
+      el('p', { class: 'wapp__fine', text: 'Only useful if the provider charges less on another network. It adds a second step (a USDC transfer that you also approve), so it takes longer.' }),
       select('Buy USDC on', chains.map((c) => ({ value: c, label: CHAINS[c].name })), s.buyOn, (v) => { s.buyOn = v as ChainId; s.advanced = true; s.review = null; draw(); }),
     );
     const review = el('button', { class: 'wapp__btn wapp__btn--ghost', text: s.busy ? 'Checking…' : 'Review the plan', attrs: { type: 'button' } });

@@ -1909,7 +1909,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         showTransferMode('trade');
         if (target) crossTrade.prefill(chain, target.mint);
       });
-      more.append(banner('info', `Same-chain swap on ${info.name}. To pay with a token on another network, use a cross-chain trade: swap to USDC, move it with Circle, swap again, each step signed by you.`), across);
+      more.append(banner('info', `Same-chain swap on ${info.name}. To pay with a token on another network, use a cross-chain trade: swap to USDC, move it across, swap again, each step signed by you.`), across);
     } else more.append(banner('info', `Same-chain swap on ${info.name}. Cross-chain swaps are not available yet.`));
     const slip = el('div', { class: 'wapp__slip', attrs: { role: 'group', 'aria-label': 'Slippage' } });
     slip.append(el('span', { class: 'wapp__eyebrow', text: 'Slippage' }));

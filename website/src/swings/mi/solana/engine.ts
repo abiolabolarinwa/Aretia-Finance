@@ -445,7 +445,17 @@ export async function tradesFromSignatures(d: SolDeps, pool: MiPool, sigs: reado
   const skipped: SkippedTx[] = [];
   const wanted = sigs.filter((s) => s.err === null || s.err === undefined);
   for (let i = 0; i < wanted.length; i += 4) {
-    const txs = await Promise.all(wanted.slice(i, i + 4).map(async (s) => ({ s, tx: await readTx(d.rpc, s.signature, d.commitment) })));
+    let txs: { s: SigInfo; tx: TxJson | null }[];
+    try {
+      txs = await Promise.all(wanted.slice(i, i + 4).map(async (s) => ({ s, tx: await readTx(d.rpc, s.signature, d.commitment) })));
+    } catch (e) {
+      // The node refused partway (a busy pool such as SOL/USDC on Orca makes ~75 transactions a minute, and a rate limit always comes):
+      // keep the trades already read, which are the newest, instead of losing them all. The cursor stays, so the rest is read next pass.
+      // A refusal before anything was read is still a failure, as before.
+      if (i === 0) throw e;
+      unavailable += wanted.length - i;
+      break;
+    }
     for (const { s, tx } of txs) {
       if (tx === null) {
         // Waited for while young (the pool's cursor stays); skipped and recorded once past the grace period.

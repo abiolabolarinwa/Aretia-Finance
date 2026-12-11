@@ -19,8 +19,16 @@ function initSmoothScroll(): void {
   if (reducedMotion() || !finePointer()) return;
   // The wallet is an app, not a scrolling story: its lists grow and redraw with live data and it has its own scroll areas, and smooth
   // scrolling there pulled the page back down after the person scrolled up. It keeps the browser's own scrolling.
-  if (location.pathname.startsWith('/wallet')) return;
-  lenis = new Lenis({ duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 4), smoothWheel: true });
+  // (The wallet also answers at its clean addresses, /discover, /perps and so on: the wallet page itself is what counts.)
+  if (location.pathname.startsWith('/wallet') || document.querySelector('[data-wapp]')) return;
+  lenis = new Lenis({ duration: 1.1, easing: (t) => 1 - Math.pow(1 - t, 4), smoothWheel: true,
+    // A panel that scrolls on its own (perps positions, lists, menus) takes the wheel itself: without this only dragging its bar moved it.
+    prevent: (node) => {
+      if (node === document.documentElement || node === document.body) return false;
+      const oy = getComputedStyle(node).overflowY;
+      return (oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight + 1;
+    },
+  });
   lenis.on('scroll', ScrollTrigger.update);
   gsap.ticker.add((time) => lenis?.raf(time * 1000));
   gsap.ticker.lagSmoothing(0);

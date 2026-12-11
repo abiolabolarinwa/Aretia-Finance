@@ -16,7 +16,15 @@ describe('the live recipient check on phones', () => {
     expect(checkRecipient(EVM, 'solana', [], []).tone).toBe('bad');
   });
   it('accepts a .sns name on Solana and leaves its address to Review', () => {
-    expect(checkRecipient('bonfida.sol', 'solana', [], []).tone).toBe('ok');
+    expect(checkRecipient('bonfida.sns', 'solana', [], []).tone).toBe('ok');
+    // .sol names are refused at Review, so they must not look fine here.
+    expect(checkRecipient('bonfida.sol', 'solana', [], []).tone).toBe('bad');
+  });
+  it('accepts an @username and an email on any network, as Pay looks them up at Review', () => {
+    expect(checkRecipient('@ada_99', 'solana', [], []).tone).toBe('ok');
+    expect(checkRecipient('@ada_99', 'ethereum', [], []).tone).toBe('ok');
+    expect(checkRecipient('ada@example.com', 'polygon', [], []).tone).toBe('ok');
+    expect(checkRecipient('@a', 'solana', [], []).tone).toBe('bad');
   });
   it('marks a new recipient as a warning and a saved one as fine', () => {
     expect(checkRecipient(SOL, 'solana', [], []).tone).toBe('warn');

@@ -108,7 +108,7 @@ export const WALLET_TOURS: TourConfig[] = [
       { view: 'send', ...connectFirst('Pay') },
       { target: '.wapp-pay__hub', title: 'Three ways to pay', body: 'Send a token to an address, cash out or top up with USDC, or move USDC from one network to another.', placement: 'bottom' },
       { target: '[data-send-asset]', title: 'What to send', body: 'Pick SOL or any token you hold.', placement: 'bottom' },
-      { target: '[data-send-to]', title: 'Who gets it', body: 'Paste an address or type a .sns name. Check the full address: transfers cannot be reversed.', placement: 'bottom' },
+      { target: '[data-send-to]', title: 'Who gets it', body: 'Paste an address, or type an @username, an email or a .sns name. Check the full address: transfers cannot be reversed.', placement: 'bottom' },
       { target: '[data-send-amount]', title: 'How much', body: 'Type an amount, or press Max. Some tokens take a fee on every move, so the receiver can get slightly less.', placement: 'bottom' },
       { target: '[data-send-form] button[type="submit"]', title: 'Review before you sign', body: 'Review shows the whole transaction first. Then your own wallet asks you to approve it. Aretia never holds your keys.', placement: 'top' },
     ],

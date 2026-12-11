@@ -22,7 +22,7 @@ const looksLikeName = (v: string): boolean => /^[^\s@/:]+\.[a-z][a-z0-9-]*$/i.te
 export function checkSendInput(i: SendInput): string | null {
   const target = i.target.trim();
   const amount = i.amountText.trim();
-  if (!target) return 'Enter who to send to: a Solana address or a .sns name.';
+  if (!target) return 'Enter who to send to: an address, an @username, an email or a .sns name.';
   if (/^0x[0-9a-fA-F]{40}$/.test(target)) return 'That is an Ethereum-style address. This sends on Solana, so it needs a Solana address or a .sns name.';
   if (isSolanaAddress(target)) {
     if (target === i.from) return 'That is your own address. Enter the address you want to send to.';

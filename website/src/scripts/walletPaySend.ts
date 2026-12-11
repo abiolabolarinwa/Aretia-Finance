@@ -15,7 +15,10 @@ import { canScan, parseScanned, scanQr } from './walletQrScan';
 import type { StorageLike } from '../swings/history.js';
 
 const EVM = /^0x[0-9a-fA-F]{40}$/;
-const SNS = /^[^\s@/:]+\.sol$|^[^\s@/:]+\.sns$/i;
+const SNS = /^[^\s@/:]+\.sns$/i;
+const SOL_NAME = /^[^\s@/:]+\.sol$/i;
+const USERNAME = /^@[a-z0-9_]{3,20}$/i;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type RecipientCheck = { tone: 'ok' | 'warn' | 'bad' | 'none'; text: string };
 
@@ -27,9 +30,14 @@ export function checkRecipient(value: string, network: string, own: readonly str
   const evm = network !== 'solana';
   const lower = v.toLowerCase();
   if (own.some((o) => o && o.toLowerCase() === lower)) return { tone: 'bad', text: 'This is your own address.' };
+  // @username and email are looked up when Review is pressed (src/profile/onboard.ts), on any network.
+  if (USERNAME.test(v)) return { tone: 'ok', text: `An Aretia username: their ${name} address is shown at Review.` };
+  if (v.startsWith('@')) return { tone: 'bad', text: 'A username has 3 to 20 letters, numbers or underscores after the @.' };
+  if (EMAIL.test(v)) return { tone: 'ok', text: 'An email: their Aretia wallet is shown at Review.' };
+  if (!evm && SOL_NAME.test(v)) return { tone: 'bad', text: '.sol names are not looked up any more. Ask for their .sns name, @username or address.' };
   if (!evm && SNS.test(v)) return { tone: 'ok', text: 'A .sns name: the address it points to is shown at Review.' };
   const valid = evm ? EVM.test(v) : isSolanaAddress(v);
-  if (!valid) return { tone: 'bad', text: evm ? `Not a ${name} address: it starts with 0x and has 42 characters.` : `Not a Solana address or .sns name.` };
+  if (!valid) return { tone: 'bad', text: evm ? `Not a ${name} address (0x and 42 characters), @username or email.` : 'Not a Solana address, .sns name, @username or email.' };
   if (saved.some((s) => s.toLowerCase() === lower)) return { tone: 'ok', text: `A saved recipient · valid ${name} address.` };
   return { tone: 'warn', text: `Valid ${name} address. New recipient: check every character at Review.` };
 }

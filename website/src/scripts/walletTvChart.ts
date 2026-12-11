@@ -66,6 +66,8 @@ export interface TvChart {
   dispose(): void;
   /** Shows another timeframe ('1', '15', '60', '240' or '1D'). */
   setInterval?(interval: string): void;
+  /** Horizontal lines across the chart at given prices (entry, liquidation, take profit, stop loss); replaces the last set. */
+  setLines?(lines: readonly { price: number; text: string; color: string }[]): void;
 }
 
 /** What the clean phone chart leaves out, on top of what every chart leaves out. */
@@ -574,7 +576,51 @@ export function mountTvChart(
     })
     .catch(unavailable);
 
+  let wantLines: readonly { price: number; text: string; color: string }[] = [];
+  let lineIds: unknown[] = [];
+  const drawLines = (): void => {
+    if (!chartReady || !widget) return;
+    type C = { createShape?(p: { time?: number; price: number }, o: Record<string, unknown>): unknown; removeEntity?(id: unknown): void };
+    let c: C;
+    try {
+      c = (widget as unknown as { activeChart(): C }).activeChart();
+    } catch {
+      return;
+    }
+    for (const id of lineIds) {
+      try {
+        c.removeEntity?.(id);
+      } catch {
+        // already gone
+      }
+    }
+    lineIds = [];
+    const now = Math.floor(Date.now() / 1000);
+    for (const l of wantLines) {
+      try {
+        const made = c.createShape?.({ time: now, price: l.price }, { shape: 'horizontal_line', lock: true, disableSelection: true, disableSave: true, disableUndo: true, zOrder: 'top', overrides: { linecolor: l.color, linewidth: 1, linestyle: 2, showLabel: true, text: l.text, textcolor: l.color, fontsize: 11, horzLabelsAlign: 'left', vertLabelsAlign: 'bottom', showPrice: true } });
+        void Promise.resolve(made).then((id) => {
+          if (id !== undefined && id !== null) lineIds.push(id);
+        });
+      } catch {
+        // this library build cannot draw shapes
+      }
+    }
+  };
+  const readyWatch = setInterval(() => {
+    if (chartReady) {
+      clearInterval(readyWatch);
+      drawLines();
+    }
+  }, 500);
+
   return {
+    setLines(lines) {
+      const key = (ls: readonly { price: number; text: string }[]): string => ls.map((l) => `${l.text}@${l.price}`).join('|');
+      if (key(lines) === key(wantLines) && lineIds.length === lines.length) return;
+      wantLines = lines;
+      drawLines();
+    },
     setInterval(interval: string) {
       if (!SUPPORTED_RESOLUTIONS.includes(interval)) return;
       lastInterval = interval;
@@ -586,6 +632,7 @@ export function mountTvChart(
     },
     dispose() {
       disposed = true;
+      clearInterval(readyWatch);
       themeWatch.disconnect();
       stopRoom?.();
       if (restartTimer !== null) clearTimeout(restartTimer);

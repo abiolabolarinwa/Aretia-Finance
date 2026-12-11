@@ -5785,4 +5785,19 @@ const sendTips = [
 
   /* No floating island on Perps (owner 2026-12-11). */
   body:has([data-wapp][data-view='perps']) .wapp-island { display: none !important; }
+
+  /* Perps desk v3 (2026-12-11): like the best trading screens: markets | a tall chart with the account under it | the order panel with the
+     order book under it. The chart box had one child in an 'auto' row, so the chart shrank to its own minimum: it now fills the box. */
+  @media (min-width: 1081px) {
+    .wpd-chart { display: flex !important; flex-direction: column; }
+    .wpd-chart > .wpp-detail__chart { flex: 1 1 auto; height: auto !important; min-height: 320px !important; }
+    .wpd-grid, .wpd-grid.has-rail { grid-template-columns: minmax(0, 1fr) 300px !important; grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 28%) !important;
+      grid-template-areas: 'bar order' 'chart order' 'chart book' 'bottom book' !important; }
+    .wpd-order { align-self: start !important; max-height: 62vh !important; }
+    .wpd-grid .wpp-book { align-self: stretch; }
+  }
+  @media (min-width: 1440px) {
+    .wpd-grid.has-rail { grid-template-columns: 230px minmax(0, 1fr) 300px !important;
+      grid-template-areas: 'rail bar order' 'rail chart order' 'rail chart book' 'rail bottom book' !important; }
+  }
 </style>

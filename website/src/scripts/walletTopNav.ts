@@ -146,7 +146,11 @@ export function initTopNav(): void {
   const homeIsland = (): void => {
     island = document.querySelector<HTMLElement>('[data-wapp-island]') ?? island;
     if (!island) return;
-    if (!island.isConnected || (root.dataset.page !== 'swings' && island.parentElement !== bar)) bar.append(island);
+    const slot = document.querySelector<HTMLElement>('[data-stats-island]');
+    const slotLive = !!slot && slot.isConnected && root.dataset.page === 'swings';
+    if (slotLive) {
+      if (island.parentElement !== slot) slot!.append(island);
+    } else if (island.parentElement !== bar) bar.append(island);
   };
   new MutationObserver(homeIsland).observe(root, { attributes: true, attributeFilter: ['data-page'] });
   setInterval(homeIsland, 1500);

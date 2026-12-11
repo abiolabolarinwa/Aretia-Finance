@@ -12,7 +12,7 @@ import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { loadChartingLibrary, mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
-import { cachedLogo } from '../swings/tokens/logos.js';
+import { cachedLogo, ensureLogos, nativeLogo } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { onAretiaChecks } from '../lib/aretiaChecks.js';
 import { tokenShare, walletTokenPath } from './tokenPageCore';
@@ -599,9 +599,10 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
         a.setAttribute('href', walletTokenPath(r.chain, r.address));
         const pic = el('span', 'wpp-pic');
         pic.style.width = pic.style.height = '24px';
-        if (r.icon) {
+        const icon = r.icon ?? cachedLogo(r.chain, r.address) ?? nativeLogo(r.chain, r.address);
+        if (icon) {
           const img = el('img');
-          img.src = r.icon;
+          img.src = icon;
           img.alt = '';
           img.loading = 'lazy';
           img.addEventListener('error', () => img.remove());
@@ -622,6 +623,9 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
       .then((r) => {
         rows = r;
         draw();
+        // The index has no pictures for most tokens: fetch the missing ones (cached for the session), then redraw.
+        const missing = r.filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
+        if (missing.length) void ensureLogos(chain, missing).then((got) => got && draw()).catch(() => undefined);
       })
       .catch(() => draw());
   };

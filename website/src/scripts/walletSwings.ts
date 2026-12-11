@@ -2957,12 +2957,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const cell = (label: string, value: string, title: string): HTMLElement => el('div', { class: 'wapp-mt__stat', attrs: { title } }, [el('span', { class: 'wapp__fine', text: label }), el('strong', { text: value })]);
       const scope = `across the ${s?.pools ?? 0} pools Aretia's index has a stored trade for on ${where}. It counts the pools the index follows, with $1,000 or more of liquidity, that pass the same wash-trading checks as the busiest-venues card (so the two add up to one figure), not the whole market.${s && s.excludedPools > 0 ? ` Left out: ${s.excludedPools} pool${s.excludedPools === 1 ? '' : 's'} claiming ${compactUsd(s.excludedVolume24hUsd)} of volume, because a pool trading more than 100 times its own liquidity in a day, trading hundreds of times from a handful of accounts, or whose few accounts each turn its liquidity over several times a day, is wash trading or a broken price.` : ''}${s && s.cappedPools > 0 ? ` ${s.cappedPools} busy pool${s.cappedPools === 1 ? '' : 's'} traded more than 5,000 times, and only the newest 5,000 are counted, so these figures are a floor.` : ''}`;
       host.append(cell('24H VOLUME', s ? compactUsd(s.volume24hUsd) : '–', `Money traded in the last 24 hours ${scope}`));
+      // Computers: the new-tokens island sits in the middle of this bar (owner 2026-12-11), then the day's transactions.
+      const islandSlot = el('div', { class: 'wapp-mt__stat wapp-mt__islandslot' });
+      const island = document.querySelector<HTMLElement>('[data-wapp-island]');
+      if (island && window.matchMedia('(min-width: 1081px)').matches) {
+        islandSlot.append(island);
+        host.append(islandSlot);
+      }
       host.append(cell('24H TXNS', s ? `${s.txns24h.toLocaleString('en-US')}${s.cappedPools > 0 ? '+' : ''}` : '–', `Buys plus sells in the last 24 hours ${scope}`));
-      const now = Date.now();
-      const first = blocks[0];
-      const value = blocks.length === 0 ? '–' : m.chain === '' ? blocks.reduce((sum, b) => sum + b.block, 0).toLocaleString('en-US') : `${blocks[0]!.block.toLocaleString('en-US')} ${agoText(blocks[0]!.seenAt, now)}`.trim();
-      const title = blocks.length === 0 ? 'The index has not seen a block on this network yet.' : `The newest block (Solana: slot) Aretia's index has seen: ${blocks.map((b) => `${CHAIN_SHORT[b.chain] ?? b.chain} ${b.block.toLocaleString('en-US')} ${agoText(b.seenAt, now)}`.trim()).join('; ')}.`;
-      host.append(cell(m.chain === '' ? 'LATEST BLOCK (all networks, total)' : 'LATEST BLOCK', first ? value : '–', title));
     }
     async function loadStats(): Promise<void> {
       const got = await fetchMarketStats();

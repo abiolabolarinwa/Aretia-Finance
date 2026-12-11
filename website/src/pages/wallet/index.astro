@@ -5644,4 +5644,15 @@ const sendTips = [
   .wapp-chip__addr { display: block; padding: 0; font: inherit; font-size: 12px; color: var(--color-muted); background: none; border: 0; text-align: left; cursor: pointer; }
   .wapp-chip__addr em { font-style: normal; font-weight: 700; font-size: 10px; letter-spacing: 0.04em; color: var(--color-brand-bright, #818cf8); }
   .wapp-chip__addr:hover { color: var(--color-strong); }
+
+  /* One-step buy across networks in the swap card: an amount in dollars, what it buys, one button. */
+  .wapp-xbuy { display: grid; gap: 10px; width: 100%; margin-top: 6px; }
+  .wapp-xbuy__amount { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 26px; font-weight: 700; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 14px; }
+  .wapp-xbuy__input { flex: 1; min-width: 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; outline: none; }
+  .wapp-xbuy__amount .wapp__chip { flex: none; font-size: 12px; }
+  .wapp-xbuy__get { min-height: 20px; margin: 0; font-size: 15px; font-weight: 600; color: var(--color-strong); }
+  .wapp-xbuy__get.is-bad { color: #f59e0b; }
+  .wapp-xbuy__go { width: 100%; min-height: 48px; font-size: 16px; }
+  .wapp-xbuy__note { margin: 0; font-size: 13px; color: var(--color-muted); }
+  .wapp-xbuy__note:empty { display: none; }
 </style>

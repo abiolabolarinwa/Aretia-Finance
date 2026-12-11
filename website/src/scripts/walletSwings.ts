@@ -86,6 +86,7 @@ import { createTokenPage } from './walletTokenPage';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/balance/payWith.js';
+import { CROSS_CHAINS, SOLANA_STABLES, crossBuyAvailable, crossQuote, crossSend, crossWait, dollarsToUnits, shortTokens, type CrossQuote } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
 import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
@@ -1211,6 +1212,119 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.from && currentBalance() === 0n && autoPayWith()) return;
   });
 
+  /** Shown only after the server said it can pay network fees (asked once). */
+  let crossOn = false;
+  void crossBuyAvailable().then((on) => {
+    crossOn = on;
+    if (on) render();
+  });
+  /** Kept across redraws so typing is not lost: the amount, the latest price and what is happening. */
+  const cross = { text: '', quote: null as CrossQuote | null, busy: '' as '' | 'pricing' | 'signing' | 'buying', note: '', timer: 0, seq: 0 };
+  /**
+   * "Buy with your balance" when the money is on Solana: an amount in dollars, what it buys, one button. Everything it costs (Aretia's
+   * fee, the network fees, the cross-network fee) comes out of that amount; none of it is shown as a separate step.
+   */
+  function crossPanel(held: HeldRow[]): HTMLElement | null {
+    const to = s.to;
+    const evmTo = evm.account;
+    const solUser = host.getAddress();
+    const signTransaction = (window as unknown as { AretiaWallet?: { getWalletContextState(): { signTransaction?: (tx: unknown) => Promise<unknown> } } }).AretiaWallet?.getWalletContextState().signTransaction;
+    if (!crossOn || !to || !evmTo || !solUser || !signTransaction || !(CROSS_CHAINS as readonly string[]).includes(s.chain) || !/^0x[0-9a-fA-F]{40}$/.test(to.mint)) return null;
+    const stables = held.filter((r) => r.chain === 'solana' && r.address && SOLANA_STABLES[r.address] && r.value >= 2).sort((a, b) => b.value - a.value);
+    const from = stables[0];
+    if (!from?.address) return null;
+    const mint = from.address;
+    const maxUsd = Math.floor(from.value * 100) / 100;
+    const box = el('div', { class: 'wapp-xbuy' });
+    const amount = el('label', { class: 'wapp-xbuy__amount' });
+    const input = el('input', { class: 'wapp-xbuy__input', attrs: { inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Amount in dollars' } }) as HTMLInputElement;
+    input.value = cross.text;
+    const max = el('button', { class: 'wapp__chip wapp__chip--btn', text: `Max $${maxUsd.toFixed(2)}`, attrs: { type: 'button' } });
+    amount.append(el('span', { text: '$' }), input, max);
+    const get = el('p', { class: 'wapp-xbuy__get' });
+    const buy = el('button', { class: 'wapp__btn wapp__btn--primary wapp-xbuy__go', attrs: { type: 'button' } });
+    const note = el('p', { class: 'wapp-xbuy__note', attrs: { role: 'status' } });
+    const draw = (): void => {
+      const units = dollarsToUnits(cross.text);
+      const over = units !== null && Number(units) / 1e6 > from.value;
+      const q = cross.quote;
+      get.textContent = over ? `You have $${maxUsd.toFixed(2)}` : cross.busy === 'pricing' ? 'Getting the price…' : q ? `You get ≈ ${shortTokens(q.receive.formatted)} ${q.receive.symbol || to.symbol}` : '';
+      get.classList.toggle('is-bad', over);
+      buy.textContent = cross.busy === 'signing' ? 'Confirm in your wallet…' : cross.busy === 'buying' ? 'Buying…' : `Buy ${to.symbol}`;
+      buy.disabled = !q || over || cross.busy !== '';
+      note.textContent = cross.note;
+    };
+    const price = (): void => {
+      window.clearTimeout(cross.timer);
+      cross.quote = null;
+      cross.note = '';
+      const units = dollarsToUnits(cross.text);
+      if (!units || units < 2_000_000n || Number(units) / 1e6 > from.value) {
+        cross.busy = '';
+        if (units && units < 2_000_000n) cross.note = 'The smallest buy is $2.';
+        return draw();
+      }
+      cross.busy = 'pricing';
+      draw();
+      const mine = ++cross.seq;
+      cross.timer = window.setTimeout(() => {
+        void crossQuote({ user: solUser, recipient: evmTo, chain: s.chain, token: to.mint, mint, units })
+          .then((q) => {
+            if (mine !== cross.seq) return;
+            cross.quote = q;
+          })
+          .catch((e: unknown) => {
+            if (mine === cross.seq) cross.note = e instanceof Error ? e.message : 'No price right now.';
+          })
+          .finally(() => {
+            if (mine !== cross.seq) return;
+            cross.busy = '';
+            draw();
+          });
+      }, 450);
+    };
+    input.addEventListener('input', () => {
+      cross.text = input.value;
+      price();
+    });
+    max.addEventListener('click', () => {
+      cross.text = maxUsd.toFixed(2);
+      input.value = cross.text;
+      price();
+    });
+    buy.addEventListener('click', () => {
+      const q = cross.quote;
+      if (!q || cross.busy) return;
+      cross.busy = 'signing';
+      cross.note = '';
+      draw();
+      void (async (): Promise<void> => {
+        const id = await crossSend(q, signTransaction);
+        cross.busy = 'buying';
+        draw();
+        const end = await crossWait(id);
+        const got = `${shortTokens(q.receive.formatted)} ${q.receive.symbol || to.symbol}`;
+        cross.note = end === 'done' ? `Done. ${got} is in your wallet.` : end === 'failed' ? 'The buy did not go through. Your money is returned to your balance.' : `Almost there. ${got} will show in your wallet shortly.`;
+        if (end === 'done') {
+          cross.text = '';
+          cross.quote = null;
+          input.value = '';
+        }
+      })()
+        .catch((e: unknown) => {
+          const m = e instanceof Error ? e.message : '';
+          cross.note = /reject|denied|cancel/i.test(m) ? 'Cancelled. Nothing was spent.' : m || 'Something went wrong. Nothing was spent.';
+        })
+        .finally(() => {
+          cross.busy = '';
+          draw();
+        });
+    });
+    draw();
+    box.append(amount, get, buy, note);
+    return box;
+  }
+
   /** Under "You pay": what is held, and 10% / 50% / Max buttons for filling the amount in one tap. */
   function shareRow(): HTMLElement {
     const row = el('div', { class: 'wapp__swap-quick' });
@@ -1234,6 +1348,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         };
         void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
       });
+      // One-step buy: the money is USDC/USDT on Solana and the token is on an Ethereum-style network. "$X -> N tokens", one signature.
+      const cross = crossPanel(held);
+      if (cross) {
+        row.append(cross);
+        return row;
+      }
       // Say where the money is, not what is missing: "Your $10.99 is on Solana".
       const where = richestChain(held);
       const whereName = where ? (CHAINS as Record<string, { name: string }>)[where.chain]?.name ?? where.chain : null;

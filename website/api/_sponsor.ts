@@ -19,6 +19,8 @@ import nacl from 'tweetnacl';
 import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
 import type { D1Like } from './_d1Rest.js';
 import { checkSponsoredCctp, RECLAIM_AFTER_MS, reclaimInstruction } from './_sponsorCctp.js';
+import { buildCrossBuy, checkSignedBuy, COST_LAMPORTS, relayStatus } from './_crossBuy.js';
+import { ARETIA_FEE_BPS } from '../src/swings/core/fee.js';
 
 export interface SponsorEnv extends ProxyEnv {
   SOLANA_SPONSOR_SECRET?: string;
@@ -26,6 +28,8 @@ export interface SponsorEnv extends ProxyEnv {
   /** Most lamports the fee payer may spend in a day (default 0.5 SOL). */
   SPONSOR_DAILY_LAMPORTS?: string;
   CRON_SECRET?: string;
+  /** Sent to Relay for one-step buys across networks (api/_crossBuy.ts), when set. */
+  RELAY_API_KEY?: string;
 }
 /** Gas-free deposits per wallet per day. */
 const DEPOSITS_PER_WALLET_PER_DAY = 5;
@@ -203,6 +207,7 @@ export async function handleSponsor(input: SponsorInput & { auth?: string | null
   if (body.op === 'terms') {
     return json(200, termsOf(payer.publicKey.toBase58(), usd));
   }
+  if (typeof body.op === 'string' && body.op.startsWith('crossbuy-')) return crossBuy(input, web3, payer, usd, body as Record<string, unknown>);
   if ((body.op !== 'send' && body.op !== 'cctp') || typeof body.tx !== 'string' || body.tx.length > 2400) return json(400, { error: 'bad-request' });
   if (overLimit(`sponsor:${input.ip}`, input.now)) return json(429, { error: 'rate-limit', message: 'Too many trades at once. Wait a moment.' });
   let tx: Web3.VersionedTransaction;
@@ -294,4 +299,60 @@ async function reclaimRecords(input: SponsorInput & { auth?: string | null }) {
     }
   }
   return json(200, { reclaimed: done.length, skipped: skipped.length });
+}
+
+/** One-step buys across networks: build (quote), send, status. See api/_crossBuy.ts. */
+async function crossBuy(input: SponsorInput, web3: typeof Web3, payer: Web3.Keypair, usd: number, body: Record<string, unknown>) {
+  const url = rpcUrl(input.env);
+  const secret = input.env.SOLANA_SPONSOR_SECRET!;
+  const relayKey = input.env.RELAY_API_KEY?.trim() || undefined;
+  if (body.op === 'crossbuy-status') {
+    if (typeof body.requestId !== 'string' || !/^0x[0-9a-f]{64}$/i.test(body.requestId)) return json(400, { error: 'bad-request' });
+    try {
+      return json(200, { status: await relayStatus(input.fetchImpl, body.requestId, relayKey) });
+    } catch {
+      return json(200, { status: 'pending' });
+    }
+  }
+  if (overLimit(`crossbuy:${input.ip}`, input.now)) return json(429, { error: 'rate-limit', message: 'Too many at once. Wait a moment.' });
+  if (body.op === 'crossbuy-quote') {
+    const str = (k: string): string => (typeof body[k] === 'string' ? (body[k] as string) : '');
+    const units = /^[0-9]{1,15}$/.test(str('units')) ? BigInt(str('units')) : 0n;
+    const token = str('token');
+    if (!STABLE_MINTS.includes(str('mint')) || !/^0x[0-9a-fA-F]{40}$/.test(str('recipient')) || !/^0x[0-9a-fA-F]{40}$/.test(token)) return json(400, { error: 'bad-request' });
+    try {
+      const out = await buildCrossBuy(
+        { user: str('user'), recipient: str('recipient'), chain: str('chain'), token, mint: str('mint'), units },
+        { web3, payer, secret, relayKey, feeWallet: FEE_WALLET, feeBps: ARETIA_FEE_BPS, networkCharge: chargeFor(COST_LAMPORTS, usd), rpc: (m, p) => rpc(input.fetchImpl, url, m, p), fetchImpl: input.fetchImpl, now: input.now },
+      );
+      return out.ok ? json(200, out) : json(out.status, { error: 'quote', message: out.message });
+    } catch {
+      return json(502, { error: 'upstream', message: 'No price for this token right now. Try again in a moment.' });
+    }
+  }
+  if (body.op !== 'crossbuy-send' || typeof body.tx !== 'string' || body.tx.length > 2400 || typeof body.ticket !== 'string' || body.ticket.length > 1000) return json(400, { error: 'bad-request' });
+  let tx: Web3.VersionedTransaction;
+  try {
+    tx = web3.VersionedTransaction.deserialize(Uint8Array.from(atob(body.tx), (c) => c.charCodeAt(0)));
+  } catch {
+    return json(400, { error: 'bad-request' });
+  }
+  const c = await checkSignedBuy(web3, tx, body.ticket, secret, payer.publicKey.toBase58(), input.now);
+  if (!c.ok) return json(422, { error: 'refused', message: `This buy could not be sent: ${c.reason}.` });
+  const db = input.db!;
+  const daily = Number(input.env.SPONSOR_DAILY_LAMPORTS ?? '') || 500_000_000;
+  const row = (await db.prepare('select coalesce(sum(lamports), 0) as spent, sum(case when user = ? then 1 else 0 end) as mine from sponsored_tx where at > ?').bind(c.user, input.now - DAY).all<{ spent?: number; mine?: number }>()).results?.[0];
+  if (Number(row?.mine ?? 0) >= PER_WALLET_PER_DAY) return json(429, { error: 'wallet-cap', message: 'This wallet has reached today’s limit. Try again tomorrow.' });
+  if (Number(row?.spent ?? 0) + COST_LAMPORTS > daily) return json(429, { error: 'daily-cap', message: 'Buying is busy right now. Try again later.' });
+  tx.sign([payer]);
+  const wire = btoa(String.fromCharCode(...tx.serialize()));
+  try {
+    const sim = await rpc<{ value: { err: unknown } }>(input.fetchImpl, url, 'simulateTransaction', [wire, { encoding: 'base64', sigVerify: true, commitment: 'confirmed' }]);
+    if (sim.value.err !== null) return json(422, { error: 'simulation', message: 'Your balance could not cover this buy. Nothing was spent.' });
+    const signature = await rpc<string>(input.fetchImpl, url, 'sendTransaction', [wire, { encoding: 'base64', skipPreflight: true, maxRetries: 3 }]);
+    await db.prepare('insert into sponsored_tx (signature, user, lamports, paid_units, paid_mint, at) values (?, ?, ?, ?, ?, ?)').bind(signature, c.user, COST_LAMPORTS, '0', 'crossbuy', input.now).run();
+    return json(200, { signature, requestId: c.requestId });
+  } catch {
+    return json(502, { error: 'upstream', message: 'The buy could not be sent. Nothing was spent.' });
+  }
 }

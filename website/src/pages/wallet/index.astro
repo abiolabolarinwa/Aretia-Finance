@@ -5679,4 +5679,28 @@ const sendTips = [
   .wapp-xbuy__go { width: 100%; min-height: 48px; font-size: 16px; }
   .wapp-xbuy__note { margin: 0; font-size: 13px; color: var(--color-muted); }
   .wapp-xbuy__note:empty { display: none; }
+
+  /* Perps on wide screens (2026-12-11): every market down the left, and one-tap dollar amounts in the order panel. */
+  @media (min-width: 1440px) {
+    .wpd-grid.has-rail { grid-template-columns: 250px minmax(0, 1fr) 280px 300px; grid-template-areas: 'rail bar bar bar' 'rail chart book order' 'rail bottom bottom order'; }
+  }
+  .wpd-rail { grid-area: rail; display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; overflow: hidden; }
+  .wpd-rail__find { padding: 8px 12px; font: inherit; font-size: 13px; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 10px; outline: none; }
+  .wpd-rail__tabs { display: flex; gap: 4px; }
+  .wpd-rail__tab { flex: 1; padding: 5px 0; font: inherit; font-size: 12px; font-weight: 600; color: var(--color-muted); background: none; border: 0; border-radius: 8px; cursor: pointer; }
+  .wpd-rail__tab[aria-pressed='true'] { color: var(--color-strong); background: var(--color-bg); }
+  .wpd-rail__list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0 -4px; }
+  .wpd-rail__row { display: flex; justify-content: space-between; gap: 8px; padding: 8px; color: var(--color-strong); text-decoration: none; border-radius: 10px; }
+  .wpd-rail__row:hover { background: var(--color-bg); }
+  .wpd-rail__row.is-on { background: color-mix(in srgb, var(--color-brand, #4f46e5) 14%, transparent); }
+  .wpd-rail__name, .wpd-rail__nums { display: grid; gap: 2px; min-width: 0; }
+  .wpd-rail__nums { text-align: right; font-variant-numeric: tabular-nums; }
+  .wpd-rail__row strong { font-size: 13px; font-weight: 600; }
+  .wpd-rail__row small { font-size: 11px; color: var(--color-muted); white-space: nowrap; }
+  .wpd-rail__row small.is-up { color: var(--ap-green, #16c784); }
+  .wpd-rail__row small.is-down { color: var(--ap-red, #ea3943); }
+  .wpp-tk__dollars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .wpp-tk__dollar { padding: 7px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); border: 0; border-radius: 9px; cursor: pointer; }
+  .wpp-tk__dollar:hover:not(:disabled) { background: color-mix(in srgb, var(--color-brand, #4f46e5) 16%, var(--ap-fill, var(--color-bg-alt))); }
+  .wpp-tk__dollar:disabled { opacity: 0.4; cursor: default; }
 </style>

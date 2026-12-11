@@ -931,6 +931,41 @@ export function initWalletApp(): void {
     );
     return box;
   }
+  /**
+   * The perps account (Hyperliquid) belongs in the balance too: its value (margin plus open profit or loss, and any USDC in the spot
+   * account) is read every 20 seconds for the connected Ethereum-style wallet and added to the total and the asset list.
+   */
+  let perpsValue: number | null = null;
+  let perpsFor: string | null = null;
+  async function readPerpsValue(): Promise<void> {
+    const who = evmAccount;
+    if (!who) {
+      if (perpsValue !== null) {
+        perpsValue = null;
+        renderDashboard();
+      }
+      return;
+    }
+    try {
+      const ask = (type: string) => fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type, user: who }) }).then((r) => r.json());
+      const [perp, spot] = (await Promise.all([ask('clearinghouseState'), ask('spotClearinghouseState')])) as [{ marginSummary?: { accountValue?: string } }, { balances?: { coin?: string; total?: string }[] }];
+      const v = Number(perp.marginSummary?.accountValue ?? 0) + (spot.balances ?? []).filter((b) => b.coin === 'USDC').reduce((t, b) => t + Number(b.total ?? 0), 0);
+      if (who !== evmAccount || !Number.isFinite(v)) return;
+      const next = v >= 0.01 ? Math.round(v * 100) / 100 : null;
+      if (next !== perpsValue || perpsFor !== who) {
+        perpsValue = next;
+        perpsFor = who;
+        renderDashboard();
+      }
+    } catch {
+      // keep the last value
+    }
+  }
+  window.setTimeout(() => void readPerpsValue(), 2500);
+  window.setInterval(() => {
+    if (!document.hidden) void readPerpsValue();
+  }, 20_000);
+
   function renderDashboard(error?: string): void {
     renderTopAssets();
     const total = $('[data-total]');
@@ -968,10 +1003,14 @@ export function initWalletApp(): void {
     const relevant = (h: Holding): boolean => isNativeMint(h.mint) || /^[a-z]+:native$/.test(h.mint) || (h.value !== null && h.value >= 0.01);
     const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
-    publishAssets(all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null })));
+    const perps = evmAccount && perpsFor === evmAccount ? perpsValue : null;
+    publishAssets([
+      ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null }] : []),
+      ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null })),
+    ]);
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
-    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd(counted > 0 ? sum : 0);
+    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd((counted > 0 ? sum : 0) + (perps ?? 0));
     renderAllocation(pricing ? null : all, sum);
     sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
             // Plain words: only say something when part of the wallet is left out of the total.
@@ -979,7 +1018,7 @@ export function initWalletApp(): void {
             return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
           })();
     // A new, empty wallet: the best-known coins to buy instead of an empty list.
-    if (all.length === 0) body.append(firstDollars(), popularList());
+    if (all.length === 0 && !perps) body.append(firstDollars(), popularList());
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);

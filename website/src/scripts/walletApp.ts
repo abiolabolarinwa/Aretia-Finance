@@ -51,7 +51,7 @@ import { listSkeleton } from '../lib/loader';
 import { guardRecipient } from '../swings/shield/guard';
 import { sendConfirmDisabled, sendRecipientGuard } from './walletSendGuard';
 import { rememberView, sidebarItemFor, viewToResume } from './walletNav';
-import { checkSendInput, sendAssetLabel } from './walletSendInput';
+import { checkSendInput, sendAssetLabel, explainSendError } from './walletSendInput';
 import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances, parseTokenAccountsResult, portfolioTotal, priceWithLiquidity, splitByPrice, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, type DexPricePair, type RawBalance } from './walletHoldings';
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
@@ -1479,7 +1479,7 @@ export function initWalletApp(): void {
     const guard = plan.blockers.length === 0 ? guardRecipient(plan.to, shield.book().list(), address) : null;
     if (guard) for (const f of guard.findings) card.append(banner(f.severity === 'bad' ? 'warn' : f.severity === 'ok' ? 'ok' : 'info', f.severity === 'ok' || f.severity === 'info' ? f.title : `${f.title} ${f.detail}`));
     for (const b of plan.blockers) card.append(banner('warn', b));
-    const simBanner = sim ? (sim.ok ? banner('ok', 'Simulation passed: the network would accept this transaction. No funds have moved.') : banner('warn', `Simulation failed, so this was not sent to your wallet: ${sim.error}`)) : null;
+    const simBanner = sim ? (sim.ok ? banner('ok', 'Checked: the network would accept this transfer. Nothing has moved yet.') : (console.info('[send] test run failed:', sim.error), banner('warn', explainSendError(sim.error)))) : null;
     if (simBanner) card.append(simBanner);
 
     const canGo = plan.blockers.length === 0 && sim?.ok === true;

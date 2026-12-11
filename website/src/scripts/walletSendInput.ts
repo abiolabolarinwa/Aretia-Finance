@@ -47,3 +47,20 @@ export function sendAssetLabel(h: { mint: string; symbol: string; name: string; 
   const tail = h.mint !== nativeMint && (duplicated || !h.name) ? ` · ${short(h.mint)}` : '';
   return `${h.symbol}${name} · ${amount}${tail}`;
 }
+
+/**
+ * A failed test run of a transfer, in plain words. The raw text is a line of program logs, which means nothing to most
+ * people, so it is never shown as it is: callers log it to the console for the team.
+ */
+export function explainSendError(raw: string | null): string {
+  const e = raw ?? '';
+  const none = 'Nothing was sent.';
+  if (/InvalidAccountForFee|InsufficientFundsForFee|InsufficientFundsForRent|insufficient lamports/i.test(e)) return `Your wallet needs a little more SOL (about 0.01) to pay the network fee. ${none}`;
+  // The SPL Token programs' own codes: 0x1 is too little balance, 0x11 a frozen account, 0x4 the wrong owner.
+  if (/insufficient funds|custom program error: 0x1\b/i.test(e)) return `Your balance is lower than this amount, perhaps because it changed a moment ago. Refresh and try a smaller amount. ${none}`;
+  if (/custom program error: 0x11\b|frozen/i.test(e)) return `This token account is frozen by the token's issuer, so it cannot move. ${none}`;
+  if (/custom program error: 0x4\b|owner does not match/i.test(e)) return `This wallet is not allowed to move this token. ${none}`;
+  if (/AccountNotFound|could not find account/i.test(e)) return `Your wallet has never held SOL, so it cannot send yet. Add a little SOL first. ${none}`;
+  if (/Blockhash ?not ?found|BlockhashNotFound/i.test(e)) return `The network was busy. Press Review again. ${none}`;
+  return `The network would not accept this transfer. Press Review again in a moment; if it keeps happening, refresh your balances. ${none}`;
+}

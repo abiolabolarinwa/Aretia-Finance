@@ -105,6 +105,59 @@ export function ladderView(b: PerpBook, levels = BOOK_LEVELS_WIDE): { asks: Ladd
   return { asks, bids, spread, spreadPct: spread !== null && bid ? (spread / ((ask! + bid) / 2)) * 100 : null, buyPct: buy + sell > 0 ? Math.round((buy / (buy + sell)) * 100) : 50 };
 }
 
+interface EmailLogin {
+  open(): void;
+  signedIn(): boolean;
+  connectEvm?(): boolean;
+}
+const emailLogin = (): EmailLogin | undefined => (window as unknown as { AretiaEmailLogin?: EmailLogin }).AretiaEmailLogin;
+
+/** Runs `then` once an Ethereum-style account and its provider are connected (up to 30 seconds). */
+function waitForAccount(ready: () => boolean, then: () => void): void {
+  let n = 0;
+  const id = window.setInterval(() => {
+    n++;
+    if (ready() && evmProvider()) {
+      window.clearInterval(id);
+      then();
+    } else if (n > 60) window.clearInterval(id);
+  }, 500);
+}
+
+/**
+ * The sheet a Long or Short tap opens without a perps account: the email wallet first (no app needed), or another wallet.
+ * `retry` opens the ticket once a wallet is connected.
+ */
+function connectSheet(ready: () => boolean, retry: () => void): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'wpp-detail__connect';
+  const p = document.createElement('p');
+  p.className = 'wpp-detail__note';
+  p.textContent = 'Your perps account is an Ethereum-style wallet. Use your email wallet (nothing to install), or connect MetaMask, Rabby or WalletConnect.';
+  const close = (): void => void import('./walletInsights').then((i) => i.closeInsight());
+  const email = document.createElement('button');
+  email.type = 'button';
+  email.className = 'wpd-order__connect';
+  const login = emailLogin();
+  email.textContent = login?.signedIn() ? 'Use my email wallet' : 'Continue with email';
+  email.addEventListener('click', () => {
+    close();
+    const l = emailLogin();
+    if (l?.connectEvm?.()) waitForAccount(ready, retry);
+    else l?.open();
+  });
+  const other = document.createElement('button');
+  other.type = 'button';
+  other.className = 'wpd-order__connect is-quiet';
+  other.textContent = 'Connect another wallet';
+  other.addEventListener('click', () => {
+    close();
+    window.setTimeout(() => (document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn') ?? document.querySelector<HTMLElement>('[data-connect]'))?.click(), 60);
+  });
+  box.append(p, ...(login ? [email] : []), other);
+  return box;
+}
+
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
   // Phase 3: with the Labs test-network switch on, the whole page reads Hyperliquid's test network, so a market's number in an order is
   // the test network's own.
@@ -682,15 +735,13 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         const provider = evmProvider();
         if (!a || !provider || !m) {
           // Said in a sheet, not in a line below the buttons that a phone shows off the screen (taps looked dead).
-          const box = el('div', 'wpp-detail__connect');
-          const connect = el('button', 'wpd-order__connect', 'Connect wallet to trade');
-          connect.type = 'button';
-          connect.addEventListener('click', () => {
-            void import('./walletInsights').then((i) => i.closeInsight());
-            window.setTimeout(() => (document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn') ?? document.querySelector<HTMLElement>('[data-connect]'))?.click(), 60);
-          });
-          box.append(el('p', 'wpp-detail__note', 'To go long or short, connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect). Its address is your perps account.'), connect);
-          void import('./walletInsights').then((i) => i.openInsight({ label: isLong ? 'Long' : 'Short', el: box }));
+          // Signed in by email: its Ethereum account is the perps account, connected without asking again.
+          if (emailLogin()?.connectEvm?.()) {
+            note.textContent = 'Connecting your email wallet…';
+            waitForAccount(() => !!account(), () => openSide(isLong));
+            return;
+          }
+          void import('./walletInsights').then((i) => i.openInsight({ label: isLong ? 'Long' : 'Short', el: connectSheet(() => !!account(), () => openSide(isLong)) }));
           return;
         }
         void import('./walletPerpsTrade').then((t) =>
@@ -816,10 +867,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         return;
       }
       if (!a || !provider) {
-        const connect = el('button', 'wpd-order__connect', 'Connect wallet to trade');
-        connect.type = 'button';
-        connect.addEventListener('click', () => document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn')?.click());
-        panel.replaceChildren(el('h3', 'wpd-order__title', 'Trade'), connect, el('p', 'wpp-detail__note', 'Your perps account is your Ethereum-style wallet’s address (MetaMask, Rabby or WalletConnect).'));
+        panel.replaceChildren(el('h3', 'wpd-order__title', 'Trade'), connectSheet(() => !!account(), () => drawPanel(isLong)));
         return;
       }
       void import('./walletPerpsTrade').then((t) => {

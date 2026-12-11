@@ -4618,13 +4618,15 @@ const sendTips = [
   @media (max-width: 720px) {
     .wpp-detail__bar { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 60; background: var(--color-bg, #fff); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 -2px 24px rgb(0 0 0 / 0.28); }
     .wpp-detail__bar > button { min-height: 60px; font-size: 17px; }
-    body:has(.wpp-detail .wpp-detail__bar) .wapp__main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+    body:has(.wapp[data-view='perps'] .wpp-card[data-perps-view='detail'] .wpp-detail__bar) .wapp__main { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   }
   /* A perp market open on a phone: its Long / Quantity / Short bar is the bottom bar, so the app's navigation and search button step
      aside (the page's back arrow and the system back still leave). */
   @media (max-width: 720px) {
-    body:has(.wpp-detail .wpp-detail__bar) :is(.wapp__side, .wapp-search-fab) { display: none !important; }
-    body:has(.wpp-detail .wpp-detail__bar) .wapp__main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    /* Only while a perps market's page is the page on screen: its page stays in the document after Back, and an unscoped rule hid
+       the bottom bar everywhere afterwards (owner, 2026-12-11: "where is the navigation bar?"). */
+    body:has(.wapp[data-view='perps'] .wpp-card[data-perps-view='detail'] .wpp-detail__bar) :is(.wapp__side, .wapp-search-fab) { display: none !important; }
+    body:has(.wapp[data-view='perps'] .wpp-card[data-perps-view='detail'] .wpp-detail__bar) .wapp__main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   }
   .wpp-detail__long, .wpp-detail__short { display: grid; place-items: center; gap: 0; min-height: 54px; font: inherit; color: #fff; border: 0; border-radius: 18px; cursor: pointer; }
   .wpp-detail__long span, .wpp-detail__short span { font-size: 14px; font-weight: 500; opacity: 0.92; }

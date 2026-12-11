@@ -115,3 +115,22 @@ describe('signaturesFor', () => {
     expect(calls).toHaveLength(2);
   });
 });
+
+describe('a busy pool whose node refuses partway', () => {
+  const spec = solanaSpecById('raydium-amm-v4-solana')!;
+  const pool = { key: 'solana:P', address: 'P', base: 'B', quote: 'Q', baseDecimals: 6, quoteDecimals: 9, baseVault: 'BV', quoteVault: 'QV' } as unknown as MiPool;
+  it('keeps going past the refusal (marking the rest unavailable) once something was read, and still fails when nothing was', async () => {
+    const sigs = Array.from({ length: 12 }, (_, k) => ({ signature: SIG(k + 1), slot: 100 - k, blockTime: NOW / 1000, err: null }));
+    let reads = 0;
+    const rpc = (limit: number): Read => async (method) => {
+      if (method === 'getSignaturesForAddress') return sigs;
+      if (++reads > limit) throw new RpcError('429 Too many requests', 'transport');
+      return null;
+    };
+    const d = (r: Read) => ({ spec, chain: chainConfig('solana'), rpc: r, store: new InMemoryMiStore(), rules: DEFAULT_RULES, now: () => NOW });
+    const got = await followPool(d(rpc(4 * TX_ATTEMPTS)), pool, report());
+    expect(got.unavailable).toBe(12);
+    reads = 0;
+    await expect(followPool(d(rpc(0)), pool, report())).rejects.toThrow('429');
+  });
+});

@@ -5924,4 +5924,8 @@ const sendTips = [
   html.has-topnav .nav-trend { display: none !important; }
   .wapp-mt__islandslot { display: flex; align-items: center; justify-content: center; padding: 0 !important; background: none !important; border: 0 !important; overflow: visible; }
   .wapp-mt__islandslot .wapp-island { width: 100%; max-width: 360px; margin: 0; }
+
+  /* The island opens over the page from the stats bar: nothing around it may clip it. */
+  :has(> .wapp-mt__islandslot) { overflow: visible !important; position: relative; z-index: 60; }
+  .wapp-mt__islandslot .wapp-island { position: relative; z-index: 80; height: 40px; }
 </style>

@@ -2958,11 +2958,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const scope = `across the ${s?.pools ?? 0} pools Aretia's index has a stored trade for on ${where}. It counts the pools the index follows, with $1,000 or more of liquidity, that pass the same wash-trading checks as the busiest-venues card (so the two add up to one figure), not the whole market.${s && s.excludedPools > 0 ? ` Left out: ${s.excludedPools} pool${s.excludedPools === 1 ? '' : 's'} claiming ${compactUsd(s.excludedVolume24hUsd)} of volume, because a pool trading more than 100 times its own liquidity in a day, trading hundreds of times from a handful of accounts, or whose few accounts each turn its liquidity over several times a day, is wash trading or a broken price.` : ''}${s && s.cappedPools > 0 ? ` ${s.cappedPools} busy pool${s.cappedPools === 1 ? '' : 's'} traded more than 5,000 times, and only the newest 5,000 are counted, so these figures are a floor.` : ''}`;
       host.append(cell('24H VOLUME', s ? compactUsd(s.volume24hUsd) : '–', `Money traded in the last 24 hours ${scope}`));
       // Computers: the new-tokens island sits in the middle of this bar (owner 2026-12-11), then the day's transactions.
-      const islandSlot = el('div', { class: 'wapp-mt__stat wapp-mt__islandslot' });
-      const island = document.querySelector<HTMLElement>('[data-wapp-island]');
-      if (island && window.matchMedia('(min-width: 1081px)').matches) {
-        islandSlot.append(island);
+      if (window.matchMedia('(min-width: 1081px)').matches) {
+        const islandSlot = el('div', { class: 'wapp-mt__stat wapp-mt__islandslot', attrs: { 'data-stats-island': '' } });
+        const island = document.querySelector<HTMLElement>('[data-wapp-island]');
+        if (island) islandSlot.append(island);
         host.append(islandSlot);
+        // The island places itself (walletIsland.ts); tell it its place is here now.
+        window.dispatchEvent(new Event('aretia:island-place'));
       }
       host.append(cell('24H TXNS', s ? `${s.txns24h.toLocaleString('en-US')}${s.cappedPools > 0 ? '+' : ''}` : '–', `Buys plus sells in the last 24 hours ${scope}`));
     }

@@ -376,7 +376,11 @@ export function mountIsland(deps: IslandDeps): void {
     // every redraw). Until then it waits, hidden, at the end of the page (wallet/index.astro hides `body > .wapp-island`), so that
     // redraw can find it.
     const slot = document.querySelector<HTMLElement>('[data-disc-island]');
-    if (wide && bar && search?.parentElement === bar) (tabs ?? search).after(root);
+    // Computers on Discover: in the middle of the stats bar (walletSwings.ts makes the place); elsewhere in the top bar.
+    const statSlot = document.querySelector<HTMLElement>('[data-stats-island]');
+    if (wide && statSlot?.isConnected) {
+      if (root.parentElement !== statSlot) statSlot.append(root);
+    } else if (wide && bar && search?.parentElement === bar) (tabs ?? search).after(root);
     else if (window.matchMedia('(max-width: 720px)').matches) {
       if (slot) slot.append(root);
       else if (!root.closest('[data-disc-island]')) document.body.append(root);
@@ -384,6 +388,7 @@ export function mountIsland(deps: IslandDeps): void {
     draw();
   };
   window.matchMedia('(min-width: 1081px)').addEventListener('change', place);
+  window.addEventListener('aretia:island-place', place);
   window.matchMedia('(max-width: 720px)').addEventListener('change', place);
   place();
   // The search box and the tabs are put in the bar by other scripts; look again once they have.

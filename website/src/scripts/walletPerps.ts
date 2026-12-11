@@ -681,7 +681,16 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         const a = account();
         const provider = evmProvider();
         if (!a || !provider || !m) {
-          note.textContent = 'Connect an Ethereum-style wallet first (MetaMask, Rabby or WalletConnect, from Swap on an Ethereum network). Its address is your perps account.';
+          // Said in a sheet, not in a line below the buttons that a phone shows off the screen (taps looked dead).
+          const box = el('div', 'wpp-detail__connect');
+          const connect = el('button', 'wpd-order__connect', 'Connect wallet to trade');
+          connect.type = 'button';
+          connect.addEventListener('click', () => {
+            void import('./walletInsights').then((i) => i.closeInsight());
+            window.setTimeout(() => (document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn') ?? document.querySelector<HTMLElement>('[data-connect]'))?.click(), 60);
+          });
+          box.append(el('p', 'wpp-detail__note', 'To go long or short, connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect). Its address is your perps account.'), connect);
+          void import('./walletInsights').then((i) => i.openInsight({ label: isLong ? 'Long' : 'Short', el: box }));
           return;
         }
         void import('./walletPerpsTrade').then((t) =>

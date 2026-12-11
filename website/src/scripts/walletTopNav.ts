@@ -141,5 +141,14 @@ export function initTopNav(): void {
     if (panel && trend && trend.parentElement !== panel) panel.prepend(trend);
   };
   follow();
+  // The island lives in Discover's stats bar on computers; on other pages it returns to this bar so it is never lost.
+  let island: HTMLElement | null = document.querySelector<HTMLElement>('[data-wapp-island]');
+  const homeIsland = (): void => {
+    island = document.querySelector<HTMLElement>('[data-wapp-island]') ?? island;
+    if (!island) return;
+    if (!island.isConnected || (root.dataset.page !== 'swings' && island.parentElement !== bar)) bar.append(island);
+  };
+  new MutationObserver(homeIsland).observe(root, { attributes: true, attributeFilter: ['data-page'] });
+  setInterval(homeIsland, 1500);
   new MutationObserver(follow).observe(bar, { childList: true, subtree: true, characterData: true });
 }

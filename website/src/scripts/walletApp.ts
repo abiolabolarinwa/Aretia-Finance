@@ -1,4 +1,5 @@
 import { PROFILE_EVENT, usernameOn } from '../profile/client';
+import { userMark } from './walletUserMark';
 import { EVM_ACCOUNT_EVENT, setEvmProvider, setEvmProviderFallback, type Eip1193Like } from './walletEvmEvent';
 import { publishAssets } from './walletAssetsFeed';
 import { initEmailWallet } from './walletEmail';
@@ -496,7 +497,6 @@ export function initWalletApp(): void {
   if (!root) return;
   let address: string | null = null;
   let walletName: string | null = null;
-  let walletIcon: string | null = null;
   let holdings: Holding[] | null = null;
   let holdingsFailed = false;
   // The Ethereum-style account (MetaMask's other account) and what it holds. Solana's `holdings` stays Solana-only: Send and the swap read it.
@@ -639,30 +639,14 @@ export function initWalletApp(): void {
     const chip = $('[data-account]');
     if (chip) {
       chip.textContent = '';
-      if (address) {
-        if (walletIcon) {
-          const logo = el('img', { attrs: { alt: '', width: '34', height: '34', referrerpolicy: 'no-referrer' } });
-          logo.src = walletIcon;
-          chip.append(logo);
-        }
-        // Both addresses when both wallets are connected (email sign-in makes a Solana and an Ethereum-style one), each copied with a tap.
-        const uname = usernameOn(address) ?? usernameOn(evmAccount);
-        const line = (tag: string, a: string): HTMLElement => {
-          const b = el('button', { class: 'wapp-mono wapp-chip__addr', attrs: { type: 'button', title: `Copy your ${tag === 'SOL' ? 'Solana' : 'Ethereum-style (Ethereum, BNB Chain, Polygon, Base)'} address`, 'aria-label': `Copy ${tag} address ${a}` } });
-          b.append(el('em', { text: tag }), document.createTextNode(` ${shorten(a)}`));
-          b.addEventListener('click', (e) => {
-            e.stopPropagation();
-            void navigator.clipboard?.writeText(a).then(() => {
-              const was = b.lastChild!.textContent;
-              b.lastChild!.textContent = ' Copied';
-              window.setTimeout(() => (b.lastChild!.textContent = was), 1200);
-            });
-          });
-          return b;
-        };
-        chip.append(el('div', {}, [el('strong', { text: uname ? `@${uname}` : (walletName ?? 'Wallet') }), ...(evmAccount ? [line('SOL', address), line('EVM', evmAccount)] : [el('span', { class: 'wapp-mono', text: shorten(address) })])]));
-      } else if (evmAccount) chip.append(el('div', {}, [el('strong', { text: usernameOn(evmAccount) ? `@${usernameOn(evmAccount)}` : (evmWalletName ?? 'Wallet') }), el('span', { class: 'wapp-mono', text: shorten(evmAccount) })]));
-      else chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
+      // The person's own Aretia mark (walletUserMark.ts) and their @username; the addresses are in Settings (owner, 2026-12-11).
+      const who = address || evmAccount ? (usernameOn(address) ?? usernameOn(evmAccount)) : null;
+      if (address || evmAccount) {
+        // The colour follows the wallet (Solana first), so it is fixed from sign-up and does not change if the @username does.
+        chip.append(userMark(address ?? evmAccount, 34));
+        chip.append(el('div', {}, [el('strong', { text: who ? `@${who}` : ((address ? walletName : evmWalletName) ?? 'Wallet') }), el('span', { text: 'Account' })]));
+      }
+      if (!address && !evmAccount) chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
     }
     const refresh = $<HTMLElement>('[data-refresh]');
     if (refresh) refresh.hidden = !(address && (view === 'dashboard' || view === 'activity'));
@@ -1913,8 +1897,6 @@ export function initWalletApp(): void {
   function onWallet(state: WalletState): void {
     const next = state.account?.address ?? null;
     walletName = state.walletName;
-    // Only an inert image is ever shown: wallet.js already filters, and this checks again.
-    walletIcon = typeof state.walletIcon === 'string' && /^data:image\/(svg\+xml|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(state.walletIcon) ? state.walletIcon : null;
     if (next === address) return void renderChrome();
     address = next;
     // A wallet that has set up a lock is locked before anything of it is drawn; one that has not is left alone.

@@ -79,6 +79,9 @@ export function describeStatuses(statuses: unknown): string {
   return 'Sent.';
 }
 
+/** Hyperliquid's minimum perps balance for a builder address to be approved. */
+export const BUILDER_MIN_USDC = 100;
+
 export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193 }): TradeSession {
   const transport = new HttpTransport({ isTestnet: o.mode === 'testnet' });
   const info = new InfoClient({ transport });
@@ -89,15 +92,42 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
     if (!key) throw new Error('Trading is not enabled on this device yet.');
     return new ExchangeClient({ transport, wallet: privateKeyToAccount(key) });
   };
+  /**
+   * Whether Aretia's builder fee can be used: Hyperliquid approves a builder only while it holds at least 100 USDC in its own perps
+   * account ("Builder has insufficient balance to be approved"). Until then people trade without Aretia's fee instead of being stopped
+   * (owner, 2026-12-11); it starts by itself once the fee address is funded.
+   */
+  const builderReady = async (): Promise<boolean> => {
+    if (!builder || o.mode !== 'mainnet') return false;
+    try {
+      const st = (await info.clearinghouseState({ user: builder.address })) as { marginSummary?: { accountValue?: string } };
+      return Number(st.marginSummary?.accountValue ?? 0) >= BUILDER_MIN_USDC;
+    } catch {
+      return false;
+    }
+  };
+  /** Whether this account has approved Aretia's fee (an order naming an unapproved builder is refused). */
+  const builderApproved = async (): Promise<boolean> => {
+    if (!builder) return false;
+    try {
+      return Number(await info.maxBuilderFee({ user: o.account as `0x${string}`, builder: builder.address })) >= builderFeeTenths(builder.feePct);
+    } catch {
+      return false;
+    }
+  };
   const s: TradeSession = {
     mode: o.mode,
     account: o.account,
     ready: storedAgent(o.mode, o.account) !== null,
     async enable() {
       // 1. The builder fee, signed by the person's own wallet, only if Aretia charges one here and it is not already approved.
-      if (builder) {
-        const approved = await info.maxBuilderFee({ user: o.account as `0x${string}`, builder: builder.address });
-        if (Number(approved) < builderFeeTenths(builder.feePct)) await main().approveBuilderFee({ builder: builder.address, maxFeeRate: `${builder.feePct}%` });
+      if (builder && (await builderReady()) && !(await builderApproved())) {
+        try {
+          await main().approveBuilderFee({ builder: builder.address, maxFeeRate: `${builder.feePct}%` });
+        } catch (e) {
+          // Cancelled in the wallet stops here; Hyperliquid refusing the builder does not stop trading.
+          if (/reject|denied|cancel/i.test(e instanceof Error ? e.message : String(e))) throw e;
+        }
       }
       // 2. A new agent key for this device, approved by the person's wallet under Aretia's name (a new approval replaces an old one).
       const key = generatePrivateKey();
@@ -119,7 +149,8 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       // A closing order keeps the position's own leverage; only a new position sets it.
       if (t.leverage !== undefined) await ex.updateLeverage({ asset: m.asset, isCross: t.cross ?? true, leverage: Math.round(t.leverage) });
       const { orders, grouping } = buildOrders({ asset: m.asset, szDecimals: m.szDecimals, isBuy: t.isBuy, size: t.size, kind: t.kind, price: t.price, reduceOnly: t.reduceOnly ?? false, takeProfit: t.takeProfit ?? null, stopLoss: t.stopLoss ?? null });
-      const res = await ex.order({ orders, grouping, ...(builder && o.mode === 'mainnet' ? { builder: { b: builder.address, f: builderFeeTenths(builder.feePct) } } : {}) });
+      const withFee = builder && o.mode === 'mainnet' && (await builderApproved());
+      const res = await ex.order({ orders, grouping, ...(withFee ? { builder: { b: builder.address, f: builderFeeTenths(builder.feePct) } } : {}) });
       const statuses = (res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses;
       // Private user record (src/lib/records.ts): perps orders have no chain transaction, so the order id (or time) stands in.
       const oid = Array.isArray(statuses) ? ((statuses[0] as { filled?: { oid?: number }; resting?: { oid?: number } })?.filled?.oid ?? (statuses[0] as { resting?: { oid?: number } })?.resting?.oid) : undefined;
@@ -577,7 +608,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     update();
     const run = async (): Promise<void> => {
       if (!session.ready) {
-        status.textContent = 'Your wallet asks you to sign twice: Aretia’s fee, then this device’s trading key. Neither moves any funds.';
+        status.textContent = 'Approve trading on this device in your wallet (one-time). No funds move.';
         await session.enable();
         status.textContent = 'Trading is enabled on this device. Placing the order…';
       }

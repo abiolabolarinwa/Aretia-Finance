@@ -37,6 +37,7 @@ import type { PoolToken } from './walletPoolCore';
 import { appendTokenShare } from './walletTokenLinks';
 import { METEORA_POSITION_DISCRIMINATOR, pickMigratedPosition, POSITION_POOL_OFFSET } from './walletCurveTx';
 import { METEORA_PROGRAM_ID } from './walletPoolTx';
+import { appHash } from './walletRoute';
 
 export interface CurveHost {
   getAddress(): string | null;
@@ -741,7 +742,7 @@ export function initCurve(host: CurveHost, opts: CurveOptions = {}): CurveCard {
     },
     onShow(): void {
       // A shared link ("#/launch/curve/<token>") opens that curve for trading.
-      const shared = parseCurveHash(location.hash);
+      const shared = parseCurveHash(appHash());
       if (shared && program && shared !== lookup) {
         lookup = shared;
         tab = 'trade';

@@ -13,6 +13,7 @@ import { GiftClient, inviteLink, type InviteView, type GiftView, type GiftStats,
 import { EXPIRY_DAYS, FREE_THEMES, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, type NetworkView, feeOf, TIERS, type Theme, type Tier, formatUsdc, parseUsdc, tierOf } from './networks.js';
 import { evmAction, evmApprove, evmCreate, solActionAccounts, solActionData, solCreateAccounts, solCreateData, type GiftAction } from './txs.js';
 import { installGiftStyles } from './styles.js';
+import { appHash } from '../scripts/walletRoute';
 
 type Props = { class?: string; text?: string; attrs?: Record<string, string> };
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -159,7 +160,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     screen = s;
     error = null;
     if (s.kind === 'gift') history.replaceState(null, '', `#/giftcard/${s.id}`);
-    else if (location.hash.startsWith('#/giftcard/')) history.replaceState(null, '', '#/giftcard');
+    else if (appHash().startsWith('#/giftcard/')) history.replaceState(null, '', '#/giftcard');
     draw();
     shell.scrollIntoView({ block: 'start', behavior: 'smooth' });
   };

@@ -15,6 +15,7 @@ import { coinPic } from './walletPerpsPic';
 import { deskTable, isDeskPerps } from './walletPerpsDesk';
 
 import { addHold, openQuickLook, PEEK_ICONS, type QuickLookItem } from './walletPeek';
+import { appHash } from './walletRoute';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
@@ -359,7 +360,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       none.hidden = true;
       homeBoard = m.perpsBoard({ assets: none, client, hold: (mk, from) => peekMarket(mk, from) });
     }
-    if (location.hash.replace(/\/$/, '') !== '#/perps') return;
+    if (appHash().replace(/\/$/, '') !== '#/perps') return;
     // Top movers first (once the markets are in), then every market under its own heading.
     const m = await import('./walletPerpsInline');
     const moversHost = el('section', 'wpp-home__sec');

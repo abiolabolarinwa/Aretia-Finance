@@ -35,6 +35,7 @@ import {
   type EvmPosition,
 } from './walletAretiaPoolEvmCore';
 import { EvmPoolError, EvmPoolFlow, type EvmPoolOutcome, type EvmPoolProgress, type EvmPoolReview } from './walletAretiaPoolEvmFlow';
+import { appHash } from './walletRoute';
 
 export interface PoolEvmHost {
   getAccount(): string | null;
@@ -659,7 +660,7 @@ export function createEvmAretiaPool(host: PoolEvmHost): { draw(card: HTMLElement
       }
       if (!deepLinkDone) {
         deepLinkDone = true;
-        const shared = parseEvmPoolHash(location.hash);
+        const shared = parseEvmPoolHash(appHash());
         if (shared && shared.chain === chainKey) {
           tab = 'trade';
           lookup = shared.token;

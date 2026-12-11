@@ -37,6 +37,7 @@ import {
 } from './walletCurveEvmCore';
 import { EvmCurveError, EvmCurveFlow, type EvmCurveOutcome, type EvmCurveProgress, type EvmCurveReview } from './walletCurveEvmFlow';
 import { appendTokenShare } from './walletTokenLinks';
+import { appHash } from './walletRoute';
 
 export interface CurveEvmHost {
   getAccount(): string | null;
@@ -696,7 +697,7 @@ export function createEvmCurve(host: CurveEvmHost): { draw(card: HTMLElement, re
       }
       if (!deepLinkDone) {
         deepLinkDone = true;
-        const shared = parseEvmCurveHash(location.hash);
+        const shared = parseEvmCurveHash(appHash());
         if (shared && shared.chain === chainKey) {
           tab = 'trade';
           lookup = shared.token;

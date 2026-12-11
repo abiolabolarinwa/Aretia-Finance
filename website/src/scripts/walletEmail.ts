@@ -822,6 +822,7 @@ export function initEmailWallet(id: unknown): void {
   };
   (window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin = { open: openSheet, signOut: () => void signOut(), signedIn: () => store.get(), exportKeys: openExport, connectEvm };
   drawWelcome();
+  signInButton();
   listenForAppAnswer();
   if (new URLSearchParams(location.search).get('privy_oauth_code')) return takeGoogleAnswer();
   if (!store.get()) return;
@@ -844,4 +845,72 @@ export function initEmailWallet(id: unknown): void {
       console.warn('[email wallet] restore failed', e);
     }
   })();
+}
+
+/**
+ * The top bar's button reads "Sign in / Sign up" for someone not signed in (owner 2026-12-11), and opens the same choice as the
+ * welcome: Google, email, or an existing wallet. Signed in, it is the wallet button again. The wallet picker itself is unchanged.
+ */
+function signInButton(): void {
+  let passThrough = false;
+  const label = (): void => {
+    const btn = document.querySelector<HTMLElement>('header.nav .aw-connect-btn');
+    const span = btn?.querySelector<HTMLElement>('.aw-label');
+    if (!btn || !span) return;
+    const out = btn.getAttribute('data-connected') !== 'true';
+    if (out && span.textContent !== 'Sign in / Sign up') span.textContent = 'Sign in / Sign up';
+    btn.classList.toggle('aw-connect-btn--signin', out);
+    if (!btn.dataset.signinWired) {
+      btn.dataset.signinWired = '1';
+      btn.addEventListener('click', (e) => {
+        if (passThrough || btn.getAttribute('data-connected') === 'true') return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        openSignIn(() => {
+          passThrough = true;
+          btn.click();
+          passThrough = false;
+        });
+      }, true);
+    }
+  };
+  label();
+  new MutationObserver(label).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['data-connected'] });
+}
+
+function openSignIn(connectWallet: () => void): void {
+  if (document.querySelector('.aes')) return;
+  injectCss();
+  void loadPrivy().catch(() => undefined);
+  const wrap = el('div', 'aem aes');
+  const box = el('div', 'aem__box aes__box');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-label', 'Sign in or sign up to Aretia');
+  const close = (): void => {
+    wrap.remove();
+    document.removeEventListener('keydown', onKey, true);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') close();
+  };
+  document.addEventListener('keydown', onKey, true);
+  wrap.addEventListener('mousedown', (e) => { if (e.target === wrap) close(); });
+  const x = el('button', 'aem__x aes__x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.addEventListener('click', close);
+  box.append(x);
+  fillWelcome(box, () => { close(); connectWallet(); });
+  // Email opens its own sheet: this one steps aside.
+  box.querySelector('.aew__btn--mail')?.addEventListener('click', close);
+  const steps = el('ol', 'aes__steps');
+  for (const [n, t] of [['1', 'Sign in with Google or email: your wallet is made for you'], ['2', 'Pick your @username so friends can pay you'], ['3', 'Add money by card or crypto, then trade, pay or launch']]) {
+    const li = el('li');
+    li.append(el('b', '', n!), el('span', '', t!));
+    steps.append(li);
+  }
+  box.querySelector('.aew__title')?.after(steps);
+  wrap.append(box);
+  document.body.append(wrap);
 }

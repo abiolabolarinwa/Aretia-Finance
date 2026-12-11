@@ -1074,30 +1074,30 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
 /** Closes a whole position at the market price, after the person confirms. Resolves to Hyperliquid's answer in words. */
 export async function closePosition(o: { market: PerpMarket; size: number; mid: number; mode: Mode; account: string; provider: Eip1193 }): Promise<string | null> {
   const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
-  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
   const side = o.size > 0 ? 'long' : 'short';
   if (!window.confirm(`Close your ${o.market.coin} ${side} of ${Math.abs(o.size)} at the market price?`)) return null;
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
   return s.place(o.market, { isBuy: o.size < 0, kind: 'market', size: Math.abs(o.size), price: o.mid, reduceOnly: true });
 }
 
 /** Sets a take profit and/or stop loss on an open position. */
 export async function setExits(o: { market: PerpMarket; size: number; takeProfit: number | null; stopLoss: number | null; mode: Mode; account: string; provider: Eip1193 }): Promise<string> {
   const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
-  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
   return s.exits(o.market, { long: o.size > 0, size: Math.abs(o.size), takeProfit: o.takeProfit, stopLoss: o.stopLoss });
 }
 
 /** Moves a resting take profit or stop loss to a new price. */
 export async function moveExit(o: { market: PerpMarket; oid: number; size: number; kind: 'tp' | 'sl'; price: number; mode: Mode; account: string; provider: Eip1193 }): Promise<void> {
   const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
-  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
   await s.moveExit(o.market, o.oid, { long: o.size > 0, size: Math.abs(o.size), kind: o.kind, price: o.price });
 }
 
 /** Cancels one open order. */
 export async function cancelOrder(o: { asset: number; oid: number; mode: Mode; account: string; provider: Eip1193 }): Promise<void> {
   const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
-  if (!s.ready) throw new Error('Enable trading on this device first (open Long or Short once).');
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
   await s.cancel(o.asset, o.oid);
 }
 

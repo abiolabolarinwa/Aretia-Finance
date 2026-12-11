@@ -116,7 +116,7 @@ export function initTopBar(): void {
   searchBtn.type = 'button';
   searchBtn.setAttribute('aria-label', 'Search any token');
   searchBtn.title = 'Search any token';
-  searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="nav-search-btn__text">Search tokens</span>';
+  searchBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 16l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="nav-search-btn__text">Search tokens</span><kbd class="nav-search-btn__key" aria-hidden="true">/</kbd>';
   searchBtn.classList.add('nav-search-btn--bar');
   const cash = el('div', 'nav-cash');
   // Computers: one Assets button; pointing at it (or tapping, or focusing it) opens a list of what the wallet holds and its value,
@@ -353,6 +353,15 @@ export function initTopBar(): void {
   };
   fab.addEventListener('click', toggleSearch);
   searchBtn.addEventListener('click', toggleSearch);
+  // Computers: / opens the search from anywhere, as on big trading sites (not while typing in a box).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    if (!searchBtn.isConnected) return;
+    e.preventDefault();
+    if (!html.classList.contains('is-searching')) toggleSearch();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') close();
   });

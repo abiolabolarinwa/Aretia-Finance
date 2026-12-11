@@ -5897,4 +5897,9 @@ const sendTips = [
     .wtn__morebtn svg circle { fill: currentColor; stroke: none; }
     .wtn__item { display: flex !important; gap: 10px; }
   }
+
+  /* The top bar runs the full width: the logo at the far left, Assets and the wallet button at the far right. */
+  @media (min-width: 1081px) {
+    html.has-topnav .nav--wallet .nav__bar { max-width: none !important; width: 100% !important; margin: 0 !important; padding-left: 20px !important; padding-right: 20px !important; box-sizing: border-box; }
+  }
 </style>

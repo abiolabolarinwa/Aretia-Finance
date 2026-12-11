@@ -5615,4 +5615,14 @@ const sendTips = [
 
   /* "Pay with: Your balance $10.99" above the token's own balance in the swap card. */
   .wapp__swap-total { display: block; width: 100%; font-size: 13px; font-weight: 600; color: var(--color-strong); }
+
+  /* Perps "Add funds" from Solana (2026-12-11): a large amount, the balance with Max, one button; no explanations to read. */
+  .wpp-funds__swap.wpp-funds__sol { gap: 12px; padding: 18px 16px; background: none; }
+  .wpp-funds__sol-amount { padding: 8px 0 0; }
+  .wpp-funds__sol-have { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+  .wpp-funds__sol-have .wpp-tk__chip { padding: 4px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; }
+  .wpp-funds__sol .wpp-funds__swap-out { min-height: 20px; margin: 0; text-align: center; font-size: 14px; color: var(--color-muted); }
+  .wpp-funds__sol .wpp-funds__swap-out.is-bad { color: #f59e0b; }
+  .wpp-funds__sol .wpp-tk__status:empty { display: none; }
+  .wpp-funds__sol .wpp-tk__status { margin: 0; text-align: center; font-size: 13px; }
 </style>

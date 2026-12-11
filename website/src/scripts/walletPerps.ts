@@ -4,6 +4,7 @@
  * order book. Nothing here signs or sends: trading arrives in a later phase behind its own switch. Drawn with DOM calls only.
  */
 import { compactUsd, formatPrice } from '../swings/market/types.js';
+import { pnlAt } from '../swings/perps/hyperliquid.js';
 import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient, type HlStream, type MarketSort, type PerpBook, type PerpMarket, type PerpTrade } from '../swings/perps/hyperliquid.js';
 import { createPerpDatafeed } from '../swings/perps/datafeed.js';
 import { listSkeleton } from '../lib/loader';
@@ -157,6 +158,39 @@ function connectSheet(ready: () => boolean, retry: () => void): HTMLElement {
   });
   box.append(p, ...(login ? [email] : []), other);
   return box;
+}
+
+/**
+ * Phones: the open position as a card (owner, 2026-12-11): the coin and its side and leverage, the profit or loss large on the right,
+ * then four figures in a grid (size, value, entry, liquidation). The mark is the price at the top of the page, so it is not repeated.
+ */
+function phonePositionCard(p: Parameters<typeof positionRow>[0], mark: number | null): HTMLElement {
+  const card = document.createElement('div');
+  card.className = 'wpp-mcard';
+  const pnl = mark !== null ? pnlAt(p, mark) : p.unrealizedPnl;
+  const roe = p.marginUsed > 0 ? (pnl / p.marginUsed) * 100 : p.roePct;
+  const tone = pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '';
+  const head = el('div', 'wpp-mcard__head');
+  const who = el('div', 'wpp-mcard__who');
+  const line = el('div', 'wpp-mcard__line');
+  line.append(el('strong', '', p.coin), el('span', `wpp-pos__side is-${p.side}`, `${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.value}x`));
+  who.append(line, el('small', '', 'Your position'));
+  const res = el('div', `wpp-mcard__pnl ${tone}`);
+  const money = `${pnl > 0 ? '+' : pnl < 0 ? '−' : ''}$${Math.abs(pnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  res.append(el('strong', '', money), el('small', '', roe === null ? '' : `${roe >= 0 ? '+' : ''}${roe.toFixed(2)}%`));
+  head.append(coinPic(p.coin, 36), who, res);
+  const grid = el('dl', 'wpp-mcard__grid');
+  const fact = (k: string, v: string, cls = ''): void => {
+    const d = el('div', cls);
+    d.append(el('dt', '', k), el('dd', '', v));
+    grid.append(d);
+  };
+  fact('Size', `${Math.abs(p.size).toLocaleString('en-US', { maximumFractionDigits: 4 })} ${p.coin}`);
+  fact('Value', compactUsd(Math.abs(p.size) * (mark ?? p.entryPx)));
+  fact('Entry', formatPrice(p.entryPx));
+  fact('Liq. price', p.liquidationPx === null ? '–' : formatPrice(p.liquidationPx), 'is-liq');
+  card.append(head, grid);
+  return card;
 }
 
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
@@ -895,7 +929,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         actionsFor = '';
         return;
       }
-      mineFigures.replaceChildren(el('h3', 'wpp-book__title', 'Your position'), positionRow(p, markNow));
+      mineFigures.replaceChildren(phonePositionCard(p, markNow));
       const a = account();
       const ex = acct.exitsFor(coin);
       const key = a && a.toLowerCase() === acct.address()?.toLowerCase() ? `${p.size}|${ex.tp?.oid ?? ''}|${ex.tp?.trigger?.px ?? ''}|${ex.sl?.oid ?? ''}|${ex.sl?.trigger?.px ?? ''}` : '';
@@ -928,7 +962,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     }
     if (!isDeskPerps()) {
       detailView.classList.remove('is-desk');
-      detailView.append(top, head, mine, tfs, chartHost, stats, bookBox, trade);
+      // Phones: the price sits on the coin's line, on the right (owner, 2026-12-11).
+      top.append(head);
+      detailView.append(top, mine, tfs, chartHost, stats, bookBox, trade);
       return;
     }
     // Computer screen, laid out like an exchange: the market's numbers across the top, then the chart, the order book and the order

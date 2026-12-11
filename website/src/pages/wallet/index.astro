@@ -5593,4 +5593,17 @@ const sendTips = [
     .wapp-dash__main .wapp-home__rows > a.wapp-home__row > .wapp-home__row-t { font-size: 13px !important; line-height: 1.2 !important; margin: 0 !important; }
     .wapp-dash__main .wapp-home__rows > a.wapp-home__row > :not(.wapp-home__row-i, .wapp-home__row-t) { display: none !important; }
   }
+
+  /* Phone Discover (2026-12-11): the lists as named pills (icon and name) in one row that scrolls sideways, smaller network
+     buttons, and the "watching every network" note without its paragraph. */
+  @media (max-width: 720px) {
+    html body .wapp:has(.wapp-mt__card) .wapp-mt__bar > .wapp__seg:has([data-kind]) { justify-content: flex-start; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 0; min-width: 0; overscroll-behavior-x: contain; display: flex !important; overflow-x: auto !important; background: none !important; border: 0 !important; border-radius: 0 !important; width: auto !important; max-width: none !important; }
+    .wapp .wapp-mt__bar > .wapp__seg:has([data-kind])::-webkit-scrollbar { display: none; }
+    .wapp .wapp-mt__bar > .wapp__seg [data-kind] { width: auto !important; min-width: 0 !important; height: 36px !important; flex: none !important; max-width: none !important; overflow: visible !important; padding: 0 14px 0 36px; font-size: 14px; font-weight: 600; line-height: 36px; white-space: nowrap; border-radius: 999px; }
+    .wapp .wapp-mt__bar > .wapp__seg [data-kind]::before { right: auto; left: 13px; width: 16px; height: 16px; }
+    .wapp .wapp-mt__bar > .wapp__seg [data-kind='favourites'] { font-size: 0; padding-right: 0; width: 36px !important; }
+    .wapp .wapp-mt__bar > .wapp__seg [data-kind='favourites']::before { left: 0; right: 0; }
+    .wapp .wapp-mt__card .wapp__netbtn { width: 36px !important; height: 36px !important; min-width: 36px; }
+    .wapp-island__note { display: none; }
+  }
 </style>

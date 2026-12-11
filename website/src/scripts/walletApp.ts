@@ -4,7 +4,6 @@ import { EVM_ACCOUNT_EVENT, setEvmProvider, setEvmProviderFallback, type Eip1193
 import { publishAssets } from './walletAssetsFeed';
 import { initEmailWallet } from './walletEmail';
 import { initEvmConnect } from './walletEvmConnect';
-import { routeHash } from './walletRoute';
 import type { initSwings } from './walletSwings';
 import type { LaunchCluster } from './walletLaunchCluster';
 import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } from './walletEvmHoldings';
@@ -58,6 +57,7 @@ import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances,
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
 import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, type AccountSnapshot } from './walletTools';
+import { appHash, installCleanUrls } from './walletRoute';
 
 /**
  * Aretia web wallet (aretiafinance.com/wallet).
@@ -598,7 +598,7 @@ export function initWalletApp(): void {
 
   const currentView = (): View => {
     // "#/shield/<what to check>" is a shareable check: the first part names the page.
-    const raw = routeHash(location.pathname, location.hash).replace(/^#\/?/, '').split('/')[0] ?? '';
+    const raw = appHash().replace(/^#\/?/, '').split('/')[0] ?? '';
     // Trade was folded into Swap, which covers more networks; old links still land somewhere useful.
     const h = (raw === 'trade' ? 'swap' : raw) as View;
     // The game page exists only on a build made with PUBLIC_GAME_ENABLED=1 (the page then marks the root data-game=1).
@@ -1657,13 +1657,12 @@ export function initWalletApp(): void {
   // ---- wiring
   function onRoute(): void {
     // A hash chosen from a clean token path ("/wallet/<chain>/<address>#/send") goes back to the plain wallet address.
-    if (location.hash.length > 1 && /^\/wallet\/./.test(location.pathname)) history.replaceState(null, '', `/wallet${location.hash}`);
     renderChrome();
     const view = currentView();
     if (view === 'swings' || view === 'swap' || view === 'favourites') swings.onShow(view);
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
-    if (view === 'giftcard') void giftLoad.run((g) => g.onShow(location.hash));
+    if (view === 'giftcard') void giftLoad.run((g) => g.onShow(appHash()));
     if (view === 'dashboard') {
       const slot = document.querySelector<HTMLElement>('[data-giftcard-home]');
       if (slot && giftHome) giftHome.refresh();
@@ -1683,7 +1682,7 @@ export function initWalletApp(): void {
     if (view === 'launchbox') launchTools.onShowLaunchBox();
     if (view === 'launch') launchTools.onShowLaunch();
     // Perps (Hyperliquid) is loaded the first time it is opened, and stops its live reads when left.
-    if (view === 'perps') void perpsPage().then((p) => p?.show(location.hash));
+    if (view === 'perps') void perpsPage().then((p) => p?.show(appHash()));
     else if (perpsLoaded) void perpsLoaded.then((p) => p?.hide());
     if (view === 'send') {
       void loadWeb3();
@@ -1693,7 +1692,7 @@ export function initWalletApp(): void {
   window.addEventListener('hashchange', onRoute);
   // A pay link (/pay/<name> on the site opens #/send/@<name>): Pay opens with that username filled in as the recipient.
   const prefillPayee = (): void => {
-    const m = /^#\/send\/@([a-z0-9_]{3,20})$/i.exec(location.hash);
+    const m = /^#\/send\/@([a-z0-9_]{3,20})$/i.exec(appHash());
     if (!m) return;
     const to = `@${m[1]!.toLowerCase()}`;
     history.replaceState(null, '', '#/send');
@@ -1891,7 +1890,7 @@ export function initWalletApp(): void {
       // The swap uses the same wallet without asking again.
       swingsLoad.get()?.adoptEvm(name);
       // An open Perps page swaps "Connect wallet to trade" for the order form at once.
-      if (perpsLoaded && currentView() === 'perps') void perpsLoaded.then((p) => p?.show(location.hash));
+      if (perpsLoaded && currentView() === 'perps') void perpsLoaded.then((p) => p?.show(appHash()));
     },
   });
   void evmConnect.resume();
@@ -1957,6 +1956,8 @@ export function initWalletApp(): void {
     onWallet(api.getState());
     return true;
   };
+  // Clean addresses (/discover, /perps, /pay ...): the address bar shows the page's own path, not /wallet#/...
+  installCleanUrls();
   initSidebar();
   // Opened with no page named: go back to the page this person was last on. The Android and iPhone apps always open on the dashboard.
   restorePullReturn();

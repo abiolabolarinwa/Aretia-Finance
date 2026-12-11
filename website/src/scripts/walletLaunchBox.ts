@@ -20,6 +20,7 @@ import { trackMarket } from '../swings/mi/clientRows.js';
 import { listSkeleton, loadingBlock } from '../lib/loader';
 import { mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
+import { appHash } from './walletRoute';
 
 export interface LaunchBoxIndexRow {
   chain: LaunchChain;
@@ -705,7 +706,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   }
   /** Reads a creator page from the address: #/launchbox/creator/@name or #/launchbox/creator/<wallet>. */
   function creatorFromHash(): { name: string } | { wallet: string } | undefined {
-    const m = /^#\/launchbox\/creator\/([^/?#]+)/.exec(location.hash);
+    const m = /^#\/launchbox\/creator\/([^/?#]+)/.exec(appHash());
     if (!m) return undefined;
     const v = decodeURIComponent(m[1]!);
     if (/^@[a-z0-9_]{3,20}$/i.test(v)) return { name: v.slice(1).toLowerCase() };
@@ -784,7 +785,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       void load();
       if (timer === null) {
         timer = window.setInterval(() => {
-          if (!document.hidden && location.hash.replace(/^#\/?/, '').split('/')[0] === 'launchbox') void load();
+          if (!document.hidden && appHash().replace(/^#\/?/, '').split('/')[0] === 'launchbox') void load();
         }, REFRESH_MS);
       }
     },

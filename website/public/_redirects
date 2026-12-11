@@ -17,4 +17,24 @@
 /countdown / 302
 /wallet/app /wallet 302
 /wallet/:chain/:address /wallet 200
-/pay/:name /pay 200
+/pay/:name /payme 200
+# Clean wallet addresses (owner 2026-12-11): each page of the wallet at its own path; the wallet page reads the path.
+/discover /wallet 200
+/discover/* /wallet 200
+/perps /wallet 200
+/perps/* /wallet 200
+/pay /wallet 200
+/launch /wallet 200
+/launch/* /wallet 200
+/launchbox /wallet 200
+/launchbox/* /wallet 200
+/giftcard /wallet 200
+/giftcard/* /wallet 200
+/watchlist /wallet 200
+/invite /wallet 200
+/transactions /wallet 200
+/settings /wallet 200
+/settings/* /wallet 200
+/portfolio /wallet 200
+/swap /wallet 200
+/swap/* /wallet 200

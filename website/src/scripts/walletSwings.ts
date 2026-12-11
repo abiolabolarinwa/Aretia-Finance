@@ -2235,7 +2235,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     };
     // Leaving Discover (another page, or the Swap page that also shows the logos) puts them back in their own place.
     window.addEventListener('hashchange', () => {
-      if (!/^#\/?swings/.test(location.hash)) restoreRail();
+      if (!/^#\/?swings/.test(hashNow())) restoreRail();
     });
     /** Stocks read ahead, per network ('' is every network). */
     const stockCache = new Map<'' | ChainId, MarketRow[]>();
@@ -2302,7 +2302,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // The chart library is a few hundred kilobytes: it is fetched in the background once a page with charts is opened (Markets, a token,
     // Swap), not on Home, so it does not slow the first screen.
     const warmChart = (): void => {
-      if (/^#\/(swings|favourites|swap|token|perps)/.test(location.hash)) {
+      if (/^#\/(swings|favourites|swap|token|perps)/.test(hashNow())) {
         preloadChartingLibrary();
         window.removeEventListener('hashchange', warmChart);
       }

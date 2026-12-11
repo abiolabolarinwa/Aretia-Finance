@@ -68,3 +68,20 @@ export function perpsAddress(evmAccount: string | null): string | null {
     return null;
   }
 }
+
+/**
+ * Forgets this device's perps account: the remembered address, its cached figures and the device's trading keys. Called on every
+ * sign-out and wallet disconnect, whether or not the Perps page was opened in this visit (its own listener only exists once it is).
+ */
+export function forgetPerpsAccount(): void {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && (k === SAVED_ADDRESS_KEY || k.startsWith('aretia-perps-agent:') || k.startsWith('aretia:perps-acct:'))) localStorage.removeItem(k);
+    }
+  } catch {
+    // storage blocked: nothing kept to forget
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('aretia:disconnect-evm', forgetPerpsAccount);

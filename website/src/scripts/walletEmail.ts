@@ -9,6 +9,7 @@
  * Off unless PUBLIC_PRIVY_APP_ID is set. Privy's library is loaded only when someone picks email, or when this device signed in
  * before, so other visitors download nothing.
  */
+import { forgetPerpsAccount } from './walletPerpsFlag';
 import {
   EMAIL_SESSION_KEY,
   EMAIL_WALLET_NAME,
@@ -485,6 +486,8 @@ function drawWelcome(): void {
   let browsing = false;
   const sync = (): void => {
     const show = root.dataset.connected !== 'true' && !remembered && !browsing;
+    // Signed out with nothing to restore: no perps account from an earlier visit may stay on this device (it showed someone's positions).
+    if (root.dataset.connected !== 'true' && !remembered) forgetPerpsAccount();
     html.toggleAttribute('data-signin', show);
     // While a remembered wallet reconnects (a refresh, a pull to refresh), the welcome in the page stays out of sight too.
     html.toggleAttribute('data-restoring', root.dataset.connected !== 'true' && remembered);

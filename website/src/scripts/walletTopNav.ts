@@ -139,7 +139,9 @@ export function initTopNav(): void {
       void t;
       if (btn.textContent !== 'Assets') btn.textContent = 'Assets';
     }
-    if (panel && trend && trend.parentElement !== panel) panel.prepend(trend);
+    // The trend line stays in the bar: at the top of the Assets panel it showed half cut off above the overview card.
+    void panel;
+    void trend;
   };
   follow();
   // The island lives in Discover's stats bar on computers; on other pages it returns to this bar so it is never lost.

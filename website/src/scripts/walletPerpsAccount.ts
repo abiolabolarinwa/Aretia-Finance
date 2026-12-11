@@ -288,10 +288,21 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
             if (!p) return;
             x.disabled = true;
             x.textContent = 'Cancelling…';
-            void p.then(() => load()).catch((e: unknown) => {
-              x.disabled = false;
-              x.textContent = e instanceof Error ? 'Not cancelled' : 'Cancel';
-            });
+            void p
+              .then(() => {
+                // Gone from the list at once; the account is read again to confirm.
+                orders = orders.filter((y) => y.oid !== r.oid);
+                row.remove();
+                void load();
+              })
+              .catch((e: unknown) => {
+                x.disabled = false;
+                x.textContent = 'Try again';
+                const why = e instanceof Error ? e.message : '';
+                const note = row.querySelector('.wpp-acct__cancelnote') ?? row.appendChild(el('small', 'wpp-acct__cancelnote'));
+                note.textContent = /never placed|already canceled|filled/i.test(why) ? 'This order already filled or was cancelled.' : /enable trading|not enabled/i.test(why) ? 'Enable trading on this device first (open Long or Short once).' : `Not cancelled: ${why.slice(0, 140) || 'no answer from Hyperliquid.'}`;
+                if (/never placed|already canceled|filled/i.test(why)) void load();
+              });
           });
           row.append(x);
         }

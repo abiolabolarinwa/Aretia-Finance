@@ -287,7 +287,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const mode = tradingMode(a);
       const provider = evmProvider();
       const asset = markets?.find((x) => x.coin === coin)?.asset;
-      if (mode === 'off' || !a || !provider || asset === undefined) return null;
+      // Never a silent no: each reason the order cannot be cancelled here is said in words.
+      if (mode === 'off') return Promise.reject(new Error('Trading is switched off here.'));
+      if (!a || !provider) return Promise.reject(new Error('Connect the wallet you trade perps with first.'));
+      if (asset === undefined) return Promise.reject(new Error('Markets are still loading. Try again in a moment.'));
       return import('./walletPerpsTrade').then((t) => t.cancelOrder({ asset, oid, mode, account: a, provider }));
     },
   });

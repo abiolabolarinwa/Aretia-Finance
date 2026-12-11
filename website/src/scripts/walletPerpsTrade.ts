@@ -164,7 +164,11 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
       return describeStatuses((res as { response?: { data?: { statuses?: unknown } } }).response?.data?.statuses);
     },
     async cancel(asset, oid) {
-      await agentExchange().cancel({ cancels: [{ a: asset, o: oid }] });
+      // Hyperliquid can answer "ok" with an error inside (for example: the order already filled or was cancelled): say so.
+      const res = await agentExchange().cancel({ cancels: [{ a: asset, o: oid }] });
+      const st = (res as { response?: { data?: { statuses?: unknown[] } } }).response?.data?.statuses?.[0];
+      const err = st && typeof st === 'object' && 'error' in st ? String((st as { error: unknown }).error) : null;
+      if (err) throw new Error(err);
     },
   };
   return s;

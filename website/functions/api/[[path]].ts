@@ -8,7 +8,6 @@ import { resolveEndpoint, runLocal, type Endpoint } from '../../api/_cfLocal';
 /** The API's own handlers, each loaded only when one of its paths is called. */
 const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: never) => unknown }>> = {
   ramp: () => import('../../api/ramp'),
-  'relay-move': () => import('../../api/relay-move'),
   rpc: () => import('../../api/rpc'),
   'swings-0x': () => import('../../api/swings-0x'),
   'swings-data': () => import('../../api/swings-data'),

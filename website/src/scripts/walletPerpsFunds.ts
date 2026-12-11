@@ -10,7 +10,7 @@ import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
-import { checkMove, formatUnits as moveUnits, moveState, MOVE_SOURCES, parseAmount as moveAmount, toSix, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
+import { formatUnits as moveUnits, MOVE_SOURCES, parseAmount as moveAmount, toSix, type MoveSource } from '../swings/perps/cctpSources.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
 import { closeInsight, openInsight } from './walletInsights';
@@ -135,7 +135,7 @@ export function openFunds(o: FundsOptions): void {
     return ((await r.json()) as { result?: unknown }).result;
   };
   let moveOpen = false;
-  /** USDC on Solana, moved by Relay straight into the perps balance (mainnet only). */
+  /** USDC on Solana, moved by Circle straight into the perps balance (mainnet only). */
   let solOpen = false;
   const solOwner = o.mode === 'mainnet' ? solanaAddress() : null;
   let solUnits: bigint | null | undefined;
@@ -195,24 +195,17 @@ export function openFunds(o: FundsOptions): void {
     }
     return false;
   };
-  const relay = async (payload: unknown): Promise<unknown> => {
-    const res = await fetch('/api/relay-move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
-    const data = (await res.json().catch(() => null)) as { message?: string } | null;
-    if (!res.ok) throw new Error(data?.message ?? 'Relay could not be reached. Try again shortly.');
-    return data;
-  };
 
   /**
-   * Move USDC from BNB Chain, Ethereum, Base or Polygon into this wallet's USDC on the deposit network, through Relay.
-   * Relay's answer is checked by relayMove.ts before anything reaches the wallet. Mainnet only.
+   * Move USDC from Ethereum, Base or Polygon into the perps balance.
+   * Circle CCTP from that network straight into the perps balance (cctpSources.ts). Mainnet only.
    */
   function movePanel(): HTMLElement {
     const wrap = el('div', 'wpp-funds__swap');
     let source = movePreset ?? bestOther()?.s ?? MOVE_SOURCES[0]!;
     const balances = otherBal;
-    let checked: CheckedMove | null = null;
-    let quoteFor = '';
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let fee: bigint | null = null;
+    let feeFor = '';
     let moving = false;
 
     const chips = el('div', 'wpp-funds__swap-chips');
@@ -232,7 +225,7 @@ export function openFunds(o: FundsOptions): void {
     go.type = 'button';
     const note = el('p', 'wpp-tk__status');
     note.setAttribute('role', 'status');
-    const small = el('p', 'wpp-funds__have', 'Moved by Relay (relay.link).');
+    const small = el('p', 'wpp-funds__have', 'Moved by Circle, the issuer of USDC (CCTP), straight into your perps balance.');
 
     const paintChips = (): void => {
       chips.replaceChildren(
@@ -259,37 +252,22 @@ export function openFunds(o: FundsOptions): void {
       if (input.value.trim()) {
         if (amount === null) why = 'Enter an amount.';
         else if (bal != null && amount > bal) why = `You have ${moveUnits(bal, source.decimals)} USDC on ${source.name}.`;
-        else if (toSix(amount, source.decimals) < 5_000_000n) why = 'Move at least 5 USDC.';
+        else if (amount < 1_000_000n) why = 'Move at least 1 USDC.';
       }
       const key = `${source.chainId}:${amount ?? ''}`;
-      if (key !== quoteFor) {
-        checked = null;
-        out.textContent = '';
+      if (key !== feeFor) fee = null;
+      out.textContent = why ?? (amount && fee !== null ? `About ${moveUnits(amount > fee ? amount - fee : 0n, 6)} USDC arrives in perps. Circle's fee is at most ${usd(Number(moveUnits(fee, 6, 6)))}; your wallet also pays a little ${source.native} for gas on ${source.name}.` : amount ? 'Reading Circle’s fee…' : '');
+      go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(amount, 6)} USDC to perps` : 'Move USDC';
+      go.disabled = moving || !!why || !amount || fee === null;
+      if (!why && amount && key !== feeFor && !moving) {
+        feeFor = key;
+        const net = source.net;
+        void maxFeeFor(net, amount).then((f) => {
+          if (feeFor !== key) return;
+          fee = f.maxFee;
+          refresh();
+        });
       }
-      if (why) out.textContent = why;
-      go.textContent = moving ? 'Moving…' : checked ? `Move for ${moveUnits(checked.expectedOut, 6)} USDC` : 'Move USDC';
-      go.disabled = moving || !checked || !!why;
-      clearTimeout(timer);
-      if (!why && amount !== null && key !== quoteFor && !moving) {
-        out.textContent = 'Asking Relay…';
-        timer = setTimeout(() => void getQuote(amount, key), 450);
-      }
-    };
-    const getQuote = async (amount: bigint, key: string): Promise<void> => {
-      quoteFor = key;
-      const src = source;
-      try {
-        const data = await relay({ originChainId: src.chainId, amount: amount.toString(), user: o.account });
-        const c = checkMove(data, src, amount, o.account);
-        if (quoteFor !== key) return;
-        checked = c;
-        out.textContent = `You get about ${moveUnits(c.expectedOut, 6)} USDC (at least ${moveUnits(c.minOut, 6)})${c.feeUsd !== null ? `, fee about ${usd(c.feeUsd)}` : ''}.${c.gasFree ? ' No gas needed: you only sign.' : ` Needs a little ${src.native} on ${src.name} for gas.`}`;
-      } catch (e) {
-        if (quoteFor !== key) return;
-        checked = null;
-        out.textContent = e instanceof Error ? e.message : 'No quote right now.';
-      }
-      refresh();
     };
     input.addEventListener('input', refresh);
     maxBtn.addEventListener('click', () => {
@@ -298,55 +276,34 @@ export function openFunds(o: FundsOptions): void {
       refresh();
     });
     go.addEventListener('click', () => {
-      const c = checked;
       const src = source;
-      if (!c || moving) return;
+      const amount = moveAmount(input.value, src.decimals);
+      if (!amount || moving) return;
       moving = true;
       note.textContent = '';
       refresh();
       void (async (): Promise<void> => {
-        // A gas-free move is only a signature: the wallet need not switch network or hold gas there.
-        if (!c.gasFree) await onNetwork(o.provider, { chainHex: '0x' + src.chainId.toString(16), name: src.name, rpc: src.rpc, explorer: src.explorer, native: src.native });
-        for (const [i, st] of c.steps.entries()) {
-          const of = c.steps.length > 1 ? ` (${i + 1} of ${c.steps.length})` : '';
-          if (st.kind === 'sign') {
-            note.textContent = `Sign in your wallet${of}. No gas needed…`;
-            const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(st.typed)] }));
-            note.textContent = 'Handing your signature to Relay…';
-            await relay({ action: 'permit', signature, body: st.post.body });
-            continue;
-          }
-          note.textContent = `${st.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet${of}…`;
-          const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: st.to, data: st.data, value: '0x0' }] }));
-          note.textContent = 'Waiting for it to confirm…';
-          if (!(await minedOn(src, h))) throw new Error(i === c.steps.length - 1 ? 'The move did not confirm. Check your wallet before trying again.' : 'The approval did not confirm. Nothing was moved.');
+        const net = src.net;
+        await onNetwork(o.provider, net);
+        // 1. Let Circle's TokenMessenger take the amount (skipped when it already may).
+        const allowed = (await rpcOn(src, 'eth_call', [{ to: net.usdc, data: allowanceData(net, o.account) }, 'latest'])) as string | null;
+        if (typeof allowed !== 'string' || BigInt(allowed === '0x' ? 0 : allowed) < amount) {
+          note.textContent = 'Step 1 of 2: approve USDC in your wallet…';
+          const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.usdc, data: approveData(net, amount), value: '0x0' }] }));
+          note.textContent = 'Step 1 of 2: waiting for the approval to confirm…';
+          if (!(await minedOn(src, h))) throw new Error('The approval did not confirm. Nothing was moved.');
         }
-        note.textContent = 'Sent. Relay is moving your USDC (usually under a minute)…';
-        for (let i = 0; i < 150; i++) {
-          await new Promise((r) => setTimeout(r, 4000));
-          let st: ReturnType<typeof moveState> = 'pending';
-          try {
-            st = moveState(await relay({ action: 'status', requestId: c.requestId }));
-          } catch {
-            // keep waiting
-          }
-          if (st === 'refunded') throw new Error(`Relay could not finish and gave the USDC back on ${src.name}.`);
-          if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
-          if (st === 'done') {
-            note.textContent = 'Done. Your USDC is ready to add.';
-            input.value = '';
-            quoteFor = '';
-            checked = null;
-            walletUnits = await walletUsdc(balanceNet, o.account);
-            moveOpen = false;
-            otherBal.set(src.chainId, null);
-            void readOther(src);
-            prefill = true;
-            draw();
-            return;
-          }
-        }
-        note.textContent = 'Still moving. It will show in this wallet when it arrives; open this sheet again later.';
+        // 2. The burn, with the fee cap from Circle's live quote for this exact amount.
+        const { maxFee } = await maxFeeFor(net, amount);
+        note.textContent = 'Step 2 of 2: confirm the move in your wallet…';
+        const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.tokenMessenger, data: depositForBurnData(net, o.account, amount, maxFee), value: '0x0' }] }));
+        note.textContent = 'Waiting for it to confirm…';
+        if (!(await minedOn(src, h))) throw new Error('The move did not confirm. Check your wallet before trying again.');
+        note.textContent = `Sent. Circle adds it to your perps balance in about a minute. ${src.explorer}${h}`;
+        input.value = '';
+        otherBal.set(src.chainId, null);
+        void readOther(src).then(refresh);
+        o.onDone?.();
       })()
         .catch((e: unknown) => {
           const m = e instanceof Error ? e.message : String(e ?? '');
@@ -573,7 +530,7 @@ export function openFunds(o: FundsOptions): void {
             step = 'amount';
             draw();
           }),
-          option('Move USDC from another network', 'From BNB Chain, Ethereum, Base or Polygon', () => {
+          option('Move USDC from another network', 'From Ethereum, Base or Polygon, through Circle', () => {
             moveOpen = true;
             step = 'amount';
             draw();
@@ -670,7 +627,7 @@ export function openFunds(o: FundsOptions): void {
         card.type = 'button';
         card.append(
           el('strong', '', `You have ${usd(Number(moveUnits(best.six, 6, 2)))} USDC on ${best.s.name}`),
-          el('span', '', best.s.permit ? 'Bring it here. You only sign, no gas needed.' : `Bring it here. Needs a little ${best.s.native} for gas.`),
+          el('span', '', `Bring it into perps through Circle. Needs a little ${best.s.native} for gas.`),
         );
         card.addEventListener('click', () => {
           movePreset = best.s;
@@ -744,7 +701,7 @@ export function openFunds(o: FundsOptions): void {
         });
         body.append(open);
       }
-      // USDC on BNB Chain, Ethereum, Base or Polygon: move it here through Relay.
+      // USDC on Ethereum, Base or Polygon: move it into perps through Circle.
       if (moveOpen) body.append(movePanel());
       else {
         const open = el('button', 'wpp-funds__swap-open', 'Have USDC on another network? Move it here');

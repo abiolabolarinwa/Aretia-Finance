@@ -2,7 +2,7 @@
  * USDC on Solana into the perps balance through Circle CCTP v2, the same route as from Arbitrum (cctp.ts): burn on Solana with a hook
  * to domain 19 (HyperEVM), BOTH the mint recipient and the destination caller set to Circle's CctpForwarder on HyperEVM, and hook data
  * naming the person's own perps account and dex 0. Circle mints and deposits it into HyperCore. Only Circle's fee is paid (quoted live
- * by Iris for Solana, domain 5, to HyperCore: about 0.25 USDC on 2026-12-11, no Relay margin).
+ * by Iris for Solana, domain 5, to HyperCore: about 0.25 USDC on 2026-12-11, no middleman margin).
  *
  * Accounts and seeds are those of Circle's Solana program `deposit_for_burn_with_hook` (circlefin/solana-cctp-contracts,
  * programs/v2/token-messenger-minter-v2, DepositForBurnContext, read 2026-12-11). The burn also creates a small event account, paid

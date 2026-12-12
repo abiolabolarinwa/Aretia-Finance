@@ -15,6 +15,18 @@ describe('token logos', () => {
     expect(await imageFromUri('https://meta.example/x.json', f)).toBe('https://ipfs.io/ipfs/QmPic');
     expect(await imageFromUri('https://cdn.example/logo.png', f)).toBe('https://cdn.example/logo.png');
   });
+  it('follows a protocol-relative redirect (as Arweave sends)', async () => {
+    const f = (async (u: string) => u.includes('sub.')
+      ? new Response(JSON.stringify({ image: 'https://arweave.net/pic' }), { headers: { 'content-type': 'application/json' } })
+      : new Response('', { status: 302, headers: { location: '//sub.arweave.net/x' } })) as unknown as typeof fetch;
+    expect(await imageFromUri('https://arweave.net/x', f)).toBe('https://arweave.net/pic');
+  });
+  it('follows a redirect whose address is only in the body (Arweave asked for JSON)', async () => {
+    const f = (async (u: string) => u.includes('sub.')
+      ? new Response(JSON.stringify({ image: 'https://arweave.net/pic2' }), { headers: { 'content-type': 'application/json' } })
+      : new Response(JSON.stringify({ location: '//sub.arweave.net/y' }), { status: 302, headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
+    expect(await imageFromUri('https://arweave.net/y', f)).toBe('https://arweave.net/pic2');
+  });
   it('writes EVM addresses in checksummed form', () => {
     expect(checksumAddress('0x2260fac5e5542a773aa44fbcfedf7c193bc2c599')).toBe('0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599');
     expect(checksumAddress('nope')).toBeNull();

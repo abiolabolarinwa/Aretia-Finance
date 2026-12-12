@@ -946,6 +946,9 @@ const sendTips = [
   .wapp[data-connected='false'][data-view='launch'] .wapp__gate,
   .wapp[data-connected='false'][data-view='launchbox'] .wapp__gate { display: none; }
   .wapp[data-connected='false'][data-view='perps'] .wapp__gate { display: none; }
+  /* Search is open to everyone, like Discover. */
+  .wapp[data-connected='false'][data-view='search'] .wapp__gate { display: none; }
+  .wapp[data-view='search'] :is([data-title], [data-refresh]) { display: none; }
   /* GiftCard signs in with an Aretia profile of its own, so the wallet's connect prompt is not shown over it. */
   .wapp[data-connected='false'][data-view='giftcard'] .wapp__gate { display: none; }
   .wapp-home__gift { margin: 12px 0; }

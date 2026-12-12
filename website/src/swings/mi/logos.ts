@@ -62,11 +62,35 @@ export function cleanImageUrl(raw: unknown): string | null {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|avif)(\?|#|$)/i;
 
+/**
+ * A fetch with a time limit that follows redirects itself: Arweave answers with a redirect to "//<id>.arweave.net/...", which Node's fetch
+ * does not follow (it hands back the 302), so every Arweave-hosted Solana logo came out empty. Up to four hops, https only.
+ */
 async function fetchWithin(fetchImpl: typeof fetch, url: string, init: RequestInit, ms: number): Promise<Response | null> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
-    return await fetchImpl(url, { ...init, signal: ctl.signal, redirect: 'follow' });
+    let at = url;
+    for (let hop = 0; hop < 5; hop++) {
+      const res = await fetchImpl(at, { ...init, signal: ctl.signal, redirect: 'manual' });
+      if (res.status < 300 || res.status >= 400) return res;
+      // Arweave, asked for JSON, sends the redirect's address in the body ({"location": "//..."}) and not in the Location header.
+      let loc = res.headers.get('location');
+      if (!loc) {
+        const body = await res.text().catch(() => '');
+        try {
+          const j = JSON.parse(body) as { location?: unknown };
+          if (typeof j.location === 'string') loc = j.location;
+        } catch {
+          // not JSON
+        }
+      }
+      if (!loc) return null;
+      const next = new URL(loc, at);
+      if (next.protocol !== 'https:') return null;
+      at = next.toString();
+    }
+    return null;
   } catch {
     return null;
   } finally {
@@ -79,7 +103,7 @@ export async function imageFromUri(uri: string, fetchImpl: typeof fetch): Promis
   const url = cleanImageUrl(uri);
   if (!url) return null;
   if (IMAGE_EXT.test(url)) return url;
-  const res = await fetchWithin(fetchImpl, url, { headers: { accept: 'application/json, image/*' } }, 5_000);
+  const res = await fetchWithin(fetchImpl, url, { headers: { accept: 'application/json, image/*' } }, 20_000);
   if (!res || !res.ok) return null;
   const type = res.headers.get('content-type') ?? '';
   if (type.startsWith('image/')) return url;

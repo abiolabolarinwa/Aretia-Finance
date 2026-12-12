@@ -3098,6 +3098,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       lastDrawAt = Date.now();
       // Where each column is scrolled to is read now, before the old board is taken out of the page, and put back on the new one.
       boardScroll = boardEl?.isConnected ? new Map([...boardEl.querySelectorAll<HTMLElement>('.wapp-bd__col')].map((c) => [c.dataset.chain ?? '', c.querySelector('.wapp-bd__list')?.scrollTop ?? 0])) : null;
+      // The page's own scroll too: while the old card is out the page is short, and the browser pulled the reader back to the top on
+      // every redraw (several while a long list loads). The height is held until the new card is in, then the scroll is put back.
+      const pageY = window.scrollY;
+      const holdH = target.offsetHeight;
+      if (pageY > 0 && holdH > 0) target.style.minHeight = `${holdH}px`;
       for (const child of [...target.children]) child.remove();
       const card = el('div', { class: 'wapp__card wapp-mt__card' });
       const phoneDiscover = window.matchMedia('(max-width: 720px)').matches && !favPage && m.kind !== 'favourites';
@@ -3165,6 +3170,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         card.append(bar, el('div', { class: 'wapp-mt__main' }, [perpsEl]));
         if (enterAsset()) card.classList.add('is-asset-enter');
         target.append(card);
+        target.style.minHeight = '';
         return;
       }
       if (m.asset === 'stocks') {
@@ -3443,6 +3449,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       }
       boardScroll = null;
+      if (pageY > 0) {
+        target.style.minHeight = '';
+        if (Math.abs(window.scrollY - pageY) > 1) window.scrollTo(0, pageY);
+      }
       // On a wide screen the panel opens on the selected row, or the first one when nothing is selected yet.
       if (tableEl && panelShown() && !page) {
         const shownNow = visible();

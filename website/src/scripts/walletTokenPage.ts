@@ -12,11 +12,11 @@ import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { loadChartingLibrary, mountTvChart, type TvChart } from './walletTvChart';
 import { mountTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
-import { cachedLogo, ensureLogos, nativeLogo } from '../swings/tokens/logos.js';
+import { cachedLogo, ensureLogos, fallbackLogo, nativeLogo } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { onAretiaChecks } from '../lib/aretiaChecks.js';
 import { tokenShare, walletTokenPath } from './tokenPageCore';
-import { fetchIndexedRows } from '../swings/mi/clientRows.js';
+import { fetchIndexedPages, fetchIndexedRows } from '../swings/mi/clientRows.js';
 import type { MarketRow } from '../swings/market/types.js';
 import { rememberToken } from './walletRecentTokens';
 import { shareButton } from './walletShareButton';
@@ -599,15 +599,18 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
         a.setAttribute('href', walletTokenPath(r.chain, r.address));
         const pic = el('span', 'wpp-pic');
         pic.style.width = pic.style.height = '24px';
-        const icon = r.icon ?? cachedLogo(r.chain, r.address) ?? nativeLogo(r.chain, r.address);
-        if (icon) {
+        // Every row gets a picture: the index's, then DexScreener's (fetched below), then Trust Wallet's collection; letters only if all fail.
+        const tries = [r.icon ?? cachedLogo(r.chain, r.address) ?? nativeLogo(r.chain, r.address), fallbackLogo(r.chain, r.address)].filter((u): u is string => !!u);
+        const letters = (): void => void pic.replaceChildren(el('span', 'wpp-pic__letters', r.symbol.slice(0, 3)));
+        if (tries.length) {
           const img = el('img');
-          img.src = icon;
           img.alt = '';
           img.loading = 'lazy';
-          img.addEventListener('error', () => img.remove());
+          let i = 0;
+          img.src = tries[0]!;
+          img.addEventListener('error', () => (++i < tries.length ? (img.src = tries[i]!) : letters()));
           pic.append(img);
-        } else pic.append(el('span', 'wpp-pic__letters', r.symbol.slice(0, 3)));
+        } else letters();
         const c = r.change.h24 ?? null;
         const name = el('span', 'wpd-rail__name');
         name.append(el('strong', '', r.symbol), el('small', '', `Vol ${compactUsd(r.volume24hUsd ?? 0)}`));
@@ -619,12 +622,22 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
     );
   };
   const load = (): void => {
-    void fetchIndexedRows('trending', chain, Date.now())
-      .then((r) => {
+    // Trending alone is a handful of tokens on some networks (7 on Solana): the list also takes the index's pools (up to 300), one row
+    // per token (its busiest pool), so it fills the whole side.
+    void Promise.all([fetchIndexedRows('trending', chain, Date.now()).catch(() => []), fetchIndexedPages(chain, Date.now(), { max: 300 }).catch(() => [])])
+      .then(([t, all]) => {
+        const best = new Map<string, (typeof t)[number]>();
+        for (const x of [...t, ...all]) {
+          const k = chain === 'solana' ? x.address : x.address.toLowerCase();
+          const had = best.get(k);
+          if (!had || (x.volume24hUsd ?? 0) > (had.volume24hUsd ?? 0)) best.set(k, x);
+        }
+        const r = [...best.values()];
+        if (!r.length) throw new Error('empty');
         rows = r;
         draw();
         // The index has no pictures for most tokens: fetch the missing ones (cached for the session), then redraw.
-        const missing = r.filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
+        const missing = [...r].sort((x, y) => (y.volume24hUsd ?? 0) - (x.volume24hUsd ?? 0)).filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
         if (missing.length) void ensureLogos(chain, missing).then((got) => got && draw()).catch(() => undefined);
       })
       .catch(() => draw());

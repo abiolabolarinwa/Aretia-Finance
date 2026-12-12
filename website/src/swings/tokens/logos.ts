@@ -8,6 +8,7 @@
  */
 import { SOLANA_NATIVE_ADDRESS, EVM_NATIVE_ADDRESS, type ChainId } from '../core/types.js';
 import { DEXSCREENER_CHAIN } from '../charts/pool.js';
+import { getAddress } from 'viem';
 
 const WRAPPED_SOL = 'So11111111111111111111111111111111111111112';
 
@@ -127,4 +128,24 @@ export function resetLogos(): void {
   found.clear();
   missing.clear();
   loaded = false;
+}
+
+const TRUST_CHAIN: Partial<Record<ChainId, string>> = { solana: 'solana', ethereum: 'ethereum', bnb: 'smartchain', polygon: 'polygon', base: 'base' };
+
+/**
+ * A second place for a token's picture when the index and DexScreener have none: Trust Wallet's open logo collection, which covers most
+ * well-known tokens on every listed network. The address must be checksummed on EVM networks. Null for a network it does not cover.
+ */
+export function fallbackLogo(chain: ChainId, address: string): string | null {
+  const net = TRUST_CHAIN[chain];
+  if (!net || !address) return null;
+  let a = address;
+  if (chain !== 'solana') {
+    try {
+      a = getAddress(address);
+    } catch {
+      return null;
+    }
+  }
+  return `https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/${net}/assets/${a}/logo.png`;
 }

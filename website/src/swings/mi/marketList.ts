@@ -155,9 +155,9 @@ export function candidatePath(q: ListQuery, now: number): string {
   return `mi_pools?select=${POOL_SELECT}&${baseFilters({ ...q, kind: 'top' }, now).join('&')}&order=vol24_usd.desc.nullslast,key.desc&limit=${CANDIDATE_CAP}`;
 }
 
-export function tokenPath(keys: readonly string[], withSupply = false, withFlags = false): string {
+export function tokenPath(keys: readonly string[], withSupply = false, withFlags = false, withLogo = false): string {
   const list = keys.map((k) => `"${k.replace(/[^A-Za-z0-9:._-]/g, '')}"`).join(',');
-  return `mi_tokens?key=in.(${list})&select=key,symbol,name,decimals${withSupply ? ',total_supply' : ''}${withFlags ? ',mint_flags' : ''}&limit=${keys.length}`;
+  return `mi_tokens?key=in.(${list})&select=key,symbol,name,decimals${withSupply ? ',total_supply' : ''}${withFlags ? ',mint_flags' : ''}${withLogo ? ',logo_url' : ''}&limit=${keys.length}`;
 }
 
 /** The most a fully diluted value may be to be shown: a larger one comes from a price or supply that cannot be trusted. */
@@ -170,7 +170,7 @@ export function fdvOf(priceUsd: number | null, supply: string | null | undefined
   return Number.isFinite(v) && v > 0 && v <= FDV_MAX_USD ? v : null;
 }
 
-type TokenInfo = Pick<MiToken, 'symbol' | 'name' | 'decimals'> & { total_supply?: string | null; mint_flags?: number | null };
+type TokenInfo = Pick<MiToken, 'symbol' | 'name' | 'decimals'> & { total_supply?: string | null; mint_flags?: number | null; logo_url?: string | null };
 
 /** A pool record as a Markets row. A number the index does not state stays null (drawn as a dash), never zero. */
 export function rowFromRecord(p: PoolRecord, tokens: ReadonlyMap<string, TokenInfo>, now: number): MarketRow | null {
@@ -194,7 +194,7 @@ export function rowFromRecord(p: PoolRecord, tokens: ReadonlyMap<string, TokenIn
     symbol: baseDto.symbol || p.base.slice(0, 6),
     quoteSymbol: quote?.symbol ?? cfg.quoteTokens.find((q) => q.address === p.quote)?.symbol ?? '',
     name: baseDto.name,
-    icon: null,
+    icon: typeof base?.logo_url === 'string' && base.logo_url.startsWith('https://') && baseDto.symbol !== '' ? base.logo_url : null,
     decimals: p.base_decimals,
     pool: p.address,
     // A pool with no stored trade shows the price read from its reserves, marked as such; a traded price is never replaced by it.
@@ -308,9 +308,11 @@ export function listNote(q: ListQuery, total: number, rankedAmong?: number): str
 let supplyColumnMissingUntil = 0;
 let flagsColumnMissingUntil = 0;
 /** Test hook. */
+let logoColumnMissingUntil = 0;
 export const resetSupplyColumnMemory = (): void => {
   supplyColumnMissingUntil = 0;
   flagsColumnMissingUntil = 0;
+  logoColumnMissingUntil = 0;
 };
 
 /** The database says a column is not there (PostgREST answers 400); any other failure is a dropped connection or a busy server, not a missing column. */
@@ -328,6 +330,15 @@ async function readTokenRows(reader: Reader, keys: readonly string[], now: numbe
       return reader.get(path, false);
     }
   };
+  if (logoColumnMissingUntil <= now && supplyColumnMissingUntil <= now && flagsColumnMissingUntil <= now) {
+    try {
+      return await ask(tokenPath(keys, true, true, true));
+    } catch (e) {
+      if (!isMissingColumn(e)) throw e;
+      // migration 0032 not applied yet: lists without the index's logos for a while
+      logoColumnMissingUntil = now + 300_000;
+    }
+  }
   if (supplyColumnMissingUntil <= now && flagsColumnMissingUntil <= now) {
     try {
       return await ask(tokenPath(keys, true, true));
@@ -408,7 +419,7 @@ export async function readList(reader: Reader, q: ListQuery, now: number, tradab
     // Five lookups at a time: a list of a thousand pools needs about forty, and one after another each is a round trip to the data server.
     for (let i = 0; i < groups.length; i += 5) {
       const gotten = await Promise.all(groups.slice(i, i + 5).map((g) => readTokenRows(reader, g, now)));
-      for (const got of gotten) for (const t of got.rows as { key: string; symbol: string; name: string; decimals: number; total_supply?: string | null; mint_flags?: number | null }[]) tokens.set(t.key, t);
+      for (const got of gotten) for (const t of got.rows as { key: string; symbol: string; name: string; decimals: number; total_supply?: string | null; mint_flags?: number | null; logo_url?: string | null }[]) tokens.set(t.key, t);
     }
     const out: { row: MarketRow; rec: PoolRecord }[] = [];
     for (const rec of records) {

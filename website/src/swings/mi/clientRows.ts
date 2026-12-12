@@ -35,7 +35,7 @@ export function marketRowsFromPools(list: unknown, now: number): MarketRow[] {
       symbol: p.base.symbol || p.base.address.slice(0, 6),
       quoteSymbol: p.quote.symbol,
       name: p.base.name,
-      icon: null,
+      icon: typeof p.base.logo === 'string' && p.base.logo.startsWith('https://') ? p.base.logo : null,
       decimals: p.base.decimals,
       pool: p.address,
       priceUsd: p.price?.usd ?? null,

@@ -36,6 +36,7 @@ import { buildSnapshot, rowOf } from '../../market/intel/snapshot.js';
 import { readIntelPools, writeSnapshots } from '../../market/intel/read.js';
 import { supabaseHeaders } from '../../tokens/supabaseAuth.js';
 import { refreshSupplies, SUPPLY_LIMIT } from '../supply.js';
+import { LOGO_LIMIT, refreshLogos } from '../logos.js';
 import { MULTICALL_CHAINS } from '../reserves.js';
 import type { MiStore } from '../store.js';
 import type { MiPool, MiTrade } from '../types.js';
@@ -436,6 +437,37 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
         run: async (budgetMs) => {
           const rep = await refreshSupplies({ chain, read: rpc, store: d.store, now: d.now, budgetMs });
           return { ok: rep.ok, error: rep.error, caughtUp: rep.considered < SUPPLY_LIMIT };
+        },
+      });
+    }
+  }
+
+  // Token pictures, one task per chain, kept with the token so lists carry them (Solana from its own metadata, EVM from the open token lists).
+  if (d.env.MI_LOGOS !== '0') {
+    const evm = new Map<string, DexAdapterSpec>();
+    for (const s of enabledSpecs(d.env)) if (!evm.has(s.chain)) evm.set(s.chain, s);
+    for (const [chainId, spec] of evm) {
+      tasks.push({
+        id: `${chainId}:logos`,
+        chain: spec.chain,
+        idleMs: 1_800_000,
+        run: async (budgetMs) => {
+          const r = readerFor(spec);
+          const rep = await refreshLogos({ chain: r.chain, store: d.store, now: d.now, budgetMs, ...(d.fetchImpl ? { fetchImpl: d.fetchImpl } : {}) });
+          return { ok: rep.ok, error: rep.error, caughtUp: rep.considered < LOGO_LIMIT };
+        },
+      });
+    }
+    if (enabledSolana(d.env).length > 0 || discoveryAdapters(d.env.MI_SOLANA_DISCOVERY).length > 0) {
+      const chain = chainConfig('solana', d.env);
+      const rpc = d.readFor ? d.readFor(chain) : makeRead(chain.rpcUrls, { fetchImpl: d.fetchImpl, concurrency: 3 });
+      tasks.push({
+        id: 'solana:logos',
+        chain: 'solana',
+        idleMs: 1_800_000,
+        run: async (budgetMs) => {
+          const rep = await refreshLogos({ chain, read: rpc, store: d.store, now: d.now, budgetMs, ...(d.fetchImpl ? { fetchImpl: d.fetchImpl } : {}) });
+          return { ok: rep.ok, error: rep.error, caughtUp: rep.considered < LOGO_LIMIT };
         },
       });
     }

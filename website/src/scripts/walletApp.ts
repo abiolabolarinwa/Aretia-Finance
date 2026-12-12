@@ -1018,8 +1018,16 @@ export function initWalletApp(): void {
             const left = all.length - priced.length + thinLeftOut;
             return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
           })();
-    // A new, empty wallet: the best-known coins to buy instead of an empty list.
-    if (all.length === 0 && !perps) body.append(firstDollars(), popularList());
+    // The perps account is money too: it is listed with the tokens, opening Perps' account page.
+    if (perps) {
+      const row = el('a', { class: 'wapp-perps-row', attrs: { href: '#/perps/account' } });
+      const pic = el('span', { class: 'wapp-perps-row__pic', attrs: { 'aria-hidden': 'true' } });
+      pic.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z"/></svg>';
+      row.append(pic, el('span', { class: 'wapp-perps-row__text' }, [el('strong', { text: 'Perps account' }), el('small', { text: 'USDC on Hyperliquid' })]), el('span', { class: 'wapp-perps-row__num' }, [el('strong', { text: amountsHidden ? '••••' : formatUsd(perps) }), el('small', { text: `${formatAmount(perps)} USDC` })]));
+      body.append(row);
+    }
+    // Nothing in the wallet itself: the best-known coins to buy, under the perps account when there is one.
+    if (all.length === 0) body.append(...(perps ? [] : [firstDollars()]), popularList());
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);

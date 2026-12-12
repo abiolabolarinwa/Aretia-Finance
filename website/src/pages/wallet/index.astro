@@ -237,12 +237,14 @@ const sendTips = [
             </div>
           </section>
 
-          {giftOn && <div class="wapp-home__gift" data-giftcard-home hidden></div>}
           <nav class="wapp-home__rows" aria-label="More to explore">
             <a class="wapp-home__row" href="#/perps"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg><span class="wapp-home__row-t">Perpetual Market</span><span class="wapp-home__row-s">Long or short with leverage</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
             <a class="wapp-home__row" href="#/launch"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 8.5L12 4l8.5 4.5v7L12 20l-8.5-4.5zM3.5 8.5L12 13l8.5-4.5M12 13v7" /></svg><span class="wapp-home__row-t">Create A Token</span><span class="wapp-home__row-s">Launch your own token in minutes</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
             <a class="wapp-home__row" href="#/trades"><svg class="wapp-home__row-i" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8M15 8h5v5" /></svg><span class="wapp-home__row-t">See My Trades</span><span class="wapp-home__row-s">Your trades, with profit and loss</span><span class="wapp-home__row-c" aria-hidden="true">›</span></a>
           </nav>
+
+          <!-- GiftCard sits right before Tokens (owner, 2026-12-12). -->
+          {giftOn && <div class="wapp-home__gift" data-giftcard-home hidden></div>}
 
           <section class="wapp__card wapp-dash__holdings" id="all-assets" aria-labelledby="dash-holdings">
             <div class="wapp-dash__head">
@@ -957,6 +959,7 @@ const sendTips = [
   @media (max-width: 720px) {
     .wapp-home__gift { margin: 12px 0 0; }
     .wapp-home__gift + .wapp-home__rows, .wapp-dash__main .wapp-home__gift + .wapp-home__rows { margin-top: 12px; }
+    .wapp-home__rows + .wapp-home__gift { margin-top: 14px; }
   }
   /* Perps draws its own title and has nothing to refresh by hand (it is live). */
   .wapp[data-view='perps'] :is([data-title], [data-refresh]) { display: none; }
@@ -4686,6 +4689,13 @@ const sendTips = [
   .wpp-pos__side.is-short { background: var(--ap-red, #ea3943); }
   .wpp-pos__prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wpp-pos__prices .is-liq { color: #ff9f0a; }
+  /* Home's Tokens list: the perps account as a row (owner, 2026-12-12: its money was not listed anywhere on Home). */
+  .wapp-perps-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; font: inherit; color: inherit; text-align: left; text-decoration: none; background: none; border: 0; border-bottom: 1px solid var(--color-border); }
+  .wapp-perps-row__pic { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: #fff; background: var(--color-brand, #4f46e5); }
+  .wapp-perps-row__text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+  .wapp-perps-row__text small, .wapp-perps-row__num small { font-size: 12px; color: var(--color-muted); }
+  .wapp-perps-row__num { display: grid; justify-items: end; gap: 1px; font-variant-numeric: tabular-nums; }
+  .wapp-perps-row__num strong { font-size: 15px; }
   /* Offline bar (walletConnection.ts): calm, at the top, the page stays usable underneath. */
   .wcx { position: fixed; left: 12px; right: 12px; top: calc(8px + env(safe-area-inset-top)); z-index: 500; display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto; padding: 10px 14px; font-size: 13.5px; line-height: 1.35; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); }
   .wcx[hidden] { display: none; }

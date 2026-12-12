@@ -6093,4 +6093,22 @@ const sendTips = [
   .wpd-bottom .wpp-acct__positem .wpp-pos__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin: 0; }
   .wpd-bottom .wpp-acct__positem .wpp-pos__actions .wpp-acct__act { min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
   .wpd-bottom .wpp-acct__positem .wpp-pos__actions > form, .wpd-bottom .wpp-acct__positem .wpp-pos__actions > .wpp-acct__said { flex-basis: 100%; }
+
+  /* Discover board in dark mode: Apple's dark palette (owner 2026-12-12). Grouped panels in #1C1C1E on black, hairline separators,
+     labels in #F5F5F7 and #8E8E93, and Apple's system green and red for the price change. */
+  html[data-theme='dark'] .wapp-bd { --bd-up: #30d158; --bd-down: #ff453a; }
+  html[data-theme='dark'] .wapp-bd__col { background: #1c1c1e; border-color: transparent; border-radius: 14px; }
+  html[data-theme='dark'] .wapp-bd__head { background: #1c1c1e; border-bottom-color: rgba(84, 84, 88, 0.36); }
+  html[data-theme='dark'] .wapp-bd__title { color: #f5f5f7; }
+  html[data-theme='dark'] .wapp-bd__count { color: #8e8e93; background: #2c2c2e; }
+  html[data-theme='dark'] .wapp-bd__card { background: transparent; border-bottom-color: rgba(84, 84, 88, 0.28); }
+  html[data-theme='dark'] .wapp-bd__card:hover { background: #2c2c2e; }
+  html[data-theme='dark'] .wapp-bd__big { color: #f5f5f7; }
+  html[data-theme='dark'] .wapp-bd__name, html[data-theme='dark'] .wapp-bd__mc { color: #8e8e93; }
+  html[data-theme='dark'] .wapp-bd__sub { color: #aeaeb2; }
+  html[data-theme='dark'] .wapp-bd__chg.is-up { color: #30d158; background: rgba(48, 209, 88, 0.14); }
+  html[data-theme='dark'] .wapp-bd__chg.is-down { color: #ff453a; background: rgba(255, 69, 58, 0.14); }
+  @media (max-width: 1080px) {
+    html[data-theme='dark'] .wapp-bd__col, html[data-theme='dark'] .wapp-bd__head { background: transparent; }
+  }
 </style>

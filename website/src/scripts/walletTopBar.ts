@@ -167,7 +167,19 @@ export function initTopBar(): void {
     ['activity', 'Transactions', 'Everything you did'],
   ]);
   const holdTitle = el('span', 'nav-assets__sectitle', 'Holdings');
-  panel.append(over, foot, accounts, holdTitle, list, products);
+  // Who this is: the person's mark and @username, as on the account card (copied from it, so it follows a new username).
+  const who = el('div', 'nav-assets__who');
+  const paintWho = (): void => {
+    const card = document.querySelector<HTMLElement>('[data-account]');
+    const name = card?.querySelector('strong')?.textContent?.trim() ?? '';
+    const mark = card?.firstElementChild && card.firstElementChild.tagName !== 'DIV' ? card.firstElementChild.cloneNode(true) : null;
+    who.replaceChildren(...(mark ? [mark] : []), el('strong', '', name || 'Wallet'));
+    who.hidden = !name || name === 'Not connected';
+  };
+  paintWho();
+  const accountCard = document.querySelector('[data-account]');
+  if (accountCard) new MutationObserver(paintWho).observe(accountCard, { childList: true, subtree: true, characterData: true });
+  panel.append(who, over, foot, accounts, holdTitle, list, products);
   cash.append(assetsBtn, panel);
   // Computers: Deposit on its own beside Assets, the first thing to see.
   const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');

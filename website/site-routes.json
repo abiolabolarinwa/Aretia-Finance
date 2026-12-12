@@ -77,6 +77,10 @@
       "destination": "/wallet"
     },
     {
+      "source": "/search",
+      "destination": "/wallet"
+    },
+    {
       "source": "/swap",
       "destination": "/wallet"
     },

@@ -4689,14 +4689,34 @@ const sendTips = [
   .wpp-pos__side.is-short { background: var(--ap-red, #ea3943); }
   .wpp-pos__prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wpp-pos__prices .is-liq { color: #ff9f0a; }
-  /* Search, a page of its own (walletSearchPage.ts): the search box sits in the page, not over it. */
-  .wsp { display: grid; gap: 14px; }
-  .wsp__head { display: flex; align-items: center; }
-  .wsp__title { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
-  .wsp__h { margin: 6px 0 0; font-size: 19px; }
-  html.on-search-page .wsp__box > .wapp-search { display: block !important; position: relative !important; inset: auto !important; width: 100% !important; max-width: none !important; margin: 0 !important; transform: none !important; }
-  html.on-search-page .wsp__box .wapp-search__input { height: 50px; font-size: 16px; }
+  /* Search, a page of its own (walletSearchPage.ts), dense (owner, 2026-12-12): the box with a scanner, Rising now, Top tokens. */
+  .wapp__card.wsp { display: grid; gap: 8px; padding: 14px 12px 16px; }
+  .wsp__title { margin: 0 0 2px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+  .wsp__h { margin: 12px 0 0; font-size: 17px; }
+  .wsp__sub, .wsp__note { margin: 0; font-size: 12px; color: var(--color-muted); }
+  .wsp__box { position: relative; display: flex; align-items: center; gap: 8px; }
+  html.on-search-page .wsp__box > .wapp-search { display: block !important; position: relative !important; inset: auto !important; flex: 1; min-width: 0; width: auto !important; max-width: none !important; margin: 0 !important; transform: none !important; }
+  html.on-search-page .wsp__box .wapp-search__input { height: 46px; font-size: 16px; }
   html.on-search-page .wapp-search-fab { display: none !important; }
+  .wsp__scan { display: grid; place-items: center; flex: none; width: 46px; height: 46px; padding: 0; color: var(--color-strong); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 14px; cursor: pointer; }
+  .wsp__list { display: grid; }
+  .wsp-rise { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--color-border); cursor: pointer; }
+  .wsp-rise:last-child { border-bottom: 0; }
+  .wsp-rise__pic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; overflow: hidden; font-weight: 700; border-radius: 50%; background: var(--color-bg-alt); }
+  .wsp-rise__pic img { width: 100%; height: 100%; object-fit: cover; }
+  .wsp-rise__text { display: grid; gap: 1px; min-width: 0; flex: 1; }
+  .wsp-rise__text strong { overflow: hidden; font-size: 15px; white-space: nowrap; text-overflow: ellipsis; }
+  .wsp-rise__text small { font-size: 12px; color: var(--color-muted); }
+  .wsp-rise__nums { display: grid; justify-items: end; gap: 1px; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+  .wsp-rise__nums strong { font-size: 15px; }
+  .wsp-rise__nums small { font-size: 12px; font-weight: 600; }
+  .wsp-rise__nums .is-up { color: var(--ap-green, #16c784); }
+  .wsp__top .wapp-pop__note { display: none; }
+  /* Messages under the box ("Nothing to paste…") read as a sentence, not a shouted heading. */
+  .wapp-search__note { text-transform: none !important; letter-spacing: normal !important; font-size: 13px !important; font-weight: 500 !important; }
+  .wsp__top .wapp-pop__row { padding: 8px 4px !important; gap: 10px !important; border-radius: 0 !important; border-bottom: 1px solid var(--color-border); }
+  .wsp__top .wapp-pop__row button, .wsp__top .wapp-pop__row > :last-child { padding: 6px 14px !important; }
+  .wsp__top .wapp-pop__pic { width: 32px; height: 32px; }
   /* Phones, a perps market's page (owner, 2026-12-11): the price on the coin's line at the right, a clearer Back, and the position card. */
   .wpp-detail .wpp-detail__top > .wpp-detail__price { display: grid; justify-items: end; gap: 4px; margin-left: auto; }
   .wpp-detail .wpp-detail__top > .wpp-detail__price > strong { font-size: 22px; }

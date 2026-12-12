@@ -228,7 +228,14 @@ export function mountIsland(deps: IslandDeps): void {
         recent.append(b);
       });
       inner.append(recent);
-      requestAnimationFrame(() => recent.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      requestAnimationFrame(() => {
+        // Only the island's own strip scrolls: scrollIntoView also scrolled the page to the island on every new token, pulling the reader back.
+        const on = recent.querySelector<HTMLElement>('[aria-selected="true"]');
+        if (!on || recent.scrollWidth <= recent.clientWidth) return;
+        const box = recent.getBoundingClientRect();
+        const r = on.getBoundingClientRect();
+        recent.scrollLeft += r.left + r.width / 2 - (box.left + box.width / 2);
+      });
     }
 
     const stats = el('div', 'wapp-island__stats');

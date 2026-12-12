@@ -6111,4 +6111,11 @@ const sendTips = [
   @media (max-width: 1080px) {
     html[data-theme='dark'] .wapp-bd__col, html[data-theme='dark'] .wapp-bd__head { background: transparent; }
   }
+
+  /* Discover: bigger network logos in the top bar (owner 2026-12-12). */
+  @media (min-width: 1081px) {
+    html.has-topnav .nav--wallet .nav__bar > .wapp__rail { gap: 8px !important; }
+    html.has-topnav .nav--wallet .nav__bar > .wapp__rail > * { width: 38px !important; height: 38px !important; }
+    html.has-topnav .nav--wallet .nav__bar > .wapp__rail img, html.has-topnav .nav--wallet .nav__bar > .wapp__rail svg { width: 30px !important; height: 30px !important; }
+  }
 </style>

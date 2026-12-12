@@ -16,6 +16,8 @@ export interface TokenDto {
   launchbox: { key: string } | null;
   /** Reasons to be careful with the NAME, never a judgement of the project: 'impersonation' (claims a reserved symbol such as USDC), 'lookalike-letters', 'hidden-offensive'. */
   nameFlags: string[];
+  /** The token's picture from the index (Solana: its own metadata; EVM: the open token lists); null when none is known. */
+  logo: string | null;
 }
 
 export interface PoolDto {
@@ -50,14 +52,14 @@ export interface PoolDto {
 }
 
 export function tokenDto(t: MiToken | undefined, fallbackAddress: string, decimals: number, known = false): TokenDto {
-  if (!t) return { address: fallbackAddress, symbol: '', name: '', decimals, launchbox: null, nameFlags: [] };
+  if (!t) return { address: fallbackAddress, symbol: '', name: '', decimals, launchbox: null, nameFlags: [], logo: null };
   const flags: string[] = [];
   // The chain's own recognised quote tokens (the real USDC, the real wrapped native coin) are the genuine article, not impersonators.
   if (!known && reservedNameClaim(t.symbol, t.name)) flags.push('impersonation');
   if (!known && hasLookalikeLetters(t.symbol, t.name)) flags.push('lookalike-letters');
   const hide = isOffensive(t.symbol, t.name);
   if (hide) flags.push('hidden-offensive');
-  return { address: t.address, symbol: hide ? '' : t.symbol, name: hide ? '' : t.name, decimals: t.decimals, launchbox: t.launchboxKey ? { key: t.launchboxKey } : null, nameFlags: flags };
+  return { address: t.address, symbol: hide ? '' : t.symbol, name: hide ? '' : t.name, decimals: t.decimals, launchbox: t.launchboxKey ? { key: t.launchboxKey } : null, nameFlags: flags, logo: hide ? null : (t.logoUrl ?? null) };
 }
 
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());

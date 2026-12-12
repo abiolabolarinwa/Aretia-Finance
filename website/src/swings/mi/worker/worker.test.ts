@@ -143,8 +143,8 @@ describe('tasks from configuration', () => {
   const store = new InMemoryMiStore();
   const ids = (env: Record<string, string>) => buildTasks({ env, store, now: Date.now, readFor: () => (async () => null) as unknown as Read }).map((t) => t.id);
   it('live task per adapter, a refresher per V2/V3 adapter, and a backfill only when asked (BNB V2/V3 by default)', () => {
-    expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb' })).toEqual(['pancakeswap-v2-bnb', 'pancakeswap-v2-bnb:refresh', 'bnb:supply']);
-    expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb', MI_REFRESH: '0' })).toEqual(['pancakeswap-v2-bnb', 'bnb:supply']);
+    expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb' })).toEqual(['pancakeswap-v2-bnb', 'pancakeswap-v2-bnb:refresh', 'bnb:supply', 'bnb:logos']);
+    expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb', MI_REFRESH: '0' })).toEqual(['pancakeswap-v2-bnb', 'bnb:supply', 'bnb:logos']);
     const withBackfill = ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb', MI_BACKFILL_DAYS: '7' });
     expect(withBackfill).toContain('pancakeswap-v2-bnb:backfill');
     expect(withBackfill.some((i) => i.endsWith('-bnb:backfill') && i.startsWith('uniswap-v3'))).toBe(true);

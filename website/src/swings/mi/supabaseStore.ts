@@ -6,6 +6,7 @@ import type { MiChain } from './chains.js';
 import { supabaseHeaders } from '../tokens/supabaseAuth.js';
 import { decodeCursor, encodeCursor, type MiStore, type PoolOrder, type PoolPage, type PoolQuery } from './store.js';
 import type { AdapterHealth, AuditEntry, BackfillJob, Checkpoint, MiPool, MiToken, MiTrade, PoolState } from './types.js';
+import { LOGO_RETRY_FOUND_MS, LOGO_RETRY_NONE_MS } from './store.js';
 
 export class MiMissingTableError extends Error {
   constructor() {
@@ -27,7 +28,7 @@ const TRADE_LIGHT = 'chain,pool,id,block,time,side,base_amount,quote_amount,pric
 const clampLimit = (v: number, max = 1000): number => Math.max(1, Math.min(max, Math.floor(v)));
 export const MAX_OFFSET = 5_000;
 
-const tokenFromRow = (r: Row): MiToken => ({ key: String(r.key), chain: r.chain as MiChain, address: String(r.address), symbol: String(r.symbol ?? ''), name: String(r.name ?? ''), decimals: nz(r.decimals), firstSeenAt: nz(r.first_seen_at), firstTradeAt: n(r.first_trade_at), launchboxKey: (r.launchbox_key as string | null) ?? null, totalSupply: r.total_supply === null || r.total_supply === undefined ? null : String(r.total_supply), supplyAt: n(r.supply_at), mintFlags: n(r.mint_flags) });
+const tokenFromRow = (r: Row): MiToken => ({ key: String(r.key), chain: r.chain as MiChain, address: String(r.address), symbol: String(r.symbol ?? ''), name: String(r.name ?? ''), decimals: nz(r.decimals), firstSeenAt: nz(r.first_seen_at), firstTradeAt: n(r.first_trade_at), launchboxKey: (r.launchbox_key as string | null) ?? null, ...(r.logo_url !== undefined ? { logoUrl: (r.logo_url as string | null) ?? null } : {}), totalSupply: r.total_supply === null || r.total_supply === undefined ? null : String(r.total_supply), supplyAt: n(r.supply_at), mintFlags: n(r.mint_flags) });
 const tokenToRow = (t: MiToken, now: number): Row => ({ key: t.key, chain: t.chain, address: t.address, symbol: t.symbol, name: t.name, decimals: t.decimals, first_seen_at: t.firstSeenAt, first_trade_at: t.firstTradeAt, launchbox_key: t.launchboxKey, updated_at: now });
 
 export const poolFromRow = (r: Row): MiPool => ({
@@ -148,6 +149,30 @@ export class SupabaseMiStore implements MiStore {
       for (const r of await this.rows(`mi_tokens?chain=eq.${plain(chain)}&${due}&order=supply_at.asc.nullsfirst&limit=${max}&select=${cols}`)) if (!out.has(String(r.key))) out.set(String(r.key), tokenFromRow(r));
     }
     return [...out.values()].slice(0, max);
+  }
+  async tokensNeedingLogo(chain: MiChain, now: number, limit: number): Promise<MiToken[]> {
+    const cols = 'key,chain,address,symbol,name,decimals,first_seen_at,first_trade_at,launchbox_key,logo_url,logo_at';
+    const noneBefore = Math.floor(now - LOGO_RETRY_NONE_MS);
+    const foundBefore = Math.floor(now - LOGO_RETRY_FOUND_MS);
+    const due = `or=(logo_at.is.null,and(logo_url.is.null,logo_at.lt.${noneBefore}),logo_at.lt.${foundBefore})`;
+    const max = clampLimit(limit, 5000);
+    const out = new Map<string, MiToken>();
+    // The tokens of listed (active) pools first: those are the rows people see.
+    const keys = new Set<string>();
+    for (let offset = 0; offset < 5_000; offset += 1_000) {
+      const pools = await this.rows(`mi_pools?chain=eq.${plain(chain)}&state=eq.active&select=base&order=liquidity_usd.desc.nullslast,key.asc&limit=1000&offset=${offset}`);
+      for (const r of pools) keys.add(`${chain}:${String(r.base)}`);
+      if (pools.length < 1_000) break;
+    }
+    const list = [...keys];
+    for (let i = 0; i < list.length && out.size < max; i += 50) {
+      const batch = list.slice(i, i + 50).map(q).join(',');
+      for (const r of await this.rows(`mi_tokens?key=in.(${batch})&${due}&select=${cols}`)) out.set(String(r.key), tokenFromRow(r));
+    }
+    return [...out.values()].slice(0, max);
+  }
+  async setTokenLogo(key: string, logo: string | null, at: number): Promise<void> {
+    await this.call(`mi_tokens?key=eq.${encodeURIComponent(key)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ logo_url: logo, logo_at: at }) });
   }
   async tokenUniverse(chain: MiChain, limit: number): Promise<string[]> {
     const max = clampLimit(limit, 5000);

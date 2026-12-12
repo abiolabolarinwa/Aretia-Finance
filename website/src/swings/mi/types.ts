@@ -31,6 +31,10 @@ export interface MiToken {
   launchboxKey: string | null;
   /** Total supply as a raw integer written out in full, from the chain; null when it could not be read, absent when never tried (migration 0022). */
   totalSupply?: string | null;
+  /** The token's picture, found by the logo refresher (logos.ts); null when none was found, absent when never tried (migration 0032). */
+  logoUrl?: string | null;
+  /** ms the picture was last looked for; null/absent: never. */
+  logoAt?: number | null;
   /** ms the supply was last read or tried; null/absent: never. */
   supplyAt?: number | null;
   /** Solana only: bit 1 = the mint can still create tokens, bit 2 = it can still freeze accounts; null/absent: not read (migration 0025). */

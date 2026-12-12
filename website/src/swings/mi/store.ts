@@ -42,6 +42,10 @@ export interface MiStore {
   tokensNeedingSupply(chain: MiChain, olderThanMs: number, limit: number): Promise<MiToken[]>;
   /** Records a token's supply (null: unreadable) and when it was tried. Replaces what was there: a supply can change. */
   setTokenSupply(key: string, supply: string | null, at: number, mintFlags?: number | null): Promise<void>;
+  /** Tokens of one chain whose picture is due (never looked for; none found a week ago; found a month ago), listed pools' tokens first. */
+  tokensNeedingLogo(chain: MiChain, now: number, limit: number): Promise<MiToken[]>;
+  /** Records a token's picture (null: none found) and when it was looked for. */
+  setTokenLogo(key: string, logo: string | null, at: number): Promise<void>;
   searchTokens(text: string, limit: number): Promise<MiToken[]>;
   /**
    * The addresses of the base tokens of one chain's active pools, deepest liquidity first, each once: the tokens people can trade, in the
@@ -185,6 +189,22 @@ export class InMemoryMiStore implements MiStore {
       t.totalSupply = supply;
       t.supplyAt = at;
       if (mintFlags !== undefined) t.mintFlags = mintFlags;
+    }
+  }
+  async tokensNeedingLogo(chain: MiChain, now: number, limit: number): Promise<MiToken[]> {
+    const listed = new Set<string>();
+    for (const p of this.pools.values()) if (p.chain === chain && p.state === 'active') listed.add(`${chain}:${p.base}`);
+    return [...this.tokens.values()]
+      .filter((t) => t.chain === chain && logoDue(t.logoUrl, t.logoAt, now))
+      .sort((a, b) => Number(listed.has(b.key)) - Number(listed.has(a.key)) || (a.logoAt ?? -1) - (b.logoAt ?? -1))
+      .slice(0, limit)
+      .map((t) => ({ ...t }));
+  }
+  async setTokenLogo(key: string, logo: string | null, at: number): Promise<void> {
+    const t = this.tokens.get(key);
+    if (t) {
+      t.logoUrl = logo;
+      t.logoAt = at;
     }
   }
   async searchTokens(text: string, limit: number): Promise<MiToken[]> {
@@ -419,4 +439,12 @@ export class InMemoryMiStore implements MiStore {
   async listJobs(limit: number): Promise<BackfillJob[]> {
     return [...this.jobs.values()].sort((a, b) => b.requestedAt - a.requestedAt).slice(0, limit).map((j) => ({ ...j }));
   }
+}
+
+/** A token's picture is looked for again: never tried, none found a week ago, or found a month ago. Pure. */
+export const LOGO_RETRY_NONE_MS = 7 * 86_400_000;
+export const LOGO_RETRY_FOUND_MS = 30 * 86_400_000;
+export function logoDue(logo: string | null | undefined, at: number | null | undefined, now: number): boolean {
+  if (at === null || at === undefined) return true;
+  return now - at > (logo ? LOGO_RETRY_FOUND_MS : LOGO_RETRY_NONE_MS);
 }

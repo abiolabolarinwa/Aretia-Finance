@@ -482,6 +482,7 @@ const sendTips = [
         </div>
       </div>
 
+      <div data-pane="search" class="wapp__pane" hidden><div class="wapp__card wsp" data-search-root></div></div>
       <div data-pane="settings" class="wapp__pane" hidden><div class="wapp__card wapp-settings" data-settings-root></div></div>
       <div data-pane="referrals" class="wapp__pane" hidden>
         <div data-referrals></div>
@@ -4685,6 +4686,14 @@ const sendTips = [
   .wpp-pos__side.is-short { background: var(--ap-red, #ea3943); }
   .wpp-pos__prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wpp-pos__prices .is-liq { color: #ff9f0a; }
+  /* Search, a page of its own (walletSearchPage.ts): the search box sits in the page, not over it. */
+  .wsp { display: grid; gap: 14px; }
+  .wsp__head { display: flex; align-items: center; }
+  .wsp__title { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+  .wsp__h { margin: 6px 0 0; font-size: 19px; }
+  html.on-search-page .wsp__box > .wapp-search { display: block !important; position: static !important; width: 100% !important; max-width: none !important; margin: 0 !important; transform: none !important; }
+  html.on-search-page .wsp__box .wapp-search__input { height: 50px; font-size: 16px; }
+  html.on-search-page .wapp-search-fab { display: none !important; }
   /* Phones, a perps market's page (owner, 2026-12-11): the price on the coin's line at the right, a clearer Back, and the position card. */
   .wpp-detail .wpp-detail__top > .wpp-detail__price { display: grid; justify-items: end; gap: 4px; margin-left: auto; }
   .wpp-detail .wpp-detail__top > .wpp-detail__price > strong { font-size: 22px; }

@@ -33,6 +33,7 @@
 /invite /wallet 200
 /transactions /wallet 200
 /settings /wallet 200
+/search /wallet 200
 /settings/* /wallet 200
 /portfolio /wallet 200
 /swap /wallet 200

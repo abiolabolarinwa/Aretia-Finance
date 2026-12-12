@@ -1910,6 +1910,8 @@ export function initWalletApp(): void {
   initTopBar();
   initSignOutMenu();
   initPullRefresh();
+  // A dropped connection keeps the page and reconnects by itself (walletConnection.ts).
+  void import('./walletConnection').then((c) => c.initConnection());
   initPhoneSidebar();
   initBalanceMood();
   initAppPushTaps();

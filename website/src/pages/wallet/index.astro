@@ -4686,6 +4686,13 @@ const sendTips = [
   .wpp-pos__side.is-short { background: var(--ap-red, #ea3943); }
   .wpp-pos__prices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   .wpp-pos__prices .is-liq { color: #ff9f0a; }
+  /* Offline bar (walletConnection.ts): calm, at the top, the page stays usable underneath. */
+  .wcx { position: fixed; left: 12px; right: 12px; top: calc(8px + env(safe-area-inset-top)); z-index: 500; display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto; padding: 10px 14px; font-size: 13.5px; line-height: 1.35; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.18); }
+  .wcx[hidden] { display: none; }
+  .wcx__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #f5a524; animation: wcx-pulse 1.4s ease-in-out infinite; }
+  .wcx[data-state='back'] .wcx__dot { background: var(--ap-green, #16c784); animation: none; }
+  @keyframes wcx-pulse { 50% { opacity: 0.35; } }
+  @media (prefers-reduced-motion: reduce) { .wcx__dot { animation: none; } }
   /* Search, a page of its own (walletSearchPage.ts), dense (owner, 2026-12-12): the box with a scanner, Rising now, Top tokens. */
   .wapp__card.wsp { display: grid; gap: 8px; padding: 14px 12px 16px; }
   .wsp__title { margin: 0 0 2px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanImageUrl, imageFromUri } from './logos';
+import { checksumAddress, cleanImageUrl, imageFromUri } from './logos';
 import { logoDue } from './store';
 
 describe('token logos', () => {
@@ -14,6 +14,10 @@ describe('token logos', () => {
     const f = (async () => new Response(JSON.stringify({ image: 'ipfs://QmPic' }), { headers: { 'content-type': 'application/json' } })) as unknown as typeof fetch;
     expect(await imageFromUri('https://meta.example/x.json', f)).toBe('https://ipfs.io/ipfs/QmPic');
     expect(await imageFromUri('https://cdn.example/logo.png', f)).toBe('https://cdn.example/logo.png');
+  });
+  it('writes EVM addresses in checksummed form', () => {
+    expect(checksumAddress('0x2260fac5e5542a773aa44fbcfedf7c193bc2c599')).toBe('0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599');
+    expect(checksumAddress('nope')).toBeNull();
   });
   it('looks again after a week when none was found, after a month when one was', () => {
     const now = 100 * 86_400_000;

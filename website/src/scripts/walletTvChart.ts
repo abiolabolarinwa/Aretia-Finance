@@ -550,7 +550,15 @@ export function mountTvChart(
           // Stochastic RSI in the pane under the price, in place of volume (owner, 2026-12-09). The phone's clean chart has neither.
           if (!o.minimal) {
             try {
-              void Promise.resolve(w.activeChart().createStudy?.('Stochastic RSI', false, false)).catch(() => undefined);
+              const chart = w.activeChart();
+              void Promise.resolve(chart.createStudy?.('Stochastic RSI', false, false))
+                .then(() => {
+                  // A short pane (owner 2026-12-12): the price keeps most of the height.
+                  const panes = (chart as unknown as { getPanes?: () => { setHeight?: (h: number) => void }[] }).getPanes?.() ?? [];
+                  const h = Math.max(48, Math.min(80, Math.round(host.clientHeight * 0.12)));
+                  for (const pane of panes.slice(1)) pane.setHeight?.(h);
+                })
+                .catch(() => undefined);
             } catch {
               // The library has no such study.
             }

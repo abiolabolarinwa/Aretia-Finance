@@ -351,7 +351,8 @@ export function initTopBar(): void {
         box?.dispatchEvent(new Event('wapp-search-open'));
       }, 30);
   };
-  fab.addEventListener('click', toggleSearch);
+  // Phones: the round search button opens the Search page (walletSearchPage.ts).
+  fab.addEventListener('click', () => (location.hash = '#/search'));
   searchBtn.addEventListener('click', toggleSearch);
   // Computers: / opens the search from anywhere, as on big trading sites (not while typing in a box).
   document.addEventListener('keydown', (e) => {

@@ -419,8 +419,8 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard';
-const VIEWS: View[] = ['dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard'];
+type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard';
+const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard'];
 const TITLES: Record<View, string> = { dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', giftcard: 'GiftCard' };
 
 /**
@@ -1675,6 +1675,12 @@ export function initWalletApp(): void {
       if (perpsHost && evmAccount) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
     }
     if (view === 'trades') renderTradesPage();
+    // Search, a page of its own on phones (walletSearchPage.ts); leaving it puts the search box back.
+    if (view === 'search') {
+      const host = document.querySelector<HTMLElement>('[data-search-root]');
+      if (host) void import('./walletSearchPage').then((m) => m.showSearchPage(host));
+    } else if (document.documentElement.classList.contains('on-search-page')) void import('./walletSearchPage').then((m) => m.hideSearchPage());
+    document.querySelector('[data-search-tab]')?.toggleAttribute('aria-current', view === 'search');
     if (view === 'settings') {
       const host = document.querySelector<HTMLElement>('[data-settings-root]');
       if (host) void import('./walletSettings').then((m) => host.replaceChildren(m.settingsPage()));
@@ -1777,7 +1783,8 @@ export function initWalletApp(): void {
   // Receive: bring the person to their address, ready to copy.
   // Home: Buy opens the same place as Deposit; the invitation can be put away for good; Stocks opens Discover on the stocks list.
   // Search, as a tab of the bar on phones: the same search the round button opened.
-  $('[data-search-tab]')?.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.wapp-search-fab')?.click());
+  // Phones: the Search tab opens the Search page.
+  $('[data-search-tab]')?.addEventListener('click', () => (location.hash = '#/search'));
   $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
   // Home on a phone: the busiest perps as cards, read once (the Perps tab reads the same list).
   {

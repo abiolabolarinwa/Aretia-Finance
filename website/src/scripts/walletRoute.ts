@@ -38,6 +38,7 @@ const PATH_OF_VIEW: Readonly<Record<string, string>> = {
   settings: 'settings',
   dashboard: 'portfolio',
   swap: 'swap',
+  search: 'search',
 };
 const VIEW_OF_PATH: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(PATH_OF_VIEW).map(([v, p]) => [p, v]));
 /** The paths the site serves the wallet page at (public/_redirects must list the same). */

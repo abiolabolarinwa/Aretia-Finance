@@ -104,6 +104,17 @@ export function restorePullReturn(): void {
 }
 
 function reloadHere(): void {
+  // Offline: reloading would leave the page for the app's "can't connect" screen. Keep the page; the offline bar says it reconnects.
+  if (navigator.onLine === false) {
+    window.dispatchEvent(new Event('offline'));
+    document.querySelector('.wapp-pull')?.classList.remove('is-loading', 'is-ready');
+    const dot = document.querySelector<HTMLElement>('.wapp-pull');
+    if (dot) {
+      dot.style.transform = '';
+      dot.style.opacity = '';
+    }
+    return;
+  }
   try {
     sessionStorage.setItem(RETURN_KEY, JSON.stringify(currentPlace()));
   } catch {

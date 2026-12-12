@@ -571,8 +571,13 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const x = acct.exitsFor(coin);
       const lines: { price: number; text: string; color: string }[] = [{ price: p.entryPx, text: `Entry · ${p.size > 0 ? 'Long' : 'Short'}`, color: '#8b8fa3' }];
       if (p.liquidationPx) lines.push({ price: p.liquidationPx, text: 'Liquidation', color: '#f59e0b' });
-      if (x.tp?.trigger) lines.push({ price: x.tp.trigger.px, text: 'Take profit', color: '#16c784' });
-      if (x.sl?.trigger) lines.push({ price: x.sl.trigger.px, text: 'Stop loss', color: '#ea3943' });
+      // What the position would make or lose if that exit fills, e.g. "Take profit (+$2.33)" (before fees).
+      const usd = (px: number): string => {
+        const v = pnlAt(p, px);
+        return `${v < 0 ? '−' : '+'}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+      if (x.tp?.trigger) lines.push({ price: x.tp.trigger.px, text: `Take profit (${usd(x.tp.trigger.px)})`, color: '#16c784' });
+      if (x.sl?.trigger) lines.push({ price: x.sl.trigger.px, text: `Stop loss (${usd(x.sl.trigger.px)})`, color: '#ea3943' });
       chart?.setLines?.(lines);
     };
     acct.onChange(() => detail?.coin === coin && chartLines());

@@ -14,7 +14,7 @@ import type { Read } from './rpc.js';
 import type { MiStore } from './store.js';
 import { metadataAddress, parseMetadata, parseToken2022Metadata } from './solana/accounts.js';
 import { accounts } from './solana/engine.js';
-import { getAddress } from 'viem';
+import { keccak_256 } from '@noble/hashes/sha3.js';
 
 export interface LogoReport {
   chain: string;
@@ -119,11 +119,9 @@ async function trustList(net: string, fetchImpl: typeof fetch, now: number): Pro
 async function trustPicture(net: string, address: string, solana: boolean, fetchImpl: typeof fetch): Promise<string | null> {
   let a = address;
   if (!solana) {
-    try {
-      a = getAddress(address);
-    } catch {
-      return null;
-    }
+    const c = checksumAddress(address);
+    if (!c) return null;
+    a = c;
   }
   const url = `${TRUST}/${net}/assets/${a}/logo.png`;
   const res = await fetchWithin(fetchImpl, url, { method: 'HEAD' }, 5_000);
@@ -187,4 +185,17 @@ export async function refreshLogos(d: LogoDeps): Promise<LogoReport> {
   }
   r.durationMs = d.now() - t0;
   return r;
+}
+
+/** An EVM address in its checksummed (mixed-case) form, as Trust Wallet names its folders; null when it is not an address. Pure. */
+export function checksumAddress(address: string): string | null {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return null;
+  const lower = address.slice(2).toLowerCase();
+  const hash = keccak_256(new TextEncoder().encode(lower));
+  let out = '0x';
+  for (let i = 0; i < 40; i++) {
+    const nibble = (hash[i >> 1]! >> (i % 2 === 0 ? 4 : 0)) & 0xf;
+    out += nibble >= 8 ? lower[i]!.toUpperCase() : lower[i]!;
+  }
+  return out;
 }

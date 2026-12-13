@@ -103,13 +103,16 @@ export async function handleEmailWallet(input: EmailWalletInput): Promise<EmailW
       w = walletsOf(await res.json());
     } else if (!w.evm || !w.solana) {
       // Signed up but missing a wallet on one family: add it, so both kinds of payment can reach them.
+      // Privy's "embedded wallet for an existing user" call, which links the wallet to the person's email sign-in and answers with the
+      // user. (POST /v1/wallets with an owner made a separate server wallet that walletsOf never sees, so every lookup made another.)
       const id = (user as { id?: string }).id;
-      for (const chain of [!w.evm ? 'ethereum' : null, !w.solana ? 'solana' : null].filter(Boolean) as string[]) {
-        const r = await input.fetchImpl('https://api.privy.io/v1/wallets', { method: 'POST', headers, body: JSON.stringify({ chain_type: chain, owner: { user_id: id } }) });
-        if (!r.ok) continue;
-        const a = ((await r.json()) as { address?: string }).address ?? null;
-        if (chain === 'ethereum') w = { ...w, evm: a };
-        else w = { ...w, solana: a };
+      const missing = [!w.evm ? 'ethereum' : null, !w.solana ? 'solana' : null].filter(Boolean) as string[];
+      if (id && missing.length > 0) {
+        const r = await input.fetchImpl(`https://api.privy.io/v1/users/${encodeURIComponent(id)}/wallets`, { method: 'POST', headers, body: JSON.stringify({ wallets: missing.map((chain_type) => ({ chain_type })) }) });
+        if (r.ok) {
+          const added = walletsOf(await r.json());
+          w = { evm: w.evm ?? added.evm, solana: w.solana ?? added.solana };
+        }
       }
     }
     if (!w.evm && !w.solana) return json(502, { error: 'no-wallet', message: 'No wallet could be found for that email. Try again later.' });

@@ -9,6 +9,7 @@ import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { OPEN_TOKEN_EVENT } from './walletSearch.js';
 import { socialPosts } from './walletSocialPosts.js';
+import { tokenLogo } from './walletSocialLogo.js';
 
 interface LiveTrade {
   id: string;
@@ -116,7 +117,7 @@ function post(t: LiveTrade, fresh: boolean): HTMLElement {
   const badge = el('img', 'wso-chain');
   badge.src = `/assets/chains/${t.chain}.png`;
   badge.alt = '';
-  pic.append(logo(t.token.logo, t.token.symbol), badge);
+  pic.append(tokenLogo(t.chain, t.token.address, t.token.symbol, t.token.logo), badge);
   const names = el('div', 'wso-tok__names');
   names.append(el('strong', '', t.token.name || t.token.symbol || '?'), el('span', '', t.token.symbol));
   const fig = (label: string, value: string, cls = ''): HTMLElement => {
@@ -158,7 +159,7 @@ function trendRow(p: Trend): HTMLElement {
   const badge = el('img', 'wso-chain');
   badge.src = `/assets/chains/${p.chain}.png`;
   badge.alt = '';
-  pic.append(logo(p.base.logo, p.base.symbol), badge);
+  pic.append(tokenLogo(p.chain, p.base.address, p.base.symbol, p.base.logo), badge);
   const names = el('div', 'wso-trend__names');
   names.append(el('strong', '', p.base.symbol), el('span', '', p.price.usd ? formatPrice(p.price.usd) : '–'));
   const right = el('div', 'wso-trend__right');

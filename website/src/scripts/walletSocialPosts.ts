@@ -7,6 +7,7 @@ import { ProfileClient } from '../profile/client';
 import { browserStorage } from '../swings/history';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { OPEN_TOKEN_EVENT } from './walletSearch.js';
+import { tokenLogo, userAvatar } from './walletSocialLogo.js';
 
 interface Post {
   id: string;
@@ -22,6 +23,12 @@ interface Post {
 const MAX = 280;
 const REFRESH = 15_000;
 const TAG_CHAINS: ChainId[] = ['solana', 'ethereum', 'bnb', 'base', 'polygon'] as ChainId[];
+interface Tag {
+  chain: ChainId;
+  address: string;
+  symbol: string;
+  icon: string | null;
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -61,50 +68,112 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
 
   // Writing box.
   const box = el('form', 'wsp-box');
-  const who = el('span', 'wso-ava');
+  const who = userAvatar();
   const area = el('textarea', 'wsp-text');
   area.placeholder = 'Share a trade idea, a token you like, or what you see in the market…';
   area.maxLength = MAX;
   area.rows = 2;
   area.setAttribute('aria-label', 'Write a post');
-  const tagRow = el('div', 'wsp-tagrow');
-  tagRow.hidden = true;
-  const chainSel = el('select', 'wsp-chain');
-  chainSel.setAttribute('aria-label', 'Network of the token');
-  for (const c of TAG_CHAINS) {
-    const o = el('option', '', CHAINS[c]?.name ?? c);
-    o.value = c;
-    chainSel.append(o);
-  }
-  const addr = el('input', 'wsp-addr');
-  addr.placeholder = 'Token address';
-  addr.setAttribute('aria-label', 'Token address');
-  addr.addEventListener('input', () => {
-    if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(addr.value.trim())) chainSel.value = 'solana';
-    else if (/^0x/i.test(addr.value.trim()) && chainSel.value === 'solana') chainSel.value = 'ethereum';
-  });
-  tagRow.append(chainSel, addr);
+  // Tagging: type $ or # and a token's name, ticker or address; pick it from the list (or the best match is used on Post).
+  let picked: Tag | null = null;
+  const chip = el('div', 'wsp-chip');
+  chip.hidden = true;
+  const sugg = el('div', 'wsp-sugg');
+  sugg.setAttribute('role', 'listbox');
+  sugg.hidden = true;
   const foot = el('div', 'wsp-foot');
-  const tagBtn = el('button', 'wsp-ghost', '+ Tag a token');
-  tagBtn.type = 'button';
-  tagBtn.addEventListener('click', () => {
-    tagRow.hidden = !tagRow.hidden;
-    tagBtn.textContent = tagRow.hidden ? '+ Tag a token' : 'Remove tag';
-    if (tagRow.hidden) addr.value = '';
-    else addr.focus();
-  });
+  const hint = el('span', 'wsp-hint', 'Tag a token with $ or #');
   const count = el('span', 'wsp-count', `0/${MAX}`);
   const send = el('button', 'wso-buy', 'Post');
   send.type = 'submit';
   const msg = el('p', 'wsp-msg');
-  foot.append(tagBtn, count, send);
+  foot.append(hint, count, send);
   const right = el('div', 'wsp-boxmain');
-  right.append(area, tagRow, foot, msg);
+  const areaWrap = el('div', 'wsp-areawrap');
+  areaWrap.append(area, sugg);
+  right.append(areaWrap, chip, foot, msg);
   box.append(who, right);
+
+  function setPicked(t: Tag | null): void {
+    picked = t;
+    chip.hidden = !t;
+    chip.replaceChildren();
+    if (!t) return;
+    const x = el('button', 'wsp-chipx', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Remove token tag');
+    x.addEventListener('click', () => setPicked(null));
+    chip.append(tokenLogo(t.chain, t.address, t.symbol, t.icon, 'wsp-chiplogo'), el('strong', '', `$${t.symbol}`), el('span', '', CHAINS[t.chain]?.name ?? t.chain), x);
+  }
+
+  /** The $word or #word being typed just before the cursor, or null. */
+  const typing = (): { at: number; q: string } | null => {
+    const before = area.value.slice(0, area.selectionStart ?? area.value.length);
+    const m = /(^|\s)([$#])([A-Za-z0-9_.]{1,44})$/.exec(before);
+    return m ? { at: before.length - m[3]!.length - 1, q: m[3]! } : null;
+  };
+  let searchSeq = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | null = null;
+  async function find(q: string): Promise<Tag[]> {
+    const { searchTokens } = await import('../swings/tokens/globalSearch.js');
+    const hits = await searchTokens(q, undefined, undefined, { limit: 6, accept: (h) => (TAG_CHAINS as string[]).includes(h.chain) });
+    return hits.map((h) => ({ chain: h.chain, address: h.address, symbol: h.symbol, icon: h.icon }));
+  }
+  function choose(t: Tag): void {
+    const cur = typing();
+    if (cur) {
+      const end = area.selectionStart ?? area.value.length;
+      area.value = `${area.value.slice(0, cur.at)}$${t.symbol} ${area.value.slice(end)}`;
+      const pos = cur.at + t.symbol.length + 2;
+      area.setSelectionRange(pos, pos);
+    }
+    setPicked(t);
+    sugg.hidden = true;
+    area.focus();
+    count.textContent = `${[...area.value].length}/${MAX}`;
+  }
   area.addEventListener('input', () => {
     count.textContent = `${[...area.value].length}/${MAX}`;
     msg.textContent = '';
+    const cur = typing();
+    if (searchTimer) clearTimeout(searchTimer);
+    if (!cur) {
+      sugg.hidden = true;
+      return;
+    }
+    const seq = ++searchSeq;
+    searchTimer = setTimeout(() => {
+      void find(cur.q)
+        .then((list) => {
+          if (seq !== searchSeq) return;
+          sugg.replaceChildren(
+            ...list.map((t) => {
+              const b = el('button', 'wsp-opt');
+              b.type = 'button';
+              b.setAttribute('role', 'option');
+              const names = el('span', 'wsp-optnames');
+              names.append(el('strong', '', t.symbol), el('span', '', CHAINS[t.chain]?.name ?? t.chain));
+              b.append(tokenLogo(t.chain, t.address, t.symbol, t.icon, 'wsp-chiplogo'), names);
+              b.addEventListener('mousedown', (e) => e.preventDefault());
+              b.addEventListener('click', () => choose(t));
+              return b;
+            }),
+          );
+          sugg.hidden = list.length === 0;
+        })
+        .catch(() => (sugg.hidden = true));
+    }, 220);
   });
+  area.addEventListener('keydown', (e) => {
+    if (sugg.hidden) return;
+    const opts = [...sugg.querySelectorAll<HTMLButtonElement>('.wsp-opt')];
+    if (e.key === 'Escape') sugg.hidden = true;
+    else if ((e.key === 'Enter' || e.key === 'Tab') && opts[0]) {
+      e.preventDefault();
+      opts[0].click();
+    }
+  });
+  area.addEventListener('blur', () => setTimeout(() => (sugg.hidden = true), 150));
 
   // Not signed in with a username: one button instead of the box.
   const gate = el('div', 'wsp-gate');
@@ -130,25 +199,23 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
     const name = s?.profile.username ?? null;
     box.hidden = !name;
     gate.hidden = !!name;
-    if (name) {
-      who.textContent = name.slice(0, 2).toUpperCase();
-      const h = hue(name);
-      who.style.background = `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 40) % 360} 70% 40%))`;
-    }
   }
 
   box.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = area.value.trim();
     if (!text) return;
-    const tag = !tagRow.hidden && addr.value.trim() ? { chain: chainSel.value, address: addr.value.trim(), symbol: '' } : null;
     send.disabled = true;
-    void api<{ post: Post | null }>({ op: 'post', body: text, ...(tag ? { token: tag } : {}) })
+    void (async () => {
+      // A $word or #word typed but not picked: the best match is tagged.
+      let tag = picked;
+      const typed = /(?:^|\s)[$#]([A-Za-z0-9_.]{1,44})/.exec(text)?.[1];
+      if (!tag && typed) tag = (await find(typed).catch(() => [] as Tag[]))[0] ?? null;
+      return api<{ post: Post | null }>({ op: 'post', body: text, ...(tag ? { token: { chain: tag.chain, address: tag.address, symbol: tag.symbol } } : {}) });
+    })()
       .then((r) => {
         area.value = '';
-        addr.value = '';
-        tagRow.hidden = true;
-        tagBtn.textContent = '+ Tag a token';
+        setPicked(null);
         count.textContent = `0/${MAX}`;
         if (r.post) {
           list.querySelector('.wso-empty')?.remove();
@@ -162,13 +229,16 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
   function card(p: Post): HTMLElement {
     const c = el('article', 'wso-post wsp-post');
     const name = p.author.username ?? 'someone';
-    const av = el('span', 'wso-ava', name.slice(0, 2).toUpperCase());
-    const h = hue(name);
-    av.style.background = `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 40) % 360} 70% 40%))`;
+    const av = userAvatar();
     const main = el('div', 'wso-post__main');
     const head = el('div', 'wso-post__head');
     head.append(el('strong', 'wsp-name', `@${name}`), el('span', 'wso-dot', '·'), el('span', 'wso-time', ago(p.at)));
-    const text = el('p', 'wsp-body', p.body);
+    // $word and #word stand out; everything stays plain text.
+    const text = el('p', 'wsp-body');
+    for (const part of p.body.split(/([$#][A-Za-z0-9_.]{1,44})/)) {
+      if (!part) continue;
+      text.append(/^[$#][A-Za-z0-9_.]+$/.test(part) ? el('span', 'wsp-cash', part) : document.createTextNode(part));
+    }
     main.append(head, text);
     if (p.token) {
       const t = p.token;
@@ -177,7 +247,7 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
       const badge = el('img', 'wso-chain');
       badge.src = `/assets/chains/${t.chain}.png`;
       badge.alt = '';
-      pic.append(el('span', 'wso-logo is-letters', (t.symbol || '?').slice(0, 2).toUpperCase()), badge);
+      pic.append(tokenLogo(t.chain, t.address, t.symbol, null), badge);
       const names = el('div', 'wso-tok__names');
       names.append(el('strong', '', t.symbol || short(t.address)), el('span', '', CHAINS[t.chain]?.name ?? t.chain));
       const buy = el('button', 'wso-buy', 'View');

@@ -1917,6 +1917,8 @@ export function initWalletApp(): void {
   if (window.matchMedia('(min-width: 1081px)').matches) initTopNav();
   initTopBar();
   initSignOutMenu();
+  // Phones: Trending now and Top movers on Home, under the balance (2026-12-13).
+  if (window.matchMedia('(max-width: 720px)').matches) void import('./walletHomeFeed').then((m) => m.initHomeFeed());
   initPullRefresh();
   // A dropped connection keeps the page and reconnects by itself (walletConnection.ts).
   void import('./walletConnection').then((c) => c.initConnection());

@@ -291,6 +291,10 @@ export class SupabaseMiStore implements MiStore {
     return added;
   }
   private tradeFromRow = (r: Row): MiTrade => ({ chain: r.chain as MiChain, pool: String(r.pool), id: String(r.id), block: nz(r.block), blockHash: String(r.block_hash ?? ''), time: nz(r.time), side: r.side as 'buy' | 'sell', baseAmount: String(r.base_amount), quoteAmount: String(r.quote_amount), price: String(r.price), maker: String(r.maker) });
+  async latestTrades(chain: MiChain | null, limit: number): Promise<MiTrade[]> {
+    // Read along the time index (migration 0031), newest first.
+    return (await this.rows(`mi_trades?${chain ? `chain=eq.${chain}&` : ''}select=${TRADE_LIGHT}&order=time.desc&limit=${clampLimit(limit, 1000)}`)).map(this.tradeFromRow);
+  }
   async recentTrades(chain: MiChain, pool: string, limit: number, before?: number): Promise<MiTrade[]> {
     const b = before !== undefined ? `&time=lt.${Math.floor(before)}` : '';
     return (await this.rows(`mi_trades?chain=eq.${chain}&pool=eq.${plain(pool)}${b}&select=${TRADE_LIGHT}&order=time.desc,block.desc,id.desc&limit=${clampLimit(limit, 500)}`)).map(this.tradeFromRow);

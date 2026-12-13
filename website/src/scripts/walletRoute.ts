@@ -28,6 +28,7 @@ export function routeHash(pathname: string, hash: string, search = ''): string {
 const PATH_OF_VIEW: Readonly<Record<string, string>> = {
   swings: 'discover',
   perps: 'perps',
+  social: 'social',
   send: 'pay',
   launch: 'launch',
   launchbox: 'launchbox',

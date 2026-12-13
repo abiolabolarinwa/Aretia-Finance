@@ -13,6 +13,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 const MAIN: [string, string][] = [
   ['swings', 'Discover'],
   ['perps', 'Perps'],
+  ['social', 'Social'],
   ['send', 'Pay'],
   ['launch', 'Launch'],
   ['launchbox', 'Launch Box'],

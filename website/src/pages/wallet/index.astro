@@ -122,6 +122,10 @@ const sendTips = [
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.5 0 5.5-7 9-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.5 0-5.5-7-9-7z" /></svg>
           <span class="wapp__label">Perps</span>
         </button>
+        <button type="button" data-nav="social" data-sub="Big trades and market news, live">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5" /><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.2c1.6.7 2.7 2.3 3 4.8" /></svg>
+          <span class="wapp__label">Social</span>
+        </button>
         <button type="button" data-nav="send" data-sub="Send, receive and pay">
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8" /></svg>
           <span class="wapp__label">Pay</span>
@@ -486,6 +490,7 @@ const sendTips = [
 
       <div data-pane="search" class="wapp__pane" hidden><div class="wapp__card wsp" data-search-root></div></div>
       <div data-pane="settings" class="wapp__pane" hidden><div class="wapp__card wapp-settings" data-settings-root></div></div>
+      <div data-pane="social" class="wapp__pane" hidden><div data-social-root></div></div>
       <div data-pane="referrals" class="wapp__pane" hidden>
         <div data-referrals></div>
       </div>
@@ -6271,4 +6276,56 @@ const sendTips = [
   @media (min-width: 1025px) {
     .wapp-bd__card:focus-visible { outline: 2px solid #6366f1; outline-offset: -2px; }
   }
+  /* Social (2026-12-13): live big trades and market news. Side by side on computers; one list with tabs on phones. */
+  .wso { display: grid; gap: 14px; padding-bottom: 24px; }
+  .wso-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .wso-title h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .wso-sub { margin: 4px 0 0; color: var(--color-muted); font-size: 14px; }
+  .wso-live { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, #30d158 14%, transparent); color: #30d158; font-size: 12px; font-weight: 700; }
+  .wso-live::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; animation: wso-pulse 1.6s ease-in-out infinite; }
+  .wso-live.is-off { background: color-mix(in srgb, #8e8e93 16%, transparent); color: #8e8e93; }
+  .wso-live.is-off::before { animation: none; }
+  @keyframes wso-pulse { 50% { opacity: 0.3; } }
+  .wso-tabs { display: none; gap: 6px; }
+  .wso-tab, .wso-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wso-tab[aria-selected='true'], .wso-chip[aria-pressed='true'] { background: var(--color-strong); color: var(--color-bg); border-color: var(--color-strong); }
+  .wso-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .wso-col { background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 16px; overflow: hidden; }
+  .wso-colhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
+  .wso-colhead h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .wso-min { display: flex; gap: 6px; }
+  .wso-list { display: grid; max-height: calc(100vh - 240px); overflow-y: auto; overscroll-behavior: contain; }
+  .wso-card { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid var(--color-border); }
+  .wso-card:last-child { border-bottom: 0; }
+  .wso-trade.is-fresh { animation: wso-in 900ms ease-out; }
+  @keyframes wso-in { from { background: color-mix(in srgb, #6366f1 16%, transparent); } to { background: transparent; } }
+  .wso-pic { position: relative; flex: none; width: 36px; height: 36px; }
+  .wso-logo { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; background: rgba(127, 127, 127, 0.14); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .wso-chain { position: absolute; right: -3px; bottom: -3px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--color-bg-alt); }
+  .wso-body { flex: 1; min-width: 0; }
+  .wso-line { margin: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wso-side { font-weight: 700; margin-right: 4px; }
+  .wso-side.is-buy { color: #30d158; }
+  .wso-side.is-sell { color: #ff453a; }
+  .wso-meta { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--color-faint); font-size: 12px; }
+  .wso-buy { flex: none; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: #6366f1; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .wso-buy:active { transform: scale(0.96); }
+  .wso-news { display: grid; gap: 4px; }
+  .wso-headline { color: var(--color-strong); font-size: 14px; font-weight: 600; line-height: 1.4; text-decoration: none; }
+  .wso-headline:hover { text-decoration: underline; }
+  .wso-source { color: var(--color-muted); }
+  .wso-tag { padding: 1px 7px; border-radius: 999px; background: rgba(99, 102, 241, 0.16); color: #818cf8; font-size: 11px; font-weight: 700; }
+  .wso-empty { margin: 0; padding: 18px 14px; color: var(--color-faint); font-size: 13px; }
+  .wso-skel > span { display: block; height: 14px; border-radius: 6px; background: linear-gradient(90deg, rgba(127,127,127,0.10) 25%, rgba(127,127,127,0.22) 50%, rgba(127,127,127,0.10) 75%); background-size: 200% 100%; animation: wapp-bd-skel 1.4s ease-in-out infinite; }
+  .wso-skel > span:first-child { width: 36px; height: 36px; border-radius: 50%; flex: none; }
+  .wso-skel > span:nth-child(2) { flex: 1; }
+  .wso-skel > span:last-child { width: 56px; }
+  @media (max-width: 900px) {
+    .wso-tabs { display: flex; }
+    .wso-cols { grid-template-columns: minmax(0, 1fr); }
+    .wso-list { max-height: none; overflow: visible; }
+    .wso[data-tab='trades'] .wso-col--news, .wso[data-tab='news'] .wso-col--trades { display: none; }
+    .wso-title h2 { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .wso-trade.is-fresh, .wso-live::before { animation: none; } }
 </style>

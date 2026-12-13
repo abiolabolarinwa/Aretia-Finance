@@ -25,6 +25,7 @@
 /pay /wallet 200
 /launch /wallet 200
 /launch/* /wallet 200
+/social /wallet 200
 /launchbox /wallet 200
 /launchbox/* /wallet 200
 /giftcard /wallet 200

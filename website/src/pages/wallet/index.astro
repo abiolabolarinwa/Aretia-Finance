@@ -6256,4 +6256,12 @@ const sendTips = [
     .wapp-bd__quick:active { transform: translateY(-50%) scale(0.94); }
   }
   @media (prefers-reduced-motion: reduce) { .wapp-bd__big.is-tick-up, .wapp-bd__big.is-tick-down { animation: none; } }
+  /* Discover, phase 1b: a small price line on each board row (computers) and a visible keyboard focus. */
+  .wapp-bd__spark { display: none; }
+  @media (min-width: 1025px) {
+    .wapp-bd__spark { display: block; align-self: center; margin: 0 6px; opacity: 0.9; }
+    .wapp-bd__list > .wapp-bd__card:has(> .wapp-bd__spark) { grid-template-columns: 28px minmax(0, 1fr) auto auto; }
+    .wapp-bd__card:focus-visible { outline: 2px solid #6366f1; outline-offset: -2px; }
+    .wapp-bd__card:hover .wapp-bd__spark { opacity: 0; }
+  }
 </style>

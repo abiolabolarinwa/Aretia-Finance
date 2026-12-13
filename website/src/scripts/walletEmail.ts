@@ -504,6 +504,15 @@ function drawWelcome(): void {
   // Something that needs a wallet (Buy, Sell) was tapped while looking around: the sign-in comes back.
   window.addEventListener(ASK_SIGNIN_EVENT, () => { browsing = false; remembered = false; sync(); });
   sync();
+  // The sign-in screen drawn with the page (index.astro) gives way to this one; a button tapped on it in the meantime is tapped here.
+  const tap = (window as unknown as { __aewTap?: string }).__aewTap;
+  document.querySelector('.aew-boot')?.remove();
+  html.removeAttribute('data-signin-boot');
+  const cls = { google: '.aew__btn--google', mail: '.aew__btn--mail', wallet: '.aew__link:not(.aew__link--quiet)', look: '.aew__link--quiet' }[tap ?? ''];
+  if (cls && show()) screen.querySelector<HTMLElement>(cls)?.click();
+  function show(): boolean {
+    return html.hasAttribute('data-signin');
+  }
 }
 
 /** Asks for the sign-in screen (fired by pages when a signed-out visitor taps something that needs a wallet). */

@@ -247,6 +247,10 @@ function changeTone(n: number | null): 'up' | 'down' | 'flat' {
   return n === null || !Number.isFinite(n) || n === 0 ? 'flat' : n > 0 ? 'up' : 'down';
 }
 
+// The last price each row was drawn with: a row whose price moved since flashes green or red once (immediate feedback that the
+// board is live, which people read as trustworthy), then settles. Only the price cell flashes, briefly, and not at all with reduced motion.
+const lastPrice = new Map<string, number>();
+
 function card(r: MarketRow, o: BoardOptions): HTMLElement {
   const pill = pillChange(r.change);
   const tone = changeTone(pill.value);
@@ -303,6 +307,13 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   const chg = el('span', `wapp-bd__chg is-${tone}`, pillText(pill));
   chg.title = `Price change over ${pill.label === '1H' ? 'the last hour' : pill.label === '5M' ? 'the last 5 minutes' : pill.label === '6H' ? 'the last 6 hours' : 'the last 24 hours'}`;
   right.append(big, chg);
+  const pk = tableRowKey(r);
+  const was = lastPrice.get(pk);
+  if (r.priceUsd !== null && r.priceUsd > 0) {
+    if (was !== undefined && was !== r.priceUsd) big.classList.add(r.priceUsd > was ? 'is-tick-up' : 'is-tick-down');
+    lastPrice.set(pk, r.priceUsd);
+    if (lastPrice.size > 5000) lastPrice.delete(lastPrice.keys().next().value as string);
+  }
 
   // The token's picture with its network's logo in the corner (the badge shows on phones).
   const pic = el('span', 'wapp-bd__pic');
@@ -311,6 +322,18 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   badge.alt = '';
   pic.append(marketLogo(r), badge);
   c.append(pic, mid, right);
+  // Computers: a Buy button shows on the row the pointer is over, so buying takes one click from the list (no detour through the page).
+  if (o.onTrade) {
+    const trade = o.onTrade;
+    const buy = el('button', 'wapp-bd__quick', 'Buy');
+    buy.type = 'button';
+    buy.setAttribute('aria-label', `Buy ${r.symbol}`);
+    buy.addEventListener('click', (e) => {
+      e.stopPropagation();
+      trade(r);
+    });
+    c.append(buy);
+  }
   addSwipe(c, r, o);
   // Press and hold: a quick look at the token over the list (walletPeek.ts).
   addLongPress(c, r, { open: o.onOpen, ...(o.onTrade ? { trade: o.onTrade } : {}), ...(o.favourites ? { favourites: o.favourites } : {}) });

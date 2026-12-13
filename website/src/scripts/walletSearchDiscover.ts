@@ -35,7 +35,9 @@ export function priceText(p: number | null): string {
 /** "+12.3%" or "-4.0%", or empty. Pure. */
 export function changeText(c: number | null): string {
   if (c === null || !Number.isFinite(c)) return '';
-  return `${c >= 0 ? '+' : ''}${Math.abs(c) >= 1000 ? '>1,000' : c.toFixed(1)}%`;
+  // Past 1,000% the sign is said by the words alone: ">1,000%" up, "<-1,000%" down (no "+>").
+  if (Math.abs(c) >= 1000) return c > 0 ? '>1,000%' : '<-1,000%';
+  return `${c >= 0 ? '+' : ''}${c.toFixed(1)}%`;
 }
 
 /** The busiest perps first, leaving out ones that barely trade. Pure. */

@@ -419,9 +419,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard';
-const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard'];
-const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', giftcard: 'GiftCard' };
+type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard' | 'social';
+const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard', 'social'];
+const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', social: 'Social', giftcard: 'GiftCard' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -552,6 +552,12 @@ export function initWalletApp(): void {
     return panel.initGiftCard(host);
   }, false);
   let giftHome: { refresh(): void } | null = null;
+  // Social: live big trades and market news (walletSocial.ts), downloaded only when its page is opened.
+  const socialLoad = lazyApi<{ onShow(): void }>(async () => {
+    const host = document.querySelector<HTMLElement>('[data-social-root]');
+    if (!host) return { onShow() {} };
+    return (await import('./walletSocial')).initSocial(host);
+  }, false);
   // The swap engine and the launch tools are large. They are downloaded right after the first screen is drawn (or sooner,
   // if a page needs them), so connecting and the balances never wait for them. Calls made before they arrive are queued.
   const swingsLoad = lazyApi<ReturnType<typeof initSwings>>(async () => {
@@ -1671,6 +1677,7 @@ export function initWalletApp(): void {
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
     if (view === 'giftcard') void giftLoad.run((g) => g.onShow(appHash()));
+    if (view === 'social') void socialLoad.run((g) => g.onShow());
     if (view === 'dashboard') {
       const slot = document.querySelector<HTMLElement>('[data-giftcard-home]');
       if (slot && giftHome) giftHome.refresh();

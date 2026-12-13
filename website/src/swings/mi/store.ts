@@ -73,6 +73,8 @@ export interface MiStore {
   putTrades(adapterId: string, trades: readonly MiTrade[]): Promise<number>;
   /** Newest first. */
   recentTrades(chain: MiChain, pool: string, limit: number, before?: number): Promise<MiTrade[]>;
+  /** The newest trades across every pool (one chain, or all when none is given), newest first: the Social page's live trades. */
+  latestTrades(chain: MiChain | null, limit: number): Promise<MiTrade[]>;
   /** Oldest first, from `fromSec` (unix seconds) on. */
   tradesSince(chain: MiChain, pool: string, fromSec: number, limit: number): Promise<MiTrade[]>;
   /** The newest `limit` trades from `fromSec` on, returned oldest first: the window a pool's statistics are computed over, so a busy pool keeps its latest trades. */
@@ -321,6 +323,9 @@ export class InMemoryMiStore implements MiStore {
   }
   private sortedTrades(chain: MiChain, pool: string): MiTrade[] {
     return [...this.trades.values()].filter((t) => t.chain === chain && t.pool === pool).sort((a, b) => a.time - b.time || a.block - b.block || (a.id < b.id ? -1 : 1));
+  }
+  async latestTrades(chain: MiChain | null, limit: number): Promise<MiTrade[]> {
+    return [...this.trades.values()].filter((t) => !chain || t.chain === chain).sort((a, b) => b.time - a.time || b.block - a.block).slice(0, limit);
   }
   async recentTrades(chain: MiChain, pool: string, limit: number, before?: number): Promise<MiTrade[]> {
     const all = this.sortedTrades(chain, pool).filter((t) => before === undefined || t.time < before);

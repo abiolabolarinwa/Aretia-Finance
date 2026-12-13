@@ -60,6 +60,7 @@ export async function handleRead(store: MiStore, req: ApiRequest): Promise<ApiRe
   const [a, b, c, d] = req.path;
   if (a === undefined) return indexResponse(req.now);
   if (a === 'status' && b === undefined) return status(store, req);
+  if (a === 'trades' && b === 'live' && c === undefined) return liveTrades(store, req);
   if (a === 'pools') {
     if (b === 'new' && c === undefined) return listNew(store, req);
     if (b === 'trending' && c === undefined) return trending(store, req);
@@ -97,6 +98,7 @@ function indexResponse(now: number): ApiResponse {
     {
       endpoints: [
         'GET /api/v1/status',
+        'GET /api/v1/trades/live',
         'GET /api/v1/pools/new',
         'GET /api/v1/pools/trending',
         'GET /api/v1/pools/top',
@@ -319,6 +321,45 @@ async function poolDetail(store: MiStore, req: ApiRequest, ref: Ref): Promise<Ap
     indexedThroughBlock: health?.checkpoint ?? null,
     lagBlocks: health?.lagBlocks ?? null,
   });
+}
+
+/**
+ * The newest trades on every indexed market (or one chain), each with its dollar value, token, network and exchange: the Social page's
+ * live trades. `min` keeps only trades worth at least that many dollars (default 1,000; 0 keeps all). Kept 5 seconds.
+ */
+async function liveTrades(store: MiStore, req: ApiRequest): Promise<ApiResponse> {
+  const chainQ = req.query.chain;
+  if (chainQ !== undefined && !isMiChain(chainQ)) return err(400, 'bad-chain', `chain must be one of: ${MI_CHAINS.join(', ')}.`);
+  const limit = intParam(req.query.limit, 40, 1, 100);
+  const min = intParam(req.query.min, 1000, 0, 10_000_000);
+  if (limit === null) return err(400, 'bad-limit', 'limit must be 1 to 100.');
+  if (min === null) return err(400, 'bad-min', 'min must be 0 to 10000000.');
+  const trades = await store.latestTrades(chainQ ?? null, 600);
+  const pools = await store.getPools([...new Set(trades.map((t) => `${t.chain}:${t.pool}`))]);
+  const tokens = await store.getTokens([...new Set([...pools.values()].map((p) => `${p.chain}:${p.base}`))]);
+  const out: unknown[] = [];
+  for (const t of trades) {
+    const p = pools.get(`${t.chain}:${t.pool}`);
+    const quoteUsd = p?.stats?.quoteUsd ?? null;
+    if (!p || p.paused || quoteUsd === null) continue;
+    const usd = (Number(t.quoteAmount) / 10 ** p.quoteDecimals) * quoteUsd;
+    if (!Number.isFinite(usd) || usd < min) continue;
+    const tok = tokens.get(`${p.chain}:${p.base}`);
+    out.push({
+      id: `${t.chain}:${t.pool}:${t.id}`,
+      chain: t.chain,
+      pool: t.pool,
+      dex: p.dex,
+      side: t.side,
+      usd: Math.round(usd * 100) / 100,
+      priceUsd: p.stats?.priceUsd ?? null,
+      unix: t.time,
+      account: t.maker,
+      token: { address: p.base, symbol: tok?.symbol ?? '', name: tok?.name ?? '', logo: tok?.logoUrl ?? null },
+    });
+    if (out.length >= limit) break;
+  }
+  return ok(out, req.now, 5, { limit, min, chain: chainQ ?? null });
 }
 
 async function poolTrades(store: MiStore, req: ApiRequest, ref: Ref): Promise<ApiResponse> {

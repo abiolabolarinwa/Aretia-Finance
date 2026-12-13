@@ -1533,6 +1533,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     void applyDefaultPair();
   }
 
+  // Exchanges beside the networks on a computer (owner 2026-12-13): a click keeps only tokens whose pool is on that exchange.
+  const VENUES: readonly [key: string, name: string, logo: string][] = [['uniswap', 'Uniswap', 'uniswap'], ['orca', 'Orca', 'orca'], ['pancakeswap', 'PancakeSwap', 'pancakeswap'], ['raydium', 'Raydium', 'raydium'], ['pump', 'Pump.fun', 'pump']];
   function renderRail(): void {
     if (!railEl) return;
     railEl.replaceChildren();
@@ -1554,6 +1556,19 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       b.append(el('img', { attrs: { src: `/assets/chains/${id}.png`, alt: '', width: '36', height: '36', draggable: 'false' } }));
       b.addEventListener('click', () => selectChain(id));
       railEl.append(b);
+    }
+    if (railView === 'markets') {
+      railEl.append(el('span', { class: 'wapp__railsep', attrs: { 'aria-hidden': 'true' } }));
+      for (const [key, name, logo] of VENUES) {
+        const on = markets.venue() === key;
+        const b = el('button', { class: 'wapp__netbtn wapp__netbtn--venue', attrs: { type: 'button', title: on ? `${name} (click again for every exchange)` : `Only ${name} tokens`, 'aria-pressed': String(on), 'aria-label': `${name} tokens` } });
+        b.append(el('img', { attrs: { src: `/assets/dex/${logo}.png`, alt: '', width: '36', height: '36', draggable: 'false' } }));
+        b.addEventListener('click', () => {
+          markets.setVenue(on ? '' : key);
+          renderRail();
+        });
+        railEl.append(b);
+      }
     }
   }
 
@@ -2904,6 +2919,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** The rows that pass the filters. Rows Aretia has not rated count as "not enough data", so they are never hidden as risky. */
     /** How many rows only the minimum liquidity keeps off the list (the rest of the filters let them through). */
     let lowHidden = 0;
+    let venuePick = '';
     function visible(): MarketRow[] {
       if (m.asset === 'stocks') {
         lowHidden = 0;
@@ -2913,6 +2929,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return [...all];
       }
       const pass = (r: MarketRow, withAge: boolean, withLiquidity = true): boolean => {
+        if (venuePick && m.kind !== 'favourites' && !(r.venue ?? '').toLowerCase().replace(/[\s.]/g, '').includes(venuePick)) return false;
         // A token whose price has gone to nothing is never listed, on any network (a star on Favourites keeps it there).
         if (m.kind !== 'favourites' && isDeadMarket(r)) return false;
         // A page of Aretia's index already holds only what clears the liquidity and age filters: the server applied them to the whole list, so the counts are right.
@@ -3625,6 +3642,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       },
       /** The network the lists are filtered to: a chain, or '' for every network. */
       chain: (): '' | ChainId => m.chain,
+      /** The exchange the lists are filtered to (a key of VENUES), or '' for every exchange. */
+      venue: (): string => venuePick,
+      setVenue(v: string): void {
+        if (venuePick === v) return;
+        venuePick = v;
+        draw();
+      },
     };
   }
 

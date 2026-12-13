@@ -6141,4 +6141,8 @@ const sendTips = [
     html.has-topnav .nav--wallet .nav__bar > .wapp__rail > * { width: 38px !important; height: 38px !important; }
     html.has-topnav .nav--wallet .nav__bar > .wapp__rail img, html.has-topnav .nav--wallet .nav__bar > .wapp__rail svg { width: 30px !important; height: 30px !important; }
   }
+  /* Exchange logos on the network row: computers only (owner 2026-12-13). */
+  .wapp__railsep { flex: none; width: 1px; height: 26px; margin: 0 4px; background: var(--color-border-strong, var(--color-border)); align-self: center; }
+  .wapp__netbtn--venue img { border-radius: 50%; object-fit: cover; }
+  @media (max-width: 1024px) { .wapp__railsep, .wapp__netbtn--venue { display: none !important; } }
 </style>

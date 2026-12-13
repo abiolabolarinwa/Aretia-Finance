@@ -1,6 +1,6 @@
 /**
  * Phone Home, the feed under the balance (2026-12-13): "Trending now" as a swipeable rail of live cards (the pump.fun / Fomo pattern:
- * something new every visit), then "Top movers today" as a short ranked list. Both read our own index (no third party).
+ * something new every visit). It reads our own index (no third party).
  *
  * Design rules taken from the research on trading apps (FCA 2022 "Gaming trading", Zoican et al. in Management Science, OSC 2024):
  * novelty and quick access keep people coming back, but celebration effects (confetti, streaks, rewards for trading more) push people
@@ -89,34 +89,22 @@ function mountFeed(anchor: Element, extra: string): void {
   const trending = section('Trending now', 'Most traded in the last 24 hours', '#/swings');
   const rail = el('div', 'whf__list');
   trending.body.append(rail);
-  const movers = section('Top movers today', 'Biggest 24-hour price changes, $10k+ liquidity', '#/swings');
-  const list = el('div', 'whf__list');
-  movers.body.append(list);
-  movers.box.append(el('p', 'whf__risk', 'Prices can move fast in both directions. Only trade what you can afford to lose.'));
   if (extra) {
     trending.box.classList.add(extra);
-    movers.box.classList.add(extra);
   }
-  anchor.after(trending.box, movers.box);
+  anchor.after(trending.box);
 
   let at = 0;
   const load = (): void => {
     if (Date.now() - at < 60_000) return;
     at = Date.now();
     if (!rail.childElementCount) rail.append(...skel('whf__row', 6));
-    if (!list.childElementCount) list.append(...skel('whf__row', 4));
     void fetchIndexPage({ kind: 'trending', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
         if (!p || p.rows.length === 0) return void (trending.box.hidden = true);
         rail.replaceChildren(...p.rows.filter(sane).slice(0, 8).map(moverRow));
       })
       .catch(() => (trending.box.hidden = true));
-    void fetchIndexPage({ kind: 'gainers', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
-      .then((p) => {
-        if (!p || p.rows.length === 0) return void (movers.box.hidden = true);
-        list.replaceChildren(...p.rows.filter(sane).slice(0, 5).map(moverRow));
-      })
-      .catch(() => (movers.box.hidden = true));
   };
   load();
   window.addEventListener('hashchange', () => {

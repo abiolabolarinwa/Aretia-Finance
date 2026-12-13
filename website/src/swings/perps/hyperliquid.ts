@@ -258,7 +258,7 @@ export interface HlStream {
  * One WebSocket to Hyperliquid, shared by everything on the page, that reconnects by itself (1s, 2s, 4s, up to 30s) and subscribes again
  * to whatever is still wanted. It is opened on the first subscription and closed when the last one goes.
  */
-export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof WebSocket } = {}): HlStream {
+export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof WebSocket; pollMidsMs?: number } = {}): HlStream {
   const WS = o.WebSocketImpl ?? WebSocket;
   type Sub = { key: string; msg: Record<string, unknown>; fns: Set<(data: unknown) => void> };
   const subs = new Map<string, Sub>();
@@ -360,17 +360,50 @@ export function createHlStream(o: { testnet?: boolean; WebSocketImpl?: typeof We
       }
     };
   };
+  const readMids = (d: unknown): Record<string, number> => {
+    const mids = ((d as { mids?: Record<string, unknown> } | null)?.mids ?? d ?? {}) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(mids)) {
+      const n = pos(v);
+      if (n !== null) out[k] = n;
+    }
+    return out;
+  };
+  // Hyperliquid's all-markets feed only sends every few seconds: while anyone listens, every price is also read once a second
+  // (one small request, weight 2 of Hyperliquid's 1200 a minute) and handed to the same listeners. Off in tests (a fake socket).
+  const pollMs = o.pollMidsMs ?? (o.WebSocketImpl ? 0 : 1000);
+  const midListeners = new Set<(m: Record<string, number>) => void>();
+  let pollTimer: ReturnType<typeof setInterval> | undefined;
+  let polling = false;
+  const pollOnce = async (): Promise<void> => {
+    if (polling || (typeof document !== 'undefined' && document.hidden)) return;
+    polling = true;
+    try {
+      const res = await fetch(o.testnet ? HL_TESTNET_INFO_URL : HL_INFO_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'allMids' }) });
+      if (!res.ok) return;
+      const out = readMids(await res.json());
+      if (Object.keys(out).length > 0) for (const fn of [...midListeners]) fn(out);
+    } catch {
+      // the socket feed carries on
+    } finally {
+      polling = false;
+    }
+  };
   return {
-    onMids: (fn) =>
-      subscribe('allMids', { type: 'allMids' }, (d) => {
-        const mids = (d as { mids?: Record<string, unknown> }).mids ?? {};
-        const out: Record<string, number> = {};
-        for (const [k, v] of Object.entries(mids)) {
-          const n = pos(v);
-          if (n !== null) out[k] = n;
+    onMids: (fn) => {
+      const stopWs = subscribe('allMids', { type: 'allMids' }, (d) => fn(readMids(d)));
+      if (pollMs <= 0 || typeof fetch !== 'function') return stopWs;
+      midListeners.add(fn);
+      pollTimer ??= setInterval(() => void pollOnce(), pollMs);
+      return () => {
+        stopWs();
+        midListeners.delete(fn);
+        if (midListeners.size === 0 && pollTimer) {
+          clearInterval(pollTimer);
+          pollTimer = undefined;
         }
-        fn(out);
-      }),
+      };
+    },
     onPrice: (coin, fn) =>
       subscribe(`bbo:${coin}`, { type: 'bbo', coin }, (d) => {
         const px = bboMid(d);

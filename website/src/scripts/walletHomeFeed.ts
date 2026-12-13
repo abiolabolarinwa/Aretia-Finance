@@ -119,13 +119,13 @@ function mountFeed(anchor: Element, extra: string): void {
     at = Date.now();
     if (!rail.childElementCount) rail.append(...skel('whf__card', 4));
     if (!list.childElementCount) list.append(...skel('whf__row', 4));
-    void fetchIndexPage({ kind: 'trending', chain: '', window: 'h24', page: 1, size: 30, minLiquidityUsd: 10_000 })
+    void fetchIndexPage({ kind: 'trending', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
         if (!p || p.rows.length === 0) return void (trending.box.hidden = true);
         rail.replaceChildren(...p.rows.slice(0, 10).map((r, i) => railCard(r, i)));
       })
       .catch(() => (trending.box.hidden = true));
-    void fetchIndexPage({ kind: 'gainers', chain: '', window: 'h24', page: 1, size: 30, minLiquidityUsd: 10_000 })
+    void fetchIndexPage({ kind: 'gainers', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
         if (!p || p.rows.length === 0) return void (movers.box.hidden = true);
         list.replaceChildren(...p.rows.slice(0, 5).map(moverRow));

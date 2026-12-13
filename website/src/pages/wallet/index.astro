@@ -2414,17 +2414,17 @@ const sendTips = [
     .wapp__nav > button .wapp__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .wapp__nav > button:hover { color: var(--color-strong); background: var(--color-bg-alt); }
     .wapp__nav > button[aria-current='page'] { color: #fff; background: var(--color-brand); }
-    .wapp__nav > button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='launch'], .wapp__more) { display: none; }
+    .wapp__nav > button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='social'], .wapp__more) { display: none; }
     .wapp__nav .wapp__more { display: flex; }
     .wapp__more-logo { display: block; width: 26px; height: 26px; border-radius: 8px; }
     /* Home sits in the centre of the bar: Markets, Pay, Home, Launch, More */
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='swings'] { order: 1; }
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='send'] { order: 2; }
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='dashboard'] { order: 3; }
-    .wapp:not([data-more-open]) .wapp__nav > [data-nav='launch'] { order: 4; }
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='social'] { order: 4; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
     /* When the current section lives under More, More is the pill */
-    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='launch'], [data-nav='perps'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
+    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='social'], [data-nav='perps'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
     /* More open: every section as a grid sheet, icons with names */
     .wapp[data-more-open] .wapp__side { padding: 16px 10px 10px; border-radius: 24px; }
     .wapp[data-more-open] .wapp__nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -4080,11 +4080,11 @@ const sendTips = [
     .wapp:not([data-more-open]) .wapp__nav > button[data-nav='send'] { display: none; }
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='dashboard'] { order: 1; }
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='swings'] { order: 2; }
-    .wapp:not([data-more-open]) .wapp__nav > [data-nav='launch'] { order: 4; }
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='social'] { order: 4; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
-    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) { flex: 1 1 0; flex-direction: column; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; border-radius: 18px; }
-    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; }
-    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='launch']) svg { width: 22px; height: 22px; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) { flex: 1 1 0; flex-direction: column; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; border-radius: 18px; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; }
+    .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) svg { width: 22px; height: 22px; }
     .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { color: var(--color-strong); background: var(--ap-fill, var(--color-bg-alt)); }
     .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] svg { stroke-width: 2.2; }
     /* The menu keeps the former arrangement: a grid of icons with their names (the rules further up). The lines under the names are not

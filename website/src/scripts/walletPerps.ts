@@ -307,9 +307,98 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not closed: ${err.message.slice(0, 160)}` : 'Not closed.'))
         .finally(() => (close.disabled = false));
     });
+    // Add to or reduce the position, or (isolated only) move margin in or out, which moves the liquidation price (owner 2026-12-13).
+    const adjustBtn = el('button', 'wpp-acct__act', 'Add / Reduce');
+    adjustBtn.type = 'button';
+    const adj = el('form', 'wpp-acct__exits wpp-acct__adjust');
+    adj.hidden = true;
+    const isolated = p.leverage.type === 'isolated';
+    type Act = 'add' | 'reduce' | 'margin+' | 'margin-';
+    let act: Act = 'add';
+    const seg = el('div', 'wpp-acct__seg');
+    seg.setAttribute('role', 'group');
+    const acts: [Act, string][] = [['add', 'Add size'], ['reduce', 'Reduce size']];
+    if (isolated) acts.push(['margin+', 'Add margin'], ['margin-', 'Remove margin']);
+    const amountLabel = el('label', 'wpp-acct__exit');
+    const amountIn = el('input');
+    amountIn.inputMode = 'decimal';
+    amountIn.autocomplete = 'off';
+    amountLabel.append(el('span', '', 'Amount (USD)'), amountIn);
+    const chips = el('div', 'wpp-acct__chips');
+    const note = el('p', 'wpp-acct__note');
+    const posUsd = Math.abs(p.size) * (market.midPx ?? market.markPx);
+    const paintAct = (): void => {
+      for (const b of seg.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.act === act));
+      amountIn.placeholder = act === 'reduce' ? `Up to ${formatPrice(posUsd)}` : 'Amount in dollars';
+      chips.hidden = act !== 'reduce';
+      note.textContent =
+        act === 'add' ? 'Adds to the position at the market price, at its current leverage. More size usually moves the liquidation price closer.'
+        : act === 'reduce' ? 'Takes part of the position off at the market price; the profit or loss on that part is settled.'
+        : act === 'margin+' ? 'Moves money from your available balance into this position: the liquidation price moves further away.'
+        : 'Takes margin back out of this position: the liquidation price moves closer.';
+      if (!isolated) note.textContent += ' This is a cross position: its liquidation price depends on your whole balance, so depositing more pushes it further away.';
+    };
+    for (const [k, label] of acts) {
+      const b = el('button', 'wpp-acct__segbtn', label);
+      b.type = 'button';
+      b.dataset.act = k;
+      b.addEventListener('click', () => {
+        act = k;
+        paintAct();
+      });
+      seg.append(b);
+    }
+    for (const pct of [25, 50, 100]) {
+      const c = el('button', 'wpp-acct__chip', `${pct}%`);
+      c.type = 'button';
+      c.addEventListener('click', () => {
+        amountIn.value = ((posUsd * pct) / 100).toFixed(2);
+      });
+      chips.append(c);
+    }
+    const go = el('button', 'wpp-acct__act is-save', 'Confirm');
+    go.type = 'submit';
+    adj.append(seg, amountLabel, chips, note, go);
+    paintAct();
+    adjustBtn.addEventListener('click', () => {
+      adj.hidden = !adj.hidden;
+      if (!adj.hidden) {
+        form.hidden = true;
+        amountIn.focus();
+      }
+    });
+    tpsl.addEventListener('click', () => {
+      if (!form.hidden) adj.hidden = true;
+    });
+    adj.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const n = Number(amountIn.value.replace(/[,$\s]/g, ''));
+      if (!Number.isFinite(n) || n <= 0) return void (said.textContent = 'Enter an amount in dollars.');
+      const mid = market.midPx ?? market.markPx;
+      // A reduce that takes the whole position off is allowed below $10; anything else follows the $10 smallest order.
+      if ((act === 'add' || (act === 'reduce' && n < posUsd - 0.01)) && n < 10) return void (said.textContent = 'Smallest order is $10.');
+      go.disabled = true;
+      said.textContent = act === 'margin+' || act === 'margin-' ? 'Moving margin…' : 'Placing the order…';
+      void import('./walletPerpsTrade')
+        .then((m) =>
+          act === 'add' || act === 'reduce'
+            ? m.resizePosition({ market, size: p.size, usd: act === 'add' ? n : -n, mid, mode, account: a, provider })
+            : m.adjustMargin({ market, long, usd: act === 'margin+' ? n : -n, mode, account: a, provider }),
+        )
+        .then((msg) => {
+          if (msg) {
+            said.textContent = msg;
+            adj.hidden = true;
+            amountIn.value = '';
+          }
+          acct.refresh();
+        })
+        .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not done: ${err.message.slice(0, 160)}` : 'Not done.'))
+        .finally(() => (go.disabled = false));
+    });
     const row = el('div', 'wpp-acct__actrow');
-    row.append(tpsl, close);
-    box.append(row, form, said);
+    row.append(adjustBtn, tpsl, close);
+    box.append(row, adj, form, said);
     return box;
   }
   // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.

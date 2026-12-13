@@ -8,18 +8,16 @@
  * with no pool has no price and says so. If the index has not been set up (its migration not run) the answer says that and lists nothing.
  */
 import { bearerMatches } from './_secrets.js';
-import { supabaseBase } from '../src/swings/tokens/supabaseAuth.js';
 import { overLimit } from './_rpcProxy.js';
 import { LAUNCH_CHAINS, type CurveView, type LaunchChain, type LaunchView } from '../src/swings/launchbox/core.js';
-import { MissingTableError, SupabaseLaunchStore, type CursorRow, type LaunchStore } from '../src/swings/launchbox/store.js';
+import { MissingTableError, type CursorRow, type LaunchStore } from '../src/swings/launchbox/store.js';
 import { PUBLIC_EVM_RPC, runIndexer, type IndexerEnv } from '../src/swings/launchbox/indexer.js';
 import { fetchPools, readCurves, toView, type MarketInfo } from '../src/swings/launchbox/markets.js';
 import { dammMarkets, makeRpc, solanaUsd, web3Lite } from '../src/swings/launchbox/dammMarkets.js';
+import { D1LaunchStore, type D1Db } from '../src/swings/launchbox/d1Store.js';
 import { refreshLinks } from '../src/swings/launchbox/links.js';
 
 export interface LaunchboxEnv extends IndexerEnv {
-  SUPABASE_URL?: string;
-  SUPABASE_SERVICE_ROLE_KEY?: string;
   CRON_SECRET?: string;
 }
 export interface LaunchboxInput {
@@ -31,6 +29,8 @@ export interface LaunchboxInput {
   now: number;
   /** Tests pass their own store; production builds one from the environment. */
   store?: LaunchStore;
+  /** Cloudflare D1 (binding ARETIA_DB), where Launch Box lives. */
+  db?: D1Db | null;
 }
 export interface LaunchboxOutput {
   status: number;
@@ -60,11 +60,9 @@ export function resetLaunchboxCache(): void {
   catchingUp = null;
 }
 
-function storeFor(input: Pick<LaunchboxInput, 'env' | 'fetchImpl' | 'store'>): LaunchStore | null {
+function storeFor(input: Pick<LaunchboxInput, 'env' | 'fetchImpl' | 'store' | 'db'>): LaunchStore | null {
   if (input.store) return input.store;
-  const url = supabaseBase(input.env.SUPABASE_URL);
-  const key = input.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  return url && key ? new SupabaseLaunchStore(url, key, input.fetchImpl) : null;
+  return input.db ? new D1LaunchStore(input.db) : null;
 }
 
 const evmUrl = (env: IndexerEnv, chain: Exclude<LaunchChain, 'solana'>): string => env[chain === 'bnb' ? 'EVM_RPC_BNB' : chain === 'ethereum' ? 'EVM_RPC_ETHEREUM' : 'EVM_RPC_POLYGON']?.trim() || PUBLIC_EVM_RPC[chain];
@@ -163,12 +161,12 @@ export async function handleLaunchboxRun(input: LaunchboxInput): Promise<Launchb
   if (!store) return json(503, { error: 'not-configured' }, headers);
   try {
     const report = await runIndexer({ store, fetchImpl: input.fetchImpl, env: input.env, now: () => Date.now(), budgetMs: 40_000 });
-    if (report.missingTable) return json(503, { error: 'no-table', hint: 'Run migrations 0012_launchbox.sql and 0015_launchbox_listing.sql (npm run db:migrate).' }, headers);
+    if (report.missingTable) return json(503, { error: 'no-table', hint: 'Apply d1-aretia/0006_launchbox.sql to the ARETIA_DB D1 database.' }, headers);
     const links = await refreshLinks({ store, fetchImpl: input.fetchImpl, env: input.env, now: () => Date.now() }).catch(() => ({ pools: 0, curves: 0, error: 'links failed' }));
     page = null;
     return json(report.ok ? 200 : 207, { ...report, links }, headers);
   } catch (e) {
-    if (e instanceof MissingTableError) return json(503, { error: 'no-table', hint: 'Run migrations 0012_launchbox.sql and 0015_launchbox_listing.sql (npm run db:migrate).' }, headers);
+    if (e instanceof MissingTableError) return json(503, { error: 'no-table', hint: 'Apply d1-aretia/0006_launchbox.sql to the ARETIA_DB D1 database.' }, headers);
     return json(500, { error: 'run-failed' }, headers);
   }
 }

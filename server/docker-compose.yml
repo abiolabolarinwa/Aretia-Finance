@@ -124,7 +124,7 @@ services:
     depends_on:
       postgrest: { condition: service_started }
       caddy: { condition: service_started }
-    environment: &worker-env
+    environment:
       # PostgREST on the private network through Caddy's internal-only listener (no rate limit, not reachable from the internet).
       SUPABASE_URL: http://caddy:8080
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
@@ -185,10 +185,13 @@ services:
     depends_on:
       postgrest: { condition: service_started }
       caddy: { condition: service_started }
+    # Every setting in .env, as the worker gets them (2026-12-13: copying the worker's list by a YAML anchor reached it empty, 0 tasks).
+    env_file: .env
     environment:
-      <<: *worker-env
-      MI_SOLANA_LANES: ${MI_SOLANA_LANES:-}
+      SUPABASE_URL: http://caddy:8080
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
       MI_CHAINS: solana
+      MI_CHAINS_EXCLUDE: ""
       MI_INTEL: "0"
     logging: *logs
 

@@ -26,7 +26,7 @@ interface TvWidget {
   headerReady(): Promise<void>;
   changeTheme?(theme: string): Promise<void>;
   applyOverrides?(overrides: Record<string, unknown>): void;
-  createButton(): HTMLElement;
+  createButton(options?: { align?: 'left' | 'right' }): HTMLElement;
   takeClientScreenshot?(): Promise<HTMLCanvasElement>;
 }
 interface TvGlobal {
@@ -281,6 +281,39 @@ export function mountTvChart(
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
     host.replaceChildren(frame);
   };
+
+  /** 1m 5m 15m 1h 4h D as buttons in the chart's top bar, the one in use highlighted (the library's own favourites setting showed none). */
+  function addTimeframes(w: TvWidget): void {
+    const frames: [string, string][] = [['1', '1m'], ['5', '5m'], ['15', '15m'], ['60', '1h'], ['240', '4h'], ['1D', 'D']];
+    void w.headerReady().then(() => {
+      if (disposed || widget !== w) return;
+      const chart = w.activeChart() as unknown as { setResolution(r: string): void; resolution?(): string };
+      const buttons: [string, HTMLElement][] = [];
+      const paint = (now: string): void => {
+        for (const [r, b] of buttons) {
+          const on = r === now || (r === '1D' && (now === 'D' || now === '1D'));
+          b.style.background = on ? 'rgba(127,127,127,0.22)' : 'transparent';
+          b.style.fontWeight = on ? '700' : '500';
+          b.setAttribute('aria-pressed', String(on));
+        }
+      };
+      for (const [r, label] of frames) {
+        if (!SUPPORTED_RESOLUTIONS.includes(r)) continue;
+        const b = w.createButton({ align: 'left' });
+        b.textContent = label;
+        b.title = `${label} candles`;
+        b.style.cssText = 'cursor:pointer;padding:2px 7px;border-radius:6px;white-space:nowrap';
+        b.addEventListener('click', () => {
+          lastInterval = r;
+          chart.setResolution(r);
+          paint(r);
+        });
+        buttons.push([r, b]);
+      }
+      paint(chart.resolution?.() ?? lastInterval ?? o.interval ?? '1');
+      w.activeChart().onIntervalChanged().subscribe(null, (iv) => paint(iv));
+    }).catch(() => undefined);
+  }
 
   /** "Alert" in the chart's toolbar: opens Aretia's price alerts (walletAlerts.ts). */
   function addAlert(w: TvWidget): void {
@@ -550,7 +583,7 @@ export function mountTvChart(
           // Prices on the axis and in the legend: a tiny one is 0.0₅3264, not 3.264e-6.
           custom_formatters: { priceFormatterFactory: (info: { format?: string } | null) => (info?.format === 'price' || !info ? { format: (price: number) => formatAxisPrice(price) } : null) },
           // Quick timeframe buttons and the candle-style picker in the top bar, as on TradingView (owner 2026-12-13).
-          favorites: { intervals: ['1', '5', '15', '60', '240', '1D'].filter((r) => SUPPORTED_RESOLUTIONS.includes(r)), chartTypes: ['Candles', 'Line', 'Area'] },
+          favorites: { chartTypes: ['Candles', 'Line', 'Area'] },
           disabled_features: [...DISABLED, ...(o.toolbar ? [] : ['left_toolbar']), ...(o.minimal ? MINIMAL_DISABLED : [])],
           overrides: { ...paneOverrides(currentTheme()), ...(o.minimal ? minimalOverrides() : {}), 'mainSeriesProperties.candleStyle.upColor': '#16c784', 'mainSeriesProperties.candleStyle.downColor': '#ea3943', 'mainSeriesProperties.candleStyle.borderUpColor': '#16c784', 'mainSeriesProperties.candleStyle.borderDownColor': '#ea3943', 'mainSeriesProperties.candleStyle.wickUpColor': '#16c784', 'mainSeriesProperties.candleStyle.wickDownColor': '#ea3943' },
         });
@@ -562,6 +595,7 @@ export function mountTvChart(
           chartReady = true;
           applyAxis(w);
           addShare(w);
+          if (!o.minimal) addTimeframes(w);
           if (!o.minimal) addAlert(w);
           // Stochastic RSI in the pane under the price, in place of volume (owner, 2026-12-09). The phone's clean chart has neither.
           if (!o.minimal) {

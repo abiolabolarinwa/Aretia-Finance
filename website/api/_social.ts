@@ -172,6 +172,6 @@ export async function handleSocial(input: SocialInput): Promise<SocialOutput> {
     }
     return json(400, { error: 'bad-op' }, headers);
   } catch {
-    return json(502, { error: 'database', message: 'Social is not available right now.' }, headers);
+    return json(503, { error: 'database', message: 'Posts are not available right now.' }, headers);
   }
 }

@@ -270,13 +270,13 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
     const b = el('button', 'wso-tab', label);
     b.type = 'button';
     b.addEventListener('click', () => {
-      root.dataset.pane = k;
+      root.dataset.wsoPane = k;
       for (const [x, y] of paneBtns) y.setAttribute('aria-selected', String(x === k));
     });
     phoneTabs.append(b);
     paneBtns.push([k, b]);
   }
-  root.dataset.pane = 'feed';
+  root.dataset.wsoPane = 'feed';
   side = 'posts';
   paneBtns[0]![1].setAttribute('aria-selected', 'true');
 

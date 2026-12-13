@@ -487,13 +487,56 @@ function initSidebar(): void {
 function lazyApi<A>(load: () => Promise<A>, eager = true): { get(): A | null; run<R>(fn: (api: A) => R | Promise<R>): Promise<R>; warm(): void } {
   let api: A | null = null;
   let loading: Promise<A> | null = null;
-  const ready = (): Promise<A> => (loading ??= load().then((a) => (api = a)));
+  // A failed download is not kept: the next use tries again (a reload may already be on its way, see reloadOnStaleCode).
+  const ready = (): Promise<A> =>
+    (loading ??= load().then(
+      (a) => (api = a),
+      (e: unknown) => {
+        loading = null;
+        throw e;
+      },
+    ));
   if (eager) lazyStarters.push(() => void ready().catch(() => undefined));
   return { get: () => api, run: async (fn) => fn(await ready()), warm: () => void ready().catch(() => undefined) };
 }
 const lazyStarters: (() => void)[] = [];
 
+/**
+ * A page opened before a new version went live asks for code files that no longer exist (each version names its files afresh), and the
+ * part of the page that needed them stays blank. Reload once to the new version; never more than once a minute, so a real outage
+ * cannot loop.
+ */
+export function isStaleCodeError(message: string): boolean {
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(message);
+}
+function reloadForNewVersion(): void {
+  const KEY = 'aretia-stale-reload-at';
+  {
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem(KEY) || 0);
+      if (Date.now() - last < 60_000) return;
+      sessionStorage.setItem(KEY, String(Date.now()));
+    } catch {
+      /* no storage: still reload once for this page */
+    }
+    location.reload();
+  }
+}
+function reloadOnStaleCode(): void {
+  const go = reloadForNewVersion;
+  window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault();
+    go();
+  });
+  window.addEventListener('unhandledrejection', (e) => {
+    const r = (e as PromiseRejectionEvent).reason as { message?: unknown } | undefined;
+    if (isStaleCodeError(String(r?.message ?? r ?? ''))) go();
+  });
+}
+
 export function initWalletApp(): void {
+  reloadOnStaleCode();
   const root = $<HTMLElement>('[data-wapp]');
   if (!root) return;
   let address: string | null = null;
@@ -1677,7 +1720,10 @@ export function initWalletApp(): void {
     if (view === 'referrals') referrals.onShow();
     if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
     if (view === 'giftcard') void giftLoad.run((g) => g.onShow(appHash()));
-    if (view === 'social') void socialLoad.run((g) => g.onShow());
+    if (view === 'social')
+      void socialLoad.run((g) => g.onShow()).catch((e: unknown) => {
+        if (isStaleCodeError(String((e as Error)?.message ?? e))) reloadForNewVersion();
+      });
     if (view === 'dashboard') {
       const slot = document.querySelector<HTMLElement>('[data-giftcard-home]');
       if (slot && giftHome) giftHome.refresh();

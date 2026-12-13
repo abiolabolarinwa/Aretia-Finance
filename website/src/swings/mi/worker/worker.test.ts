@@ -142,6 +142,21 @@ describe('pool backfill and reserves refresher (BNB Chain, PancakeSwap V2)', () 
 describe('tasks from configuration', () => {
   const store = new InMemoryMiStore();
   const ids = (env: Record<string, string>) => buildTasks({ env, store, now: Date.now, readFor: () => (async () => null) as unknown as Read }).map((t) => t.id);
+  it('splits into a Solana worker and the rest (MI_CHAINS / MI_CHAINS_EXCLUDE)', () => {
+    const env = { MI_ADAPTERS: 'pancakeswap-v2-bnb,raydium-cpmm-solana,orca-whirlpool-solana' };
+    const all = ids(env);
+    const sol = ids({ ...env, MI_CHAINS: 'solana' });
+    const rest = ids({ ...env, MI_CHAINS_EXCLUDE: 'solana' });
+    expect(sol.length).toBeGreaterThan(0);
+    expect(sol.every((i) => !i.includes('bnb'))).toBe(true);
+    expect(rest.some((i) => i.includes('solana'))).toBe(false);
+    expect([...sol, ...rest].sort()).toEqual([...all].sort());
+  });
+  it('spreads the Solana exchanges over MI_SOLANA_LANES lanes', () => {
+    const t = buildTasks({ env: { MI_ADAPTERS: 'raydium-cpmm-solana,orca-whirlpool-solana,pumpswap-solana' }, store, now: Date.now, readFor: () => (async () => null) as unknown as Read });
+    const lanes = new Set(t.filter((x) => ['raydium-cpmm-solana', 'orca-whirlpool-solana', 'pumpswap-solana'].includes(x.id)).map((x) => x.lane));
+    expect(lanes.size).toBe(2);
+  });
   it('live task per adapter, a refresher per V2/V3 adapter, and a backfill only when asked (BNB V2/V3 by default)', () => {
     expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb' })).toEqual(['pancakeswap-v2-bnb', 'pancakeswap-v2-bnb:refresh', 'bnb:supply', 'bnb:logos']);
     expect(ids({ MI_ADAPTERS: 'pancakeswap-v2-bnb', MI_REFRESH: '0' })).toEqual(['pancakeswap-v2-bnb', 'bnb:supply', 'bnb:logos']);

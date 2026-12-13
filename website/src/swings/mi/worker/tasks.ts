@@ -161,7 +161,10 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
     },
   });
   for (const s of enabledSpecs(d.env)) tasks.push(live(s.id, s.chain));
-  for (const s of enabledSolana(d.env)) tasks.push(live(s.id, 'solana'));
+  // Solana's exchanges are spread over MI_SOLANA_LANES lanes (default 2, at most 8) that run side by side, so each gets a turn every minute or
+  // so instead of every 5 to 13 (they all shared one lane). More lanes means more requests at once to the Solana node.
+  const solLanes = int(d.env.MI_SOLANA_LANES, 2, 1, 8);
+  enabledSolana(d.env).forEach((s, i) => tasks.push({ ...live(s.id, 'solana'), ...(solLanes > 1 ? { lane: `solana-live-${i % solLanes}` } : {}) }));
 
   // The Solana pools people are looking at get their trades read often, on a lane of their own so the slow rotation never makes them wait.
   if (d.watched && enabledSolana(d.env).length > 0) {
@@ -554,5 +557,15 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       });
     }
   }
-  return tasks;
+  // One worker can be split in two (server/docker-compose.yml): MI_CHAINS keeps only the named chains' tasks, MI_CHAINS_EXCLUDE drops them.
+  const only = chainList(d.env.MI_CHAINS);
+  const except = chainList(d.env.MI_CHAINS_EXCLUDE);
+  // Market intelligence reads every chain (it is only filed under Solana): it stays with the main worker.
+  const scope = (t: WorkerTask): string => (t.id.startsWith('market:') ? '' : t.chain);
+  return tasks.filter((t) => (only.size === 0 || only.has(scope(t))) && !except.has(scope(t)));
+}
+
+/** "solana, bnb" -> a set of chain ids. Pure. */
+export function chainList(v: string | undefined): Set<string> {
+  return new Set((v ?? '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean));
 }

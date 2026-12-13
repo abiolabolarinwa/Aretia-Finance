@@ -1534,7 +1534,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   // Exchanges beside the networks on a computer (owner 2026-12-13): a click keeps only tokens whose pool is on that exchange.
-  const VENUES: readonly [key: string, name: string, logo: string][] = [['uniswap', 'Uniswap', 'uniswap'], ['orca', 'Orca', 'orca'], ['pancakeswap', 'PancakeSwap', 'pancakeswap'], ['raydium', 'Raydium', 'raydium'], ['pump', 'Pump.fun', 'pump']];
+  // Each exchange with the networks it trades on: only those light up when a network is chosen (owner 2026-12-13).
+  const VENUES: readonly [key: string, name: string, logo: string, chains: readonly string[]][] = [
+    ['pump', 'Pump.fun', 'pump', ['solana']],
+    ['raydium', 'Raydium', 'raydium', ['solana']],
+    ['orca', 'Orca', 'orca', ['solana']],
+    ['uniswap', 'Uniswap', 'uniswap', ['ethereum', 'base', 'polygon', 'bnb']],
+    ['pancakeswap', 'PancakeSwap', 'pancakeswap', ['bnb', 'ethereum', 'base']],
+  ];
   function renderRail(): void {
     if (!railEl) return;
     railEl.replaceChildren();
@@ -1558,17 +1565,24 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       railEl.append(b);
     }
     if (railView === 'markets') {
-      railEl.append(el('span', { class: 'wapp__railsep', attrs: { 'aria-hidden': 'true' } }));
-      for (const [key, name, logo] of VENUES) {
+      const card = el('div', { class: 'wapp__venues', attrs: { role: 'group', 'aria-label': 'Exchanges' } });
+      const chainNow = markets.chain();
+      // A chosen exchange that does not trade on the newly chosen network is let go.
+      const picked = VENUES.find(([k]) => k === markets.venue());
+      if (picked && chainNow && !picked[3].includes(chainNow)) markets.setVenue('');
+      for (const [key, name, logo, chains] of VENUES) {
         const on = markets.venue() === key;
-        const b = el('button', { class: 'wapp__netbtn wapp__netbtn--venue', attrs: { type: 'button', title: on ? `${name} (click again for every exchange)` : `Only ${name} tokens`, 'aria-pressed': String(on), 'aria-label': `${name} tokens` } });
+        const fits = !chainNow || chains.includes(chainNow);
+        const b = el('button', { class: 'wapp__netbtn wapp__netbtn--venue', attrs: { type: 'button', title: !fits ? `${name} is not on this network` : on ? `${name} (click again for every exchange)` : `Only ${name} tokens`, 'aria-pressed': String(on), 'aria-label': `${name} tokens`, 'data-fits': String(fits) } });
+        b.disabled = !fits;
         b.append(el('img', { attrs: { src: `/assets/dex/${logo}.png`, alt: '', width: '36', height: '36', draggable: 'false' } }));
         b.addEventListener('click', () => {
           markets.setVenue(on ? '' : key);
           renderRail();
         });
-        railEl.append(b);
+        card.append(b);
       }
+      railEl.append(card);
     }
   }
 

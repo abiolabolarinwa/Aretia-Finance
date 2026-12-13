@@ -38,25 +38,6 @@ function open(r: MarketRow): void {
   window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: r.chain, address: r.address, symbol: r.symbol, name: r.name, icon: r.icon, page: 'swings' } }));
 }
 
-function railCard(r: MarketRow, rank: number): HTMLElement {
-  const up = (r.change.h24 ?? 0) >= 0;
-  const b = el('button', `whf__card ${up ? 'is-up' : 'is-down'}`);
-  b.type = 'button';
-  b.style.setProperty('--i', String(rank));
-  const top = el('span', 'whf__card-top');
-  top.append(pic(r.icon, r.symbol, 36), el('span', 'whf__rank', `#${rank + 1}`));
-  b.append(
-    top,
-    el('strong', 'whf__sym', r.symbol),
-    el('small', 'whf__chain', CHAINS[r.chain]?.name ?? r.chain),
-    el('span', 'whf__price', priceText(r.priceUsd)),
-    el('span', 'whf__chg', changeText(r.change.h24)),
-  );
-  b.setAttribute('aria-label', `${r.symbol}, ${priceText(r.priceUsd)}, ${changeText(r.change.h24)} in 24 hours`);
-  b.addEventListener('click', () => open(r));
-  return b;
-}
-
 function moverRow(r: MarketRow): HTMLElement {
   const up = (r.change.h24 ?? 0) >= 0;
   const b = el('button', 'whf__row');
@@ -86,13 +67,19 @@ function section(title: string, sub: string, href: string): { box: HTMLElement; 
   return { box, body };
 }
 
+/** Leaves out rows with a price too small to be real (dust pools), and stablecoin names that moved a lot. */
+const sane = (r: MarketRow): boolean => (r.priceUsd ?? 0) >= 1e-9 && !(/^(USD[CTSE]?|DAI|USDS)$/i.test(r.symbol) && Math.abs(r.change.h24 ?? 0) > 5);
+
 const skel = (cls: string, n: number): HTMLElement[] => Array.from({ length: n }, () => el('div', `${cls} whf__skel`));
 
 /** Puts the feed on phone Home right under the balance and its actions. Reads the lists once, then again when Home is shown after 60 s. */
 export function initHomeFeed(): void {
   if (!window.matchMedia('(max-width: 720px)').matches) return;
+  // Signed in: Trending now takes the place of the Tokens section (owner 2026-12-13); holdings are in the Assets panel.
+  const tokens = document.querySelector('#all-assets');
   const hero = document.querySelector('.wapp-dash__hero');
-  if (hero) mountFeed(hero, '');
+  if (tokens) mountFeed(tokens, '');
+  else if (hero) mountFeed(hero, '');
   // Signed out (or looking around): Home was one big sign-in card, a dead end. The sign-in is now compact and the live feed follows it.
   const gate = document.querySelector('[data-gate]');
   if (gate) mountFeed(gate, 'whf--gate');
@@ -100,8 +87,7 @@ export function initHomeFeed(): void {
 
 function mountFeed(anchor: Element, extra: string): void {
   const trending = section('Trending now', 'Most traded in the last 24 hours', '#/swings');
-  const rail = el('div', 'whf__rail');
-  rail.setAttribute('role', 'list');
+  const rail = el('div', 'whf__list');
   trending.body.append(rail);
   const movers = section('Top movers today', 'Biggest 24-hour price changes, $10k+ liquidity', '#/swings');
   const list = el('div', 'whf__list');
@@ -117,18 +103,18 @@ function mountFeed(anchor: Element, extra: string): void {
   const load = (): void => {
     if (Date.now() - at < 60_000) return;
     at = Date.now();
-    if (!rail.childElementCount) rail.append(...skel('whf__card', 4));
+    if (!rail.childElementCount) rail.append(...skel('whf__row', 6));
     if (!list.childElementCount) list.append(...skel('whf__row', 4));
     void fetchIndexPage({ kind: 'trending', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
         if (!p || p.rows.length === 0) return void (trending.box.hidden = true);
-        rail.replaceChildren(...p.rows.slice(0, 10).map((r, i) => railCard(r, i)));
+        rail.replaceChildren(...p.rows.filter(sane).slice(0, 8).map(moverRow));
       })
       .catch(() => (trending.box.hidden = true));
     void fetchIndexPage({ kind: 'gainers', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
         if (!p || p.rows.length === 0) return void (movers.box.hidden = true);
-        list.replaceChildren(...p.rows.slice(0, 5).map(moverRow));
+        list.replaceChildren(...p.rows.filter(sane).slice(0, 5).map(moverRow));
       })
       .catch(() => (movers.box.hidden = true));
   };

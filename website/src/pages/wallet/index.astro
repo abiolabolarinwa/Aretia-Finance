@@ -6112,6 +6112,12 @@ const sendTips = [
     html.has-topnav .nav-search-btn__key { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; font: inherit; font-size: 12px; font-weight: 600; color: var(--color-muted); border: 1px solid var(--color-border); border-radius: 6px; }
     @media (max-width: 1400px) { html.has-topnav .nav--wallet .nav__bar > .nav-search-btn.nav-search-btn--bar { width: 190px; } }
   }
+  .wpp-acct__dd { position: relative; flex: 1; display: flex; }
+  .wpp-acct__dd > .wpp-acct__ddbtn { flex: 1; }
+  .wpp-acct__ddlist { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 180px; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; background: #15161c; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
+  .wpp-acct__ddlist[hidden] { display: none; }
+  .wpp-acct__ddlist > .wpp-acct__act { width: 100%; text-align: left; }
+  html[data-theme=light] .wpp-acct__ddlist { background: #fff; border-color: rgba(0,0,0,.1); }
   .nav-signout { position: fixed; z-index: 1000; min-width: 160px; padding: 6px; border-radius: 12px; background: #15161c; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
   .nav-signout button { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #f87171; font-weight: 700; font-size: 14px; text-align: left; cursor: pointer; }
   .nav-signout--phone { left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 2000; }
@@ -6167,4 +6173,17 @@ const sendTips = [
   .wpp-acct__chips { display: flex; gap: 6px; }
   .wpp-acct__chips[hidden] { display: none; }
   .wpp-acct__note { margin: 0; font-size: 12px; color: var(--color-faint); }
+  /* Phones: Add / Reduce as a tidy card — even tabs, a large dollar field, even % chips, one full-width Confirm (owner 2026-12-13). */
+  @media (max-width: 720px) {
+    .wpp-acct__adjust:not([hidden]) { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--color-bg-alt, rgba(255,255,255,.04)); border: 1px solid var(--color-border); }
+    .wpp-acct__adjust .wpp-acct__seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-bg); }
+    .wpp-acct__adjust .wpp-acct__segbtn { min-height: 38px; border: 0; border-radius: 9px; font-size: 13px; }
+    .wpp-acct__adjust .wpp-acct__segbtn[aria-pressed='true'] { background: var(--color-brand, #4f46e5); color: #fff; }
+    .wpp-acct__adjust .wpp-acct__exit { font-size: 12px; }
+    .wpp-acct__adjust .wpp-acct__exit input { width: 100%; box-sizing: border-box; min-height: 52px; padding: 10px 14px; font-size: 20px; font-weight: 700; border-radius: 12px; }
+    .wpp-acct__adjust .wpp-acct__chips:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+    .wpp-acct__adjust .wpp-acct__chip { min-height: 36px; }
+    .wpp-acct__adjust .wpp-acct__note { font-size: 12px; line-height: 1.45; }
+    .wpp-acct__adjust .wpp-acct__act.is-save { width: 100%; min-height: 48px; font-size: 15px; font-weight: 700; border-radius: 12px; color: #fff; background: var(--color-brand, #4f46e5); border: 0; }
+  }
 </style>

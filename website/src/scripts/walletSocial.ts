@@ -36,6 +36,44 @@ interface Trend {
   price: { usd: number | null };
   changePct: { h24: number | null };
   volume: { usd: { h24: number | null } };
+  txns?: { buys?: { h24?: number | null }; sells?: { h24?: number | null } };
+}
+
+/**
+ * Trending markets worth showing (owner 2026-12-13): wash-traded copycats were filling the list (many tokens with the same ticker, tens of
+ * millions in "volume" from a few dozen trades and an unmoved price). A market is left out when its price did not move (under 0.1% in
+ * 24 hours), it had fewer than 30 trades, or its average trade is over $250,000. One token per ticker: the busiest. Pure.
+ */
+/** Wrapped coins and dollar coins: always busy, never news. */
+const MAJORS = new Set(['SOL', 'WSOL', 'ETH', 'WETH', 'BTC', 'WBTC', 'CBBTC', 'CIRBTC', 'BNB', 'WBNB', 'POL', 'WPOL', 'MATIC', 'WMATIC', 'USDC', 'USDT', 'USDC.E', 'DAI', 'USD1', 'FDUSD', 'USDE', 'PYUSD']);
+/** Networks whose top lists feed Social's trending (each asked on its own, so one network's copycats cannot fill the list). */
+const TREND_CHAINS = ['solana', 'ethereum', 'bnb', 'base', 'polygon'] as const;
+
+export function cleanTrending(list: readonly Trend[], max = 6): Trend[] {
+  const out: Trend[] = [];
+  const tickers = new Set<string>();
+  const tokens = new Set<string>();
+  const ranked = list.filter((p) => {
+    const ch = p.changePct.h24;
+    const vol = p.volume.usd.h24 ?? 0;
+    const trades = (p.txns?.buys?.h24 ?? 0) + (p.txns?.sells?.h24 ?? 0);
+    if (ch === null || Math.abs(ch) < 0.1) return false;
+    if (trades < 30) return false;
+    if (vol / trades > 250_000) return false;
+    if (MAJORS.has((p.base.symbol || '').trim().toUpperCase())) return false;
+    return true;
+  });
+  ranked.sort((a, b) => (b.volume.usd.h24 ?? 0) - (a.volume.usd.h24 ?? 0));
+  for (const p of ranked) {
+    const tick = (p.base.symbol || '').trim().toUpperCase();
+    const key = `${p.chain}:${p.base.address.toLowerCase()}`;
+    if (tokens.has(key) || (tick && tickers.has(tick))) continue;
+    tokens.add(key);
+    if (tick) tickers.add(tick);
+    out.push(p);
+    if (out.length >= max) break;
+  }
+  return out;
 }
 
 const TRADES_EVERY = 5_000;
@@ -341,16 +379,18 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
   async function loadTrending(): Promise<void> {
     if (!visible()) return;
     try {
-      const res = await fetch('/api/v1/pools/trending?limit=30', { headers: { accept: 'application/json' } });
-      if (!res.ok) throw new Error(String(res.status));
-      const body = (await res.json()) as { data?: Trend[] | { ranked?: Trend[] } };
-      const list = Array.isArray(body.data) ? body.data : body.data?.ranked ?? [];
-      const seen = new Set<string>();
-      const one = list.filter((p) => {
-        const k = `${p.chain}:${p.base.address}`;
-        return seen.has(k) ? false : (seen.add(k), true);
-      });
-      trendList.replaceChildren(...(one.length ? one.slice(0, 6).map(trendRow) : [el('p', 'wso-empty', 'Nothing trending right now.')]));
+      const lists = await Promise.all(
+        TREND_CHAINS.map(async (c) => {
+          const res = await fetch(`/api/v1/pools/top?chain=${c}&limit=60`, { headers: { accept: 'application/json' } });
+          if (!res.ok) return [] as Trend[];
+          const body = (await res.json()) as { data?: Trend[] | { ranked?: Trend[] } };
+          return Array.isArray(body.data) ? body.data : body.data?.ranked ?? [];
+        }),
+      );
+      const list = lists.flat();
+      if (!list.length) throw new Error('empty');
+      const one = cleanTrending(list);
+      trendList.replaceChildren(...(one.length ? one.map(trendRow) : [el('p', 'wso-empty', 'Nothing trending right now.')]));
     } catch {
       if (!trendList.querySelector('.wso-trend')) trendList.replaceChildren(el('p', 'wso-empty', 'Could not be loaded. Retrying…'));
     }

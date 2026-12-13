@@ -143,11 +143,13 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
     if (proc) for (const [k, v] of Object.entries(env as Record<string, unknown>)) if (typeof v === 'string') proc.env[k] = v;
     res = await runApi(request, local);
   } catch (e) {
+    // The reason stays in the server log; a thrown message can name an upstream host or setting, so it is not sent to the page.
+    console.error('api handler failed', incoming.pathname, e instanceof Error ? e.message : e);
     const old = await oldCopy();
     if (old) return old;
     // Say what failed instead of showing an anonymous gateway page.
     // A 503, not a 502: Cloudflare swaps even a 502 made here for its own plain page, which hides this reason from the chart.
-    return new Response(JSON.stringify({ error: 'The API could not be reached', detail: e instanceof Error ? e.message.slice(0, 200) : 'unknown' }), { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    return new Response(JSON.stringify({ error: 'The API could not be reached' }), { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   // The API answers a list it could not read as 200 with no rows and an error, so the older copy kept here is better.
   if (incoming.pathname === LAST_GOOD && res.status === 200 && edgeTtl(res) === 0) {

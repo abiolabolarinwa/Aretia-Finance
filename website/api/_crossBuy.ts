@@ -48,6 +48,13 @@ async function hmac(secret: string, data: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', enc.encode(`aretia-crossbuy:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
+/** Compares two hex strings in time that does not depend on where they differ. */
+function sameHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
 const sha = async (b: Uint8Array): Promise<string> => hex(await crypto.subtle.digest('SHA-256', b as BufferSource));
 
 /** A ticket pins the exact message, who it is for, the time limit and Relay's request id. */
@@ -64,9 +71,13 @@ export async function readTicket(secret: string, ticket: string, now: number): P
   } catch {
     return null;
   }
-  if ((await hmac(secret, body)) !== sig) return null;
-  const t = JSON.parse(body) as { h: string; u: string; r: string; e: number };
-  return t.e >= now ? t : null;
+  if (!sameHex(await hmac(secret, body), sig)) return null;
+  try {
+    const t = JSON.parse(body) as { h: string; u: string; r: string; e: number };
+    return typeof t.e === 'number' && t.e >= now ? t : null;
+  } catch {
+    return null;
+  }
 }
 
 const ata = (web3: typeof Web3, owner: Web3.PublicKey, mint: Web3.PublicKey): Web3.PublicKey =>

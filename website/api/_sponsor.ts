@@ -17,6 +17,7 @@
 import type * as Web3 from '@solana/web3.js';
 import nacl from 'tweetnacl';
 import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
+import { bearerMatches } from './_secrets.js';
 import type { D1Like } from './_d1Rest.js';
 import { checkSponsoredCctp, RECLAIM_AFTER_MS, reclaimInstruction } from './_sponsorCctp.js';
 import { buildCrossBuy, checkSignedBuy, COST_LAMPORTS, relayStatus } from './_crossBuy.js';
@@ -269,8 +270,7 @@ async function sendCctp(input: SponsorInput, web3: typeof Web3, payer: Web3.Keyp
 
 /** The daily job: closes Circle's deposit records older than 5 days, so their rent returns to the fee payer. */
 async function reclaimRecords(input: SponsorInput & { auth?: string | null }) {
-  const secret = input.env.CRON_SECRET?.trim();
-  if (!secret || input.auth !== `Bearer ${secret}`) return json(401, { error: 'unauthorized' });
+  if (!bearerMatches(input.auth, input.env.CRON_SECRET?.trim())) return json(401, { error: 'unauthorized' });
   if (!input.env.SOLANA_SPONSOR_SECRET || !input.db) return json(503, { error: 'not-configured' });
   const web3 = await import('@solana/web3.js');
   const payer = payerKeys(web3, input.env.SOLANA_SPONSOR_SECRET);

@@ -917,7 +917,7 @@
       a.rel = "noopener";
       a.setAttribute("aria-label", "Open this page in " + w.name);
       a.innerHTML =
-        (known && known.icon ? '<img class="aw-item-icon" src="' + safeIconSrc(known.icon) + '" alt="" />' : '<span class="aw-item-icon aw-item-letter">' + w.name.charAt(0) + '</span>') +
+        (known && known.icon ? '<img class="aw-item-icon" src="' + safeIconSrc(known.icon) + '" alt="" />' : '<span class="aw-item-icon aw-item-letter">' + escapeHtml(w.name.charAt(0)) + '</span>') +
         '<span class="aw-item-name"></span><span class="aw-item-state">Open</span>';
       a.querySelector(".aw-item-name").textContent = w.name;
       li.appendChild(a);

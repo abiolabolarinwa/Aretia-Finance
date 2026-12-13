@@ -343,7 +343,17 @@ function column(title: string, chain: ChainId | 'all', rows: readonly MarketRow[
   const list = el('div', 'wapp-bd__list');
   // The page scrolls smoothly through a library that takes the mouse wheel for itself; this tells it to leave a column alone, so the wheel moves the column.
   list.setAttribute('data-lenis-prevent', '');
-  if (rows.length === 0) list.append(el('p', 'wapp-bd__empty', `No ${title} tokens match right now.`));
+  // An empty column shows placeholder rows while its tokens load (owner 2026-12-13: no "no tokens" note).
+  if (rows.length === 0) {
+    list.setAttribute('aria-busy', 'true');
+    list.setAttribute('aria-label', `Loading ${title} tokens`);
+    for (let i = 0; i < 8; i++) {
+      const sk = el('div', 'wapp-bd__skel');
+      sk.setAttribute('aria-hidden', 'true');
+      sk.append(el('span', 'wapp-bd__skel-pic'), el('span', 'wapp-bd__skel-lines'), el('span', 'wapp-bd__skel-right'));
+      list.append(sk);
+    }
+  }
   const fill = o.isFill;
   const own = fill ? rows.filter((r) => !fill(r)) : rows;
   const extra = fill ? rows.filter((r) => fill(r)) : [];

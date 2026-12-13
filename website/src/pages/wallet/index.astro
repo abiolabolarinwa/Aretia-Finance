@@ -6132,6 +6132,16 @@ const sendTips = [
 
     .whf { margin-top: 22px; }
     .wapp[data-connected='false'][data-view='dashboard'] .wapp__main { align-content: start; justify-content: stretch; }
+    .wapp[data-connected='false'][data-view='dashboard'] .wapp__gate { margin-top: 0; }
+    /* Signed in: the Tokens section gives way to Trending now (walletHomeFeed.ts). */
+    .wapp-dash #all-assets { display: none; }
+    /* The balance card is light grey (owner 2026-12-13), with dark text and white round actions; Deposit stays indigo. */
+    .wapp-dash .wapp-dash__hero { background: #eceef2 !important; border-color: #e1e4ea !important; color: #111827; box-shadow: none !important; }
+    .wapp-dash .wapp-dash__hero :is(.wapp__total, .wapp__eyebrow, .wapp__sub, .wapp-dash__value) { color: #111827 !important; }
+    .wapp-dash .wapp-dash__hero .wapp__icon { color: #374151; background: #fff; border-color: #e1e4ea; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action { color: #1f2937 !important; background: none !important; border: 0 !important; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action > span { color: #4f46e5 !important; background: #fff !important; border: 1px solid #e1e4ea !important; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action:first-child > span { color: #fff !important; background: #4f46e5 !important; border-color: transparent !important; }
     .wapp[data-connected='true'] .whf--gate, .wapp:not([data-view='dashboard']) .whf--gate { display: none; }
     .wapp-ln__field .wapp__input { min-height: 50px; padding: 12px 14px; font-size: 16px; background: var(--color-bg-alt, #111218); border: 1px solid var(--color-border); border-radius: 14px; }
     .wapp-ln__field .wapp__input:focus { border-color: var(--color-brand, #4f46e5); box-shadow: 0 0 0 3px rgba(79,70,229,.25); outline: none; }

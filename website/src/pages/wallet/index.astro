@@ -5444,7 +5444,7 @@ const sendTips = [
     html.is-searching .nav--wallet .nav__bar > .wapp-search { display: block !important; position: fixed; top: 14vh; left: 50%; z-index: 210; width: min(620px, calc(100vw - 48px)); max-width: none !important; flex: none !important; margin: 0; transform: translateX(-50%); }
     html.is-searching .nav--wallet .nav__bar > .wapp-search .wapp-search__input { height: 52px; font-size: 16px; }
     html.is-searching body::after { content: ''; position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-    html.is-searching .nav.nav--wallet { z-index: 205; }
+    html.is-searching .nav.nav--wallet { z-index: 205 !important; }
     .nav--wallet .nav__bar > .nav__connect { position: fixed; top: 16px; left: 60px; z-index: 70; margin: 0; }
     html:not([data-wapp-sidebar='collapsed']) .nav--wallet .nav__bar > .nav__connect { left: 212px; }
     .wapp__side > .theme-toggle { flex: 0 0 auto; align-self: flex-start; margin: auto 0 4px 2px; color: rgba(255, 255, 255, 0.85); background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.14); }

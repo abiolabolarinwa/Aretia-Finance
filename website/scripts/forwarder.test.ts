@@ -125,7 +125,7 @@ describe('the API forwarder keeps the last good Marketplace list', () => {
         }) as typeof fetch;
         const b = await call(url(7001));
         expect(b.status).toBe(503);
-        expect(await b.json()).toMatchObject({ error: 'The API could not be reached', detail: 'connection lost' });
+        expect(await b.json()).toEqual({ error: 'The API could not be reached' }); // the thrown message stays in the server log
       } finally {
         globalThis.fetch = real;
       }

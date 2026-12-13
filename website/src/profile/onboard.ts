@@ -9,7 +9,7 @@
  */
 import type { Signer } from '../swings/account/client.js';
 import { browserStorage } from '../swings/history.js';
-import { ProfileClient, ProfileError, walletOn, type ProfileSession } from './client.js';
+import { ProfileClient, ProfileError, usernameOn, walletOn, type ProfileSession } from './client.js';
 import { checkUsername, USERNAME_MAX } from './username.js';
 
 let signerFn: () => Signer | null = () => null;
@@ -43,7 +43,7 @@ function ownSession(sg: Signer): ProfileSession | null {
 /** The username of the wallet connected now, as far as this device knows (null when none, or when it is another wallet's). */
 export function currentUsername(): string | null {
   const sg = signerFn();
-  return sg ? (ownSession(sg)?.profile.username ?? null) : null;
+  return sg ? (ownSession(sg)?.profile.username ?? usernameOn(sg.address)) : null;
 }
 
 /** A suggested username: the email's first part, cleaned, when that is a valid name. */
@@ -254,7 +254,9 @@ export function askUsername(required = false): Promise<boolean> {
 
 /** True when this device's saved profile belongs to the connected wallet and already has a username. */
 function hasUsername(sg: Signer): boolean {
-  return Boolean(ownSession(sg)?.profile.username);
+  // A username claimed with this wallet on this device is remembered per wallet (usernameOn), even after signing out and back in:
+  // someone who has claimed theirs is never asked again.
+  return Boolean(ownSession(sg)?.profile.username) || Boolean(usernameOn(sg.address));
 }
 
 /**

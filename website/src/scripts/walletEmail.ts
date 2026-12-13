@@ -640,7 +640,7 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
   html[data-signin] body{overflow:hidden}
 }
-@media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}}
+@media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}.wapp[data-view='dashboard'] .wapp__gate[data-welcome]{min-height:0;padding:24px 18px}}
 }
 @media (max-width:720px){.aem{place-items:end center;padding:0}.aem__box{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
 `;

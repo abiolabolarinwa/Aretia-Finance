@@ -6119,6 +6119,59 @@ const sendTips = [
   .wpp-acct__ddlist[hidden] { display: none; }
   .wpp-acct__ddlist > .wpp-acct__act { width: 100%; text-align: left; }
   html[data-theme=light] .wpp-acct__ddlist { background: #fff; border-color: rgba(0,0,0,.1); }
+  /* Phone Home redesign (2026-12-13): a calm, centred balance; one filled action (Deposit) so the next step is obvious; the live feed
+     (walletHomeFeed.ts) right under it, swipeable, so there is something new on every visit. No confetti or streaks (see the file). */
+  @media (max-width: 720px) {
+    .wapp-dash .wapp-dash__hero { padding: 18px 16px 20px; border-radius: 24px; background: radial-gradient(120% 90% at 50% 0%, rgba(99,102,241,.28), rgba(99,102,241,0) 70%), var(--color-bg-alt, #0d0e14); border: 1px solid rgba(255,255,255,.06); }
+    .wapp-dash .wapp-dash__hero .wapp-dash__value { text-align: center; }
+    .wapp-dash .wapp-dash__hero .wapp__total { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action > span { width: 52px; height: 52px; transition: transform 120ms ease; }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action:active > span { transform: scale(.92); }
+    .wapp-dash .wapp-dash__hero .wapp-dash__action:first-child > span { background: var(--color-brand, #4f46e5); border-color: transparent; box-shadow: 0 8px 22px rgba(79,70,229,.45); }
+
+    .whf { margin-top: 22px; }
+    .wapp[data-connected='true'] .whf--gate, .wapp:not([data-view='dashboard']) .whf--gate { display: none; }
+    .wapp-ln__field .wapp__input { min-height: 50px; padding: 12px 14px; font-size: 16px; background: var(--color-bg-alt, #111218); border: 1px solid var(--color-border); border-radius: 14px; }
+    .wapp-ln__field .wapp__input:focus { border-color: var(--color-brand, #4f46e5); box-shadow: 0 0 0 3px rgba(79,70,229,.25); outline: none; }
+    .whf[hidden] { display: none; }
+    .whf__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 2px; }
+    .whf__h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: var(--color-strong); }
+    .whf__live { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.6); animation: whf-pulse 2s ease-out infinite; }
+    @keyframes whf-pulse { 70% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+    .whf__more { font-size: 13px; font-weight: 700; color: var(--color-brand-text, #818cf8); text-decoration: none; }
+    .whf__sub { margin: 2px 2px 10px; font-size: 12px; color: var(--color-faint); }
+    .whf__rail { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+    .whf__rail::-webkit-scrollbar { display: none; }
+    .whf__card { flex: none; scroll-snap-align: start; display: grid; gap: 2px; justify-items: start; width: 132px; padding: 12px; text-align: left; font: inherit; color: var(--color-strong); background: var(--color-bg-alt, #111218); border: 1px solid var(--color-border); border-radius: 18px; cursor: pointer; transition: transform 120ms ease; animation: whf-in 320ms ease both; animation-delay: calc(var(--i, 0) * 40ms); }
+    .whf__card:active, .whf__row:active { transform: scale(.97); }
+    @keyframes whf-in { from { opacity: 0; transform: translateY(6px); } }
+    .whf__card-top { display: flex; width: 100%; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+    .whf__rank { font-size: 11px; font-weight: 700; color: var(--color-faint); }
+    .whf__sym { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 800; }
+    .whf__chain { font-size: 11px; color: var(--color-faint); }
+    .whf__card .whf__price { margin-top: 6px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .whf__chg { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .whf__card.is-up .whf__chg { color: var(--color-up, #22c55e); }
+    .whf__card.is-down .whf__chg { color: var(--color-down, #ef4444); }
+    .whf__pic { display: grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%; font-size: 12px; font-weight: 800; color: #c7d2fe; background: #1e1b4b; }
+    .whf__pic img { width: 100%; height: 100%; object-fit: cover; }
+    .whf__list { display: grid; gap: 2px; padding: 4px; border-radius: 20px; background: var(--color-bg-alt, #111218); border: 1px solid var(--color-border); }
+    .whf__row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 10px; font: inherit; color: var(--color-strong); text-align: left; background: transparent; border: 0; border-radius: 16px; cursor: pointer; transition: transform 120ms ease; }
+    .whf__row-t { display: grid; flex: 1; min-width: 0; }
+    .whf__row-t strong { font-size: 15px; font-weight: 700; }
+    .whf__row-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--color-faint); }
+    .whf__row-s { display: grid; justify-items: end; gap: 4px; }
+    .whf__row .whf__price { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .whf__pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .whf__pill.is-up { color: #052e16; background: #4ade80; }
+    .whf__pill.is-down { color: #fff; background: #ef4444; }
+    .whf__risk { margin: 8px 4px 0; font-size: 11px; color: var(--color-faint); }
+    .whf__skel { min-height: 60px; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size: 200% 100%; animation: whf-sh 1.2s linear infinite; }
+    .whf__card.whf__skel { height: 150px; }
+    @keyframes whf-sh { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { .whf__live, .whf__card, .whf__skel { animation: none; } }
+  }
   .nav-signout { position: fixed; z-index: 1000; min-width: 160px; padding: 6px; border-radius: 12px; background: #15161c; border: 1px solid rgba(255,255,255,.1); box-shadow: 0 12px 30px rgba(0,0,0,.45); }
   .nav-signout button { width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: #f87171; font-weight: 700; font-size: 14px; text-align: left; cursor: pointer; }
   .nav-signout--phone { left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 2000; }

@@ -97,9 +97,17 @@ const structured = JSON.stringify([
     </main>
     {footer && <Footer />}
     <script>
-      import { initMotion } from '../scripts/motion';
       import { startLoadingMarks } from '../lib/loadingMarks';
-      initMotion();
+      // The animation library (GSAP + Lenis, ~55 KB gzipped) is loaded only where it has work to do: a page with motion hooks, or a
+      // story page that gets smooth scrolling. The wallet app has neither, so it no longer pays for it at first paint.
+      const MOTION_HOOKS = '[data-reveal],[data-split],[data-parallax],[data-count],[data-magnetic],[data-tilt],[data-stack]';
+      const walletApp = location.pathname.startsWith('/wallet') || document.querySelector('[data-wapp]') !== null;
+      if (!walletApp || document.querySelector(MOTION_HOOKS)) {
+        void import('../scripts/motion').then((m) => m.initMotion()).catch(() => undefined);
+      } else {
+        // Same outcome as before, when motion started here and found nothing to animate.
+        (window as unknown as { __aretiaMotion?: boolean }).__aretiaMotion = true;
+      }
       // Every "Loading…" style message on the page gets the animated Aretia mark.
       startLoadingMarks();
       // Anonymous counters for the owner (a visit, script errors); see siteBeacon.ts and the privacy page.

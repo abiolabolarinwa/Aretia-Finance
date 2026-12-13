@@ -670,7 +670,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 function openSheet(): void {
-  if (document.querySelector('.aem')) return;
+  // The sign-in card (.aes) shares the .aem frame: it is not an email sheet, and it steps aside for this one.
+  if (document.querySelector('.aem:not(.aes)')) return;
+  document.querySelector('.aes')?.remove();
   injectCss();
   // Start loading Privy while the person types.
   void loadPrivy().catch(() => undefined);

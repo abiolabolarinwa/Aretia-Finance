@@ -386,9 +386,9 @@ export function initTopBar(): void {
   window.addEventListener('hashchange', close);
 }
 
-/** Computers: the signed-in wallet button opens one choice, Sign out, instead of the wallet pop-up (owner 2026-12-11). */
+/** The signed-in wallet button opens one choice, Sign out, instead of the wallet pop-up (owner 2026-12-11). Phones reach it through the
+ *  Wallet tile in the logo's sheet (walletMoreSheet.ts presses this hidden button), so there it shows above the bottom bar (2026-12-13). */
 export function initSignOutMenu(): void {
-  if (!window.matchMedia('(min-width: 1081px)').matches) return;
   let menu: HTMLElement | null = null;
   const closeMenu = (): void => {
     menu?.remove();
@@ -423,6 +423,11 @@ export function initSignOutMenu(): void {
     });
     menu.append(out);
     const r = btn.getBoundingClientRect();
+    if (r.width < 8) {
+      menu.classList.add('nav-signout--phone');
+      document.body.append(menu);
+      return;
+    }
     menu.style.top = `${Math.round(r.bottom + 8)}px`;
     menu.style.right = `${Math.round(window.innerWidth - r.right)}px`;
     document.body.append(menu);

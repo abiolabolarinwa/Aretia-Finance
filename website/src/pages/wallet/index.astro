@@ -1068,6 +1068,13 @@ const sendTips = [
   .wapp-bd__big.is-tick-up { color: var(--bd-up); background: color-mix(in srgb, var(--bd-up) 22%, transparent); }
   .wapp-bd__big.is-tick-down { color: var(--bd-down); background: color-mix(in srgb, var(--bd-down) 22%, transparent); }
   .wapp-bd__big { transition: background 500ms ease, color 500ms ease; }
+  .wapp-bd__skel { display: grid; grid-template-columns: 32px 1fr 72px; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); }
+  .wapp-bd__skel > span { display: block; border-radius: 6px; background: linear-gradient(90deg, rgba(127,127,127,0.10) 25%, rgba(127,127,127,0.22) 50%, rgba(127,127,127,0.10) 75%); background-size: 200% 100%; animation: wapp-bd-skel 1.4s ease-in-out infinite; }
+  .wapp-bd__skel-pic { width: 32px; height: 32px; border-radius: 50% !important; }
+  .wapp-bd__skel-lines { height: 26px; max-width: 160px; }
+  .wapp-bd__skel-right { height: 26px; }
+  @keyframes wapp-bd-skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  @media (prefers-reduced-motion: reduce) { .wapp-bd__skel > span { animation: none; } }
   .wapp-bd__empty, .wapp-bd__more { margin: 0; padding: 16px 12px; font-size: 13px; color: var(--color-faint); }
   /* One network chosen from the rail: one wide column, the cards laid out in rows of several. */
   @media (max-width: 1280px) { .wapp-bd { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

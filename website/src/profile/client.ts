@@ -98,6 +98,8 @@ export class ProfileClient {
   private remember(s: ProfileSession): void {
     try {
       this.storage?.setItem(KEY, JSON.stringify(s));
+      // The username is remembered for this wallet at once (it outlives signing out), so it is never asked for again here.
+      if (s.profile.username && this.storage === (globalThis as { localStorage?: unknown }).localStorage) usernameOn(s.address);
       if (typeof window !== 'undefined') window.dispatchEvent(new Event(PROFILE_EVENT));
     } catch {
       // not remembered: signs in again next time

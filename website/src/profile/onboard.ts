@@ -279,7 +279,8 @@ export function initOnboarding(): void {
     } catch {
       // ask anyway
     }
-    if (document.documentElement.hasAttribute('data-signin') || document.querySelector('.aew-screen:not([hidden])')) return;
+    // Not while the sign-in screen or a sign-in sheet is open (the welcome screen is always on the page, shown only by html[data-signin]).
+    if (document.documentElement.hasAttribute('data-signin') || document.querySelector('.aem, .aes')) return;
     const sg = signerFn();
     if (!sg || hasUsername(sg)) return;
     asked = true;

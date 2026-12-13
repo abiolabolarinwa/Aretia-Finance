@@ -243,25 +243,54 @@ async function search(store: MiStore, req: ApiRequest): Promise<ApiResponse> {
   return ok(page.pools.map((p) => poolDto(p, tokens, req.now)), req.now, 10, { nextCursor: page.nextCursor, limit, query: q });
 }
 
+/**
+ * A market whose activity looks washed or dead (owner 2026-12-13: copycat tokens with tens of millions in "volume" from a few dozen
+ * trades and an unmoved price filled Trending): the price moved under 0.1% in 24 hours on real volume, the average trade is over
+ * $250,000, or it fell 90% or more in a day. Pure.
+ */
+export function looksWashed(s: { change: { h24: number | null }; volumeUsd: { h24: number | null }; buys: { h24: number }; sells: { h24: number } }): boolean {
+  const ch = s.change.h24;
+  const vol = s.volumeUsd.h24 ?? 0;
+  const trades = s.buys.h24 + s.sells.h24;
+  if (ch !== null && ch <= -90) return true;
+  if (vol >= 50_000 && (ch === null || Math.abs(ch) < 0.1)) return true;
+  if (trades > 0 && vol / trades > 250_000) return true;
+  return false;
+}
+
 async function trending(store: MiStore, req: ApiRequest): Promise<ApiResponse> {
   const limit = intParam(req.query.limit, DEFAULT_LIMIT, 1, MAX_LIMIT);
   if (limit === null) return err(400, 'bad-limit', `limit must be 1 to ${MAX_LIMIT}.`);
   const chain = chainFilter(req.query.chain);
   if (isResponse(chain)) return chain;
-  const page = await store.listPools({ sort: 'volume24h', limit: 100, chain, states: ['active'] });
-  const scored = page.pools
-    .filter((p) => !p.paused && p.stats && !p.stats.reservesOnly)
+  // Each network's busiest pools are read on its own (when no network is asked for), so one network's copycats cannot fill the list.
+  const pages = chain ? [await store.listPools({ sort: 'volume24h', limit: 100, chain, states: ['active'] })] : await Promise.all(MI_CHAINS.map((c) => store.listPools({ sort: 'volume24h', limit: 60, chain: c, states: ['active'] })));
+  const scored = pages
+    .flatMap((pg) => pg.pools)
+    .filter((p) => !p.paused && p.stats && !p.stats.reservesOnly && !looksWashed(p.stats))
     .map((p) => ({ p, score: trendingScore({ stats: p.stats!, createdAt: p.createdAt, now: req.now }) }))
     .filter((x): x is { p: MiPool; score: number } => x.score !== null)
-    .sort((x, y) => y.score - x.score)
-    .slice(0, limit);
+    .sort((x, y) => y.score - x.score);
   const tokens = await tokensFor(store, scored.map((x) => x.p));
-  const rows = scored.map((x, i) => ({ rank: i + 1, ...poolDto(x.p, tokens, req.now) })).filter((r) => !r.base.nameFlags.includes('hidden-offensive'));
+  // One market per ticker: copycats share a ticker, and the best-scored one is kept.
+  const tickers = new Set<string>();
+  const rows = scored
+    .map((x) => poolDto(x.p, tokens, req.now))
+    .filter((r) => !r.base.nameFlags.includes('hidden-offensive'))
+    .filter((r) => {
+      const t = (r.base.symbol ?? '').trim().toUpperCase();
+      if (!t) return true;
+      if (tickers.has(t)) return false;
+      tickers.add(t);
+      return true;
+    })
+    .slice(0, limit)
+    .map((r, i) => ({ rank: i + 1, ...r }));
   // Paid placements are never ranked and never mixed into the list: they come back on their own, with their label.
   const promoted = featuredNow(FEATURED, req.now).map((i) => ({ label: FEATURED_LABEL, id: i.id, chain: i.chain, token: i.token, title: i.title, blurb: i.blurb, href: tokenHref(i) }));
   return ok({ ranked: rows, promoted, promotedNote: FEATURED_NOTE }, req.now, 15, {
     limit,
-    method: 'Pools are ranked on one-hour dollar volume and trade count, discounted for one-sided flow, one trade dominating volume, few distinct accounts and volume far above liquidity. Pools under 10 minutes old, with fewer than 5 trades in the hour, fewer than 3 accounts in 24 hours, under $1,000 liquidity, or without a known dollar value are not ranked.',
+    method: 'Pools are ranked on one-hour dollar volume and trade count, discounted for one-sided flow, one trade dominating volume, few distinct accounts and volume far above liquidity. Pools that look wash-traded (an unmoved price on real volume, or over $250,000 a trade on average) or fell 90% in a day are left out, and only one market per ticker is shown. Pools under 10 minutes old, with fewer than 5 trades in the hour, fewer than 3 accounts in 24 hours, under $1,000 liquidity, or without a known dollar value are not ranked.',
   });
 }
 

@@ -48,7 +48,7 @@ function world(opts: { dex?: 'ok' | 'down' | 'empty'; curve?: string; seen?: See
   }) as unknown as typeof fetch;
 }
 
-const input = (over: Partial<LaunchboxInput> = {}): LaunchboxInput => ({ method: 'GET', authorization: null, ip: '1.2.3.4', env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', CRON_SECRET: 'cron-secret' }, fetchImpl: world(), now: NOW, ...over });
+const input = (over: Partial<LaunchboxInput> = {}): LaunchboxInput => ({ method: 'GET', authorization: null, ip: '1.2.3.4', env: { CRON_SECRET: 'cron-secret' }, fetchImpl: world(), now: NOW, ...over });
 const parse = (r: { body: string }) => JSON.parse(r.body) as { setup: string; launches: Record<string, unknown>[]; index: Record<string, unknown>[]; staleMarket?: boolean; marketOk?: boolean; stale?: boolean };
 
 beforeEach(() => resetLaunchboxCache());
@@ -178,7 +178,7 @@ describe('GET /api/launchbox-run', () => {
   });
 
   it('refuses everything when no secret is configured at all', async () => {
-    expect((await handleLaunchboxRun(input({ store: await seeded(), env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' }, authorization: 'Bearer ' }))).status).toBe(401);
+    expect((await handleLaunchboxRun(input({ store: await seeded(), env: {}, authorization: 'Bearer ' }))).status).toBe(401);
     expect((await handleLaunchboxRun(input({ store: await seeded(), env: {}, authorization: 'Bearer undefined' }))).status).toBe(401);
   });
 
@@ -187,7 +187,7 @@ describe('GET /api/launchbox-run', () => {
     store.missing = true;
     const res = await handleLaunchboxRun(input({ store, authorization: 'Bearer cron-secret' }));
     expect(res.status).toBe(503);
-    expect(res.body).toContain('0012_launchbox.sql');
+    expect(res.body).toContain('0006_launchbox.sql');
   });
 
   it('runs the indexer with the secret, stores a token it finds, and a second run adds nothing', async () => {

@@ -1,4 +1,3 @@
-import { sparkPoints } from '../swings/market/overview.js';
 /**
  * The Markets board: four columns side by side, one per network, in the way pump.fun lays out its coin lists.
  * Solana, Ethereum, BNB Chain and a fourth for Base or Robinhood Chain. Each token is one compact card that carries the three
@@ -252,33 +251,6 @@ function changeTone(n: number | null): 'up' | 'down' | 'flat' {
 // board is live, which people read as trustworthy), then settles. Only the price cell flashes, briefly, and not at all with reduced motion.
 const lastPrice = new Map<string, number>();
 
-/** A small price line from the row's own 24h / 6h / 1h / 5m changes (no extra request): green when the day is up, red when down. Computers only (CSS). */
-function sparkline(r: MarketRow): SVGSVGElement | null {
-  const pts = sparkPoints(r);
-  if (!pts) return null;
-  const W = 56;
-  const H = 22;
-  const ys = pts.map((p) => p[1]);
-  const lo = Math.min(...ys);
-  const span = Math.max(...ys) - lo || 1;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('width', String(W));
-  svg.setAttribute('height', String(H));
-  svg.setAttribute('class', 'wapp-bd__spark');
-  svg.setAttribute('aria-hidden', 'true');
-  const line = document.createElementNS(ns, 'polyline');
-  line.setAttribute('points', pts.map(([x, y]) => `${(x * W).toFixed(1)},${(H - 3 - ((y - lo) / span) * (H - 6)).toFixed(1)}`).join(' '));
-  line.setAttribute('fill', 'none');
-  line.setAttribute('stroke', (r.change.h24 ?? 0) >= 0 ? '#30d158' : '#ff453a');
-  line.setAttribute('stroke-width', '1.6');
-  line.setAttribute('stroke-linejoin', 'round');
-  line.setAttribute('stroke-linecap', 'round');
-  svg.append(line);
-  return svg;
-}
-
 // Keyboard on the board (computers): arrows or j / k move between rows, left / right between columns, Enter opens, b buys.
 let boardKeys = false;
 function installBoardKeys(): void {
@@ -382,8 +354,7 @@ function card(r: MarketRow, o: BoardOptions): HTMLElement {
   badge.src = `/assets/chains/${r.chain}.png`;
   badge.alt = '';
   pic.append(marketLogo(r), badge);
-  const spark = sparkline(r);
-  c.append(pic, mid, ...(spark ? [spark] : []), right);
+  c.append(pic, mid, right);
   installBoardKeys();
   // Computers: a Buy button shows on the row the pointer is over, so buying takes one click from the list (no detour through the page).
   if (o.onTrade) {

@@ -6371,6 +6371,21 @@ const sendTips = [
   }
   @media (prefers-reduced-motion: reduce) { .wso-post.is-fresh, .wso-live::before { animation: none; } }
   /* Social posts (stage one). */
+  .wsp-areawrap { position: relative; }
+  .wsp-sugg { position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: min(320px, 100%); display: grid; padding: 4px; background: var(--color-bg-alt); border: 1px solid var(--wso-line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.4); }
+  .wsp-sugg[hidden], .wsp-chip[hidden] { display: none; }
+  .wsp-opt { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .wsp-opt:hover, .wsp-opt:first-child { background: rgba(127,127,127,0.12); }
+  .wsp-optnames { display: grid; }
+  .wsp-optnames span { color: var(--color-faint); font-size: 12px; }
+  .wsp-chiplogo { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: rgba(127,127,127,0.14); }
+  .wsp-chip { display: inline-flex; align-items: center; gap: 8px; justify-self: start; padding: 4px 6px 4px 4px; border-radius: 999px; background: rgba(99,102,241,0.14); font-size: 13px; }
+  .wsp-chip span { color: var(--color-faint); font-size: 12px; }
+  .wsp-chipx { border: 0; background: none; color: var(--color-muted); font-size: 16px; line-height: 1; cursor: pointer; }
+  .wsp-hint { color: var(--color-faint); font-size: 12px; }
+  .wsp-cash { color: #818cf8; font-weight: 600; }
+  img.wso-ava.is-aretia { background: #0b0b10; padding: 5px; box-sizing: border-box; object-fit: contain; border: 1px solid var(--wso-line); }
+  img.wso-logo { display: block; }
   .wsp-box { display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--wso-line); }
   .wsp-boxmain { flex: 1; min-width: 0; display: grid; gap: 8px; }
   .wsp-text { width: 100%; min-height: 52px; resize: vertical; padding: 10px 12px; border: 1px solid var(--wso-line); border-radius: 12px; background: var(--color-bg); color: var(--color-strong); font: inherit; font-size: 14px; }

@@ -282,6 +282,19 @@ export function mountTvChart(
     host.replaceChildren(frame);
   };
 
+  /** "Alert" in the chart's toolbar: opens Aretia's price alerts (walletAlerts.ts). */
+  function addAlert(w: TvWidget): void {
+    void w.headerReady().then(() => {
+      if (disposed || widget !== w) return;
+      const button = w.createButton();
+      button.title = 'Set a price alert';
+      button.setAttribute('aria-label', 'Set a price alert');
+      button.style.cssText = 'display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;padding:0 4px';
+      button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg><span>Alert</span>';
+      button.addEventListener('click', () => { void import('./walletAlerts').then((a) => a.openAlerts()); });
+    }).catch(() => undefined);
+  }
+
   /** A share button in the chart's toolbar: the chart as a picture framed with Aretia Finance's name and link, to share, copy or save. */
   function addShare(w: TvWidget): void {
     if (!w.takeClientScreenshot) return;
@@ -536,6 +549,8 @@ export function mountTvChart(
           custom_font_family: "'Geist Variable', -apple-system, system-ui, sans-serif",
           // Prices on the axis and in the legend: a tiny one is 0.0₅3264, not 3.264e-6.
           custom_formatters: { priceFormatterFactory: (info: { format?: string } | null) => (info?.format === 'price' || !info ? { format: (price: number) => formatAxisPrice(price) } : null) },
+          // Quick timeframe buttons and the candle-style picker in the top bar, as on TradingView (owner 2026-12-13).
+          favorites: { intervals: ['1', '5', '15', '60', '240', '1D'].filter((r) => SUPPORTED_RESOLUTIONS.includes(r)), chartTypes: ['Candles', 'Line', 'Area'] },
           disabled_features: [...DISABLED, ...(o.toolbar ? [] : ['left_toolbar']), ...(o.minimal ? MINIMAL_DISABLED : [])],
           overrides: { ...paneOverrides(currentTheme()), ...(o.minimal ? minimalOverrides() : {}), 'mainSeriesProperties.candleStyle.upColor': '#16c784', 'mainSeriesProperties.candleStyle.downColor': '#ea3943', 'mainSeriesProperties.candleStyle.borderUpColor': '#16c784', 'mainSeriesProperties.candleStyle.borderDownColor': '#ea3943', 'mainSeriesProperties.candleStyle.wickUpColor': '#16c784', 'mainSeriesProperties.candleStyle.wickDownColor': '#ea3943' },
         });
@@ -547,6 +562,7 @@ export function mountTvChart(
           chartReady = true;
           applyAxis(w);
           addShare(w);
+          if (!o.minimal) addAlert(w);
           // Stochastic RSI in the pane under the price, in place of volume (owner, 2026-12-09). The phone's clean chart has neither.
           if (!o.minimal) {
             try {

@@ -861,7 +861,7 @@ function signInButton(): void {
     const span = btn?.querySelector<HTMLElement>('.aw-label');
     if (!btn || !span) return;
     const out = btn.getAttribute('data-connected') !== 'true';
-    if (out && span.textContent !== 'Sign in / Sign up') span.textContent = 'Sign in / Sign up';
+    if (out && span.textContent !== 'Sign in') span.textContent = 'Sign in';
     btn.classList.toggle('aw-connect-btn--signin', out);
     if (!btn.dataset.signinWired) {
       btn.dataset.signinWired = '1';

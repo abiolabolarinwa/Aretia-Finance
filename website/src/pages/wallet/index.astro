@@ -6412,4 +6412,16 @@ const sendTips = [
   .wsp-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
   .wsp-done { margin: 0; color: var(--color-faint); font-size: 13px; }
   @media (max-width: 720px) { .wsp-list { max-height: none; overflow: visible; } }
+  /* Top bar (owner 2026-12-13): words, not a wallet icon — "Sign in" when signed out, "Sign out" when signed in (it opens the
+     small confirm menu). Last in the file so it wins over the icon-only rules above. */
+  header.nav .aw-connect-btn.aw-connect-btn--signin,
+  header.nav .aw-connect-btn[data-connected='true'] { display: inline-flex !important; align-items: center; justify-content: center; width: auto !important; min-width: 0 !important; height: 40px; padding: 0 18px !important; border-radius: 999px !important; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  header.nav .aw-connect-btn.aw-connect-btn--signin .aw-icon { display: none !important; }
+  header.nav .aw-connect-btn.aw-connect-btn--signin .aw-label { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip: auto !important; clip-path: none !important; }
+  header.nav .aw-connect-btn[data-connected='true'] { color: var(--color-strong) !important; background: transparent !important; border: 1px solid var(--color-border) !important; }
+  header.nav .aw-connect-btn[data-connected='true'] > * { display: none !important; }
+  header.nav .aw-connect-btn[data-connected='true']::after { content: 'Sign out'; }
+  @media (max-width: 720px) {
+    header.nav .aw-connect-btn.aw-connect-btn--signin, header.nav .aw-connect-btn[data-connected='true'] { height: 34px; padding: 0 12px !important; font-size: 13px; }
+  }
 </style>

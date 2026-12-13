@@ -423,7 +423,7 @@ export function initSignOutMenu(): void {
     });
     menu.append(out);
     const r = btn.getBoundingClientRect();
-    if (r.width < 8) {
+    if (r.width < 8 || window.matchMedia('(max-width: 720px)').matches) {
       menu.classList.add('nav-signout--phone');
       document.body.append(menu);
       return;

@@ -1,8 +1,9 @@
 /**
- * Social (owner 2026-12-13): a live feed of big trades on every network Aretia indexes (GET /api/v1/trades/live) beside the latest
- * crypto and markets headlines (/api/news). Computers show the two side by side; phones show one list with Live / Trades / News tabs.
- * Trades refresh every 5 seconds and news every 60 while the page is open and visible. Every trade has "Buy", which opens the token's
- * trade ticket (the person still approves it in their wallet); every headline links to the publisher's own story.
+ * Social (owner 2026-12-13, laid out like pump.fun's home on computers): news on the left, the live feed of big trades in the middle
+ * (each trade a post: the trader, what they did, and the token as a card with Buy), and on the right what is trending and the wallets
+ * trading the most right now. Phones show one column with Trades / News / Trending tabs.
+ * Trades refresh every 5 seconds, trending every 30, news every 60, while the page is open and visible. Nothing here is invented:
+ * every figure comes from Aretia's own index (/api/v1) or the publishers' headlines (/api/news).
  */
 import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
@@ -27,10 +28,17 @@ interface News {
   at: number;
   tokens?: string[];
 }
+interface Trend {
+  chain: ChainId;
+  base: { address: string; symbol: string; name: string; logo: string | null };
+  price: { usd: number | null };
+  changePct: { h24: number | null };
+  volume: { usd: { h24: number | null } };
+}
 
 const TRADES_EVERY = 5_000;
+const TREND_EVERY = 30_000;
 const NEWS_EVERY = 60_000;
-const MIN_CHOICES: readonly [number, string][] = [[1_000, '$1K+'], [10_000, '$10K+'], [50_000, '$50K+']];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -50,10 +58,25 @@ export function ago(ms: number, now = Date.now()): string {
 
 const short = (a: string): string => (a.length > 10 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 
-function logo(src: string | null, symbol: string): HTMLElement {
-  const letters = el('span', 'wso-logo is-letters', (symbol || '?').slice(0, 2).toUpperCase());
+/** A colour of its own for each wallet (a hue from its address), so the same trader is recognisable down the feed. Pure. */
+export function walletHue(a: string): number {
+  let h = 0;
+  for (let i = 0; i < a.length; i++) h = (h * 31 + a.charCodeAt(i)) % 360;
+  return h;
+}
+
+function avatar(account: string): HTMLElement {
+  const a = el('span', 'wso-ava', account.replace(/^0x/i, '').slice(0, 2).toUpperCase());
+  const h = walletHue(account);
+  a.style.background = `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 40) % 360} 70% 40%))`;
+  a.setAttribute('aria-hidden', 'true');
+  return a;
+}
+
+function logo(src: string | null, symbol: string, cls = 'wso-logo'): HTMLElement {
+  const letters = el('span', `${cls} is-letters`, (symbol || '?').slice(0, 2).toUpperCase());
   if (!src || !/^https:\/\//.test(src)) return letters;
-  const img = el('img', 'wso-logo');
+  const img = el('img', cls);
   img.src = src;
   img.alt = '';
   img.loading = 'lazy';
@@ -62,44 +85,92 @@ function logo(src: string | null, symbol: string): HTMLElement {
   return img;
 }
 
-function tradeCard(t: LiveTrade, fresh: boolean): HTMLElement {
-  const card = el('article', `wso-card wso-trade is-${t.side}${fresh ? ' is-fresh' : ''}`);
-  const pic = el('span', 'wso-pic');
+function openToken(chain: ChainId, address: string, symbol: string, name: string, icon: string | null, priceUsd: number | null): void {
+  window.dispatchEvent(new CustomEvent(OPEN_TOKEN_EVENT, { detail: { chain, address, symbol, name, icon, decimals: null, liquidityUsd: null, priceUsd, fresh: false, risk: null } }));
+}
+
+function copyText(text: string, btn: HTMLElement): void {
+  void navigator.clipboard?.writeText(text).then(() => {
+    btn.classList.add('is-done');
+    setTimeout(() => btn.classList.remove('is-done'), 1200);
+  });
+}
+
+function post(t: LiveTrade, fresh: boolean): HTMLElement {
+  const card = el('article', `wso-post is-${t.side}${fresh ? ' is-fresh' : ''}`);
+  const left = el('div', 'wso-post__ava');
+  left.append(avatar(t.account));
+  const main = el('div', 'wso-post__main');
+  const head = el('div', 'wso-post__head');
+  const who = el('button', 'wso-who', short(t.account));
+  who.type = 'button';
+  who.title = 'Copy wallet address';
+  who.addEventListener('click', () => copyText(t.account, who));
+  head.append(who, el('span', 'wso-dot', '·'), el('span', 'wso-time', ago(t.unix * 1000)), el('span', 'wso-dot', '·'), el('span', 'wso-net', CHAINS[t.chain]?.name ?? t.chain));
+  const text = el('p', 'wso-post__text');
+  text.append(el('span', `wso-side is-${t.side}`, t.side === 'buy' ? 'Bought' : 'Sold'), document.createTextNode(' '), el('strong', '', compactUsd(t.usd)), document.createTextNode(' of '), el('strong', '', t.token.symbol || '?'));
+  // The token, as a card: picture with its network, name, the trade's size and the price, and Buy.
+  const tok = el('div', 'wso-tok');
+  const pic = el('span', 'wso-tok__pic');
   const badge = el('img', 'wso-chain');
   badge.src = `/assets/chains/${t.chain}.png`;
-  badge.alt = CHAINS[t.chain]?.name ?? t.chain;
+  badge.alt = '';
   pic.append(logo(t.token.logo, t.token.symbol), badge);
-  const body = el('div', 'wso-body');
-  const line = el('p', 'wso-line');
-  line.append(el('span', `wso-side is-${t.side}`, t.side === 'buy' ? 'Bought' : 'Sold'), el('strong', 'wso-usd', compactUsd(t.usd)), document.createTextNode(' of '), el('strong', 'wso-sym', t.token.symbol || '?'));
-  const meta = el('p', 'wso-meta', `${short(t.account)} · ${CHAINS[t.chain]?.name ?? t.chain}${t.priceUsd ? ` · ${formatPrice(t.priceUsd)}` : ''} · ${ago(t.unix * 1000)} ago`);
-  body.append(line, meta);
+  const names = el('div', 'wso-tok__names');
+  names.append(el('strong', '', t.token.name || t.token.symbol || '?'), el('span', '', t.token.symbol));
+  const fig = (label: string, value: string, cls = ''): HTMLElement => {
+    const f = el('div', 'wso-tok__fig');
+    f.append(el('span', '', label), el('strong', cls, value));
+    return f;
+  };
   const buy = el('button', 'wso-buy', 'Buy');
   buy.type = 'button';
   buy.setAttribute('aria-label', `Buy ${t.token.symbol}`);
-  buy.addEventListener('click', () => {
-    window.dispatchEvent(new CustomEvent(OPEN_TOKEN_EVENT, { detail: { chain: t.chain, address: t.token.address, symbol: t.token.symbol, name: t.token.name, icon: t.token.logo, decimals: null, liquidityUsd: null, priceUsd: t.priceUsd, fresh: false, risk: null } }));
+  buy.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openToken(t.chain, t.token.address, t.token.symbol, t.token.name, t.token.logo, t.priceUsd);
   });
-  card.append(pic, body, buy);
+  tok.append(pic, names, fig('Size', compactUsd(t.usd), t.side === 'buy' ? 'is-up' : 'is-down'), fig('Price', t.priceUsd ? formatPrice(t.priceUsd) : '–'), buy);
+  tok.addEventListener('click', () => openToken(t.chain, t.token.address, t.token.symbol, t.token.name, t.token.logo, t.priceUsd));
+  main.append(head, text, tok);
+  card.append(left, main);
   return card;
 }
 
-function newsCard(n: News): HTMLElement {
-  const card = el('article', 'wso-card wso-news');
+function newsItem(n: News): HTMLElement {
+  const item = el('article', 'wso-news');
+  const meta = el('p', 'wso-meta');
+  meta.append(el('strong', 'wso-source', n.source), document.createTextNode(` · ${ago(n.at)}`));
+  for (const t of n.tokens ?? []) meta.append(el('span', 'wso-tag', t));
   const a = el('a', 'wso-headline', n.title);
   a.href = n.url;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
-  const meta = el('p', 'wso-meta');
-  meta.append(el('strong', 'wso-source', n.source), document.createTextNode(` · ${ago(n.at)} ago`));
-  for (const t of n.tokens ?? []) meta.append(el('span', 'wso-tag', t));
-  card.append(meta, a);
-  return card;
+  item.append(meta, a);
+  return item;
 }
 
-function skeleton(n: number): HTMLElement[] {
+function trendRow(p: Trend): HTMLElement {
+  const row = el('button', 'wso-trend');
+  row.type = 'button';
+  const pic = el('span', 'wso-tok__pic');
+  const badge = el('img', 'wso-chain');
+  badge.src = `/assets/chains/${p.chain}.png`;
+  badge.alt = '';
+  pic.append(logo(p.base.logo, p.base.symbol), badge);
+  const names = el('div', 'wso-trend__names');
+  names.append(el('strong', '', p.base.symbol), el('span', '', p.price.usd ? formatPrice(p.price.usd) : '–'));
+  const right = el('div', 'wso-trend__right');
+  const ch = p.changePct.h24;
+  right.append(el('strong', '', compactUsd(p.volume.usd.h24)), el('span', ch === null ? '' : ch >= 0 ? 'is-up' : 'is-down', ch === null ? '–' : `${ch >= 0 ? '+' : ''}${Math.abs(ch) >= 1000 ? `${Math.round(ch).toLocaleString()}` : ch.toFixed(1)}%`));
+  row.append(pic, names, right);
+  row.addEventListener('click', () => openToken(p.chain, p.base.address, p.base.symbol, p.base.name, p.base.logo, p.price.usd));
+  return row;
+}
+
+function skeleton(n: number, cls = 'wso-skel'): HTMLElement[] {
   return Array.from({ length: n }, () => {
-    const s = el('div', 'wso-card wso-skel');
+    const s = el('div', cls);
     s.setAttribute('aria-hidden', 'true');
     s.append(el('span'), el('span'), el('span'));
     return s;
@@ -108,75 +179,129 @@ function skeleton(n: number): HTMLElement[] {
 
 export function initSocial(host: HTMLElement): { onShow(): void } {
   const root = el('div', 'wso');
-  const head = el('header', 'wso-head');
-  const title = el('div', 'wso-title');
-  title.append(el('h2', '', 'Social'), el('p', 'wso-sub', 'Big trades on every network as they happen, and the latest market news.'));
-  const live = el('span', 'wso-live', 'Live');
-  head.append(title, live);
 
-  // Phones: one list at a time.
-  type Tab = 'all' | 'trades' | 'news';
-  let tab: Tab = 'all';
+  // Left: news.
+  const newsCol = el('aside', 'wso-col wso-col--news');
+  const newsHead = el('header', 'wso-colhead');
+  newsHead.append(el('h3', '', 'News'), el('span', 'wso-live', 'Live'));
+  const newsList = el('div', 'wso-scroll');
+  newsList.append(...skeleton(6));
+  newsCol.append(newsHead, newsList);
+
+  // Middle: the feed of big trades, with tabs and a size filter.
+  const feedCol = el('section', 'wso-col wso-col--feed');
+  const feedHead = el('header', 'wso-feedhead');
+  type Side = 'all' | 'buy' | 'sell';
+  let side: Side = 'all';
   const tabs = el('div', 'wso-tabs');
   tabs.setAttribute('role', 'tablist');
-  const tabBtns: [Tab, HTMLButtonElement][] = [];
-  for (const [k, label] of [['all', 'Live'], ['trades', 'Big trades'], ['news', 'News']] as [Tab, string][]) {
+  const tabBtns: [Side, HTMLButtonElement][] = [];
+  for (const [k, label] of [['all', 'Big trades'], ['buy', 'Buys'], ['sell', 'Sells']] as [Side, string][]) {
     const b = el('button', 'wso-tab', label);
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => {
-      tab = k;
-      paintTabs();
+      side = k;
+      for (const [x, y] of tabBtns) y.setAttribute('aria-selected', String(x === side));
+      paintFeed();
     });
     tabs.append(b);
     tabBtns.push([k, b]);
   }
-  const paintTabs = (): void => {
-    for (const [k, b] of tabBtns) b.setAttribute('aria-selected', String(k === tab));
-    root.dataset.tab = tab;
-  };
-
-  const tradesCol = el('section', 'wso-col wso-col--trades');
-  const tradesHead = el('div', 'wso-colhead');
-  const minBox = el('div', 'wso-min');
-  let min = MIN_CHOICES[0]![0];
-  for (const [v, label] of MIN_CHOICES) {
+  tabBtns[0]![1].setAttribute('aria-selected', 'true');
+  const sizes = el('div', 'wso-sizes');
+  let min = 1_000;
+  for (const [v, label] of [[1_000, '$1K+'], [10_000, '$10K+'], [50_000, '$50K+']] as [number, string][]) {
     const b = el('button', 'wso-chip', label);
     b.type = 'button';
-    b.dataset.v = String(v);
+    b.setAttribute('aria-pressed', String(v === min));
     b.addEventListener('click', () => {
       min = v;
-      for (const x of minBox.querySelectorAll<HTMLButtonElement>('button')) x.setAttribute('aria-pressed', String(x.dataset.v === String(min)));
+      for (const x of sizes.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
       known.clear();
-      tradeList.replaceChildren(...skeleton(6));
+      trades = [];
+      feedList.replaceChildren(...skeleton(5, 'wso-skel wso-skel--post'));
       void loadTrades();
     });
-    b.setAttribute('aria-pressed', String(v === min));
-    minBox.append(b);
+    sizes.append(b);
   }
-  tradesHead.append(el('h3', '', 'Big trades'), minBox);
-  const tradeList = el('div', 'wso-list');
-  tradeList.setAttribute('aria-live', 'polite');
-  tradeList.append(...skeleton(6));
-  tradesCol.append(tradesHead, tradeList);
+  feedHead.append(tabs, sizes);
+  const feedNote = el('p', 'wso-note', 'Trades worth over the size you pick, on every network Aretia indexes, the moment they happen.');
+  const feedList = el('div', 'wso-scroll wso-feed');
+  feedList.setAttribute('aria-live', 'polite');
+  feedList.append(...skeleton(5, 'wso-skel wso-skel--post'));
+  feedCol.append(feedHead, feedNote, feedList);
 
-  const newsCol = el('section', 'wso-col wso-col--news');
-  const newsHead = el('div', 'wso-colhead');
-  newsHead.append(el('h3', '', 'News'));
-  const newsList = el('div', 'wso-list');
-  newsList.append(...skeleton(6));
-  newsCol.append(newsHead, newsList);
+  // Right: what is trending, and the wallets trading the most in the feed right now.
+  const side2 = el('aside', 'wso-col wso-col--side');
+  const happening = el('section', 'wso-box');
+  const hHead = el('header', 'wso-boxhead');
+  hHead.append(el('h3', '', "What's happening"), el('span', 'wso-boxsub', 'Trending · 24h'));
+  const trendList = el('div', 'wso-trends');
+  trendList.append(...skeleton(5));
+  happening.append(hHead, trendList);
+  const whales = el('section', 'wso-box');
+  const wHead = el('header', 'wso-boxhead');
+  wHead.append(el('h3', '', 'Most active wallets'), el('span', 'wso-boxsub', 'In this feed'));
+  const whaleList = el('div', 'wso-whales');
+  whales.append(wHead, whaleList);
+  side2.append(happening, whales);
 
-  const cols = el('div', 'wso-cols');
-  cols.append(tradesCol, newsCol);
-  root.append(head, tabs, cols);
+  // Phones: one column, chosen with these tabs.
+  type Pane = 'feed' | 'news' | 'side';
+  const phoneTabs = el('div', 'wso-phonetabs');
+  const paneBtns: [Pane, HTMLButtonElement][] = [];
+  for (const [k, label] of [['feed', 'Trades'], ['news', 'News'], ['side', 'Trending']] as [Pane, string][]) {
+    const b = el('button', 'wso-tab', label);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      root.dataset.pane = k;
+      for (const [x, y] of paneBtns) y.setAttribute('aria-selected', String(x === k));
+    });
+    phoneTabs.append(b);
+    paneBtns.push([k, b]);
+  }
+  root.dataset.pane = 'feed';
+  paneBtns[0]![1].setAttribute('aria-selected', 'true');
+
+  const grid = el('div', 'wso-grid');
+  grid.append(newsCol, feedCol, side2);
+  root.append(phoneTabs, grid);
   host.replaceChildren(root);
-  paintTabs();
 
   const known = new Set<string>();
-  let tradesTimer: ReturnType<typeof setInterval> | null = null;
-  let newsTimer: ReturnType<typeof setInterval> | null = null;
+  let trades: LiveTrade[] = [];
+  let freshIds = new Set<string>();
   const visible = (): boolean => document.visibilityState === 'visible' && !host.closest('[hidden]');
+
+  function paintFeed(): void {
+    const shown = trades.filter((t) => side === 'all' || t.side === side);
+    feedList.replaceChildren(...(shown.length ? shown.map((t) => post(t, freshIds.has(t.id))) : [el('p', 'wso-empty', 'No trades this size in the last few minutes. Try a smaller size.')]));
+    // The wallets with the most dollars traded among the trades on screen.
+    const by = new Map<string, { usd: number; n: number; chain: ChainId }>();
+    for (const t of trades) {
+      const w = by.get(t.account) ?? { usd: 0, n: 0, chain: t.chain };
+      w.usd += t.usd;
+      w.n += 1;
+      by.set(t.account, w);
+    }
+    const top = [...by].sort((a, b) => b[1].usd - a[1].usd).slice(0, 5);
+    whaleList.replaceChildren(
+      ...(top.length
+        ? top.map(([acct, w]) => {
+            const row = el('div', 'wso-whale');
+            const names = el('div', 'wso-whale__names');
+            names.append(el('strong', '', short(acct)), el('span', '', `${w.n} trade${w.n === 1 ? '' : 's'} · ${CHAINS[w.chain]?.name ?? w.chain}`));
+            const copy = el('button', 'wso-copy', 'Copy');
+            copy.type = 'button';
+            copy.title = 'Copy wallet address';
+            copy.addEventListener('click', () => copyText(acct, copy));
+            row.append(avatar(acct), names, el('strong', 'wso-whale__usd', compactUsd(w.usd)), copy);
+            return row;
+          })
+        : [el('p', 'wso-empty', 'Waiting for trades…')]),
+    );
+  }
 
   async function loadTrades(): Promise<void> {
     if (!visible()) return;
@@ -185,17 +310,32 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
       if (!res.ok) throw new Error(String(res.status));
       const rows = ((await res.json()) as { data?: LiveTrade[] }).data ?? [];
       const first = known.size === 0;
-      const cards = rows.map((t) => {
-        const isNew = !known.has(t.id);
-        known.add(t.id);
-        return tradeCard(t, isNew && !first);
-      });
+      freshIds = new Set(first ? [] : rows.filter((t) => !known.has(t.id)).map((t) => t.id));
+      for (const t of rows) known.add(t.id);
       if (known.size > 2000) known.clear();
-      tradeList.replaceChildren(...(cards.length ? cards : [el('p', 'wso-empty', 'No trades this size in the last few minutes. Try a smaller size.')]));
-      live.classList.remove('is-off');
+      trades = rows;
+      paintFeed();
+      root.classList.remove('is-offline');
     } catch {
-      live.classList.add('is-off');
-      if (known.size === 0) tradeList.replaceChildren(el('p', 'wso-empty', 'Trades could not be loaded. Retrying…'));
+      root.classList.add('is-offline');
+      if (trades.length === 0) feedList.replaceChildren(el('p', 'wso-empty', 'Trades could not be loaded. Retrying…'));
+    }
+  }
+  async function loadTrending(): Promise<void> {
+    if (!visible()) return;
+    try {
+      const res = await fetch('/api/v1/pools/trending?limit=30', { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      const body = (await res.json()) as { data?: Trend[] | { ranked?: Trend[] } };
+      const list = Array.isArray(body.data) ? body.data : body.data?.ranked ?? [];
+      const seen = new Set<string>();
+      const one = list.filter((p) => {
+        const k = `${p.chain}:${p.base.address}`;
+        return seen.has(k) ? false : (seen.add(k), true);
+      });
+      trendList.replaceChildren(...(one.length ? one.slice(0, 6).map(trendRow) : [el('p', 'wso-empty', 'Nothing trending right now.')]));
+    } catch {
+      if (!trendList.querySelector('.wso-trend')) trendList.replaceChildren(el('p', 'wso-empty', 'Could not be loaded. Retrying…'));
     }
   }
   async function loadNews(): Promise<void> {
@@ -204,18 +344,19 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
       const res = await fetch('/api/news', { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
       const items = ((await res.json()) as { data?: News[] }).data ?? [];
-      newsList.replaceChildren(...(items.length ? items.map(newsCard) : [el('p', 'wso-empty', 'No headlines right now.')]));
+      newsList.replaceChildren(...(items.length ? items.map(newsItem) : [el('p', 'wso-empty', 'No headlines right now.')]));
     } catch {
       if (!newsList.querySelector('.wso-news')) newsList.replaceChildren(el('p', 'wso-empty', 'News could not be loaded. Retrying…'));
     }
   }
 
+  let timers: ReturnType<typeof setInterval>[] | null = null;
   return {
     onShow() {
       void loadTrades();
+      void loadTrending();
       void loadNews();
-      tradesTimer ??= setInterval(() => void loadTrades(), TRADES_EVERY);
-      newsTimer ??= setInterval(() => void loadNews(), NEWS_EVERY);
+      timers ??= [setInterval(() => void loadTrades(), TRADES_EVERY), setInterval(() => void loadTrending(), TREND_EVERY), setInterval(() => void loadNews(), NEWS_EVERY)];
     },
   };
 }

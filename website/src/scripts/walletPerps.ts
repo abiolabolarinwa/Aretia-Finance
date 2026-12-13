@@ -397,7 +397,29 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         .finally(() => (go.disabled = false));
     });
     const row = el('div', 'wpp-acct__actrow');
-    row.append(adjustBtn, tpsl, close);
+    if (window.matchMedia('(max-width: 720px)').matches) {
+      // Phones: Add / Reduce and Close position sit in one drop-down beside TP / SL (owner 2026-12-13).
+      const dd = el('div', 'wpp-acct__dd');
+      const ddBtn = el('button', 'wpp-acct__act wpp-acct__ddbtn', 'Manage ▾');
+      ddBtn.type = 'button';
+      ddBtn.setAttribute('aria-haspopup', 'true');
+      ddBtn.setAttribute('aria-expanded', 'false');
+      const list = el('div', 'wpp-acct__ddlist');
+      list.hidden = true;
+      const setOpen = (on: boolean): void => {
+        list.hidden = !on;
+        ddBtn.setAttribute('aria-expanded', String(on));
+      };
+      ddBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setOpen(list.hidden !== false);
+      });
+      list.addEventListener('click', () => setOpen(false));
+      document.addEventListener('click', (e) => { if (!dd.contains(e.target as Node)) setOpen(false); });
+      list.append(adjustBtn, close);
+      dd.append(ddBtn, list);
+      row.append(tpsl, dd);
+    } else row.append(adjustBtn, tpsl, close);
     box.append(row, adj, form, said);
     return box;
   }

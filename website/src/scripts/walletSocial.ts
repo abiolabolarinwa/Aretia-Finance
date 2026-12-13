@@ -8,6 +8,7 @@
 import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { OPEN_TOKEN_EVENT } from './walletSearch.js';
+import { socialPosts } from './walletSocialPosts.js';
 
 interface LiveTrade {
   id: string;
@@ -191,24 +192,23 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
   // Middle: the feed of big trades, with tabs and a size filter.
   const feedCol = el('section', 'wso-col wso-col--feed');
   const feedHead = el('header', 'wso-feedhead');
-  type Side = 'all' | 'buy' | 'sell';
+  type Side = 'all' | 'buy' | 'sell' | 'posts';
   let side: Side = 'all';
   const tabs = el('div', 'wso-tabs');
   tabs.setAttribute('role', 'tablist');
   const tabBtns: [Side, HTMLButtonElement][] = [];
-  for (const [k, label] of [['all', 'Big trades'], ['buy', 'Buys'], ['sell', 'Sells']] as [Side, string][]) {
+  for (const [k, label] of [['posts', 'Posts'], ['all', 'Big trades'], ['buy', 'Buys'], ['sell', 'Sells']] as [Side, string][]) {
     const b = el('button', 'wso-tab', label);
     b.type = 'button';
     b.setAttribute('role', 'tab');
     b.addEventListener('click', () => {
       side = k;
       for (const [x, y] of tabBtns) y.setAttribute('aria-selected', String(x === side));
-      paintFeed();
+      showSide();
     });
     tabs.append(b);
     tabBtns.push([k, b]);
   }
-  tabBtns[0]![1].setAttribute('aria-selected', 'true');
   const sizes = el('div', 'wso-sizes');
   let min = 1_000;
   for (const [v, label] of [[1_000, '$1K+'], [10_000, '$10K+'], [50_000, '$50K+']] as [number, string][]) {
@@ -230,7 +230,22 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
   const feedList = el('div', 'wso-scroll wso-feed');
   feedList.setAttribute('aria-live', 'polite');
   feedList.append(...skeleton(5, 'wso-skel wso-skel--post'));
-  feedCol.append(feedHead, feedNote, feedList);
+  const posts = socialPosts();
+  feedCol.append(feedHead, feedNote, feedList, posts.root);
+  // Posts or trades in the middle column.
+  function showSide(): void {
+    for (const [x, y] of tabBtns) y.setAttribute('aria-selected', String(x === side));
+    const isPosts = side === 'posts';
+    feedNote.hidden = isPosts;
+    feedList.hidden = isPosts;
+    sizes.hidden = isPosts;
+    posts.root.hidden = !isPosts;
+    if (isPosts) posts.show();
+    else {
+      posts.hide();
+      paintFeed();
+    }
+  }
 
   // Right: what is trending, and the wallets trading the most in the feed right now.
   const side2 = el('aside', 'wso-col wso-col--side');
@@ -262,6 +277,7 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
     paneBtns.push([k, b]);
   }
   root.dataset.pane = 'feed';
+  side = 'posts';
   paneBtns[0]![1].setAttribute('aria-selected', 'true');
 
   const grid = el('div', 'wso-grid');
@@ -356,6 +372,7 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
       void loadTrades();
       void loadTrending();
       void loadNews();
+      showSide();
       timers ??= [setInterval(() => void loadTrades(), TRADES_EVERY), setInterval(() => void loadTrending(), TREND_EVERY), setInterval(() => void loadNews(), NEWS_EVERY)];
     },
   };

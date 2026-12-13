@@ -6370,4 +6370,31 @@ const sendTips = [
     .wso-tok__fig:nth-of-type(2) { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .wso-post.is-fresh, .wso-live::before { animation: none; } }
+  /* Social posts (stage one). */
+  .wsp-box { display: flex; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--wso-line); }
+  .wsp-boxmain { flex: 1; min-width: 0; display: grid; gap: 8px; }
+  .wsp-text { width: 100%; min-height: 52px; resize: vertical; padding: 10px 12px; border: 1px solid var(--wso-line); border-radius: 12px; background: var(--color-bg); color: var(--color-strong); font: inherit; font-size: 14px; }
+  .wsp-text:focus { outline: 2px solid #6366f1; outline-offset: -1px; }
+  .wsp-tagrow { display: flex; gap: 8px; }
+  .wsp-tagrow[hidden], .wsp-box[hidden], .wsp-gate[hidden], .wsp[hidden] { display: none; }
+  .wsp-chain, .wsp-addr { height: 34px; padding: 0 10px; border: 1px solid var(--wso-line); border-radius: 10px; background: var(--color-bg); color: var(--color-strong); font: inherit; font-size: 13px; }
+  .wsp-addr { flex: 1; min-width: 0; }
+  .wsp-foot { display: flex; align-items: center; gap: 10px; }
+  .wsp-ghost { padding: 0; border: 0; background: none; color: #818cf8; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wsp-count { margin-left: auto; color: var(--color-faint); font-size: 12px; }
+  .wsp-msg { margin: 0; color: #ff453a; font-size: 12px; }
+  .wsp-msg:empty { display: none; }
+  .wsp-gate { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--wso-line); }
+  .wsp-gate p { margin: 0; color: var(--color-muted); font-size: 14px; }
+  .wsp-note { margin: 0; padding: 8px 16px; color: var(--color-faint); font-size: 12px; border-bottom: 1px solid var(--wso-line); }
+  .wsp-list { max-height: calc(100vh - 330px); overflow-y: auto; overscroll-behavior: contain; }
+  .wsp-name { color: var(--color-strong); }
+  .wsp-body { margin: 0; color: var(--color-strong); font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .wsp-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .wsp-act { padding: 2px 0; border: 0; background: none; color: var(--color-faint); font: inherit; font-size: 13px; cursor: pointer; }
+  .wsp-act:hover { color: var(--color-strong); }
+  .wsp-like[aria-pressed='true'] { color: #ff375f; }
+  .wsp-reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wsp-done { margin: 0; color: var(--color-faint); font-size: 13px; }
+  @media (max-width: 720px) { .wsp-list { max-height: none; overflow: visible; } }
 </style>

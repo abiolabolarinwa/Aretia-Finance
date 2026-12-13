@@ -1964,6 +1964,9 @@ export function initWalletApp(): void {
   void evmConnect.resume();
   // "Continue with email" in the Connect picker (Privy embedded wallets); off until PUBLIC_PRIVY_APP_ID is set.
   initEmailWallet(import.meta.env.PUBLIC_PRIVY_APP_ID);
+  // Whatever happened above, the sign-in drawn with the page never outlives the app's start (it is replaced, or not wanted).
+  document.querySelector('.aew-boot')?.remove();
+  document.documentElement.removeAttribute('data-signin-boot');
   initMoreSheet();
   initLaunchSteps();
   initInsights();

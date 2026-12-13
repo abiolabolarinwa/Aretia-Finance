@@ -65,6 +65,8 @@ export interface TradeSession {
   forget(): void;
   place(market: PerpMarket, o: { isBuy: boolean; kind: 'market' | 'limit'; size: number; price: number; leverage?: number; cross?: boolean; takeProfit?: number | null; stopLoss?: number | null; reduceOnly?: boolean }): Promise<string>;
   cancel(asset: number, oid: number): Promise<void>;
+  /** Moves margin into (usd > 0) or out of (usd < 0) an isolated position, which moves its liquidation price. */
+  adjustMargin(market: PerpMarket, o: { long: boolean; usd: number }): Promise<void>;
   exits(market: PerpMarket, o: { long: boolean; size: number; takeProfit: number | null; stopLoss: number | null }): Promise<string>;
   /** Moves one resting take profit or stop loss to a new trigger price, in place (Hyperliquid's modify). */
   moveExit(market: PerpMarket, oid: number, o: { long: boolean; size: number; kind: 'tp' | 'sl'; price: number }): Promise<void>;
@@ -197,6 +199,14 @@ export function tradeSession(o: { mode: Mode; account: string; provider: Eip1193
     cancel(asset, oid) {
       return renewing(() => cancelNow(asset, oid));
     },
+    adjustMargin(m, t) {
+      return renewing(() => marginNow(m, t));
+    },
+  };
+  const marginNow: TradeSession['adjustMargin'] = async (m, t) => {
+    const res = await agentExchange().updateIsolatedMargin({ asset: m.asset, isBuy: t.long, ntli: Math.round(t.usd * 1e6) });
+    const st = (res as { status?: string }).status;
+    if (st && st !== 'ok') throw new Error(String((res as { response?: unknown }).response ?? st));
   };
   const placeNow: TradeSession['place'] = async (m, t) => {
       const ex = agentExchange();
@@ -1078,6 +1088,31 @@ export async function closePosition(o: { market: PerpMarket; size: number; mid: 
   if (!window.confirm(`Close your ${o.market.coin} ${side} of ${Math.abs(o.size)} at the market price?`)) return null;
   if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
   return s.place(o.market, { isBuy: o.size < 0, kind: 'market', size: Math.abs(o.size), price: o.mid, reduceOnly: true });
+}
+
+/**
+ * Adds to (usd > 0) or reduces (usd < 0) an open position at the market price, by a dollar amount of position size, after the person
+ * confirms. Adding keeps the position's leverage; reducing never flips it (reduce-only). Resolves to Hyperliquid's answer in words.
+ */
+export async function resizePosition(o: { market: PerpMarket; size: number; usd: number; mid: number; mode: Mode; account: string; provider: Eip1193 }): Promise<string | null> {
+  const long = o.size > 0;
+  const adding = o.usd > 0;
+  const units = adding ? Math.abs(o.usd) / o.mid : Math.min(Math.abs(o.usd) / o.mid, Math.abs(o.size));
+  const side = long ? 'long' : 'short';
+  const what = adding ? `Add about $${Math.abs(o.usd).toFixed(2)} to your ${o.market.coin} ${side}` : `Reduce your ${o.market.coin} ${side} by about $${(units * o.mid).toFixed(2)}`;
+  if (!window.confirm(`${what} at the market price?`)) return null;
+  const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
+  return s.place(o.market, { isBuy: adding ? long : !long, kind: 'market', size: units, price: o.mid, reduceOnly: !adding });
+}
+
+/** Moves margin into or out of an isolated position, after the person confirms. */
+export async function adjustMargin(o: { market: PerpMarket; long: boolean; usd: number; mode: Mode; account: string; provider: Eip1193 }): Promise<string | null> {
+  if (!window.confirm(`${o.usd > 0 ? 'Add' : 'Remove'} $${Math.abs(o.usd).toFixed(2)} of margin ${o.usd > 0 ? 'to' : 'from'} your ${o.market.coin} position?`)) return null;
+  const s = tradeSession({ mode: o.mode, account: o.account, provider: o.provider });
+  if (!s.ready) await s.enable(); // asks the wallet once to approve trading on this device, then carries on
+  await s.adjustMargin(o.market, { long: o.long, usd: o.usd });
+  return `Margin ${o.usd > 0 ? 'added' : 'removed'}: the liquidation price has moved ${o.usd > 0 ? 'further away' : 'closer'}.`;
 }
 
 /** Sets a take profit and/or stop loss on an open position. */

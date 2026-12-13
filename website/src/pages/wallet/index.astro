@@ -6154,4 +6154,13 @@ const sendTips = [
   .wapp__railsep { flex: none; width: 1px; height: 26px; margin: 0 4px; background: var(--color-border-strong, var(--color-border)); align-self: center; }
   .wapp__netbtn--venue img { border-radius: 50%; object-fit: cover; }
   @media (max-width: 1024px) { .wapp__railsep, .wapp__netbtn--venue { display: none !important; } }
+  /* Perps: add to / reduce a position, move margin (owner 2026-12-13). */
+  .wpp-acct__adjust { display: grid; gap: 8px; }
+  .wpp-acct__adjust[hidden] { display: none; }
+  .wpp-acct__seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wpp-acct__segbtn, .wpp-acct__chip { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--color-border); background: transparent; color: var(--color-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .wpp-acct__segbtn[aria-pressed='true'] { background: var(--color-strong); color: var(--color-bg); border-color: var(--color-strong); }
+  .wpp-acct__chips { display: flex; gap: 6px; }
+  .wpp-acct__chips[hidden] { display: none; }
+  .wpp-acct__note { margin: 0; font-size: 12px; color: var(--color-faint); }
 </style>

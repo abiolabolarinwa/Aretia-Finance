@@ -57,7 +57,7 @@ export function cleanTrending(list: readonly Trend[], max = 6): Trend[] {
     const ch = p.changePct.h24;
     const vol = p.volume.usd.h24 ?? 0;
     const trades = (p.txns?.buys?.h24 ?? 0) + (p.txns?.sells?.h24 ?? 0);
-    if (ch === null || Math.abs(ch) < 0.1) return false;
+    if (ch === null || Math.abs(ch) < 0.1 || ch <= -90) return false;
     if (trades < 30) return false;
     if (vol / trades > 250_000) return false;
     if (MAJORS.has((p.base.symbol || '').trim().toUpperCase())) return false;
@@ -278,7 +278,7 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
   const side2 = el('aside', 'wso-col wso-col--side');
   const happening = el('section', 'wso-box');
   const hHead = el('header', 'wso-boxhead');
-  hHead.append(el('h3', '', "What's happening"), el('span', 'wso-boxsub', 'Trending · 24h'));
+  hHead.append(el('h3', '', "What's happening"), el('span', 'wso-boxsub', 'Top tokens · 24h'));
   const trendList = el('div', 'wso-trends');
   trendList.append(...skeleton(5));
   happening.append(hHead, trendList);

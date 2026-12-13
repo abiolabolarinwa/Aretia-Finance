@@ -204,7 +204,7 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
       // A $word or #word typed but not picked: the best match is tagged.
       let tag = picked;
       const typed = /(?:^|\s)[$#]([A-Za-z0-9_.]{1,44})/.exec(text)?.[1];
-      if (!tag && typed) tag = (await find(typed).catch(() => [] as Tag[]))[0] ?? null;
+      if (!tag && typed) tag = (await find(typed).catch(() => [] as Tag[])).find((t) => t.symbol.toUpperCase() === typed.toUpperCase()) ?? null;
       return api<{ post: Post | null }>({ op: 'post', body: text, ...(tag ? { token: { chain: tag.chain, address: tag.address, symbol: tag.symbol } } : {}) });
     })()
       .then((r) => {

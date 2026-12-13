@@ -406,31 +406,56 @@ export function initSignOutMenu(): void {
   };
   document.addEventListener('click', (e) => {
     const btn = (e.target as Element | null)?.closest?.('header.nav .aw-connect-btn');
-    if (menu && !(e.target as Element).closest('.nav-signout')) closeMenu();
+    if (menu && !(e.target as Element).closest('.nav-signout-card__box')) closeMenu();
     if (!btn || btn.getAttribute('data-connected') !== 'true') return;
     e.stopImmediatePropagation();
     e.preventDefault();
     if (menu) return;
+    // One click signs out (owner 2026-12-13: no dropdown, no confirm); a card like the sign-in card then says so.
+    void signOut();
     menu = document.createElement('div');
-    menu.className = 'nav-signout';
+    menu.className = 'nav-signout-card';
+    menu.addEventListener('mousedown', (ev) => { if (ev.target === menu) closeMenu(); });
+    const card = document.createElement('div');
+    card.className = 'nav-signout-card__box';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
+    card.setAttribute('aria-label', 'Signed out of Aretia');
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'nav-signout-card__x';
+    x.setAttribute('aria-label', 'Close');
+    x.textContent = '×';
+    x.addEventListener('click', closeMenu);
+    const logo = document.createElement('img');
+    logo.src = '/assets/logo-mark-white-inside.svg';
+    logo.alt = '';
+    logo.width = 72;
+    logo.height = 63;
+    const site = document.createElement('span');
+    site.className = 'nav-signout-card__site';
+    site.textContent = 'aretiafinance.com';
+    const title = document.createElement('h2');
+    title.textContent = "You're signed out";
+    const note = document.createElement('p');
+    note.textContent = 'Your wallet and money stay safe. Sign in again any time with Google, email or your wallet.';
     const out = document.createElement('button');
     out.type = 'button';
-    out.textContent = 'Sign out';
+    out.className = 'nav-signout-card__go';
+    out.textContent = 'Sign in again';
     out.addEventListener('click', () => {
-      out.disabled = true;
-      out.textContent = 'Signing out…';
-      void signOut().finally(closeMenu);
+      closeMenu();
+      setTimeout(() => document.querySelector<HTMLElement>('header.nav .aw-connect-btn')?.click(), 50);
     });
-    menu.append(out);
-    const r = btn.getBoundingClientRect();
-    if (r.width < 8 || window.matchMedia('(max-width: 720px)').matches) {
-      menu.classList.add('nav-signout--phone');
-      document.body.append(menu);
-      return;
-    }
-    menu.style.top = `${Math.round(r.bottom + 8)}px`;
-    menu.style.right = `${Math.round(window.innerWidth - r.right)}px`;
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'nav-signout-card__cancel';
+    cancel.textContent = 'Close';
+    cancel.addEventListener('click', closeMenu);
+    card.append(x, logo, site, title, note, out, cancel);
+    menu.append(card);
     document.body.append(menu);
+    out.focus();
   }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 }

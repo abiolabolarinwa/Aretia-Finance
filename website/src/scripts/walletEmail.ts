@@ -907,13 +907,6 @@ function openSignIn(connectWallet: () => void): void {
   fillWelcome(box, () => { close(); connectWallet(); });
   // Email opens its own sheet: this one steps aside.
   box.querySelector('.aew__btn--mail')?.addEventListener('click', close);
-  const steps = el('ol', 'aes__steps');
-  for (const [n, t] of [['1', 'Sign in with Google or email: your wallet is made for you'], ['2', 'Pick your @username so friends can pay you'], ['3', 'Add money by card or crypto, then trade, pay or launch']]) {
-    const li = el('li');
-    li.append(el('b', '', n!), el('span', '', t!));
-    steps.append(li);
-  }
-  box.querySelector('.aew__title')?.after(steps);
   wrap.append(box);
   document.body.append(wrap);
 }

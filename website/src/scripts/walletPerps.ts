@@ -412,7 +412,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       };
       ddBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        setOpen(list.hidden);
+        setOpen(list.hidden !== false);
       });
       list.addEventListener('click', () => setOpen(false));
       document.addEventListener('click', (e) => { if (!dd.contains(e.target as Node)) setOpen(false); });

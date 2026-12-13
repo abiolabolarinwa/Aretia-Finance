@@ -886,6 +886,13 @@ function signInButton(): void {
           passThrough = false;
         });
       }, true);
+      // A click made before this was wired (index.astro holds it): open the sign-in now.
+      const w = window as unknown as { __aewTap?: string };
+      if (w.__aewTap === 'signin') {
+        w.__aewTap = undefined;
+        btn.style.opacity = '';
+        if (btn.getAttribute('data-connected') !== 'true') openSignIn(() => { passThrough = true; btn.click(); passThrough = false; });
+      }
     }
   };
   label();

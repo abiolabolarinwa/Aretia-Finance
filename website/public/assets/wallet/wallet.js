@@ -653,6 +653,11 @@
       '<span class="aw-dot" aria-hidden="true"></span>' +
       '<span class="aw-spinner" aria-hidden="true"></span>' +
       '<span class="aw-label">Connect Wallet</span>';
+    // Computers with nothing remembered (index.astro sets the mark): Sign in from the start, as walletEmail.ts will label it.
+    if (document.documentElement.hasAttribute("data-signin-desk")) {
+      btn.classList.add("aw-connect-btn--signin");
+      btn.querySelector(".aw-label").textContent = "Sign in";
+    }
     mount.appendChild(btn);
 
     var overlay = document.createElement("div");

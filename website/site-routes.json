@@ -37,6 +37,10 @@
       "destination": "/wallet"
     },
     {
+      "source": "/social",
+      "destination": "/wallet"
+    },
+    {
       "source": "/launchbox",
       "destination": "/wallet"
     },

@@ -32,6 +32,7 @@ function person(id: string, username: string | null, owner = `solana:${id}`): st
 }
 async function call(body: unknown, authorization: string | null = null, now = NOW) {
   const out = await handleSocial({ method: 'POST', origin: 'https://aretiafinance.com', authorization, ip: '1.2.3.4', body, db, env: { SWINGS_SESSION_SECRET: SECRET, ADMIN_WALLETS: ADMIN }, now });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- test reads arbitrary JSON fields
   return { status: out.status, data: JSON.parse(out.body || '{}') as Record<string, any> };
 }
 

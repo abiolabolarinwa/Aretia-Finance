@@ -44,12 +44,6 @@ function ago(ms: number): string {
   return `${Math.floor(s / 86_400)}d`;
 }
 const short = (a: string): string => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
-function hue(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
-  return h;
-}
-
 const client = (): ProfileClient => new ProfileClient(browserStorage());
 const session = () => client().saved();
 /** Posts this person reported: hidden for them at once. */

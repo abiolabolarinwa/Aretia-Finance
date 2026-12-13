@@ -512,7 +512,7 @@ export function isStaleCodeError(message: string): boolean {
 function reloadForNewVersion(): void {
   const KEY = 'aretia-stale-reload-at';
   {
-    let last = 0;
+    let last: number;
     try {
       last = Number(sessionStorage.getItem(KEY) || 0);
       if (Date.now() - last < 60_000) return;

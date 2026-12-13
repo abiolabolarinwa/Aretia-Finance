@@ -91,6 +91,15 @@ function pxCell(cls: string, m: PerpMarket): HTMLElement {
   return s;
 }
 
+/** A 24H change that the live feed keeps moving with the price. `tone` keeps its is-up / is-down class in step. */
+function chgCell(cls: string, m: PerpMarket, toneClass: boolean, plain = false): HTMLElement {
+  const s = el('span', cls, plain ? formatChange(m.change24h) : pill(m.change24h));
+  s.dataset.perpChg = m.coin;
+  if (plain) s.dataset.perpChgPlain = '1';
+  if (toneClass) s.dataset.perpChgTone = '1';
+  return s;
+}
+
 let liveStream: HlStream | null = null;
 /** At most this many markets get the fast per-market feed at once (the ones on screen); the rest move with the all-markets feed. */
 const FAST_MAX = 30;
@@ -108,9 +117,22 @@ export function livePerpPrices(root: HTMLElement, stream?: HlStream): void {
   const draw = (): void => {
     drawQueued = false;
     if (document.hidden) return;
+    const chg = new Map<string, number | null>();
     for (const m of kept.markets ?? []) {
       const p = latest.get(m.coin);
-      if (p !== undefined) m.midPx = p;
+      if (p === undefined) continue;
+      m.midPx = p;
+      // The 24H change moves with the price (from the day's opening price), not only when the list is read again.
+      if (m.prevDayPx) m.change24h = ((p - m.prevDayPx) / m.prevDayPx) * 100;
+      chg.set(m.coin, m.change24h);
+    }
+    for (const cell of document.querySelectorAll<HTMLElement>('[data-perp-chg]')) {
+      const c = chg.get(cell.dataset.perpChg ?? '');
+      if (c === undefined) continue;
+      const txt = cell.dataset.perpChgPlain ? formatChange(c) : pill(c);
+      if (cell.textContent !== txt) cell.textContent = txt;
+      const t = tone(c);
+      for (const k of ['up', 'down', 'flat'] as const) cell.classList.toggle(`is-${k}`, k === t && cell.dataset.perpChgTone !== undefined);
     }
     for (const cell of document.querySelectorAll<HTMLElement>('[data-perp-px]')) {
       const p = latest.get(cell.dataset.perpPx ?? '');
@@ -186,7 +208,7 @@ export function livePerpPrices(root: HTMLElement, stream?: HlStream): void {
   const watch = new MutationObserver((list) => {
     if (!root.isConnected) return stopAll();
     // A price being written is not a redraw.
-    if (list.every((r) => (r.target as HTMLElement).dataset?.perpPx !== undefined)) return;
+    if (list.every((r) => { const d = (r.target as HTMLElement).dataset; return d?.perpPx !== undefined || d?.perpChg !== undefined; })) return;
     observeAll();
   });
   watch.observe(root, { childList: true, subtree: true });
@@ -224,7 +246,7 @@ function perpCard(m: PerpMarket, by: PerpFilter, open: (coin: string) => void, f
   psub.append(el('span', 'wapp-bd__pcap', sub));
   mid.append(top, subLine, ptitle, psub);
   const right = el('div', 'wapp-bd__right');
-  right.append(pxCell('wapp-bd__big', m), el('span', `wapp-bd__chg is-${t}`, pill(m.change24h)));
+  right.append(pxCell('wapp-bd__big', m), chgCell(`wapp-bd__chg is-${t}`, m, true));
   const pic = el('span', 'wapp-bd__pic');
   pic.append(coinPic(m.coin, 44));
   c.append(pic, mid, right);
@@ -317,7 +339,7 @@ export function moversStrip(rows: readonly PerpMarket[], open: (coin: string) =>
     c.setAttribute('aria-label', `${m.coin}, ${formatPrice(m.midPx ?? m.markPx)}, ${formatChange(m.change24h)} in 24 hours`);
     const top = el('span', 'wpp-mover__top');
     top.append(coinPic(m.coin, 28), el('strong', '', m.coin));
-    c.append(top, pxCell('wpp-mover__px', m), el('span', 'wpp-mover__chg', pill(m.change24h)));
+    c.append(top, pxCell('wpp-mover__px', m), chgCell('wpp-mover__chg', m, false));
     c.addEventListener('click', () => open(m.coin));
     if (hold) addHold(c, () => hold(m, c));
     strip.append(c);
@@ -338,7 +360,7 @@ export function homePerpsCards(rows: readonly PerpMarket[], open: (coin: string)
     c.setAttribute('aria-label', `${m.coin} perpetual, ${formatChange(m.change24h)} in 24 hours, up to ${m.maxLeverage}x`);
     const text = el('span', 'wpp-hcard__text');
     const line = el('span', 'wpp-hcard__line');
-    line.append(el('span', 'wpp-hcard__chg', formatChange(m.change24h)), el('span', 'wpp-hcard__lev', `${m.maxLeverage}x`));
+    line.append(chgCell('wpp-hcard__chg', m, false, true), el('span', 'wpp-hcard__lev', `${m.maxLeverage}x`));
     text.append(el('strong', '', m.coin), line);
     c.append(text, coinPic(m.coin, 44));
     c.addEventListener('click', () => open(m.coin));

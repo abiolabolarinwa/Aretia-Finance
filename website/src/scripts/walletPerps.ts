@@ -1167,7 +1167,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       drawRail();
       const railTimer = setInterval(() => {
         if (document.activeElement !== find) drawRail();
-      }, 5000);
+      }, 1000);
       stops.push(() => clearInterval(railTimer));
     }
     detailView.append(grid);
@@ -1189,7 +1189,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       };
       drawTape();
       detailView.append(tape);
-      const tapeTimer = setInterval(drawTape, 5000);
+      const tapeTimer = setInterval(drawTape, 1000);
       stops.push(() => clearInterval(tapeTimer));
     }
     const drawPanel = (isLong: boolean): void => {

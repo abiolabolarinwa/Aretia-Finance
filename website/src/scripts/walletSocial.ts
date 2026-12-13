@@ -75,18 +75,6 @@ function avatar(account: string): HTMLElement {
   return a;
 }
 
-function logo(src: string | null, symbol: string, cls = 'wso-logo'): HTMLElement {
-  const letters = el('span', `${cls} is-letters`, (symbol || '?').slice(0, 2).toUpperCase());
-  if (!src || !/^https:\/\//.test(src)) return letters;
-  const img = el('img', cls);
-  img.src = src;
-  img.alt = '';
-  img.loading = 'lazy';
-  img.referrerPolicy = 'no-referrer';
-  img.addEventListener('error', () => img.replaceWith(letters), { once: true });
-  return img;
-}
-
 function openToken(chain: ChainId, address: string, symbol: string, name: string, icon: string | null, priceUsd: number | null): void {
   window.dispatchEvent(new CustomEvent(OPEN_TOKEN_EVENT, { detail: { chain, address, symbol, name, icon, decimals: null, liquidityUsd: null, priceUsd, fresh: false, risk: null } }));
 }

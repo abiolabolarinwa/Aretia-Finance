@@ -6187,4 +6187,20 @@ const sendTips = [
     .wpp-acct__adjust .wpp-acct__note { font-size: 12px; line-height: 1.45; }
     .wpp-acct__adjust .wpp-acct__act.is-save { width: 100%; min-height: 48px; font-size: 15px; font-weight: 700; border-radius: 12px; color: #fff; background: var(--color-brand, #4f46e5); border: 0; }
   }
+  /* Discover, phase 1 of the desktop redesign (2026-12-13): live price ticks, a quiet placeholder behind logos, a one-click Buy on hover. */
+  @keyframes wapp-tick-up { from { background: color-mix(in srgb, #30d158 28%, transparent); } to { background: transparent; } }
+  @keyframes wapp-tick-down { from { background: color-mix(in srgb, #ff453a 28%, transparent); } to { background: transparent; } }
+  .wapp-bd__big { border-radius: 6px; padding: 0 3px; margin-right: -3px; }
+  .wapp-bd__big.is-tick-up { animation: wapp-tick-up 900ms ease-out; }
+  .wapp-bd__big.is-tick-down { animation: wapp-tick-down 900ms ease-out; }
+  img.wapp-mt__logo { background: linear-gradient(135deg, rgba(127,127,127,0.18), rgba(127,127,127,0.08)); }
+  .wapp-bd__quick { display: none; }
+  @media (min-width: 1025px) and (hover: hover) {
+    .wapp-bd__card { position: relative; transition: background-color 120ms ease; }
+    .wapp-bd__quick { display: inline-flex; align-items: center; position: absolute; right: 12px; top: 50%; transform: translateY(-50%) scale(0.96); opacity: 0; pointer-events: none; height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: #6366f1; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35); transition: opacity 140ms ease, transform 140ms ease; }
+    .wapp-bd__card:hover .wapp-bd__quick, .wapp-bd__card:focus-within .wapp-bd__quick { opacity: 1; transform: translateY(-50%) scale(1); pointer-events: auto; }
+    .wapp-bd__card:hover .wapp-bd__right { opacity: 0; }
+    .wapp-bd__quick:active { transform: translateY(-50%) scale(0.94); }
+  }
+  @media (prefers-reduced-motion: reduce) { .wapp-bd__big.is-tick-up, .wapp-bd__big.is-tick-down { animation: none; } }
 </style>

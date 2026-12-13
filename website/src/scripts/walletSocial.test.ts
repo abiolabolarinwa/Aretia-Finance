@@ -20,6 +20,7 @@ describe('trending on Social', () => {
       t('WASH', '0x5', 5, 60_000_000, 100),
       t('DUP', '0x6', 4, 2_000_000, 300),
       t('dup', '0x7', 9, 900_000, 300),
+      t('RUG', '0x8', -100, 9_000_000, 900),
     ]);
     expect(out.map((p) => p.base.address)).toEqual(['0x1', '0x6']);
   });

@@ -38,7 +38,7 @@ export function filterPerps(rows: readonly PerpMarket[], by: PerpFilter, favs: R
   return out.sort((a, b) => lo(a.fundingHourly) - lo(b.fundingHourly));
 }
 
-const FAV_KEY = 'aretia-perp-favourites';
+export const FAV_KEY = 'aretia-perp-favourites';
 /** Starred perps by coin name, kept per connected wallet (src/swings/account/owner.ts). */
 export function perpFavourites(store: Pick<Storage, 'getItem' | 'setItem'> | null = (() => { try { return window.localStorage; } catch { return null; } })()): { has(coin: string): boolean; toggle(coin: string): boolean; all(): Set<string> } {
   const read = (): Set<string> => {
@@ -62,6 +62,8 @@ export function perpFavourites(store: Pick<Storage, 'getItem' | 'setItem'> | nul
       } catch {
         // not kept
       }
+      // Saved with the person's profile too (src/profile/favSync.ts).
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('aretia:perp-favourite', { detail: { coin, on } }));
       return on;
     },
   };

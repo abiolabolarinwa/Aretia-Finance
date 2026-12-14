@@ -16,6 +16,8 @@ export interface Favourite {
 }
 
 const KEY = 'aretia-favourites-v1';
+/** Fired on window when a favourite is added or removed here (detail: { fav, on }), and when a list was rewritten (no detail). */
+export const FAVOURITES_EVENT = 'aretia:favourites';
 const MAX = 500;
 
 const norm = (chain: ChainId, address: string): string => (chain === 'solana' ? address : address.toLowerCase());
@@ -33,6 +35,8 @@ export class FavouriteStore {
   constructor(private readonly storage: StorageLike | null) {
     // Another wallet connected (or signed out): its own favourites are shown.
     onFavouritesOwner(() => { for (const l of this.listeners) l(); });
+    // Another copy of the store (the profile sync) rewrote the list: this one shows it too.
+    if (typeof window !== 'undefined') window.addEventListener(FAVOURITES_EVENT, (e) => { if (!(e as CustomEvent).detail) for (const l of this.listeners) l(); });
   }
 
   list(): Favourite[] {
@@ -61,11 +65,16 @@ export class FavouriteStore {
   /** Adds the token if it is not a favourite, removes it if it is. Returns whether it is a favourite now. */
   toggle(fav: Omit<Favourite, 'addedAt'>, now: number = Date.now()): boolean {
     const all = this.list();
+    const announce = (on: boolean): void => {
+      if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(FAVOURITES_EVENT, { detail: { fav: { ...fav, addedAt: now }, on } }));
+    };
     if (all.some((f) => same(f, fav.chain, fav.address))) {
       this.write(all.filter((f) => !same(f, fav.chain, fav.address)));
+      announce(false);
       return false;
     }
     this.write([{ ...fav, addedAt: now }, ...all]);
+    announce(true);
     return true;
   }
 

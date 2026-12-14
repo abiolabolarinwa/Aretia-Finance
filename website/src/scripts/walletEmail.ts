@@ -375,13 +375,8 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void, browse?: () =>
   const more = el('div', 'aew__more');
   more.append(wallet);
   box.append(brand, showcase(), title, actions, more);
-  // Phones: someone who opened a shared link (a token, a creator page) can look first; Buy or Pay brings the sign-in back.
-  if (browse) {
-    const look = el('button', 'aew__link aew__link--quiet', 'Look around first');
-    look.type = 'button';
-    look.addEventListener('click', browse);
-    more.append(el('span', 'aew__more-dot', '·'), look);
-  }
+  // "Look around first" was removed (owner 2026-12-14): signing in is the way in.
+  void browse;
   box.append(fine);
 }
 

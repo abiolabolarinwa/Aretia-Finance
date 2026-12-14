@@ -12,6 +12,13 @@ export function isLoadingText(text: string): boolean {
   return LOADING_TEXT.test(text.trim());
 }
 
+/** A loading message about content being fetched (shown as a skeleton), as opposed to a step in progress. */
+const CONTENT_LOAD = /^(?:Loading|Looking|Reading|Searching|Fetching|Finding|Getting|Refreshing)\b/;
+export function isContentLoad(text: string): boolean {
+  return CONTENT_LOAD.test(text.trim());
+}
+const SKEL = 'aretia-skel-msg';
+
 /** Elements that cannot hold a picture, or that are not part of what the person reads. */
 const SKIP = new Set(['OPTION', 'SELECT', 'INPUT', 'TEXTAREA', 'SCRIPT', 'STYLE', 'TITLE', 'SVG', 'PATH', 'HEAD']);
 const INLINE = new Set(['BUTTON', 'A', 'SPAN', 'SMALL', 'LABEL', 'LI', 'TD']);
@@ -25,6 +32,19 @@ function enhance(el: Element): void {
   if (others.length > 0) return;
   const text = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? '').join('');
   const loading = isLoadingText(text);
+  // Content that is on its way ("Loading the list…", "Fetching prices…") shows as grey shimmering lines, not a message (owner
+  // 2026-12-14: every loading state a skeleton). The lines are drawn by CSS on the element itself, so the text stays for screen readers.
+  // Buttons and short inline notes, and steps that wait on the person or the network ("Confirm in your wallet…", "Saving…"), keep the mark.
+  const skel = loading && !INLINE.has(el.tagName) && isContentLoad(text);
+  if (skel !== el.classList.contains(SKEL)) {
+    el.classList.toggle(SKEL, skel);
+    if (skel) el.setAttribute('role', el.getAttribute('role') ?? 'status');
+  }
+  if (skel) {
+    mark?.remove();
+    el.classList.remove('aretia-loading', 'aretia-loading--row');
+    return;
+  }
   if (loading && !mark) {
     const inline = INLINE.has(el.tagName);
     el.insertAdjacentHTML('afterbegin', markSvg(inline ? '1.15em' : 22));

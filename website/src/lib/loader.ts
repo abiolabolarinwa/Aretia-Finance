@@ -60,6 +60,8 @@ export function listSkeleton(rows = 8, label = 'Loading…'): HTMLElement {
  */
 /** `fill` makes the block take the height of the area it is in and centre itself there, for a whole page or list with nothing yet to show. */
 export function loadingBlock(text = 'Loading…', size = 44, fill = false): HTMLElement {
+  // Content on its way: skeleton rows (owner 2026-12-14). A step that waits on the person or the network keeps the mark.
+  if (/^(?:Loading|Looking|Reading|Searching|Fetching|Finding|Getting|Refreshing)\b/.test(text.trim())) return listSkeleton(fill ? 8 : 4, text);
   const box = document.createElement('div');
   box.className = fill ? 'aretia-loading aretia-loading--block aretia-loading--fill' : 'aretia-loading aretia-loading--block';
   box.setAttribute('role', 'status');

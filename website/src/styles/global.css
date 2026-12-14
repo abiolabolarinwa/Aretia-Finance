@@ -178,6 +178,22 @@ html.motion-ok [data-reveal='scale'] { transform: scale(0.96); }
 .aretia-loading--row { display: flex; align-items: center; gap: 10px; }
 .aretia-loading--inline { display: inline-flex; align-items: center; gap: 0.5em; }
 .aretia-loading--inline .aretia-mark { vertical-align: baseline; }
+/* Skeletons (owner 2026-12-14: every loading state is a skeleton). A loading message for content keeps its words for screen readers but
+   shows two shimmering grey lines (loadingMarks.ts adds the class); token lists use listSkeleton's rows (loader.ts). */
+.aretia-skel-msg { position: relative; display: block; min-height: 44px; color: transparent !important; text-align: left !important; user-select: none; }
+.aretia-skel-msg::before, .aretia-skel-msg::after { content: ''; position: absolute; left: 0; height: 14px; border-radius: 8px; background: linear-gradient(90deg, var(--color-bg-alt, #f1f1f4) 0%, color-mix(in srgb, var(--color-bg-alt, #f1f1f4) 55%, var(--color-border-strong, #c9c9d1)) 50%, var(--color-bg-alt, #f1f1f4) 100%) 0 0 / 300% 100%; animation: aretia-skel 1.4s ease-in-out infinite; }
+.aretia-skel-msg::before { top: 4px; width: min(320px, 78%); }
+.aretia-skel-msg::after { top: 26px; width: min(200px, 48%); }
+.aretia-skel { display: grid; width: 100%; }
+.aretia-skel__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.aretia-skel__row { display: grid; grid-template-columns: 54px minmax(0, 1fr) 72px; grid-template-rows: auto auto; align-items: center; gap: 8px 14px; padding: 14px 2px; border-bottom: 1px solid var(--color-border, #e5e5ea); }
+.aretia-skel__row > span { display: block; border-radius: 8px; background: linear-gradient(90deg, var(--color-bg-alt, #f1f1f4) 0%, color-mix(in srgb, var(--color-bg-alt, #f1f1f4) 55%, var(--color-border-strong, #c9c9d1)) 50%, var(--color-bg-alt, #f1f1f4) 100%) 0 0 / 300% 100%; animation: aretia-skel 1.4s ease-in-out infinite; }
+.aretia-skel__pic { grid-row: 1 / 3; width: 54px; height: 54px; border-radius: 16px !important; }
+.aretia-skel__line { width: 72%; height: 16px; }
+.aretia-skel__short { grid-column: 2; width: 44%; height: 12px; }
+.aretia-skel__figure { grid-column: 3; grid-row: 1; height: 16px; }
+@keyframes aretia-skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .aretia-skel__row > span, .aretia-skel-msg::before, .aretia-skel-msg::after { animation: none; } }
 
 /* No grey-blue square on tap (Android's WebView and Chrome draw one on anything tapped). Pressed states are drawn by each control
    itself, and keyboard focus still shows through :focus-visible. */

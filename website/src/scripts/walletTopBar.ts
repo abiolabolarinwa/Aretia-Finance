@@ -179,7 +179,17 @@ export function initTopBar(): void {
   paintWho();
   const accountCard = document.querySelector('[data-account]');
   if (accountCard) new MutationObserver(paintWho).observe(accountCard, { childList: true, subtree: true, characterData: true });
-  panel.append(who, over, foot, accounts, holdTitle, list, products);
+  // Sign out lives here, at the bottom, as a red card (owner 2026-12-14). It presses the signed-in wallet button, whose click signs out
+  // (initSignOutMenu), so there is one way of signing out.
+  const signOutCard = el('button', 'nav-assets__signout');
+  signOutCard.type = 'button';
+  signOutCard.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span>Sign out</span>';
+  signOutCard.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cash.classList.remove('is-open');
+    document.querySelector<HTMLElement>('header.nav .aw-connect-btn[data-connected="true"]')?.click();
+  });
+  panel.append(who, over, foot, accounts, holdTitle, list, products, signOutCard);
   cash.append(assetsBtn, panel);
   // Computers: Deposit on its own beside Assets, the first thing to see.
   const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');

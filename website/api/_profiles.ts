@@ -23,6 +23,7 @@ import { overBudget } from './_limits.js';
 import { LOGIN_WINDOW_MS } from '../src/swings/account/loginMessage.js';
 import { loginDomains, openToken, SESSION_MS, sessionSecret, signToken, verifyLogin } from './_swingsAuth.js';
 import type { D1Like } from './_d1Rest.js';
+import { CHAIN_IDS } from '../src/swings/core/types.js';
 import { checkUsername, cleanDisplayName, looksLikeAddress, normaliseUsername, USERNAME_CHANGE_MS } from '../src/profile/username.js';
 
 export interface ProfileInput {
@@ -61,6 +62,11 @@ const LOOKUPS_PER_MINUTE = 30;
 const FIRST_CHANGE_FREE_BEFORE = Date.UTC(2026, 11, 10);
 const locked = (changedAt: number | null, now: number): boolean => changedAt !== null && changedAt >= FIRST_CHANGE_FREE_BEFORE && now < changedAt + USERNAME_CHANGE_MS;
 const MAX_WALLETS = 10;
+/** Favourites kept per profile (tokens and perps together). */
+export const MAX_PROFILE_FAVOURITES = 500;
+const FAV_CHAINS = new Set<string>([...CHAIN_IDS, 'hyperliquid']);
+const favText = (v: unknown, max: number): string => (typeof v === 'string' ? [...v].filter((ch) => ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) !== 127 && ch !== '<' && ch !== '>').join('').trim().slice(0, max) : '');
+const favIcon = (v: unknown): string | null => (typeof v === 'string' && /^https:\/\/[^\s"'<>]{1,490}$/.test(v) ? v : null);
 
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const json = (status: number, data: unknown, headers: Record<string, string>): ProfileOutput => ({ status, body: JSON.stringify(data), headers: { ...headers, 'content-type': 'application/json' } });
@@ -316,6 +322,30 @@ export async function handleProfile(input: ProfileInput): Promise<ProfileOutput>
       const results: (PublicProfile & { self: boolean })[] = [];
       for (const r of rows) results.push({ ...(await publicProfile(db, r)), self: String(r.id) === profileId });
       return json(200, { results }, headers);
+    }
+
+    // Favourites (2026-12-14): kept with the profile, so they follow the person without another sign-in.
+    if (op === 'favourites') {
+      const rows = await all(db, 'select kind, chain, address, symbol, name, icon, added_at from profile_favourites where profile_id = ? order by added_at desc limit ?', profileId, MAX_PROFILE_FAVOURITES);
+      return json(200, { favourites: rows.map((r) => ({ kind: r.kind, chain: r.chain, address: r.address, symbol: r.symbol ?? '', name: r.name ?? '', icon: r.icon ?? null, addedAt: Number(r.added_at) })) }, headers);
+    }
+
+    if (op === 'favourite') {
+      if (overBudget(`profilefav:${profileId}`, input.now, 120)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
+      const kind = body.kind === 'token' || body.kind === 'perp' ? body.kind : null;
+      const chain = typeof body.chain === 'string' ? body.chain : '';
+      const rawAddress = typeof body.address === 'string' ? body.address.trim() : '';
+      if (!kind || !FAV_CHAINS.has(chain) || (kind === 'perp') !== (chain === 'hyperliquid') || !/^[A-Za-z0-9_:.-]{1,100}$/.test(rawAddress)) return json(400, { error: 'bad-request' }, headers);
+      const address = kind === 'token' && rawAddress.startsWith('0x') ? rawAddress.toLowerCase() : rawAddress;
+      if (body.on === false) {
+        await run(db, 'delete from profile_favourites where profile_id = ? and kind = ? and chain = ? and address = ?', profileId, kind, chain, address);
+        return json(200, { ok: true }, headers);
+      }
+      const n = await first(db, 'select count(*) as n from profile_favourites where profile_id = ?', profileId);
+      if (Number(n?.n ?? 0) >= MAX_PROFILE_FAVOURITES) return json(409, { error: 'limit', message: `You can keep up to ${MAX_PROFILE_FAVOURITES} favourites.` }, headers);
+      const addedAt = typeof body.addedAt === 'number' && Number.isFinite(body.addedAt) && body.addedAt > 0 && body.addedAt <= input.now ? Math.floor(body.addedAt) : input.now;
+      await run(db, 'insert into profile_favourites (profile_id, kind, chain, address, symbol, name, icon, added_at) values (?, ?, ?, ?, ?, ?, ?, ?) on conflict (profile_id, kind, chain, address) do nothing', profileId, kind, chain, address, favText(body.symbol, 32), favText(body.name, 64), favIcon(body.icon), addedAt);
+      return json(200, { ok: true }, headers);
     }
 
     if (op === 'sign-out-all') {

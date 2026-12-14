@@ -61,6 +61,16 @@ export function usernameOn(address: string | null): string | null {
   }
 }
 
+export interface ProfileFavourite {
+  kind: 'token' | 'perp';
+  chain: string;
+  address: string;
+  symbol: string;
+  name: string;
+  icon: string | null;
+  addedAt: number;
+}
+
 export class ProfileError extends Error {
   constructor(message: string, readonly status: number, readonly code: string | null, readonly after: number | null = null) {
     super(message);
@@ -156,6 +166,13 @@ export class ProfileClient {
   }
   async lookup(s: ProfileSession, query: string): Promise<FoundProfile[]> {
     return (await this.post<{ results: FoundProfile[] }>({ op: 'lookup', query }, s.token)).results;
+  }
+  /** Favourites kept with the profile (tokens and perps). */
+  async favourites(s: ProfileSession): Promise<ProfileFavourite[]> {
+    return (await this.post<{ favourites: ProfileFavourite[] }>({ op: 'favourites' }, s.token)).favourites ?? [];
+  }
+  async setFavourite(s: ProfileSession, f: Omit<ProfileFavourite, 'addedAt'> & { addedAt?: number }, on: boolean): Promise<void> {
+    await this.post({ op: 'favourite', ...f, on }, s.token);
   }
   async signOutEverywhere(s: ProfileSession): Promise<void> {
     await this.post({ op: 'sign-out-all' }, s.token);

@@ -37,6 +37,7 @@ const toBase58 = (bytes: Uint8Array): string => {
 function sqlite(): D1Like {
   const raw = new DatabaseSync(':memory:');
   raw.exec(readFileSync(join(__dirname, '..', 'd1-aretia', '0001_profiles.sql'), 'utf8'));
+  raw.exec(readFileSync(join(__dirname, '..', 'd1-aretia', '0008_profile_favourites.sql'), 'utf8'));
   raw.exec('pragma foreign_keys = on');
   const stmt = (sql: string, values: unknown[] = []): D1Statement => ({
     bind: (...v: unknown[]) => stmt(sql, v.map((x) => (x === undefined ? null : x))),
@@ -262,5 +263,26 @@ describe('Launch Box creator names (public)', () => {
     expect(names.data.names).toEqual({ [aAddr]: 'maker' });
     expect((await call({ op: 'creators', username: 'maker' }, undefined, { fetchImpl })).data.wallets).toEqual([aAddr]);
     expect((await call({ op: 'creators', username: 'quiet' }, undefined, { fetchImpl })).data.wallets).toEqual([]);
+  });
+});
+
+describe('favourites kept with the profile', () => {
+  it('adds, lists, removes, keeps profiles apart and refuses bad input or no session', async () => {
+    const a = await login(solanaSigner());
+    const b = await login(evmSigner());
+    const tok = { kind: 'token', chain: 'ethereum', address: '0xABCDEF0000000000000000000000000000000001', symbol: 'TK', name: 'Token', icon: 'https://x.example/i.png' };
+    expect((await call({ op: 'favourite', ...tok, on: true }, a.data.token)).status).toBe(200);
+    expect((await call({ op: 'favourite', ...tok, on: true }, a.data.token)).status).toBe(200);
+    expect((await call({ op: 'favourite', kind: 'perp', chain: 'hyperliquid', address: 'BTC', on: true }, a.data.token)).status).toBe(200);
+    const list = (await call({ op: 'favourites' }, a.data.token)).data.favourites;
+    expect(list).toHaveLength(2);
+    expect(list.find((f: { kind: string }) => f.kind === 'token').address).toBe('0xabcdef0000000000000000000000000000000001');
+    expect((await call({ op: 'favourites' }, b.data.token)).data.favourites).toEqual([]);
+    expect((await call({ op: 'favourite', ...tok, on: false }, a.data.token)).status).toBe(200);
+    expect((await call({ op: 'favourites' }, a.data.token)).data.favourites.map((f: { address: string }) => f.address)).toEqual(['BTC']);
+    expect((await call({ op: 'favourite', kind: 'perp', chain: 'ethereum', address: 'BTC', on: true }, a.data.token)).status).toBe(400);
+    expect((await call({ op: 'favourite', kind: 'token', chain: 'mars', address: 'x', on: true }, a.data.token)).status).toBe(400);
+    expect((await call({ op: 'favourite', kind: 'token', chain: 'solana', address: '<script>', on: true }, a.data.token)).status).toBe(400);
+    expect((await call({ op: 'favourites' })).status).toBe(401);
   });
 });

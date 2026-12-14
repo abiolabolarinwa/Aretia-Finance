@@ -565,6 +565,8 @@ export function initWalletApp(): void {
     if (who) favouritesSeen = true;
     if (who || favouritesSeen) setFavouritesOwner(who);
   }, 1000);
+  // Favourites saved with the person's profile, with no extra sign-in (src/profile/favSync.ts).
+  void import('../profile/favSync').then((m) => m.initFavouritesSync());
   // Perps signs with whichever Ethereum account the page has connected, the Aretia wallet's own included.
   setEvmProviderFallback(() => (evmSession.account && evmSession.provider ? (evmSession.provider as Eip1193Like) : null));
   /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), when one is; see walletEvmConnect.ts. */

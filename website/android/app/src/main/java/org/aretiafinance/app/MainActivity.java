@@ -11,7 +11,7 @@ import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
     /** The launch screen (logo blue, white logo) stays at least this long. */
-    private static final long MIN_MS = 2000;
+    private static final long MIN_MS = 600;
     /** ...and never longer than this, even if the page has not loaded (no connection). */
     private static final long MAX_MS = 8000;
 

@@ -9,6 +9,7 @@
  * Off unless PUBLIC_PRIVY_APP_ID is set. Privy's library is loaded only when someone picks email, or when this device signed in
  * before, so other visitors download nothing.
  */
+import { LAUNCH_HERO_HTML } from '../lib/launchHero';
 import { forgetPerpsAccount } from './walletPerpsFlag';
 import {
   EMAIL_SESSION_KEY,
@@ -367,17 +368,19 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void, browse?: () =>
   mail.innerHTML = `${MAIL_ICON}<span>Continue with email</span>`;
   mail.addEventListener('click', openSheet);
   actions.append(google, mail);
-  const wallet = el('button', 'aew__link', 'Import existing wallet');
+  const wallet = el('button', 'aew__link', 'Import wallet');
   wallet.type = 'button';
   wallet.addEventListener('click', connectWallet);
   const fine = el('p', 'aew__fine', 'By continuing you confirm you are 18 or older. Aretia never holds your keys: only you approve what your wallet signs.');
-  box.append(brand, showcase(), title, actions, wallet);
+  const more = el('div', 'aew__more');
+  more.append(wallet);
+  box.append(brand, showcase(), title, actions, more);
   // Phones: someone who opened a shared link (a token, a creator page) can look first; Buy or Pay brings the sign-in back.
   if (browse) {
     const look = el('button', 'aew__link aew__link--quiet', 'Look around first');
     look.type = 'button';
     look.addEventListener('click', browse);
-    box.append(look);
+    more.append(el('span', 'aew__more-dot', '·'), look);
   }
   box.append(fine);
 }
@@ -475,6 +478,8 @@ function drawWelcome(): void {
   screen.setAttribute('role', 'dialog');
   screen.setAttribute('aria-label', 'Sign in to Aretia');
   fillWelcome(screen, connectWallet, () => { browsing = true; sync(); });
+  // The launch hero (src/lib/launchHero.ts): the same as the screen drawn with the page, so the hand-over does not change the look.
+  screen.insertAdjacentHTML('afterbegin', LAUNCH_HERO_HTML);
   document.body.append(screen);
 
   const html = document.documentElement;
@@ -640,31 +645,8 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-show__dots{display:flex;justify-content:center;gap:8px}
 .aew-show__dot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#3f3f46;cursor:pointer;transition:width .25s ease,background .25s ease}
 .aew-show__dot[aria-current='true']{width:22px;background:#3b82f6}
-@media (max-width:720px){
-  html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:#000;color:#fff;overflow:auto}
-  html[data-signin] .aew-screen .aew__brand{padding-top:4vh}
-  html[data-signin] .aew-screen .aew-show{display:grid;margin:auto 0}
-  html[data-signin] .aew-screen .aew__brand img{width:96px;height:auto}
-  html[data-signin] .aew-screen .aew__name{color:#fff}
-  html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
-  html[data-signin] body{overflow:hidden}
-  /* Opening screen, Dribbble-style (2026-12-14): small brand mark, one glowing hero, a bold headline, pill buttons. */
-  html[data-signin] .aew-screen{gap:12px;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 30%,rgba(37,99,235,.28),transparent 60%),#000}
-  html[data-signin] .aew-screen .aew__brand{display:flex;align-items:center;gap:8px;align-self:flex-start;padding-top:0;margin:0}
-  html[data-signin] .aew-screen .aew__brand img{width:28px;height:auto}
-  html[data-signin] .aew-screen .aew__name{font-size:15px;font-weight:700;letter-spacing:-.01em}
-  html[data-signin] .aew-screen .aew__title{display:none}
-  html[data-signin] .aew-screen .aew-show{max-width:420px;gap:18px}
-  html[data-signin] .aew-screen .aew-show__card{gap:10px}
-  html[data-signin] .aew-screen .aew-show__art{height:clamp(170px,30vh,250px);border:0;border-radius:0;background:radial-gradient(closest-side,rgba(59,130,246,.55),rgba(59,130,246,.12) 60%,transparent)}
-  html[data-signin] .aew-screen .aew-show__art svg{width:min(260px,70vw);height:auto;filter:drop-shadow(0 18px 30px rgba(37,99,235,.45));animation:aew-float 5s ease-in-out infinite}
-  html[data-signin] .aew-screen .aew-show__t{font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.025em;max-width:13ch}
-  html[data-signin] .aew-screen .aew-show__d{font-size:15px;color:#a1a1aa}
-  html[data-signin] .aew-screen .aew__actions{gap:10px;width:min(420px,100%)}
-  html[data-signin] .aew-screen .aew__btn{min-height:54px;border-radius:999px}
-  html[data-signin] .aew-screen .aew__link:not(.aew__link--quiet){width:min(420px,100%);min-height:50px;border:1px solid #3f3f46;border-radius:999px;color:#fff}
-  html[data-signin] .aew-screen .aew__fine{font-size:11.5px;color:#71717a}
-}
+/* The full launch screen on phones is styled in src/lib/launchHero.ts (LAUNCH_CSS, in the page head). */
+@media (max-width:720px){html[data-signin] body{overflow:hidden}}
 @keyframes aew-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 @media (prefers-reduced-motion:reduce){.aew-show__art svg{animation:none!important}}
 @media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}.wapp[data-view='dashboard'] .wapp__gate[data-welcome]{min-height:0;padding:24px 18px}}

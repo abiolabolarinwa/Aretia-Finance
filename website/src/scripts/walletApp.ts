@@ -1967,6 +1967,17 @@ export function initWalletApp(): void {
   // Whatever happened above, the sign-in drawn with the page never outlives the app's start (it is replaced, or not wanted).
   document.querySelector('.aew-boot')?.remove();
   document.documentElement.removeAttribute('data-signin-boot');
+  // No email sign-in on this build: a click held for it goes to the wallet list instead.
+  {
+    const w = window as unknown as { __aewTap?: string };
+    const btn = document.querySelector<HTMLElement>('header.nav .aw-connect-btn');
+    const noEmail = !(window as unknown as { AretiaEmailLogin?: unknown }).AretiaEmailLogin;
+    if (noEmail) document.documentElement.removeAttribute('data-signin-desk');
+    if (w.__aewTap === 'signin' && noEmail) {
+      w.__aewTap = undefined;
+      if (btn) { btn.style.opacity = ''; btn.click(); }
+    }
+  }
   initMoreSheet();
   initLaunchSteps();
   initInsights();

@@ -32,7 +32,7 @@ public class MainActivity extends BridgeActivity {
         // The page draws under the status bar and the navigation bar (it keeps clear of them itself).
         EdgeToEdge.enable(this);
         if (getBridge() != null) {
-            if (getBridge().getWebView() != null) getBridge().getWebView().setBackgroundColor(Color.parseColor("#0070C0"));
+            if (getBridge().getWebView() != null) getBridge().getWebView().setBackgroundColor(Color.parseColor("#05060A"));
             getBridge().addWebViewListener(new WebViewListener() {
                 @Override
                 public void onPageLoaded(WebView webView) {

@@ -6,14 +6,14 @@
  * middle, and two clear buttons at the bottom. Calm motion only (a slow float), none for people who ask for less.
  */
 
-const COINS = ['solana', 'ethereum', 'bnb', 'polygon'];
+const COINS = ['solana', 'ethereum', 'bnb', 'polygon', 'base', 'robinhood'];
 
 /** The hero: wordmark, promise and the icon on its stage. Decorative parts are hidden from screen readers. */
 export const LAUNCH_HERO_HTML =
   '<div class="alh">' +
   '<div class="alh__top"><h1 class="alh__word">aretia</h1><p class="alh__tag">trade, launch and pay<br>in one simple app</p></div>' +
   '<div class="alh__stage" aria-hidden="true"><div class="alh__halo"></div>' +
-  COINS.map((c, i) => `<img class="alh__coin alh__coin--${i + 1}" src="/assets/chains/${c}.png" alt="" width="44" height="44" />`).join('') +
+  COINS.map((c, i) => `<img class="alh__coin alh__coin--${i + 1} alh__coin--${c}" src="/assets/chains/${c}.png" alt="" width="44" height="44" />`).join('') +
   '<div class="alh__icon"><img src="/assets/logo-mark-white-inside.svg" alt="" width="96" height="84" /></div></div>' +
   '</div>';
 
@@ -40,7 +40,10 @@ html[data-signin] .aew-screen>.aew__brand,html[data-signin] .aew-screen>.aew-sho
 .alh__coin--2{top:8%;right:16%;width:46px;height:46px;animation-delay:-3s}
 .alh__coin--3{bottom:16%;left:10%;width:34px;height:34px;animation-delay:-5s}
 .alh__coin--4{bottom:10%;right:12%;animation-delay:-2s}
-.alh__coin--5{top:46%;right:4%;width:30px;height:30px;opacity:.8;animation-delay:-4s}
+.alh__coin--5{top:44%;right:3%;width:38px;height:38px;animation-delay:-4s}
+.alh__coin--6{top:42%;left:2%;width:38px;height:38px;animation-delay:-6s}
+.alh__coin--base{border-radius:24%}
+.alh__coin--robinhood{background:#0b0d0b;padding:7px;box-sizing:border-box}
 html[data-signin] .aew-screen>.aew__actions,html[data-signin-boot] .aew-boot__actions{display:grid;gap:12px;width:min(440px,100%);margin:8px auto 0;animation:alh-in .7s .22s cubic-bezier(.2,.8,.2,1) both}
 html[data-signin] .aew-screen .aew__btn,.aew-boot__btn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:58px;padding:0 18px;font:inherit;font-size:17px;font-weight:600;letter-spacing:-.01em;border-radius:18px;cursor:pointer;transition:transform .12s ease,filter .12s ease}
 html[data-signin] .aew-screen .aew__btn:active,.aew-boot__btn:active{transform:scale(.98)}

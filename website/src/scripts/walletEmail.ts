@@ -388,10 +388,10 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void, browse?: () =>
  */
 function showcase(): HTMLElement {
   const slides: [string, string, string][] = [
-    ['Trade any token', 'Thousands of tokens on 7 networks, with live charts.', '<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6 V64 H4 Z" fill="rgba(34,197,94,.16)"/></svg>'],
-    ['Launch your own token', 'Name it, set the supply, and it is live in minutes.', '<svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="26" fill="rgba(99,102,241,.22)"/><path d="M60 12c8 6 11 15 9 26l-9 8-9-8c-2-11 1-20 9-26z" fill="#818cf8"/><circle cx="60" cy="28" r="4" fill="#fff"/><path d="M51 38l-7 6 9 1M69 38l7 6-9 1" fill="#6366f1"/></svg>'],
-    ['Pay by @username', 'No long addresses. Friends pay you in seconds.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="14" y="14" width="92" height="36" rx="18" fill="rgba(99,102,241,.22)"/><circle cx="34" cy="32" r="11" fill="#6366f1"/><text x="52" y="38" font-size="16" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@you</text></svg>'],
-    ['Gift USDC', 'Send a GiftCard, even to friends new to Aretia.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="30" y="10" width="64" height="42" rx="8" fill="#b8860b" transform="rotate(-8 62 31)"/><rect x="26" y="14" width="64" height="42" rx="8" fill="#6366f1"/><text x="34" y="44" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">$100</text><path d="M58 14v42" stroke="#fde68a" stroke-width="3"/></svg>'],
+    ['All crypto. One app.', 'Thousands of tokens on 7 networks, with live charts.', '<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6 V64 H4 Z" fill="rgba(34,197,94,.16)"/></svg>'],
+    ['Launch a token in minutes', 'Name it, set the supply, and it is live.', '<svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="26" fill="rgba(99,102,241,.22)"/><path d="M60 12c8 6 11 15 9 26l-9 8-9-8c-2-11 1-20 9-26z" fill="#818cf8"/><circle cx="60" cy="28" r="4" fill="#fff"/><path d="M51 38l-7 6 9 1M69 38l7 6-9 1" fill="#6366f1"/></svg>'],
+    ['Pay anyone by @username', 'No long addresses. Friends pay you in seconds.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="14" y="14" width="92" height="36" rx="18" fill="rgba(99,102,241,.22)"/><circle cx="34" cy="32" r="11" fill="#6366f1"/><text x="52" y="38" font-size="16" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@you</text></svg>'],
+    ['Gift dollars, instantly', 'Send a USDC GiftCard, even to friends new to Aretia.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="30" y="10" width="64" height="42" rx="8" fill="#b8860b" transform="rotate(-8 62 31)"/><rect x="26" y="14" width="64" height="42" rx="8" fill="#6366f1"/><text x="34" y="44" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">$100</text><path d="M58 14v42" stroke="#fde68a" stroke-width="3"/></svg>'],
   ];
   const wrap = el('div', 'aew-show');
   wrap.setAttribute('aria-roledescription', 'carousel');
@@ -648,7 +648,25 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
   html[data-signin] .aew-screen .aew__name{color:#fff}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
   html[data-signin] body{overflow:hidden}
+  /* Opening screen, Dribbble-style (2026-12-14): small brand mark, one glowing hero, a bold headline, pill buttons. */
+  html[data-signin] .aew-screen{gap:12px;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 30%,rgba(79,70,229,.28),transparent 60%),#000}
+  html[data-signin] .aew-screen .aew__brand{display:flex;align-items:center;gap:8px;align-self:flex-start;padding-top:0;margin:0}
+  html[data-signin] .aew-screen .aew__brand img{width:28px;height:auto}
+  html[data-signin] .aew-screen .aew__name{font-size:15px;font-weight:700;letter-spacing:-.01em}
+  html[data-signin] .aew-screen .aew__title{display:none}
+  html[data-signin] .aew-screen .aew-show{max-width:420px;gap:18px}
+  html[data-signin] .aew-screen .aew-show__card{gap:10px}
+  html[data-signin] .aew-screen .aew-show__art{height:clamp(170px,30vh,250px);border:0;border-radius:0;background:radial-gradient(closest-side,rgba(99,102,241,.55),rgba(99,102,241,.12) 60%,transparent)}
+  html[data-signin] .aew-screen .aew-show__art svg{width:min(260px,70vw);height:auto;filter:drop-shadow(0 18px 30px rgba(79,70,229,.45));animation:aew-float 5s ease-in-out infinite}
+  html[data-signin] .aew-screen .aew-show__t{font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.025em;max-width:13ch}
+  html[data-signin] .aew-screen .aew-show__d{font-size:15px;color:#a1a1aa}
+  html[data-signin] .aew-screen .aew__actions{gap:10px;width:min(420px,100%)}
+  html[data-signin] .aew-screen .aew__btn{min-height:54px;border-radius:999px}
+  html[data-signin] .aew-screen .aew__link:not(.aew__link--quiet){width:min(420px,100%);min-height:50px;border:1px solid #3f3f46;border-radius:999px;color:#fff}
+  html[data-signin] .aew-screen .aew__fine{font-size:11.5px;color:#71717a}
 }
+@keyframes aew-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media (prefers-reduced-motion:reduce){.aew-show__art svg{animation:none!important}}
 @media (max-width:720px){.wapp__gate[data-welcome]{min-height:calc(100dvh - 190px);align-content:center;padding:28px 20px}.aew__title{font-size:26px}.wapp[data-view='dashboard'] .wapp__gate[data-welcome]{min-height:0;padding:24px 18px}}
 }
 @media (max-width:720px){.aem{place-items:end center;padding:0}.aem__box{width:100%;border-radius:18px 18px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}

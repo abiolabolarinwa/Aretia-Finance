@@ -5455,6 +5455,9 @@ const sendTips = [
     .nav-assets__panel { position: fixed; top: 64px; right: 16px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 84px); padding: 12px; overflow-y: auto; }
     .nav-assets__who { display: flex; align-items: center; gap: 10px; padding: 2px 4px 12px; }
     .nav-assets__who[hidden] { display: none; }
+    .nav-assets__signout { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; min-height: 46px; padding: 0 14px; font: inherit; font-size: 15px; font-weight: 700; color: #fff; background: #dc2626; border: 0; border-radius: 14px; cursor: pointer; transition: background 140ms ease; }
+    .nav-assets__signout:hover { background: #b91c1c; }
+    .nav-assets__signout:focus-visible { outline: 2px solid #fca5a5; outline-offset: 2px; }
     .nav-assets__who strong { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .nav-assets__who > :first-child:not(strong) { flex: none; width: 34px; height: 34px; }
     .nav-assets__over { display: grid; gap: 4px; padding: 14px 16px; background: var(--ap-fill, var(--color-bg-alt)); border-radius: 14px; }

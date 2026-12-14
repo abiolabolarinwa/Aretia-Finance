@@ -6,7 +6,7 @@
  * middle, and two clear buttons at the bottom. Calm motion only (a slow float), none for people who ask for less.
  */
 
-const COINS = ['solana', 'ethereum', 'bnb', 'polygon', 'base'];
+const COINS = ['solana', 'ethereum', 'bnb', 'polygon'];
 
 /** The hero: wordmark, promise and the icon on its stage. Decorative parts are hidden from screen readers. */
 export const LAUNCH_HERO_HTML =

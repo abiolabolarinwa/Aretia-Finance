@@ -1153,7 +1153,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
             a.setAttribute('href', `#/perps/${encodeURIComponent(x.coin)}`);
             const c = x.change24h;
             const name = el('span', 'wpd-rail__name');
-            name.append(el('strong', '', x.coin), el('small', '', `${x.maxLeverage}x · Vol ${compactUsd(x.volume24hUsd ?? 0)}`));
+            name.append(el('strong', '', x.coin), el('small', '', `${x.maxLeverage}x · ${compactUsd(x.volume24hUsd ?? 0)}`));
             const nums = el('span', 'wpd-rail__nums');
             nums.append(el('strong', '', formatPrice(x.midPx ?? x.markPx)), el('small', c === null ? '' : c >= 0 ? 'is-up' : 'is-down', pct(c)));
             a.append(name, nums);

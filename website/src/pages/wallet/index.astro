@@ -6472,4 +6472,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   /* Computers: signed in, the top-right wallet button is not shown: Sign out is in the Assets drop-down (owner 2026-12-14). The button
      stays in the page, hidden, because that card and the phone menu press it. */
   @media (min-width: 721px) { header.nav .aw-connect-btn[data-connected='true'] { display: none !important; } }
+  /* Perps review (2026-12-14): the 24h badge beside the price was red text on red; the bottom price tape no longer sits over the
+     positions (it ends the page instead of sticking over it); the market list says "40x · $2.3B" so the volume fits. */
+  .wpd-bar .wpp-detail__price .wpp-row__chg { color: #fff !important; }
+  .wpd-tape { position: relative !important; }
+  .wpd-rail__name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

@@ -24,7 +24,10 @@ export function initSystemBars(): void {
   let last = '';
   const apply = (): void => {
     const home = root?.dataset.view === 'dashboard' && root.dataset.connected === 'true';
-    const s = barStyles(document.documentElement.dataset.theme, home);
+    // The launch screen is dark whatever the theme: both bars go dark with it, so it fills the whole screen (owner 2026-12-14).
+    const h = document.documentElement;
+    const launch = h.hasAttribute('data-signin') || h.hasAttribute('data-signin-boot');
+    const s = launch ? { status: 'DARK' as const, navigation: 'DARK' as const } : barStyles(h.dataset.theme, home);
     const key = `${s.status}/${s.navigation}`;
     if (key === last) return;
     last = key;
@@ -38,7 +41,7 @@ export function initSystemBars(): void {
       }
     }
   };
-  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  new MutationObserver(apply).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-signin', 'data-signin-boot'] });
   if (root) new MutationObserver(apply).observe(root, { attributes: true, attributeFilter: ['data-view', 'data-connected'] });
   apply();
 }

@@ -6,7 +6,7 @@
 import markSvg from '../../public/assets/logo-mark-white-inside.svg?raw';
 
 /** Colours for the outer shape: clear on white and on dark, with the white inside readable on each. Indigo first (Aretia's own). */
-export const MARK_COLOURS = ['#4f46e5', '#0070c0', '#0e9f6e', '#d97706', '#db2777', '#7c3aed', '#0891b2', '#dc2626', '#65a30d', '#c026d3', '#2563eb', '#ea580c', '#0d9488', '#9333ea', '#be123c', '#475569'] as const;
+export const MARK_COLOURS = ['#2563eb', '#0070c0', '#0e9f6e', '#d97706', '#db2777', '#7c3aed', '#0891b2', '#dc2626', '#65a30d', '#c026d3', '#2563eb', '#ea580c', '#0d9488', '#9333ea', '#be123c', '#475569'] as const;
 
 /** The colour for a person. Pure: the same name or address always gives the same colour. */
 export function markColour(seed: string | null | undefined): string {

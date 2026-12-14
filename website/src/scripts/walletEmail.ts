@@ -33,7 +33,7 @@ type User = any;
 
 const ICON =
   'data:image/svg+xml;base64,' +
-  btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#4f46e5"/><path d="M9 13h22v14H9z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M9.5 13.5 20 21l10.5-7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>');
+  btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="9" fill="#2563eb"/><path d="M9 13h22v14H9z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M9.5 13.5 20 21l10.5-7.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>');
 
 interface WalletApi {
   connect(name: string, o?: { silent?: boolean }): Promise<unknown>;
@@ -389,9 +389,9 @@ function fillWelcome(box: HTMLElement, connectWallet: () => void, browse?: () =>
 function showcase(): HTMLElement {
   const slides: [string, string, string][] = [
     ['All crypto. One app.', 'Thousands of tokens on 7 networks, with live charts.', '<svg viewBox="0 0 120 64" aria-hidden="true"><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 52 L22 40 L36 46 L52 26 L66 32 L82 14 L98 22 L116 6 V64 H4 Z" fill="rgba(34,197,94,.16)"/></svg>'],
-    ['Launch a token in minutes', 'Name it, set the supply, and it is live.', '<svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="26" fill="rgba(99,102,241,.22)"/><path d="M60 12c8 6 11 15 9 26l-9 8-9-8c-2-11 1-20 9-26z" fill="#818cf8"/><circle cx="60" cy="28" r="4" fill="#fff"/><path d="M51 38l-7 6 9 1M69 38l7 6-9 1" fill="#6366f1"/></svg>'],
-    ['Pay anyone by @username', 'No long addresses. Friends pay you in seconds.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="14" y="14" width="92" height="36" rx="18" fill="rgba(99,102,241,.22)"/><circle cx="34" cy="32" r="11" fill="#6366f1"/><text x="52" y="38" font-size="16" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@you</text></svg>'],
-    ['Gift dollars, instantly', 'Send a USDC GiftCard, even to friends new to Aretia.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="30" y="10" width="64" height="42" rx="8" fill="#b8860b" transform="rotate(-8 62 31)"/><rect x="26" y="14" width="64" height="42" rx="8" fill="#6366f1"/><text x="34" y="44" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">$100</text><path d="M58 14v42" stroke="#fde68a" stroke-width="3"/></svg>'],
+    ['Launch a token in minutes', 'Name it, set the supply, and it is live.', '<svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="26" fill="rgba(59,130,246,.22)"/><path d="M60 12c8 6 11 15 9 26l-9 8-9-8c-2-11 1-20 9-26z" fill="#60a5fa"/><circle cx="60" cy="28" r="4" fill="#fff"/><path d="M51 38l-7 6 9 1M69 38l7 6-9 1" fill="#3b82f6"/></svg>'],
+    ['Pay anyone by @username', 'No long addresses. Friends pay you in seconds.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="14" y="14" width="92" height="36" rx="18" fill="rgba(59,130,246,.22)"/><circle cx="34" cy="32" r="11" fill="#3b82f6"/><text x="52" y="38" font-size="16" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">@you</text></svg>'],
+    ['Gift dollars, instantly', 'Send a USDC GiftCard, even to friends new to Aretia.', '<svg viewBox="0 0 120 64" aria-hidden="true"><rect x="30" y="10" width="64" height="42" rx="8" fill="#b8860b" transform="rotate(-8 62 31)"/><rect x="26" y="14" width="64" height="42" rx="8" fill="#3b82f6"/><text x="34" y="44" font-size="14" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">$100</text><path d="M58 14v42" stroke="#fde68a" stroke-width="3"/></svg>'],
   ];
   const wrap = el('div', 'aew-show');
   wrap.setAttribute('aria-roledescription', 'carousel');
@@ -600,9 +600,9 @@ const CSS = `
 .aem__link.aem__link--center{justify-self:center}
 .aem input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--color-border,#cbd5e1);border-radius:12px;background:transparent;color:inherit}
 .aem input[data-code]{letter-spacing:.4em;text-align:center;font-size:22px}
-.aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#4f46e5);color:#fff;cursor:pointer}
+.aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#2563eb);color:#fff;cursor:pointer}
 .aem__go[disabled]{opacity:.6;cursor:default}
-.aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:0;justify-self:start}
+.aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#2563eb);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
 .aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
 .aem__key{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;text-align:center;word-break:break-all;padding:16px;border:1px dashed var(--color-border,#cbd5e1);border-radius:12px;background:var(--color-bg-alt,#f4f4f5);color:var(--color-muted,#64748b);cursor:pointer}
@@ -611,21 +611,21 @@ const CSS = `
 .aem p.aem__loud{color:#ef4444;font-weight:700}
 .aem p.aem__note{color:#d97706}
 .aem__tick{display:flex;align-items:center;justify-content:space-between;gap:14px;font-size:14px;cursor:pointer}
-.aem__tick input{flex:none;width:22px;height:22px;padding:0;accent-color:var(--color-brand,#4f46e5);cursor:pointer}
+.aem__tick input{flex:none;width:22px;height:22px;padding:0;accent-color:var(--color-brand,#2563eb);cursor:pointer}
 .aem-toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483001;max-width:min(92vw,420px);padding:12px 16px;border-radius:12px;background:#0f172a;color:#fff;font-size:14px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5)}
 .aem-toast--err{background:#991b1b}
 .wapp__gate[data-welcome]{justify-items:center;gap:14px;text-align:center}
 .aew__brand{display:grid;justify-items:center;gap:10px;margin-bottom:4px}
-.aew__name{font-weight:600;font-size:15px;color:var(--color-brand,#4f46e5)}
+.aew__name{font-weight:600;font-size:15px;color:var(--color-brand,#2563eb)}
 .aew__title{margin:0;font-size:22px;line-height:1.2}
 .aew__actions{display:grid;gap:10px;width:min(360px,100%);margin-top:6px}
 .aew__btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;padding:0 18px;font:inherit;font-size:16px;font-weight:600;border-radius:14px;cursor:pointer}
 .aew__btn[disabled]{opacity:.7;cursor:default}
 .aew__btn--google{background:#fff;color:#1f2937;border:1px solid #dadce0}
-.aew__btn--mail{background:var(--color-brand,#4f46e5);color:#fff;border:0}
-.aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#4f46e5);cursor:pointer;padding:6px}
+.aew__btn--mail{background:var(--color-brand,#2563eb);color:#fff;border:0}
+.aew__link{font:inherit;font-size:14px;font-weight:600;border:0;background:none;color:var(--color-brand,#2563eb);cursor:pointer;padding:6px}
 .aew__link--quiet{color:#9ca3af;font-weight:500}.aew__fine{margin:4px 0 0;max-width:40ch;font-size:12px;color:var(--color-muted,#64748b)}
-.wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--color-brand,#4f46e5) 16%,transparent),transparent 70%),var(--color-bg)}
+.wapp__gate[data-welcome]{background:radial-gradient(90% 55% at 50% 0%,color-mix(in srgb,var(--color-brand,#2563eb) 16%,transparent),transparent 70%),var(--color-bg)}
 
 html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-screen{display:none}
@@ -633,13 +633,13 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
 .aew-show__track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .aew-show__track::-webkit-scrollbar{display:none}
 .aew-show__card{flex:0 0 100%;display:grid;justify-items:center;gap:8px;scroll-snap-align:center;padding:4px 8px}
-.aew-show__art{display:grid;place-items:center;width:100%;height:120px;border-radius:22px;background:linear-gradient(160deg,rgba(99,102,241,.22),rgba(99,102,241,.04));border:1px solid rgba(99,102,241,.28)}
+.aew-show__art{display:grid;place-items:center;width:100%;height:120px;border-radius:22px;background:linear-gradient(160deg,rgba(59,130,246,.22),rgba(59,130,246,.04));border:1px solid rgba(59,130,246,.28)}
 .aew-show__art svg{width:150px;height:80px}
 .aew-show__t{font-size:18px;color:#fff}
 .aew-show__d{font-size:14px;line-height:1.4;color:#a1a1aa;max-width:28ch}
 .aew-show__dots{display:flex;justify-content:center;gap:8px}
 .aew-show__dot{width:7px;height:7px;padding:0;border:0;border-radius:999px;background:#3f3f46;cursor:pointer;transition:width .25s ease,background .25s ease}
-.aew-show__dot[aria-current='true']{width:22px;background:#6366f1}
+.aew-show__dot[aria-current='true']{width:22px;background:#3b82f6}
 @media (max-width:720px){
   html[data-signin] .aew-screen{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding:40px 24px calc(32px + env(safe-area-inset-bottom));background:#000;color:#fff;overflow:auto}
   html[data-signin] .aew-screen .aew__brand{padding-top:4vh}
@@ -649,15 +649,15 @@ html[data-restoring] .wapp__gate[data-welcome]{visibility:hidden}
   html[data-signin] .aew-screen .aew__title{font-size:28px;max-width:16ch}
   html[data-signin] body{overflow:hidden}
   /* Opening screen, Dribbble-style (2026-12-14): small brand mark, one glowing hero, a bold headline, pill buttons. */
-  html[data-signin] .aew-screen{gap:12px;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 30%,rgba(79,70,229,.28),transparent 60%),#000}
+  html[data-signin] .aew-screen{gap:12px;padding:calc(18px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 30%,rgba(37,99,235,.28),transparent 60%),#000}
   html[data-signin] .aew-screen .aew__brand{display:flex;align-items:center;gap:8px;align-self:flex-start;padding-top:0;margin:0}
   html[data-signin] .aew-screen .aew__brand img{width:28px;height:auto}
   html[data-signin] .aew-screen .aew__name{font-size:15px;font-weight:700;letter-spacing:-.01em}
   html[data-signin] .aew-screen .aew__title{display:none}
   html[data-signin] .aew-screen .aew-show{max-width:420px;gap:18px}
   html[data-signin] .aew-screen .aew-show__card{gap:10px}
-  html[data-signin] .aew-screen .aew-show__art{height:clamp(170px,30vh,250px);border:0;border-radius:0;background:radial-gradient(closest-side,rgba(99,102,241,.55),rgba(99,102,241,.12) 60%,transparent)}
-  html[data-signin] .aew-screen .aew-show__art svg{width:min(260px,70vw);height:auto;filter:drop-shadow(0 18px 30px rgba(79,70,229,.45));animation:aew-float 5s ease-in-out infinite}
+  html[data-signin] .aew-screen .aew-show__art{height:clamp(170px,30vh,250px);border:0;border-radius:0;background:radial-gradient(closest-side,rgba(59,130,246,.55),rgba(59,130,246,.12) 60%,transparent)}
+  html[data-signin] .aew-screen .aew-show__art svg{width:min(260px,70vw);height:auto;filter:drop-shadow(0 18px 30px rgba(37,99,235,.45));animation:aew-float 5s ease-in-out infinite}
   html[data-signin] .aew-screen .aew-show__t{font-size:32px;line-height:1.1;font-weight:800;letter-spacing:-.025em;max-width:13ch}
   html[data-signin] .aew-screen .aew-show__d{font-size:15px;color:#a1a1aa}
   html[data-signin] .aew-screen .aew__actions{gap:10px;width:min(420px,100%)}

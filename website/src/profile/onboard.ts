@@ -69,17 +69,17 @@ const CSS = `
 @media (min-width:721px){.aun__box{border-radius:24px}}
 @keyframes aun-up{from{transform:translateY(24px)}}
 @media (prefers-reduced-motion:reduce){.aun,.aun__box{animation:none}}
-.aun__badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:linear-gradient(150deg,#4f46e5,#3730a3)}
+.aun__badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;font-weight:800;color:#fff;background:linear-gradient(150deg,#2563eb,#1e40af)}
 .aun h2{margin:0;font-size:22px;line-height:1.2}
 .aun p{margin:0;font-size:14px;line-height:1.45;color:var(--color-muted,#64748b)}
 .aun__field{display:flex;align-items:center;gap:2px;padding:0 14px;border-radius:14px;background:var(--color-bg-alt,#f4f4f5);border:1.5px solid transparent}
-.aun__field:focus-within{border-color:var(--color-brand,#4f46e5)}
+.aun__field:focus-within{border-color:var(--color-brand,#2563eb)}
 .aun__field span{font-weight:700;color:var(--color-muted,#64748b)}
 .aun__field input{flex:1;min-width:0;padding:14px 0;border:0;background:transparent;color:inherit;font:inherit;font-size:17px;font-weight:600;outline:none}
 .aun__msg{min-height:18px;font-size:13px}
 .aun__msg.is-bad{color:#dc2626}
 .aun__msg.is-ok{color:#16a34a}
-.aun__go{font:inherit;font-weight:700;font-size:16px;padding:15px;border:0;border-radius:16px;background:var(--color-brand,#4f46e5);color:#fff;cursor:pointer}
+.aun__go{font:inherit;font-weight:700;font-size:16px;padding:15px;border:0;border-radius:16px;background:var(--color-brand,#2563eb);color:#fff;cursor:pointer}
 .aun__go:disabled{opacity:.5;cursor:default}
 .aun__later{font:inherit;font-size:14px;padding:6px;border:0;background:none;color:var(--color-muted,#64748b);cursor:pointer}
 .aun__fine{font-size:12px!important}

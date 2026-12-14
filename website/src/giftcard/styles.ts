@@ -206,7 +206,7 @@ const CSS = `
 /* The home page entry (src/giftcard/home.ts). */
 .gc-home { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 12px 16px; border-radius: 18px; border: 0; background: #0b0b0b; color: #fafafa; text-align: left; cursor: pointer; position: relative; overflow: hidden; }
 .gc-home::after { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, rgba(255,255,255,.12), transparent 45%); pointer-events: none; }
-.gc-home__kicker { font-size: 11px; letter-spacing: .18em; font-weight: 700; color: #818cf8; }
+.gc-home__kicker { font-size: 11px; letter-spacing: .18em; font-weight: 700; color: #60a5fa; }
 .gc-home strong { display: block; font-size: 16px; line-height: 1.25; margin: 2px 0 1px; }
 .gc-home small { display: block; font-size: 12.5px; line-height: 1.3; opacity: .75; }
 .gc-home__cta { display: inline-block; margin-top: 8px; padding: 5px 11px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-weight: 600; font-size: 12.5px; }
@@ -222,13 +222,13 @@ const CSS = `
 .gc-home__badge { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 2px 8px; border-radius: 999px; background: #fafafa; color: #0b0b0b; font-size: 12px; font-weight: 700; }
 
 /* Invites: a gift for someone not on Aretia yet. */
-.gc-invite-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:14px 16px;text-align:left;color:inherit;font:inherit;background:rgba(99,102,241,.08);border:1px dashed rgba(99,102,241,.55);border-radius:14px;cursor:pointer}
-.gc-invite-cta:hover{background:rgba(99,102,241,.14)}
-.gc-invite-cta svg{flex:none;color:#6366f1}
-.gc-invite-hero{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:22px;padding:28px;border-radius:24px;background:linear-gradient(135deg,rgba(99,102,241,.18),rgba(99,102,241,.04));border:1px solid rgba(99,102,241,.3)}
+.gc-invite-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:14px 16px;text-align:left;color:inherit;font:inherit;background:rgba(59,130,246,.08);border:1px dashed rgba(59,130,246,.55);border-radius:14px;cursor:pointer}
+.gc-invite-cta:hover{background:rgba(59,130,246,.14)}
+.gc-invite-cta svg{flex:none;color:#3b82f6}
+.gc-invite-hero{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:22px;padding:28px;border-radius:24px;background:linear-gradient(135deg,rgba(59,130,246,.18),rgba(59,130,246,.04));border:1px solid rgba(59,130,246,.3)}
 .gc-invite-hero__text{display:grid;gap:10px}
 .gc-invite-hero__skel{height:180px;grid-column:1/-1;border-radius:16px}
-.gc-kicker{font-size:12px;font-weight:700;letter-spacing:.14em;color:#818cf8}
+.gc-kicker{font-size:12px;font-weight:700;letter-spacing:.14em;color:#60a5fa}
 @media (max-width:720px){.gc-invite-hero{grid-template-columns:1fr;padding:20px}}
 .gc-invite-share{display:grid;gap:10px;width:100%;max-width:520px}
 .gc-invite-link{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}

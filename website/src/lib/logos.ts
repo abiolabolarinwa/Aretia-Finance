@@ -49,10 +49,10 @@ export const markSvg = (k: ProductKey, size = 64): string =>
 
 /** Colours for the bare mark (no tile): a main colour for the white sticks and an accent for the lavender one, each clear on white. */
 export const BARE: Record<ProductKey, { main: string; accent: string }> = {
-  wallet: { main: '#111114', accent: '#4f46e5' },
-  swap: { main: '#111114', accent: '#4f46e5' },
-  pay: { main: '#111114', accent: '#4f46e5' },
-  market: { main: '#111114', accent: '#4f46e5' },
+  wallet: { main: '#111114', accent: '#2563eb' },
+  swap: { main: '#111114', accent: '#2563eb' },
+  pay: { main: '#111114', accent: '#2563eb' },
+  market: { main: '#111114', accent: '#2563eb' },
   carbon: { main: '#16a34a', accent: '#65a30d' },
-  marketplace: { main: '#111114', accent: '#4f46e5' },
+  marketplace: { main: '#111114', accent: '#2563eb' },
 };

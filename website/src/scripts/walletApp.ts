@@ -20,6 +20,7 @@ import { popularList } from './walletPopular';
 import { discoverEvmTokens } from './walletTokenDiscovery';
 import { scanKnownTokens } from './walletHoldingsScan';
 import { EvmSession, publicRead } from '../swings/chains/evmSession.js';
+import { setFavouritesOwner } from '../swings/account/owner.js';
 import { checkEvmRecipient, EVM_EXPLORER_TX, maxNativeSend, planEvmSend, sendEvmTransfer, waitForEvmReceipt, type EvmSendPlan } from './walletEvmSend';
 import { CHAIN_IDS, CHAINS, isChainId, type ChainId } from '../swings/core/types.js';
 import { initWalletLock } from './walletLock';
@@ -552,6 +553,18 @@ export function initWalletApp(): void {
   let showSuspects = false;
   let evmToken = 0;
   const evmSession = new EvmSession();
+  // Favourites belong to the connected wallet, not the computer (src/swings/account/owner.ts): watched here for every page.
+  const favouritesOwnerNow = (): string | null => {
+    const sol = (window as unknown as { AretiaWallet?: { getState(): { account: { address: string } | null } } }).AretiaWallet;
+    return sol?.getState().account?.address ?? evmSession.account ?? null;
+  };
+  let favouritesSeen = false;
+  setInterval(() => {
+    const who = favouritesOwnerNow();
+    // Signed out only counts once someone was signed in on this page (a refresh starts with nobody while the wallet comes back).
+    if (who) favouritesSeen = true;
+    if (who || favouritesSeen) setFavouritesOwner(who);
+  }, 1000);
   // Perps signs with whichever Ethereum account the page has connected, the Aretia wallet's own included.
   setEvmProviderFallback(() => (evmSession.account && evmSession.provider ? (evmSession.provider as Eip1193Like) : null));
   /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), when one is; see walletEvmConnect.ts. */

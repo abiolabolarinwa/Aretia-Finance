@@ -6267,7 +6267,7 @@ const sendTips = [
   @media (max-width: 1024px) { .wapp__venues { display: none !important; } }
   /* Computers: the network and exchange logos scroll within their row rather than push Sign in off the screen (1440 px laptops). */
   @media (min-width: 1081px) {
-    html.has-topnav .nav--wallet .nav__bar > .wapp__rail { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+    html.has-topnav .nav--wallet .nav__bar > .wapp__rail { min-width: 0 !important; flex: 0 1 auto !important; overflow-x: auto !important; overflow-y: hidden !important; scrollbar-width: none; }
     html.has-topnav .nav--wallet .nav__bar > .wapp__rail::-webkit-scrollbar { display: none; }
     header.nav .aw-connect-btn { flex: none; }
   }

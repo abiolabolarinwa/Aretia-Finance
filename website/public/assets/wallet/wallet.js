@@ -1516,7 +1516,8 @@
       els.btn.setAttribute("aria-label", (evm.name || "Wallet") + " connected: " + evm.address + ". Open the wallet list.");
     } else {
       els.btn.dataset.connected = "false";
-      els.label.textContent = "Connect Wallet";
+      // Signed out: "Sign in" whenever the page's sign-in is on (index.astro marks computers; walletEmail.ts marks the button).
+      els.label.textContent = document.documentElement.hasAttribute("data-signin-desk") || els.btn.dataset.signinWired ? "Sign in" : "Connect Wallet";
       els.btn.removeAttribute("aria-label");
     }
     // if the account panel is open and the account changed under us, re-render it

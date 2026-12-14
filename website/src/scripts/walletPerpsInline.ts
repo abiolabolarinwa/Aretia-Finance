@@ -7,6 +7,7 @@ import { createHlClient, createHlStream, fundingView, type HlClient, type HlStre
 import { compactUsd, formatChange, formatPrice } from '../swings/market/types.js';
 import { coinPic } from './walletPerpsPic.js';
 import { perpsTestnet } from './walletPerpsFlag.js';
+import { ownedKey } from '../swings/account/owner.js';
 import { addCardSwipe } from './walletMarketBoard.js';
 import { addHold } from './walletPeek.js';
 import { listSkeleton } from '../lib/loader.js';
@@ -38,11 +39,11 @@ export function filterPerps(rows: readonly PerpMarket[], by: PerpFilter, favs: R
 }
 
 const FAV_KEY = 'aretia-perp-favourites';
-/** Starred perps, kept on this device by coin name. */
+/** Starred perps by coin name, kept per connected wallet (src/swings/account/owner.ts). */
 export function perpFavourites(store: Pick<Storage, 'getItem' | 'setItem'> | null = (() => { try { return window.localStorage; } catch { return null; } })()): { has(coin: string): boolean; toggle(coin: string): boolean; all(): Set<string> } {
   const read = (): Set<string> => {
     try {
-      const v = JSON.parse(store?.getItem(FAV_KEY) ?? '[]') as unknown;
+      const v = JSON.parse(store?.getItem(ownedKey(FAV_KEY)) ?? '[]') as unknown;
       return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 200) : []);
     } catch {
       return new Set();
@@ -57,7 +58,7 @@ export function perpFavourites(store: Pick<Storage, 'getItem' | 'setItem'> | nul
       if (on) s2.add(coin);
       else s2.delete(coin);
       try {
-        store?.setItem(FAV_KEY, JSON.stringify([...s2]));
+        store?.setItem(ownedKey(FAV_KEY), JSON.stringify([...s2]));
       } catch {
         // not kept
       }

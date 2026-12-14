@@ -4,6 +4,7 @@
  */
 import type { StorageLike } from '../history.js';
 import { CHAIN_IDS, type ChainId } from '../core/types.js';
+import { onFavouritesOwner, ownedKey } from './owner.js';
 
 export interface Favourite {
   chain: ChainId;
@@ -29,11 +30,14 @@ const valid = (v: unknown): v is Favourite => {
 export class FavouriteStore {
   private listeners: (() => void)[] = [];
 
-  constructor(private readonly storage: StorageLike | null) {}
+  constructor(private readonly storage: StorageLike | null) {
+    // Another wallet connected (or signed out): its own favourites are shown.
+    onFavouritesOwner(() => { for (const l of this.listeners) l(); });
+  }
 
   list(): Favourite[] {
     try {
-      const raw = this.storage?.getItem(KEY);
+      const raw = this.storage?.getItem(ownedKey(KEY));
       const parsed: unknown = raw ? JSON.parse(raw) : [];
       return (Array.isArray(parsed) ? parsed.filter(valid) : []).sort((a, b) => b.addedAt - a.addedAt);
     } catch {
@@ -43,7 +47,7 @@ export class FavouriteStore {
 
   private write(items: Favourite[]): void {
     try {
-      this.storage?.setItem(KEY, JSON.stringify(items.slice(0, MAX)));
+      this.storage?.setItem(ownedKey(KEY), JSON.stringify(items.slice(0, MAX)));
     } catch {
       // not saved: favourites are a convenience
     }

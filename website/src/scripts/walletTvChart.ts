@@ -362,7 +362,7 @@ export function mountTvChart(
       const part = (text: string, active: boolean): HTMLElement => {
         const s = doc.createElement('span');
         s.textContent = text;
-        s.style.cssText = active ? 'color:#4f46e5;font-weight:700' : 'color:#787b86';
+        s.style.cssText = active ? 'color:#2563eb;font-weight:700' : 'color:#787b86';
         return s;
       };
       const slash = part(' / ', false);
@@ -493,7 +493,7 @@ export function mountTvChart(
         const b = host.ownerDocument.createElement('button');
         b.type = 'button';
         b.textContent = 'Try again';
-        b.style.cssText = 'font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:8px;border:1px solid #4f46e5;background:#4f46e5;color:#fff;cursor:pointer';
+        b.style.cssText = 'font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer';
         b.addEventListener('click', () => {
           if (disposed || !library) return;
           restarts = 0;
@@ -577,7 +577,7 @@ export function mountTvChart(
           timezone: 'Etc/UTC',
           theme: currentTheme(),
           autosize: true,
-          loading_screen: { backgroundColor: PALETTE[currentTheme()].bg, foregroundColor: '#6366f1' },
+          loading_screen: { backgroundColor: PALETTE[currentTheme()].bg, foregroundColor: '#3b82f6' },
           // Geist, as in the rest of the app (the library falls back to its own font where it cannot use it).
           custom_font_family: "'Geist Variable', -apple-system, system-ui, sans-serif",
           // Prices on the axis and in the legend: a tiny one is 0.0₅3264, not 3.264e-6.

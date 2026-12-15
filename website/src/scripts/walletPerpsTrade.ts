@@ -9,7 +9,7 @@
  */
 import { ExchangeClient, HttpTransport, InfoClient } from '@nktkas/hyperliquid';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { compactUsd, formatPrice } from '../swings/market/types.js';
+import { formatPrice } from '../swings/market/types.js';
 import { buildExits, buildOrders, builderFeeTenths, checkTicket, fees, liquidationPrice, moveToLiquidationPct, outcomeAt, roundSize, scenarioMoves, TAKER_FEE } from '../swings/perps/trade.js';
 import type { PerpMarket } from '../swings/perps/hyperliquid.js';
 import { builderConfig, mainnetCapUsd, type tradingMode } from './walletPerpsFlag';

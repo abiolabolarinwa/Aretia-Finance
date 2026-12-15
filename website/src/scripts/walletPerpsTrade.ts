@@ -262,7 +262,7 @@ const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFracti
  * The order ticket, in the bottom sheet: Long or Short, Market or Limit, the margin in dollars and the leverage, an optional take-profit and
  * stop-loss, and everything the order means shown before it is confirmed: size, value, liquidation price and both fees.
  */
-export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void; quantity?: number | null; host?: HTMLElement }): void {
+export function openTicket(o: { market: PerpMarket; mid: () => number; long: boolean; mode: Mode; account: string; provider: Eip1193; available: number | null; onDone: () => void; quantity?: number | null; host?: HTMLElement; positionLeverage?: { value: number; cross: boolean } | null }): void {
   const m = o.market;
   // On a wide screen the ticket sits in the page's own order panel (host) instead of a sheet.
   const retitle = (t: string): void => {
@@ -274,8 +274,9 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   const cap = o.mode === 'mainnet' ? mainnetCapUsd() : null;
   let long = o.long;
   let kind: 'market' | 'limit' = 'market';
-  let cross = !m.onlyIsolated;
-  let leverage = Math.min(3, m.maxLeverage);
+  // With a position open in this market, the ticket starts at its leverage and margin mode, so adding to it does not change them by surprise.
+  let cross = o.positionLeverage ? o.positionLeverage.cross && !m.onlyIsolated : !m.onlyIsolated;
+  let leverage = o.positionLeverage ? Math.max(1, Math.min(m.maxLeverage, Math.round(o.positionLeverage.value))) : Math.min(3, m.maxLeverage);
 
   const box = el('div', 'wpp-tk');
   if (o.mode === 'testnet') box.append(el('p', 'wpp-tk__net', 'Test network: play money, no real funds.'));
@@ -721,7 +722,13 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     b.type = 'button';
     b.title = title;
     const paint = (): void => {
-      b.textContent = `${label()} ⇄`;
+      // Both choices are shown, the one in use stands out (no arrow to decode).
+      const now = label();
+      const other = ({ Cross: 'Isolated', Isolated: 'Cross', Market: 'Limit', Limit: 'Market' } as Record<string, string>)[now] ?? '';
+      const on = el('span', 'wpp-tk__opt is-on', now);
+      const off = el('span', 'wpp-tk__opt', other);
+      b.replaceChildren(...(now === 'Cross' || now === 'Market' ? [on, off] : [off, on]));
+      b.setAttribute('aria-label', `${title.split(':')[0]}: ${now}. Tap for ${other}.`);
     };
     b.addEventListener('click', () => {
       next();
@@ -883,7 +890,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
 
   // The fee, which opens the details: the order summary and the profit and loss outlook.
   const more = el('details', 'wpp-tk__more');
-  const feeLine = el('summary', 'wpp-tk__fee', 'Fee and details');
+  const feeLine = el('summary', 'wpp-tk__fee', 'Order details');
   // Owner 2026-12-06: the outlook card (liquidation bar, what-if slider, scenarios) is not shown here either.
   more.append(feeLine, sum);
 
@@ -916,7 +923,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     liqVal.textContent = has && p.liq ? formatPrice(p.liq) : has ? 'None in range' : '–';
     liqGap.textContent = has && dist !== null ? `${dist.toFixed(dist < 10 ? 1 : 0)}% away` : '';
     liqGap.className = `wpp-tk__gap ${dist === null ? '' : dist < 3 ? 'is-extreme' : dist < 8 ? 'is-high' : dist < 20 ? 'is-mid' : 'is-low'}`;
-    feeLine.textContent = p.notional > 0 ? `Fee ${usd(p.fee)}` : 'Fee';
+    feeLine.textContent = p.notional > 0 ? `Order details · fee ${usd(p.fee)}` : 'Order details';
     // The amount box is as wide as what is typed, so the $ sits right against the number.
     const withCommas = groupThousands(marginIn.value);
     if (withCommas !== marginIn.value) marginIn.value = withCommas;
@@ -974,7 +981,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     sideSwitch.append(b);
   }
   nameLine.replaceChildren(nameLine.firstChild!);
-  const oiLine = el('span', 'wpp-tk__oi', m.openInterestUsd ? `${compactUsd(m.openInterestUsd)} open interest` : 'Perpetual');
+  const oiLine = el('span', 'wpp-tk__oi', `Perpetual · up to ${m.maxLeverage}x`);
   whoText.replaceChildren(nameLine, oiLine);
   const headRight = el('div', 'wpp-tk__headright');
   const kindPill = pills.lastElementChild as HTMLElement;
@@ -982,7 +989,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   // Margin mode and order type side by side under the price, as two quiet text buttons (no row of their own lower down).
   const modes = el('div', 'wpp-tk__modes');
   modes.append(...(crossPill ? [crossPill] : []), kindPill);
-  headRight.append(priceNow, modes);
+  headRight.append(priceNow);
   head.replaceChildren(who, headRight);
 
   const caption = el('p', 'wpp-tk__caption', 'Margin');
@@ -1071,7 +1078,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
   };
 
-  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, sideSwitch, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
+  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, modes, sideSwitch, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
 
   paintExitChips();
   setKind('market');

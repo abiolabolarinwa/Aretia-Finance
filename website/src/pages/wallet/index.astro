@@ -6482,4 +6482,18 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpd-bar .wpp-detail__price .wpp-row__chg { color: #fff !important; }
   .wpd-tape { position: relative !important; }
   .wpd-rail__name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Perps ticket (2026-12-15): Cross/Isolated and Market/Limit show both choices, the one in use highlighted; Order details full width. */
+  .wpp-tk__pill { display: inline-flex !important; gap: 2px; padding: 3px !important; border-radius: 999px !important; background: rgba(127,127,127,0.14) !important; }
+  .wpp-tk__opt { padding: 3px 10px; border-radius: 999px; color: var(--color-faint); font-size: 12px; font-weight: 600; }
+  .wpp-tk__opt.is-on { background: var(--color-bg); color: var(--color-strong); box-shadow: 0 1px 2px rgba(0,0,0,0.25); }
+  .wpp-tk__fee { width: 100%; box-sizing: border-box; }
+  /* More at the top right beside Assets, with Dark/Light mode inside it (2026-12-15). */
+  html.has-topnav header.nav .theme-toggle[hidden] { display: none !important; }
+  .wtn__more--right { position: relative; margin-left: auto; }
+  .wtn__more--right .wtn__menu { left: auto !important; right: 0 !important; }
+  /* Perps ticket: Cross/Isolated and Market/Limit on a row of their own under the name and price, sharing the width (2026-12-15). */
+  .wpp-tk > .wpp-tk__modes { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 4px; }
+  .wpp-tk > .wpp-tk__modes:has(> :only-child) { grid-template-columns: 1fr; }
+  .wpp-tk > .wpp-tk__modes .wpp-tk__pill { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 !important; }
+  .wpp-tk > .wpp-tk__modes .wpp-tk__opt { text-align: center; padding: 6px 4px; font-size: 13px; }
 </style>

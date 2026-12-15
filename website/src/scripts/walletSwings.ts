@@ -2561,7 +2561,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const deepByChain = new Map<ChainId, { at: number; rows: MarketRow[]; done: boolean }>();
     let lastDeepRows: MarketRow[] = [];
     /** The pages after the three read at first: up to about a thousand pools a network, further while the index has them. */
-    const DEEP_FIRST = 4;
+    // Speed (2026-12-15): one page a network draws the board; the rest come after it is on screen.
+    const DEEP_FIRST = 2;
     const DEEP_LAST = 14;
     const deepRows = (): MarketRow[] => [...deepByChain.values()].flatMap((d) => d.rows);
     async function deepenChain(mine: number, base: MarketRow[], c: ChainId, lay: () => void): Promise<void> {
@@ -2605,6 +2606,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         rows = rateRows([...base, ...lastDeepRows]);
         if (!page) draw();
       };
+      await new Promise((r) => setTimeout(r, 4000));
       await Promise.all(chains.map((c) => deepenChain(mine, base, c, lay)));
     }
     async function fillBoard(mine: number, base: MarketRow[], chains: readonly ChainId[], attempt: number): Promise<void> {
@@ -2723,7 +2725,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const boardPages = boardMode
           ? await Promise.all(
               boardChains.flatMap((c) =>
-                (m.kind === 'liquidity' ? [1, 2, 3] : [1, 2]).map((p) => indexPageRetry({ kind: m.kind as 'trending' | 'top' | 'gainers' | 'new' | 'liquidity', chain: c, window: sorted?.window && m.kind !== 'trending' && m.kind !== 'gainers' ? sorted.window : m.window, sort: sorted?.sort, dir: sorted?.dir, page: p, size: BOARD_PAGE_SIZE, minLiquidityUsd: Number(f.liquidity), maxAgeHours: autoAge ? 0 : Number(f.age), bullish: f.bullish })),
+                (m.kind === 'liquidity' ? [1] : [1, 2]).map((p) => indexPageRetry({ kind: m.kind as 'trending' | 'top' | 'gainers' | 'new' | 'liquidity', chain: c, window: sorted?.window && m.kind !== 'trending' && m.kind !== 'gainers' ? sorted.window : m.window, sort: sorted?.sort, dir: sorted?.dir, page: p, size: BOARD_PAGE_SIZE, minLiquidityUsd: Number(f.liquidity), maxAgeHours: autoAge ? 0 : Number(f.age), bullish: f.bullish })),
               ),
             )
           : null;

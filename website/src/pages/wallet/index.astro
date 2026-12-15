@@ -6488,4 +6488,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   html.has-topnav header.nav .theme-toggle[hidden] { display: none !important; }
   .wtn__more--right { position: relative; margin-left: auto; }
   .wtn__more--right .wtn__menu { left: auto !important; right: 0 !important; }
+  /* Perps ticket: Cross/Isolated and Market/Limit on a row of their own under the name and price, sharing the width (2026-12-15). */
+  .wpp-tk > .wpp-tk__modes { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 4px; }
+  .wpp-tk > .wpp-tk__modes:has(> :only-child) { grid-template-columns: 1fr; }
+  .wpp-tk > .wpp-tk__modes .wpp-tk__pill { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 !important; }
+  .wpp-tk > .wpp-tk__modes .wpp-tk__opt { text-align: center; padding: 6px 4px; font-size: 13px; }
 </style>

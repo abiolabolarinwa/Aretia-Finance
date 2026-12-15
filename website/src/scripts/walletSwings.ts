@@ -1591,7 +1591,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function evmConnect(): HTMLElement {
     const box = el('div', { class: 'wapp__stack' });
     if (evm.account) {
-      box.append(el('span', { class: 'wapp__fine', text: `${evm.walletName ?? 'EVM wallet'} · ${short(evm.account)}` }));
+      // The wallet name and address line is not shown (owner 2026-12-15).
       return box;
     }
     if (evm.locked && evm.adapter) {
@@ -1987,7 +1987,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       for (const n of summarizeQuote(q).notes) if (!n.startsWith('No Aretia fee')) more.append(el('p', { class: 'wapp__fine', text: n }));
     }
     card.append(more);
-    card.append(priceOrderCard());
+    // Price orders removed from the swap card (owner 2026-12-15).
     renderPicker();
     updateActions();
   }

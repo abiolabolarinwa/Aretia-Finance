@@ -424,6 +424,11 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     return box;
   }
   // Phase 2: the person's own account (read only), shown above the markets and, for one market, on its page.
+  /** The open position's leverage and margin mode in a market, for the order ticket to start from. */
+  const posLev = (coin: string): { value: number; cross: boolean } | null => {
+    const p = acct.positionFor(coin);
+    return p ? { value: p.leverage.value, cross: p.leverage.type !== 'isolated' } : null;
+  };
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
     funds: (tab, available) => {
@@ -1021,7 +1026,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
           return;
         }
         void import('./walletPerpsTrade').then((t) =>
-          t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: quantity(), onDone: () => acct.refresh() }),
+          t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: quantity(), onDone: () => acct.refresh(), positionLeverage: posLev(m.coin) }),
         );
       };
       long.addEventListener('click', () => openSide(true));
@@ -1205,7 +1210,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }
       void import('./walletPerpsTrade').then((t) => {
         if (ctl.signal.aborted) return;
-        t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: null, onDone: () => acct.refresh(), host: panel });
+        t.openTicket({ market: m, mid: () => markNow ?? m.markPx, long: isLong, mode, account: a, provider, available: acct.available(), quantity: null, onDone: () => acct.refresh(), host: panel, positionLeverage: posLev(m.coin) });
       });
     };
     drawPanel(pendingSideDesk ?? true);

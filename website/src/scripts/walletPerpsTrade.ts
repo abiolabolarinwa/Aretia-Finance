@@ -989,7 +989,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
   // Margin mode and order type side by side under the price, as two quiet text buttons (no row of their own lower down).
   const modes = el('div', 'wpp-tk__modes');
   modes.append(...(crossPill ? [crossPill] : []), kindPill);
-  headRight.append(priceNow, modes);
+  headRight.append(priceNow);
   head.replaceChildren(who, headRight);
 
   const caption = el('p', 'wpp-tk__caption', 'Margin');
@@ -1078,7 +1078,7 @@ export function openTicket(o: { market: PerpMarket; mid: () => number; long: boo
     }
   };
 
-  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, sideSwitch, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
+  box.replaceChildren(...(net ? [net] : []), ...(o.host ? [] : [backBtn]), head, modes, sideSwitch, amount, levToggle, levRow, priceWrap, limitChips, info, exits, share, pad, more, foot);
 
   paintExitChips();
   setKind('market');

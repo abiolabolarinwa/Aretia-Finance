@@ -1592,7 +1592,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const box = el('div', { class: 'wapp__stack' });
     if (evm.account) {
       // The wallet name and address line is not shown (owner 2026-12-15).
-      if (false)      box.append(el('span', { class: 'wapp__fine', text: `${evm.walletName ?? 'EVM wallet'} · ${short(evm.account)}` }));
       return box;
     }
     if (evm.locked && evm.adapter) {

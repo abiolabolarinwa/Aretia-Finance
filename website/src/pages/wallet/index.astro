@@ -304,13 +304,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
             <a class="wapp-dash__link" data-solscan target="_blank" rel="noopener noreferrer" href="https://solscan.io">View on Solscan ↗</a>
           </section>
 
-          <section class="wapp__card wapp-dash__services" aria-labelledby="svc-title">
-            <h2 class="wapp__h2" id="svc-title">Everything Aretia does</h2>
-            <ul class="wapp-svc__grid">
-            <li><button type="button" class="wapp-svc__tile" data-nav="swings"><ProductLogo product="marketplace" size={36} /><strong>Marketplace</strong></button></li>
-            <li><button type="button" class="wapp-svc__tile" data-nav="send"><ProductLogo product="pay" size={36} /><strong>Pay</strong></button></li>
-            </ul>
-          </section>
 
           <section class="wapp__card wapp-dash__recent" aria-labelledby="dash-recent">
             <div class="wapp-dash__head">
@@ -6493,4 +6486,12 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-tk > .wpp-tk__modes:has(> :only-child) { grid-template-columns: 1fr; }
   .wpp-tk > .wpp-tk__modes .wpp-tk__pill { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; margin: 0 !important; }
   .wpp-tk > .wpp-tk__modes .wpp-tk__opt { text-align: center; padding: 6px 4px; font-size: 13px; }
+  /* More and Assets together in one blue card at the top right (owner 2026-12-15). */
+  html.has-topnav header.nav .wtn__more--right { margin-left: auto; display: flex; align-items: center; padding: 4px; background: #2563eb; border-radius: 12px 0 0 12px; height: 48px; box-sizing: border-box; }
+  html.has-topnav header.nav .wtn__more--right + .nav__connect { padding: 4px 4px 4px 0; background: #2563eb; border-radius: 0 12px 12px 0; height: 48px; box-sizing: border-box; display: flex; align-items: center; }
+  html.has-topnav header.nav .wtn__more--right .wtn__morebtn,
+  html.has-topnav header.nav .nav-assets__btn { color: #fff !important; background: transparent !important; border: 0 !important; height: 40px; }
+  html.has-topnav header.nav .wtn__more--right .wtn__morebtn:hover,
+  html.has-topnav header.nav .nav-assets__btn:hover { background: rgba(255,255,255,0.16) !important; border-radius: 9px; }
+  html.has-topnav header.nav .wtn__more--right .wtn__morebtn { padding: 0 14px; }
 </style>

@@ -6484,4 +6484,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-tk__opt { padding: 3px 10px; border-radius: 999px; color: var(--color-faint); font-size: 12px; font-weight: 600; }
   .wpp-tk__opt.is-on { background: var(--color-bg); color: var(--color-strong); box-shadow: 0 1px 2px rgba(0,0,0,0.25); }
   .wpp-tk__fee { width: 100%; box-sizing: border-box; }
+  /* More at the top right beside Assets, with Dark/Light mode inside it (2026-12-15). */
+  html.has-topnav header.nav .theme-toggle[hidden] { display: none !important; }
+  .wtn__more--right { position: relative; margin-left: auto; }
+  .wtn__more--right .wtn__menu { left: auto !important; right: 0 !important; }
 </style>

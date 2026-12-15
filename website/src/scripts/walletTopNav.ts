@@ -102,6 +102,25 @@ export function initTopNav(): void {
     });
     menu.append(b);
   }
+  // Appearance lives in More (owner 2026-12-15): one item that flips dark and light through the page's own theme button.
+  const themeBtn = document.querySelector<HTMLButtonElement>('header.nav .theme-toggle');
+  if (themeBtn) {
+    const b = el('button', 'wtn__item wtn__item--theme');
+    b.type = 'button';
+    b.setAttribute('role', 'menuitem');
+    const paintTheme = (): void => {
+      const dark = document.documentElement.dataset.theme === 'dark' || themeBtn.getAttribute('aria-pressed') === 'true';
+      b.innerHTML = dark
+        ? '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light mode</span>'
+        : '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg><span>Dark mode</span>';
+    };
+    b.addEventListener('click', () => {
+      themeBtn.click();
+      setTimeout(paintTheme, 30);
+    });
+    paintTheme();
+    menu.append(b);
+  }
   moreBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     setOpen(menu.hidden === true);
@@ -113,8 +132,13 @@ export function initTopNav(): void {
     if (e.key === 'Escape') setOpen(false);
   });
   more.append(moreBtn, menu);
-  links.append(more);
   nav.append(logo, links);
+  // More sits at the right, beside Assets, where the appearance button was (owner 2026-12-15).
+  more.classList.add('wtn__more--right');
+  if (themeBtn) {
+    themeBtn.hidden = true;
+    themeBtn.after(more);
+  } else bar.append(more);
   // The open section is underlined; More is marked when one of its sections is open.
   const mark = (): void => {
     const page = root.dataset.page ?? '';

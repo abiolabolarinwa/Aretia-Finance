@@ -1070,8 +1070,8 @@ export function initWalletApp(): void {
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
     const perps = evmAccount && perpsFor === evmAccount ? perpsValue : null;
     publishAssets([
-      ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null }] : []),
-      ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null })),
+      ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null, where: 'Perps' }] : []),
+      ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null, where: h.evm ? (CHAINS as Record<string, { name: string }>)[h.evm.chain]?.name ?? h.evm.chain : 'Solana' })),
     ]);
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;

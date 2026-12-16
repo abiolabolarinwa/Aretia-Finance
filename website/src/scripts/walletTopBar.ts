@@ -4,7 +4,7 @@
  * over the page. Wider screens keep their bar as it was (see the max-width 720px rules in wallet/index.astro).
  */
 import { CURRENCY_EVENT, currency, formatFiat, loadRates, parseUsd } from './walletCurrency';
-import { ASSETS_EVENT, currentAssets, sortAssets } from './walletAssetsFeed';
+import { ASSETS_EVENT, currentAssets, mergeUsdc, sortAssets } from './walletAssetsFeed';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -235,7 +235,7 @@ export function initTopBar(): void {
       return;
     }
     list.replaceChildren(
-      ...sortAssets(all).map((a) => {
+      ...sortAssets(mergeUsdc(all, money)).map((a) => {
         const row = el('div', 'nav-assets__row');
         const pic = el('span', 'nav-assets__pic');
         const initials = a.symbol.slice(0, 2).toUpperCase();
@@ -251,7 +251,8 @@ export function initTopBar(): void {
         const text = el('span', 'nav-assets__text');
         // The name tells two rows of the same coin apart (Perps account USDC and the wallet's USDC looked like a duplicate).
         const where = a.name && a.name !== a.symbol ? a.name + ' · ' : '';
-        text.append(el('strong', '', a.symbol), el('span', '', where + (hide ? '••••' : a.amount + ' ' + a.symbol)));
+        // The merged USDC line's note already says where each part is (and its dollars), so it is shown alone.
+        text.append(el('strong', '', a.symbol), el('span', '', a.where === 'All networks' ? (hide ? 'On every network' : a.name) : where + (hide ? '••••' : a.amount + ' ' + a.symbol)));
         row.append(pic, text, el('span', 'nav-assets__value', hide ? '••••' : a.value === null ? '—' : money(a.value)));
         return row;
       }),

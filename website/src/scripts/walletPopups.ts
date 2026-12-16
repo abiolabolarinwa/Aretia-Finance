@@ -10,6 +10,7 @@ import { pickTrend, type TrendState } from '../swings/alerts/trendPop.js';
 import type { HlAccountClient, HlStream, PerpPosition } from '../swings/perps/hyperliquid.js';
 import { fetchIndexPage } from '../swings/market/pagedList.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
+import { toShade } from './walletShade.js';
 
 export const LIQ_POP_KEY = 'aretia-pop-liquidation';
 export const TREND_POP_KEY = 'aretia-pop-trending';
@@ -159,6 +160,53 @@ export function showPop(o: { tone: 'danger' | 'up'; title: string; detail: strin
       o.onTap!();
     });
   }
+  // Swipe sideways (or up) to dismiss; a short move is still a tap.
+  let sx = 0;
+  let sy = 0;
+  let dragging = false;
+  let moved = false;
+  card.addEventListener('pointerdown', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    sx = e.clientX;
+    sy = e.clientY;
+    dragging = true;
+    moved = false;
+    card.setPointerCapture(e.pointerId);
+    card.style.transition = 'none';
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - sx;
+    const dy = Math.min(0, e.clientY - sy);
+    if (Math.abs(dx) > 6 || dy < -6) moved = true;
+    card.style.transform = `translate(${dx}px, ${dy}px)`;
+    card.style.opacity = String(Math.max(0.2, 1 - Math.max(Math.abs(dx), -dy) / 200));
+  });
+  const end = (e: PointerEvent): void => {
+    if (!dragging) return;
+    dragging = false;
+    const dx = e.clientX - sx;
+    const dy = e.clientY - sy;
+    card.style.transition = 'transform 0.2s, opacity 0.2s';
+    if (Math.abs(dx) > 80 || dy < -50) {
+      card.style.transform = Math.abs(dx) > 80 ? `translateX(${dx > 0 ? 120 : -120}%)` : 'translateY(-150%)';
+      card.style.opacity = '0';
+      gone = true;
+      setTimeout(() => card.remove(), 200);
+    } else {
+      card.style.transform = '';
+      card.style.opacity = '';
+    }
+  };
+  card.addEventListener('pointerup', end);
+  card.addEventListener('pointercancel', end);
+  // A swipe is not a tap.
+  card.addEventListener('click', (e) => {
+    if (moved) {
+      e.stopImmediatePropagation();
+      moved = false;
+    }
+  }, true);
   stack().prepend(card);
   if (!o.sticky) setTimeout(close, o.ms ?? 9_000);
   return close;
@@ -301,6 +349,10 @@ export function watchTrending(o: { paused?: () => boolean } = {}): () => void {
     const h1 = pick.change.h1 ?? 0;
     const h24 = pick.change.h24 ?? 0;
     const pct = (n: number): string => `${n >= 0 ? '+' : ''}${n.toFixed(n >= 100 ? 0 : 1)}%`;
+    const title = `${pick.symbol} is trending ${pct(h1 >= 8 ? h1 : h24)}`;
+    const body = `${h1 >= 8 ? 'in the last hour' : 'today'} · ${pick.name} on ${pick.chain}. Tap to see the chart.`;
+    // Also in the phone's notification shade (in the app); tapping it opens the token.
+    toShade({ title, body, token: { chain: pick.chain, address: pick.address } });
     showPop({
       tone: 'up',
       icon: pick.icon,

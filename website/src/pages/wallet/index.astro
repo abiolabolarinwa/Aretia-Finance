@@ -1436,7 +1436,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   @media (max-width: 960px) { .wapp-bell-pop { left: 16px; right: 16px; width: auto; bottom: 16px; } }
   /* Pop-ups (walletPopups.ts): liquidation warnings and trending tokens. */
   .wpop-stack { position: fixed; top: 16px; right: 16px; z-index: 200; display: flex; flex-direction: column; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
-  .wpop { pointer-events: auto; position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 14px 40px 14px 14px; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 24px 60px -12px rgba(17, 17, 20, 0.45); animation: wpop-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  .wpop { pointer-events: auto; position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 14px 40px 14px 14px; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: 0 24px 60px -12px rgba(17, 17, 20, 0.45); animation: wpop-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2); touch-action: pan-y; user-select: none; }
   .wpop.is-out { opacity: 0; transform: translateY(-8px); transition: opacity 0.2s, transform 0.2s; }
   .wpop.is-link { cursor: pointer; }
   .wpop--up { border-color: #2563eb; }

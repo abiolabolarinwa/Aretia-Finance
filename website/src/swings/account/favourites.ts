@@ -91,6 +91,11 @@ export class FavouriteStore {
     return local.filter((f) => !saved.some((s) => same(s, f.chain, f.address)));
   }
 
+  /** Replaces this list with the account's saved favourites (the account is the source of truth once this device has synced). */
+  replace(saved: Favourite[]): void {
+    this.write(saved.filter(valid).sort((x, y) => y.addedAt - x.addedAt));
+  }
+
   onChange(fn: () => void): void {
     this.listeners.push(fn);
   }

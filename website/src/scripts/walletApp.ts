@@ -1069,6 +1069,21 @@ export function initWalletApp(): void {
     const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
     const perps = evmAccount && perpsFor === evmAccount ? perpsValue : null;
+    // Anything received (a token up since last seen on this device) pops up; USDC offers Move to Perps (walletDepositArrival.ts).
+    if (!pricing) {
+      const who = document.querySelector('[data-address]')?.textContent?.trim() || (evmAccount ? `evm:${evmAccount}` : '');
+      const seen = all.map((h) => ({ id: h.mint, symbol: h.symbol, amount: Number(h.amount) || 0, value: h.value, icon: typeof h.icon === 'string' ? h.icon : null }));
+      if (who)
+        void import('./walletDepositArrival').then((m) => {
+          let store: Storage | null;
+          try {
+            store = localStorage;
+          } catch {
+            store = null;
+          }
+          m.showArrivals(m.noteArrivals(who, seen, store));
+        });
+    }
     publishAssets([
       ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null, where: 'Perps' }] : []),
       ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null, where: h.evm ? (CHAINS as Record<string, { name: string }>)[h.evm.chain]?.name ?? h.evm.chain : 'Solana' })),

@@ -433,20 +433,41 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const p = acct.positionFor(coin);
     return p ? { value: p.leverage.value, cross: p.leverage.type !== 'isolated' } : null;
   };
+  /** Add funds / Withdraw, signed by the connected Ethereum-style wallet. */
+  function openPerpFunds(tab: 'deposit' | 'withdraw', available: number | null): void {
+    const a = o.evmAccount?.() ?? null;
+    const provider = evmProvider();
+    if (!a || !provider) {
+      // No Ethereum wallet yet: open the wallet picker instead of a dead end.
+      const connect = document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn');
+      if (connect) connect.click();
+      else window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your perps account is that wallet\'s address.');
+      return;
+    }
+    void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
+  }
+  // "Move to Perps" from Deposit (walletDeposit.ts sets this flag): Add funds opens by itself once the wallet is known (up to 20 s),
+  // whether Perps is opened now or was already open.
+  const askedFunds = (): void => {
+    try {
+      if (sessionStorage.getItem('aretia:open-perp-funds') !== '1') return;
+      sessionStorage.removeItem('aretia:open-perp-funds');
+    } catch {
+      return;
+    }
+    const t0 = Date.now();
+    const wait = window.setInterval(() => {
+      if ((o.evmAccount?.() && evmProvider()) || Date.now() - t0 > 20_000) {
+        window.clearInterval(wait);
+        openPerpFunds('deposit', null);
+      }
+    }, 300);
+  };
+  window.addEventListener('hashchange', askedFunds);
+  window.setTimeout(askedFunds, 0);
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
-    funds: (tab, available) => {
-      const a = o.evmAccount?.() ?? null;
-      const provider = evmProvider();
-      if (!a || !provider) {
-        // No Ethereum wallet yet: open the wallet picker instead of a dead end.
-        const connect = document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn');
-        if (connect) connect.click();
-        else window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your perps account is that wallet\'s address.');
-        return;
-      }
-      void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
-    },
+    funds: (tab, available) => openPerpFunds(tab, available),
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     actions: (p) => positionActions(p),
     client: createHlAccountClient({ testnet }),

@@ -31,3 +31,7 @@
 /* From a friend: the username, big, and one button to share it. */
 .wdep__friend { display: grid; gap: 10px; text-align: center; }
 .wdep__big { margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); }
+
+/* "Move to Perps": once the money has arrived, one tap opens Perps with Add funds ready. */
+.wdep__perps { display: block; width: 100%; margin-top: 12px; padding: 13px 16px; border: 0; border-radius: 999px; background: #2563eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.wdep__perps:hover { background: #1d4ed8; }

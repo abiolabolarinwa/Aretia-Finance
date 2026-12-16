@@ -16,6 +16,20 @@ function myUsername(): string | null {
 }
 import './walletDeposit.css';
 
+/** Set by "Move to Perps": the Perps page opens Add funds by itself (walletPerps.ts). */
+export const PERP_FUNDS_ASK = 'aretia:open-perp-funds';
+
+/** Goes to the perps account with Add funds open. */
+export function moveToPerps(): void {
+  try {
+    sessionStorage.setItem(PERP_FUNDS_ASK, '1');
+  } catch {
+    // storage blocked: Perps opens without the sheet
+  }
+  closeInsight();
+  location.hash = '#/perps/account';
+}
+
 export interface DepositNetwork {
   id: string;
   name: string;
@@ -27,12 +41,12 @@ export interface DepositNetwork {
 /** The networks USDC can be sent to this wallet on, with where it lands. Pure. */
 export function depositNetworks(solana: string | null, evm: string | null): DepositNetwork[] {
   const out: DepositNetwork[] = [];
-  const wallet = (name: string): string => `Arrives in your wallet on ${name}. To trade perps with it, open Perps and press Add funds.`;
+  const wallet = (name: string): string => `Arrives in your wallet on ${name}. To trade perps with it, press Move to Perps once it arrives.`;
   if (solana) out.push({ id: 'solana', name: 'Solana', address: solana, note: wallet('Solana') });
   if (evm) {
     out.push(
       { id: 'hyperliquid', name: 'Hyperliquid', address: evm, note: 'Arrives straight in your perps balance, ready to trade. Choose the Hyperliquid network when you send.' },
-      { id: 'arbitrum', name: 'Arbitrum', address: evm, note: 'Arrives in your wallet on Arbitrum, the quickest way into perps: open Perps and press Add funds.' },
+      { id: 'arbitrum', name: 'Arbitrum', address: evm, note: 'Arrives in your wallet on Arbitrum, the quickest way into perps: press Move to Perps once it arrives.' },
       { id: 'ethereum', name: 'Ethereum', address: evm, note: wallet('Ethereum') },
       { id: 'base', name: 'Base', address: evm, note: wallet('Base') },
       { id: 'bnb', name: 'BNB Chain', address: evm, note: wallet('BNB Chain') },
@@ -230,7 +244,11 @@ export function openDeposit(o: DepositOptions): void {
     const acts = addressRow(addr, pick.address, { title: `My ${pick.name} address`, text: `Send only USDC on ${pick.name} to: ${pick.address}` });
     const warn = el('p', 'wdep__warn');
     warn.append('Send only ', el('b', '', `USDC on ${pick.name}`), '. Anything else, or USDC on another network, can be lost.');
+    const toPerps = el('button', 'wdep__perps', 'Move to Perps');
+    toPerps.type = 'button';
+    toPerps.addEventListener('click', moveToPerps);
     root.replaceChildren(backTo('Back', menu), chips, tile, acts, warn, el('p', 'wdep__fine', pick.note));
+    if (pick.id !== 'hyperliquid') root.append(toPerps);
     void (async () => {
       try {
         const mod = await import('qrcode');

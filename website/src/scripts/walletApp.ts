@@ -1724,7 +1724,15 @@ export function initWalletApp(): void {
       const testnet = perpsTestnet();
       alerts.watchPerpsInBackground({ address: () => perpsAddress(evmAccount), testnet, client: hl.createHlAccountClient({ testnet }), paused: () => currentView() === 'perps' });
     });
+    // Loud liquidation pop-ups at 1% and 0.5% (owner 2026-12-16): positions every few seconds, prices live, on every page of the wallet.
+    void Promise.all([import('./walletPopups'), import('../swings/perps/hyperliquid')]).then(([pops, hl]) => {
+      const testnet = perpsTestnet();
+      let stream: Promise<import('../swings/perps/hyperliquid').HlStream> | null = null;
+      pops.watchLiquidation({ address: () => perpsAddress(evmAccount), testnet, client: hl.createHlAccountClient({ testnet }), stream: () => (stream ??= Promise.resolve(hl.createHlStream({ testnet }))) });
+    });
   }
+  // Trending-token pop-ups for everyone, no favourite needed (owner 2026-12-16); rate-limited, off switch in Settings.
+  void import('./walletPopups').then((pops) => pops.watchTrending());
 
   // ---- wiring
   function onRoute(): void {

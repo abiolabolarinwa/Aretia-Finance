@@ -38,10 +38,10 @@ export function deliverPerpAlerts(address: string, testnet: boolean, account: Pe
 }
 
 /** How often the account is read for alerts while the Perps page is not open. */
-export const BACKGROUND_CHECK_MS = 60_000;
+export const BACKGROUND_CHECK_MS = 15_000;
 
 /**
- * Reads the account every minute while Perps is not on screen (the page does its own reading while it is), so a fill or a liquidation risk
+ * Reads the account every 15 seconds while Perps is not on screen (the page does its own reading while it is), so a fill or a liquidation risk
  * is told about from anywhere in the wallet. Returns a stop function.
  */
 export function watchPerpsInBackground(o: { address: () => string | null; testnet: boolean; client: HlAccountClient; paused: () => boolean }): () => void {

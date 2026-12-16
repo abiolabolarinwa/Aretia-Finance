@@ -229,6 +229,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     tpsl.type = 'button';
     const close = el('button', 'wpp-acct__act is-close', 'Close position');
     close.type = 'button';
+    close.dataset.posAct = 'close';
+    close.dataset.coin = p.coin;
     const form = el('form', 'wpp-acct__exits');
     form.hidden = true;
     const long = p.size > 0;
@@ -310,6 +312,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     // Add to or reduce the position, or (isolated only) move margin in or out, which moves the liquidation price (owner 2026-12-13).
     const adjustBtn = el('button', 'wpp-acct__act', 'Add / Reduce');
     adjustBtn.type = 'button';
+    adjustBtn.dataset.posAct = 'adjust';
+    adjustBtn.dataset.coin = p.coin;
     const adj = el('form', 'wpp-acct__exits wpp-acct__adjust');
     adj.hidden = true;
     const isolated = p.leverage.type === 'isolated';

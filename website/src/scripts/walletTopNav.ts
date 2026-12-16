@@ -89,6 +89,33 @@ export function initTopNav(): void {
     menu.append(b);
     moreKeys.push(key);
   }
+  // The invite link copied straight from More (owner 2026-12-16), under "Invite friends", which opens the full page.
+  const copyInvite = el('button', 'wtn__item wtn__item--invite');
+  copyInvite.type = 'button';
+  copyInvite.setAttribute('role', 'menuitem');
+  const inviteIcon = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
+  const paintInvite = (text: string): void => {
+    copyInvite.innerHTML = `${inviteIcon}<span>${text}</span>`;
+  };
+  paintInvite('Copy my invite link');
+  copyInvite.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const address = document.querySelector<HTMLElement>('[data-address]')?.textContent?.trim() ?? '';
+    if (!address || root.dataset.connected !== 'true') {
+      setOpen(false);
+      sideBtn('referrals')?.click();
+      return;
+    }
+    const link = `${location.origin}/?ref=${encodeURIComponent(address)}`;
+    void navigator.clipboard
+      .writeText(link)
+      .then(() => paintInvite('Invite link copied'))
+      .catch(() => paintInvite('Could not copy: open Invite friends'))
+      .finally(() => window.setTimeout(() => paintInvite('Copy my invite link'), 2000));
+  });
+  const inviteBtn = [...menu.children].find((c) => c.textContent?.includes('Invite friends'));
+  if (inviteBtn) inviteBtn.after(copyInvite);
+  else menu.append(copyInvite);
   // Lock wallet has nowhere else to live once the sidebar is hidden.
   const lock = document.querySelector<HTMLButtonElement>('.wapp__side [data-lock]');
   if (lock) {

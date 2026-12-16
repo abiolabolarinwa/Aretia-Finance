@@ -10,6 +10,7 @@ import { CURRENCIES, currency, setCurrency } from './walletCurrency';
 import { BOOK_KEY } from './walletAddressBook';
 import { openInsight, closeInsight } from './walletInsights';
 import { notifySound } from './walletNotifications';
+import { LIQ_POP_KEY, TREND_POP_KEY, popOn, setPopOn } from './walletPopups';
 import { PERPS_LAB_KEY, PERPS_TESTNET_KEY } from './walletPerpsFlag';
 import { openAlerts } from './walletAlerts';
 import { isNativeApp } from '../lib/nativeApp';
@@ -278,6 +279,12 @@ export function settingsPage(): HTMLElement {
       // storage blocked: the switch cannot be kept
     }
   };
+  page.append(
+    section('Pop-ups', [
+      row('Liquidation warnings', 'A loud alarm and pop-up when a perps position is 1% and 0.5% from liquidation.', toggle(popOn(LIQ_POP_KEY), 'Liquidation warnings', () => setPopOn(LIQ_POP_KEY, !popOn(LIQ_POP_KEY)))),
+      row('Trending tokens', 'Now and then, a token rising sharply. At most one every few minutes.', toggle(popOn(TREND_POP_KEY), 'Trending tokens', () => setPopOn(TREND_POP_KEY, !popOn(TREND_POP_KEY)))),
+    ]),
+  );
   const perpsOn = labOn(PERPS_LAB_KEY);
   page.append(
     section('Labs', [

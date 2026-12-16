@@ -1903,7 +1903,8 @@ export function initWalletApp(): void {
       paint();
       new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-mood'] });
       face.addEventListener('click', () => document.querySelector<HTMLButtonElement>('.wsb-avatar')?.click());
-      top.prepend(face);
+      // The face is no longer shown beside the balance (owner 2026-12-16).
+      void face;
       // The balance's trend line (drawn in the site bar, which is put away on Home) is mirrored under the balance.
       const value = top.querySelector('.wapp-dash__value');
       const holder = document.createElement('div');

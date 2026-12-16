@@ -145,8 +145,8 @@ export function initBalanceMood(): void {
   const moodFace = createMoodFace();
   const face = moodFace.el;
   face.classList.add('nav-balance__face');
-  if (value) value.before(face);
-  else box.prepend(face);
+  // Not shown beside the balance (owner 2026-12-16); kept off the page.
+  void face;
 
   const setFace = (m: Mood): void => {
     const changed = m !== mood;

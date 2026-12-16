@@ -48,19 +48,28 @@ async function pull(): Promise<void> {
     const tokens: Favourite[] = saved
       .filter((f) => f.kind === 'token' && (CHAIN_IDS as readonly string[]).includes(f.chain))
       .map((f) => ({ chain: f.chain as ChainId, address: f.address, symbol: f.symbol, name: f.name, icon: f.icon, addedAt: f.addedAt }));
-    const onlyHere = store.merge(tokens);
+    // The first sync of this account on this device joins both lists; after that the account's list wins, so a star removed
+    // on another device is removed here too (owner 2026-12-16: favourites belong to the account, not the computer).
+    const seenKey = `aretia-fav-synced:${favouritesOwner()}`;
+    const first = !localStorage.getItem(seenKey);
+    const onlyHere = first ? store.merge(tokens) : (store.replace(tokens), []);
     for (const f of onlyHere) await c.setFavourite(s, { kind: 'token', chain: f.chain, address: f.address, symbol: f.symbol, name: f.name, icon: f.icon, addedAt: f.addedAt }, true);
     // Perps: the same, by coin.
     const savedPerps = saved.filter((f) => f.kind === 'perp').map((f) => f.address);
     const localPerps = readPerps();
-    const joined = [...new Set([...localPerps, ...savedPerps])].slice(0, 200);
+    const joined = (first ? [...new Set([...localPerps, ...savedPerps])] : savedPerps).slice(0, 200);
     try {
       localStorage.setItem(ownedKey(PERP_KEY), JSON.stringify(joined));
     } catch {
       // not kept
     }
-    for (const coin of localPerps.filter((x) => !savedPerps.includes(x))) await c.setFavourite(s, { kind: 'perp', chain: 'hyperliquid', address: coin, symbol: coin, name: coin, icon: null }, true);
+    for (const coin of first ? localPerps.filter((x) => !savedPerps.includes(x)) : []) await c.setFavourite(s, { kind: 'perp', chain: 'hyperliquid', address: coin, symbol: coin, name: coin, icon: null }, true);
     syncedFor = key;
+    try {
+      localStorage.setItem(seenKey, '1');
+    } catch {
+      // not kept: the next sync joins again
+    }
     window.dispatchEvent(new Event(FAVOURITES_EVENT));
   } catch {
     // Aretia could not be reached or the session ended: tried again on the next change
@@ -85,5 +94,13 @@ export function initFavouritesSync(): void {
     if (!d || !s) return;
     void client().setFavourite(s, { kind: 'perp', chain: 'hyperliquid', address: d.coin, symbol: d.coin, name: d.coin, icon: null }, d.on).catch(() => undefined);
   });
+  // Changes made on another device show up when the app comes back to the front, and every minute while it is open.
+  const again = (): void => {
+    syncedFor = '';
+    void pull();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
+  window.addEventListener('focus', again);
+  setInterval(() => { if (document.visibilityState === 'visible') again(); }, 60_000);
   void pull();
 }

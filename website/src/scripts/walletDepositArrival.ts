@@ -3,6 +3,8 @@
  * what came in. USDC that arrives also offers "Move to Perps". The first sighting of a wallet only notes its balances, so nothing
  * pops on sign-in.
  */
+import { toShade } from './walletShade';
+
 const KEY = 'aretia-received-seen-v1';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -67,10 +69,14 @@ export function showArrivals(list: Arrival[]): void {
   void Promise.all([import('./walletPopups'), import('./walletDeposit')]).then(([p, d]) => {
     for (const a of list.slice(0, 3)) {
       const usdc = a.symbol === 'USDC';
+      const title = `You received ${fmt(a.amount)} ${a.symbol}`;
+      const detail = usdc ? 'Move it to Perps to start trading.' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.';
+      // Also in the phone's notification shade (in the app); tapping it opens the token when it is a Solana one.
+      toShade({ title, body: detail, token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a.id) ? { chain: 'solana', address: a.id } : null });
       p.showPop({
         tone: 'up',
-        title: `You received ${fmt(a.amount)} ${a.symbol}`,
-        detail: usdc ? 'Move it to Perps to start trading.' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.',
+        title,
+        detail,
         icon: a.icon,
         sticky: usdc,
         ms: 8000,

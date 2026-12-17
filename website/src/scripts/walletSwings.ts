@@ -523,6 +523,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     failures: [] as { text: string; answered: boolean }[],
     prepared: null as PreparedSwap | null,
     extraBlockers: [] as string[],
+    /** Base, USDC in and no ETH for gas: the swap Aretia can send for the person, paid back in USDC (walletGasBuy.ts). */
+    gasOffer: null as null | { swap: import('../swings/dex/evmV3.js').InspectedV3Swap; fee: bigint; amount: bigint; busy: boolean; note: string },
     sizeImpact: null as number | null,
     execution: null as SwapExecution | null,
     error: null as string | null,
@@ -1026,6 +1028,20 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (wantsGas && s.from) {
         const problem = evmGasProblem({ nativeBalance: native, networkFee: quote.costs.network?.amount ?? null, sellsNative: s.from.mint === EVM_NATIVE_ADDRESS, amountIn: quote.inAmount, nativeSymbol: CHAINS[quote.request.chain].nativeSymbol });
         if (problem) s.extraBlockers.push(problem);
+        s.gasOffer = null;
+        // No ETH on Base and paying with USDC: offer the buy without ETH when the server has it switched on.
+        if (problem && quote.request.chain === 'base' && s.to) {
+          const toMint = s.to.mint;
+          const amount = quote.inAmount;
+          void import('./walletGasBuy').then(async (g) => {
+            if (s.from?.mint.toLowerCase() !== g.BASE_USDC) return;
+            const swap = g.gasFreeSwap(prepared.payload, toMint);
+            const t = swap ? await g.gasBuyTerms() : null;
+            if (!swap || !t || mySeq !== s.seq || BigInt(t.fee) >= amount) return;
+            s.gasOffer = { swap, fee: BigInt(t.fee), amount, busy: false, note: '' };
+            render();
+          });
+        }
       }
       // The price is locked from here: the checked transaction stays good to sign for LOCK_MS, whatever the provider's own
       // shorter quote life, because its minimum received still guards the person on-chain.
@@ -1863,7 +1879,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (safety) card.append(safety);
     }
     if (ready && s.quote?.notes) for (const n of s.quote.notes) card.append(banner('info', n));
-    if (ready && s.prepared) for (const b of [...s.prepared.simulation.blockers, ...s.extraBlockers]) card.append(banner('warn', b));
+    if (ready && s.prepared) {
+      const offer = s.gasOffer;
+      const blockers = offer ? s.prepared.simulation.blockers : [...s.prepared.simulation.blockers, ...s.extraBlockers];
+      for (const b of blockers) card.append(banner('warn', b));
+      if (offer && s.prepared.simulation.blockers.length === 0) card.append(gasOfferBox(offer));
+    }
     // The best route failed its checks. Another one may exist, but it is only offered, never used automatically.
     if (s.phase === 'quoted' && s.error && s.quote && s.alternatives.length > 0) {
       const alt = s.alternatives[0]!;
@@ -1990,6 +2011,38 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Price orders removed from the swap card (owner 2026-12-15).
     renderPicker();
     updateActions();
+  }
+
+  /** Buy without ETH: one signature, Aretia sends it and takes the gas back in USDC. */
+  function gasOfferBox(offer: NonNullable<typeof s.gasOffer>): HTMLElement {
+    const box = el('div', { class: 'wapp-gasfree' });
+    const usd = (u: bigint): string => `$${(Number(u) / 1e6).toFixed(2)}`;
+    box.append(el('strong', { text: 'No ETH needed' }), el('p', { class: 'wapp__fine', text: `Aretia pays the Base network fee and takes it from your USDC: about ${usd(offer.fee)}. You sign once; nothing else to approve.` }));
+    const go = el('button', { class: 'wapp__btn wapp__btn--primary', text: offer.busy ? 'Confirm in your wallet…' : `Buy ${s.to?.symbol ?? ''} with USDC`, attrs: { type: 'button' } }) as HTMLButtonElement;
+    go.disabled = offer.busy;
+    go.addEventListener('click', () => {
+      const provider = evm.provider as unknown as { request(a: { method: string; params?: unknown[] }): Promise<unknown> } | null;
+      if (!provider || !evm.account) return;
+      offer.busy = true;
+      offer.note = '';
+      render();
+      void import('./walletGasBuy')
+        .then((g) => g.runGasBuy(provider, evm.account!, offer.swap, offer.amount))
+        .then(({ hash }) => {
+          offer.note = `Sent. Your tokens arrive in a few seconds: basescan.org/tx/${hash}`;
+          window.setTimeout(() => loadBalance(), 6000);
+        })
+        .catch((e: unknown) => {
+          offer.note = e instanceof Error ? e.message : 'The buy was not sent. Nothing left your wallet.';
+        })
+        .finally(() => {
+          offer.busy = false;
+          render();
+        });
+    });
+    box.append(go);
+    if (offer.note) box.append(el('p', { class: 'wapp__fine', text: offer.note, attrs: { role: 'status' } }));
+    return box;
   }
 
   /** "Tell me at this price": a watch on the token being bought (else sold) that rings when its price is reached. */

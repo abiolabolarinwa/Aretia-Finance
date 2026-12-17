@@ -14,8 +14,10 @@ export interface MoveSource {
   rpc: string;
   explorer: string;
   native: string;
-  /** The Circle network this source burns on. */
+  /** The Circle network this source burns on (unused when `relay`). */
   net: CctpNet;
+  /** Moved by Relay straight into the perps balance instead of Circle (BNB Chain: its USDC is Binance's own token). */
+  relay?: boolean;
 }
 
 const base = CCTP.mainnet;
@@ -34,6 +36,8 @@ export const MOVE_SOURCES: readonly MoveSource[] = [
   source(1, 'Ethereum', 0, '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 'https://ethereum-rpc.publicnode.com', 'https://etherscan.io/tx/', 'ETH'),
   source(8453, 'Base', 6, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'https://base-rpc.publicnode.com', 'https://basescan.org/tx/', 'ETH'),
   source(137, 'Polygon', 7, '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', 'https://polygon-bor-rpc.publicnode.com', 'https://polygonscan.com/tx/', 'POL'),
+  // BNB Chain again (owner 2026-12-17), through Relay: Circle does not run there. 18-decimal USDC.
+  { ...source(56, 'BNB Chain', 0, '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', 'https://bsc-dataseed.binance.org', 'https://bscscan.com/tx/', 'BNB'), decimals: 18, relay: true },
 ];
 
 export function parseAmount(typed: string, decimals: number): bigint | null {

@@ -75,7 +75,6 @@ import { blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto
 import { AlertStore, evaluateMoves, PCT_CHOICES, watchKey } from '../swings/account/priceAlerts.js';
 import { createToaster } from './walletToast.js';
 import { featuredForMarkets } from './walletFeatured';
-import { promoteButton } from './walletPromote';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
 import { connectWalletConnect, hasSavedSession, isProjectId, restoreWalletConnect } from '../swings/wallet/walletConnect.js';
@@ -3524,7 +3523,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const byChain = new Map<ChainId, string[]>();
         for (const r of shownRows) if (!r.icon && !cachedLogo(r.chain, r.address)) byChain.set(r.chain, [...(byChain.get(r.chain) ?? []), r.address]);
         if (byChain.size > 0) void Promise.all([...byChain].map(([c, a]) => ensureLogos(c, a))).then((r) => { if (r.some(Boolean)) draw(); });
-        main.append(el('p', { class: 'wapp__fine wapp-mt__promote' }, [promoteButton('Promote your token'), document.createTextNode(' · Featured places and the Verified by Aretia badge are by request, and neither is a rating or an endorsement.')]));
       }
       if (m.kind === 'favourites') (inMain ?? card).append(favouriteAlerts());
       target.append(card);

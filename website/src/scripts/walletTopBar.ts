@@ -189,7 +189,26 @@ export function initTopBar(): void {
     cash.classList.remove('is-open');
     document.querySelector<HTMLElement>('header.nav .aw-connect-btn[data-connected="true"]')?.click();
   });
-  panel.append(who, over, foot, accounts, holdTitle, list, products, signOutCard);
+  // Transfer between Spot (this wallet's own balance) and Perps (owner 2026-12-17): Perps opens its Add funds or Withdraw sheet.
+  const transfer = el('div', 'nav-assets__sec nav-assets__transfer');
+  transfer.append(el('span', 'nav-assets__sectitle', 'Transfer'));
+  for (const [ask, label, sub] of [['1', 'Spot → Perps', 'Fund your perps account'], ['withdraw', 'Perps → Spot', 'Back to this wallet']] as const) {
+    const b = el('button', '');
+    b.type = 'button';
+    b.append(el('span', '', label), el('small', '', sub));
+    b.addEventListener('click', () => {
+      cash.classList.remove('is-open');
+      try {
+        sessionStorage.setItem('aretia:open-perp-funds', ask);
+      } catch {
+        // private mode: Perps still opens
+      }
+      if (location.hash.startsWith('#/perps')) window.dispatchEvent(new HashChangeEvent('hashchange'));
+      else location.hash = '#/perps';
+    });
+    transfer.append(b);
+  }
+  panel.append(who, over, foot, transfer, accounts, holdTitle, list, products, signOutCard);
   cash.append(assetsBtn, panel);
   // Computers: Deposit on its own beside Assets, the first thing to see.
   const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');

@@ -449,8 +449,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   // "Move to Perps" from Deposit (walletDeposit.ts sets this flag): Add funds opens by itself once the wallet is known (up to 20 s),
   // whether Perps is opened now or was already open.
   const askedFunds = (): void => {
+    let asked: string | null = null;
     try {
-      if (sessionStorage.getItem('aretia:open-perp-funds') !== '1') return;
+      asked = sessionStorage.getItem('aretia:open-perp-funds');
+      if (asked !== '1' && asked !== 'withdraw') return;
       sessionStorage.removeItem('aretia:open-perp-funds');
     } catch {
       return;
@@ -459,7 +461,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const wait = window.setInterval(() => {
       if ((o.evmAccount?.() && evmProvider()) || Date.now() - t0 > 20_000) {
         window.clearInterval(wait);
-        openPerpFunds('deposit', null);
+        // '1' adds to perps (Spot to Perps); 'withdraw' takes from perps back to this wallet (Perps to Spot).
+        openPerpFunds(asked === 'withdraw' ? 'withdraw' : 'deposit', asked === 'withdraw' ? acct.available() : null);
       }
     }, 300);
   };

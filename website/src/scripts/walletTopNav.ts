@@ -116,6 +116,25 @@ export function initTopNav(): void {
   const inviteBtn = [...menu.children].find((c) => c.textContent?.includes('Invite friends'));
   if (inviteBtn) inviteBtn.after(copyInvite);
   else menu.append(copyInvite);
+  // Promote your token, Privacy policy and Terms of use (owner 2026-12-17).
+  const promote = el('button', 'wtn__item', 'Promote your token');
+  promote.type = 'button';
+  promote.setAttribute('role', 'menuitem');
+  promote.addEventListener('click', () => {
+    setOpen(false);
+    void import('./walletPromote').then((p) => p.openPromote('featured'));
+  });
+  menu.append(promote);
+  for (const [href, label] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of use']] as const) {
+    const a = el('a', 'wtn__item');
+    a.href = href;
+    a.textContent = label;
+    a.setAttribute('role', 'menuitem');
+    menu.append(a);
+  }
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement | null)?.closest?.('[data-promote-link]')) void import('./walletPromote').then((p) => p.openPromote('featured'));
+  });
   // Lock wallet has nowhere else to live once the sidebar is hidden.
   const lock = document.querySelector<HTMLButtonElement>('.wapp__side [data-lock]');
   if (lock) {

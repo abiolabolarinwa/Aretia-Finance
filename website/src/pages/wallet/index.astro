@@ -123,6 +123,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   </div>
 
   <div class="wapp" data-wapp data-connected="false" data-view="dashboard" data-game={gameOn ? '1' : '0'}>
+    <!-- Computers open on Discover (walletApp.ts currentView): set it before the first paint, so the wallet's old "Connect your
+         wallet" box never shows for the seconds the app takes to start (review 2026-12-17). -->
+    <script is:inline>(function () { try { var p = location.pathname.replace(/\/+$/, ''); if ((p === '/wallet' || p === '/discover') && !location.hash && window.matchMedia('(min-width: 721px)').matches) document.currentScript.parentElement.setAttribute('data-view', 'swings'); } catch (e) { /* as before */ } })();</script>
     <aside class="wapp__side" aria-label="Wallet" data-lenis-prevent>
       <div class="wapp__side-head">
         <a class="wapp__brand" href="/home" aria-label="Aretia Finance home">
@@ -402,6 +405,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
           <div data-sw-panel="markets" class="wapp__stack"></div>
         </div>
       </div>
+      <!-- Computers opening on Discover see it (with placeholders) from the first paint, not the dashboard's sign-in box. -->
+      <script is:inline>(function () { try { var r = document.querySelector('[data-wapp]'); if (!r || r.getAttribute('data-view') !== 'swings') return; var d = r.querySelector('[data-pane="dashboard"]'); if (d) d.hidden = true; var s = r.querySelector('[data-pane="swings"]'); if (s) s.hidden = false; } catch (e) { /* as before */ } })();</script>
 
       <div data-pane="perps" class="wapp__pane" hidden>
         <div class="wapp__card wpp-card" data-perps-root aria-live="polite"></div>
@@ -1100,6 +1105,16 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-bd__skel-right { height: 26px; }
   @keyframes wapp-bd-skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
   @media (prefers-reduced-motion: reduce) { .wapp-bd__skel > span { animation: none; } }
+  /* The fourth column's switch (Base / Robinhood) names the network: the title is kept for screen readers only, and the legend goes,
+     so the header no longer cuts the name to "B…" (review 2026-12-17). */
+  .wapp-bd__head:has(.wapp-bd__switch) .wapp-bd__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .wapp-bd__head:has(.wapp-bd__switch) .wapp-bd__legend { display: none; }
+  /* Discover before its first figures arrive (review 2026-12-17): grey cards and rows where the panels will be, never a blank page. */
+  [data-sw-panel='markets']:empty { min-height: 640px; border-radius: 16px; background:
+      linear-gradient(90deg, rgba(127,127,127,0.07) 25%, rgba(127,127,127,0.16) 50%, rgba(127,127,127,0.07) 75%) 0 0 / 200% 100%,
+      repeating-linear-gradient(180deg, transparent 0 196px, var(--color-bg, #0b0b0b) 196px 212px);
+    animation: wapp-bd-skel 1.4s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { [data-sw-panel='markets']:empty { animation: none; } }
   .wapp-bd__empty, .wapp-bd__more { margin: 0; padding: 16px 12px; font-size: 13px; color: var(--color-faint); }
   /* One network chosen from the rail: one wide column, the cards laid out in rows of several. */
   @media (max-width: 1280px) { .wapp-bd { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -6275,6 +6290,10 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp__netbtn--venue img { border-radius: 50%; object-fit: cover; }
   html.has-topnav .nav--wallet .nav__bar > .wapp__rail > .wapp__venues { width: auto !important; height: auto !important; border-radius: 999px !important; padding: 3px 6px !important; }
   html.has-topnav .nav--wallet .nav__bar > .wapp__rail > .wapp__venues > .wapp__netbtn { width: 38px; height: 38px; }
+  /* The network icons share the bar with the search and More (review 2026-12-17): when room runs out they scroll sideways, fading at
+     the edge, instead of running under More. */
+  html.has-topnav .nav--wallet .nav__bar > .wapp__rail { flex: 0 1 auto !important; min-width: 0 !important; overflow-x: auto !important; overflow-y: hidden !important; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  html.has-topnav .nav--wallet .nav__bar > .wapp__rail::-webkit-scrollbar { display: none; }
   @media (max-width: 1024px) { .wapp__venues { display: none !important; } }
   /* Computers: the network and exchange logos scroll within their row rather than push Sign in off the screen (1440 px laptops). */
   @media (min-width: 1081px) {

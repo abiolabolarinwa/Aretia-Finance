@@ -7,6 +7,7 @@
  */
 import { CHAINS } from '../swings/core/types.js';
 import { newlyListed, topGainers, trendingNow } from '../swings/market/overview.js';
+import { looksJunk } from '../swings/market/junk.js';
 import type { IntelResult } from '../swings/market/intel/compute.js';
 import type { Window } from '../swings/market/intel/common.js';
 import { agoText } from '../swings/market/marketStats.js';
@@ -216,10 +217,12 @@ export function overviewBand(rows: readonly MarketRow[], o: { onOpen(r: MarketRo
   const cards = h('div', 'wapp-ov__cards');
   cards.append(moodCard(o.intel), breadthCard(o.intel), venueCard(o.intel));
   const lists = h('div', 'wapp-ov__lists');
+  // The short lists are a showcase: never a token that names itself a fake or a thin pool's impossible day (junk.ts).
+  const clean = rows.filter((r) => !looksJunk(r));
   lists.append(
-    listPanel('Top gainers', 'The biggest 24-hour risers among the tokens in this list that traded at least $1,000 in the day.', topGainers(rows), o.onOpen),
-    listPanel('Newly listed', 'The youngest pools in this list that have traded.', newlyListed(rows), o.onOpen),
-    listPanel('Trending', 'The most traded value in the last hour among the tokens in this list.', trendingNow(rows), o.onOpen),
+    listPanel('Top gainers', 'The biggest 24-hour risers among the tokens in this list that traded at least $1,000 in the day.', topGainers(clean), o.onOpen),
+    listPanel('Newly listed', 'The youngest pools in this list that have traded.', newlyListed(clean), o.onOpen),
+    listPanel('Trending', 'The most traded value in the last hour among the tokens in this list.', trendingNow(clean), o.onOpen),
   );
   band.append(cards, lists);
   return band;

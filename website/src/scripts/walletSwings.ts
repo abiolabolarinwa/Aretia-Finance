@@ -23,6 +23,7 @@ import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions'
 import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
 import { stockRows } from '../swings/market/stocks.js';
+import { looksJunk } from '../swings/market/junk.js';
 import { assetSwitch, takeRequestedAsset } from './walletMarketKinds.js';
 import { perpsBoard, preloadPerps } from './walletPerpsInline.js';
 
@@ -3007,6 +3008,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         if (withAge && !ix && f.age !== '0' && (r.ageMs === null || r.ageMs > Number(f.age) * 3_600_000)) return false;
         const st = r.risk?.status ?? 'unknown';
         if (f.hideRisky && f.risk !== 'high' && f.risk !== 'restricted' && (st === 'high' || st === 'restricted')) return false;
+        // Tokens that name themselves as fakes, and thin pools with an impossible day (src/swings/market/junk.ts); a star keeps one listed.
+        if (f.hideRisky && m.kind !== 'favourites' && !f.risk && looksJunk(r)) return false;
         if (f.risk && st !== f.risk) return false;
         // "Bullish only" is a filter the person turned on, with its rule written on the page (market/bullish.ts).
         if (f.bullish && m.kind !== 'favourites' && !isBullish(r)) return false;

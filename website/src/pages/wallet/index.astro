@@ -125,7 +125,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   <div class="wapp" data-wapp data-connected="false" data-view="dashboard" data-game={gameOn ? '1' : '0'}>
     <!-- Computers open on Discover (walletApp.ts currentView): set it before the first paint, so the wallet's old "Connect your
          wallet" box never shows for the seconds the app takes to start (review 2026-12-17). -->
-    <script is:inline>(function () { try { var p = location.pathname.replace(/\/+$/, ''); if ((p === '/wallet' || p === '/discover') && !location.hash && window.matchMedia('(min-width: 721px)').matches) document.currentScript.parentElement.setAttribute('data-view', 'swings'); } catch (e) { /* as before */ } })();</script>
+    <script is:inline>(function () { try { const p = location.pathname.replace(/\/+$/, ''); if ((p === '/wallet' || p === '/discover') && !location.hash && window.matchMedia('(min-width: 721px)').matches) document.currentScript.parentElement.setAttribute('data-view', 'swings'); } catch { /* as before */ } })();</script>
     <aside class="wapp__side" aria-label="Wallet" data-lenis-prevent>
       <div class="wapp__side-head">
         <a class="wapp__brand" href="/home" aria-label="Aretia Finance home">
@@ -406,7 +406,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
         </div>
       </div>
       <!-- Computers opening on Discover see it (with placeholders) from the first paint, not the dashboard's sign-in box. -->
-      <script is:inline>(function () { try { var r = document.querySelector('[data-wapp]'); if (!r || r.getAttribute('data-view') !== 'swings') return; var d = r.querySelector('[data-pane="dashboard"]'); if (d) d.hidden = true; var s = r.querySelector('[data-pane="swings"]'); if (s) s.hidden = false; } catch (e) { /* as before */ } })();</script>
+      <script is:inline>(function () { try { const r = document.querySelector('[data-wapp]'); if (!r || r.getAttribute('data-view') !== 'swings') return; const d = r.querySelector('[data-pane="dashboard"]'); if (d) d.hidden = true; const s = r.querySelector('[data-pane="swings"]'); if (s) s.hidden = false; } catch { /* as before */ } })();</script>
 
       <div data-pane="perps" class="wapp__pane" hidden>
         <div class="wapp__card wpp-card" data-perps-root aria-live="polite"></div>

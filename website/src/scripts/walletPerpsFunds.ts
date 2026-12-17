@@ -10,6 +10,7 @@ import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
+import { checkMove, moveState, type CheckedMove } from '../swings/perps/relayMove.js';
 import { formatUnits as moveUnits, MOVE_SOURCES, parseAmount as moveAmount, toSix, type MoveSource } from '../swings/perps/cctpSources.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
@@ -183,6 +184,13 @@ export function openFunds(o: FundsOptions): void {
     return best;
   };
 
+  /** Aretia's door to Relay (it holds the key and fixes where the money goes). */
+  const relayPost = async (payload: unknown): Promise<unknown> => {
+    const res = await fetch('/api/relay-move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = (await res.json().catch(() => null)) as { message?: string } | null;
+    if (!res.ok) throw new Error(data?.message ?? 'Relay could not be reached. Try again shortly.');
+    return data;
+  };
   const minedOn = async (src: MoveSource, hash: string): Promise<boolean> => {
     for (let i = 0; i < 90; i++) {
       try {
@@ -207,6 +215,8 @@ export function openFunds(o: FundsOptions): void {
     let fee: bigint | null = null;
     let feeFor = '';
     let moving = false;
+    /** BNB Chain: Relay's checked quote for the amount typed. */
+    let relayQuote: CheckedMove | null = null;
 
     const chips = el('div', 'wpp-funds__swap-chips');
     const amountWrap = el('label', 'wpp-funds__swap-amount');
@@ -252,9 +262,31 @@ export function openFunds(o: FundsOptions): void {
       if (input.value.trim()) {
         if (amount === null) why = 'Enter an amount.';
         else if (bal != null && amount > bal) why = `You have ${moveUnits(bal, source.decimals)} USDC on ${source.name}.`;
-        else if (amount < 1_000_000n) why = 'Move at least 1 USDC.';
+        else if (toSix(amount, source.decimals) < 1_000_000n) why = 'Move at least 1 USDC.';
       }
       const key = `${source.chainId}:${amount ?? ''}`;
+      if (source.relay) {
+        if (key !== feeFor) relayQuote = null;
+        const q = relayQuote;
+        out.textContent = why ?? (q ? `About ${moveUnits(q.expectedOut, 6)} USDC arrives in perps (at least ${moveUnits(q.minOut, 6)})${q.feeUsd !== null ? `, fee about ${usd(q.feeUsd)}` : ''}. Your wallet pays a little BNB for gas on BNB Chain. Moved by Relay (relay.link).` : amount ? 'Asking Relay…' : '');
+        go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(toSix(amount, source.decimals), 6)} USDC to perps` : 'Move USDC';
+        go.disabled = moving || !!why || !amount || !q;
+        if (!why && amount && key !== feeFor && !moving) {
+          feeFor = key;
+          const src = source;
+          void relayPost({ originChainId: src.chainId, amount: amount.toString(), user: o.account })
+            .then((data) => {
+              if (feeFor !== key) return;
+              relayQuote = checkMove(data, { ...src, permit: false }, amount, o.account);
+              refresh();
+            })
+            .catch((e: unknown) => {
+              if (feeFor !== key) return;
+              out.textContent = e instanceof Error ? e.message : 'Relay has no price right now.';
+            });
+        }
+        return;
+      }
       if (key !== feeFor) fee = null;
       out.textContent = why ?? (amount && fee !== null ? `About ${moveUnits(amount > fee ? amount - fee : 0n, 6)} USDC arrives in perps. Circle's fee is at most ${usd(Number(moveUnits(fee, 6, 6)))}; your wallet also pays a little ${source.native} for gas on ${source.name}.` : amount ? 'Reading the transfer fee…' : '');
       go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(amount, 6)} USDC to perps` : 'Move USDC';
@@ -283,6 +315,43 @@ export function openFunds(o: FundsOptions): void {
       note.textContent = '';
       refresh();
       void (async (): Promise<void> => {
+        if (src.relay) {
+          const q = relayQuote;
+          if (!q) throw new Error('No price from Relay yet.');
+          await onNetwork(o.provider, { ...src.net, name: src.name, chainHex: '0x' + src.chainId.toString(16), rpc: src.rpc, explorer: src.explorer });
+          for (const [i, st] of q.steps.entries()) {
+            if (st.kind !== 'tx') throw new Error('Relay asked for a step Aretia does not support on BNB Chain.');
+            const of = q.steps.length > 1 ? ` (${i + 1} of ${q.steps.length})` : '';
+            note.textContent = `${st.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet${of}…`;
+            const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: st.to, data: st.data, value: '0x0' }] }));
+            note.textContent = 'Waiting for it to confirm…';
+            if (!(await minedOn(src, h))) throw new Error(i === q.steps.length - 1 ? 'The move did not confirm. Check your wallet before trying again.' : 'The approval did not confirm. Nothing was moved.');
+          }
+          note.textContent = 'Sent. Relay is moving it into your perps balance (usually under a minute)…';
+          for (let i = 0; i < 150; i++) {
+            await new Promise((r) => setTimeout(r, 4000));
+            let st: ReturnType<typeof moveState> = 'pending';
+            try {
+              st = moveState(await relayPost({ action: 'status', requestId: q.requestId }));
+            } catch {
+              // keep waiting
+            }
+            if (st === 'refunded') throw new Error('Relay could not finish and gave the USDC back on BNB Chain.');
+            if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
+            if (st === 'done') {
+              note.textContent = 'Done. It is in your perps balance.';
+              input.value = '';
+              relayQuote = null;
+              feeFor = '';
+              otherBal.set(src.chainId, null);
+              void readOther(src).then(refresh);
+              o.onDone?.();
+              return;
+            }
+          }
+          note.textContent = 'Still moving. It will show in your perps balance when it arrives.';
+          return;
+        }
         const net = src.net;
         await onNetwork(o.provider, net);
         // 1. Let Circle's TokenMessenger take the amount (skipped when it already may).

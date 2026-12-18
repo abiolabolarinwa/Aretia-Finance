@@ -72,6 +72,32 @@ export function cleanPath(hash: string): string | null {
   return `/${path}${rest.length ? `/${rest.join('/')}` : ''}`;
 }
 
+/** The browser tab's title for each wallet view (owner 2026-12-18: name the page, not just "Wallet"). Token pages set their own. */
+const TITLE_OF_VIEW: Readonly<Record<string, string>> = {
+  swings: 'Discover',
+  perps: 'Perpetual Trading',
+  social: 'Social',
+  send: 'Pay',
+  launch: 'Launch a Token',
+  launchbox: 'Launch Box',
+  giftcard: 'GiftCard',
+  favourites: 'Watchlist',
+  referrals: 'Invite Friends',
+  activity: 'Transactions',
+  settings: 'Settings',
+  dashboard: 'Portfolio',
+  swap: 'Swap',
+  search: 'Search',
+};
+
+/** "Discover · Aretia Finance" for "#/swings"; null for a token ("#/swings/<chain>/<address>") or an unknown view. */
+export function viewTitle(hash: string): string | null {
+  const [view = '', ...rest] = hash.replace(/^#\/?/, '').split('/');
+  if (view === 'swings' && rest.length >= 2 && rest[0] && rest[1]) return null;
+  const name = TITLE_OF_VIEW[view];
+  return name ? `${name} · Aretia Finance` : null;
+}
+
 /** Where the wallet page is, as its router's hash, whatever the address shows (a hash, a clean path or a token path). */
 export const appHash = (): string => routeHash(location.pathname, location.hash, location.search);
 
@@ -94,7 +120,12 @@ export function installCleanUrls(): void {
   const push = history.pushState.bind(history);
   history.replaceState = (data: unknown, unused: string, url?: string | URL | null) => rep(data, unused, clean(url));
   history.pushState = (data: unknown, unused: string, url?: string | URL | null) => push(data, unused, clean(url));
+  const retitle = (): void => {
+    const t = viewTitle(appHash());
+    if (t && document.title !== t) document.title = t;
+  };
   const tidy = (): void => {
+    retitle();
     if (!location.hash.startsWith('#/')) return;
     const p = cleanPath(location.hash);
     if (p) rep(history.state, '', `${p}${location.search}`);
@@ -104,6 +135,7 @@ export function installCleanUrls(): void {
   // Back and forward between clean paths change no hash: tell the page's listeners the place changed.
   window.addEventListener('popstate', () => {
     if (!location.hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    else setTimeout(retitle, 0);
   });
   setTimeout(tidy, 0);
 }

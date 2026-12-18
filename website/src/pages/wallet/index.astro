@@ -6615,6 +6615,18 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
 
   /* Token page, buying with a dollar coin on the same network: the same look as the one-step panel (owner 2026-12-18). */
   [data-simple] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  /* Token page, Apple-style (owner 2026-12-18): no boxes, one big amount, a quiet balance line, what you get, one button. */
+  [data-page] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  [data-page] .wapp__swap-box { padding: 4px 2px; gap: 2px; background: transparent; border: 0; }
+  [data-page] .wapp__swap-box > .wapp__row:first-child { display: none; }
+  [data-page] .wapp__swap-main { justify-content: flex-start; align-items: baseline; gap: 6px; }
+  [data-page] .wapp__swap-amount, [data-page] .wapp__swap-dollar { font-size: 34px !important; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); text-align: left; }
+  [data-page] .wapp__swap-unit { font-size: 16px; font-weight: 600; color: var(--color-ink-soft, #64748b); }
+  [data-page] .wapp__swap-quick { gap: 6px; }
+  [data-page] .wapp__swap-quick .wapp__chip { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
+  [data-page] .wapp__swap-get { margin: 0 2px; font-size: 14px; color: var(--color-ink-soft, #64748b); }
+  [data-page] .wapp__swap-go, [data-page] .wapp__swap-go .wapp__btn { border-radius: 14px; min-height: 48px; font-size: 16px; font-weight: 600; }
+  [data-page] .wapp__swap-more summary { font-size: 13px; color: var(--color-ink-soft, #64748b); }
   [data-simple] .wapp__swap-main { justify-content: flex-start; gap: 4px; }
   [data-simple] .wapp__swap-dollar { font-size: 20px; font-weight: 700; color: var(--color-strong); }
   [data-simple] .wapp__swap-amount { text-align: left; font-size: 20px !important; }

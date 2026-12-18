@@ -1949,6 +1949,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       card.append(el('div', { class: 'wapp__row' }, [again]));
     }
     const simple = simpleBuy();
+    // On a token page the card is one amount, one line of what you get, one button (owner 2026-12-18, Apple-style).
+    const onPage = swapEmbedded && !!embedToken;
+    const pageSell = onPage && embedSide === 'sell';
+    swapPanel.toggleAttribute('data-page', onPage);
     const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
     amount.value = s.amount;
     amount.addEventListener('input', () => {
@@ -1962,7 +1966,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     card.append(
       el('div', { class: 'wapp__swap-box' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You pay' }), tokenNote('from')]),
-        el('div', { class: 'wapp__swap-main' }, simple ? [el('span', { class: 'wapp__swap-dollar', text: '$' }), amount] : [tokenButton('from'), amount]),
+        el('div', { class: 'wapp__swap-main' }, simple ? [el('span', { class: 'wapp__swap-dollar', text: '$' }), amount] : pageSell && s.from ? [amount, el('span', { class: 'wapp__swap-unit', text: s.from.symbol })] : [tokenButton('from'), amount]),
         pickerSlot('from'),
         shareRow(),
       ]),
@@ -1984,7 +1988,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const reading = s.phase === 'quoting' && rawAmount() !== null;
     const estimate = s.quote && s.to && s.phase !== 'idle' && s.phase !== 'quoting' ? shortAmount(fromSmallestUnit(s.quote.expectedOut, s.to.decimals)) : reading ? '…' : '0.0';
     // The simple buy says what the amount buys in one line instead of the receive box (hidden by the page's CSS).
-    if (simple && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
+    if ((simple || onPage) && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
     swapPanel.toggleAttribute('data-simple', simple);
     card.append(
       el('div', { class: 'wapp__swap-box wapp__swap-receive' }, [

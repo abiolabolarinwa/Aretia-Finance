@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Nightly backup: pg_dump -> check it is readable -> encrypt with age (public key only) -> upload with rclone -> prune.
-# Keeps KEEP_DAILY (14) daily files and KEEP_WEEKLY (8) Sunday files at the remote, and the last 3 here.
+# Keeps KEEP_DAILY (14) daily files and KEEP_WEEKLY (8) Sunday files at the remote, and only the newest one here (KEEP_LOCAL).
+# The local trim runs right after encryption, before the upload: a failing upload (an expired OneDrive login, 2026-11-19 to 12-18)
+# once kept every nightly copy here until the disk filled and the database stopped.
 # Run by systemd (systemd/aretia-backup.timer) or by hand:  ./bin/backup.sh
 set -euo pipefail
 umask 077
@@ -9,7 +11,7 @@ umask 077
 load_env
 : "${AGE_RECIPIENT:?AGE_RECIPIENT is empty in .env (the public key that starts with age1)}"
 : "${RCLONE_REMOTE:?RCLONE_REMOTE is empty in .env}"
-KEEP_DAILY="${KEEP_DAILY:-14}"; KEEP_WEEKLY="${KEEP_WEEKLY:-8}"
+KEEP_DAILY="${KEEP_DAILY:-14}"; KEEP_WEEKLY="${KEEP_WEEKLY:-8}"; KEEP_LOCAL="${KEEP_LOCAL:-1}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/aretia}"
 AGE="${AGE:-age}"; RCLONE="${RCLONE:-rclone}"
 mkdir -p "$BACKUP_DIR"
@@ -31,6 +33,8 @@ size="$(wc -c < "$plain")"
 # 3. Encrypt with the PUBLIC key; the private key is never on this server. Then the plain copy goes.
 "$AGE" -r "$AGE_RECIPIENT" -o "$out" "$plain"
 rm -f "$plain"
+# Local copies: the newest KEEP_LOCAL, whatever happens to the upload below.
+ls -1 "$BACKUP_DIR"/aretia-*.dump.age 2>/dev/null | sort | head -n "-$KEEP_LOCAL" | while read -r f; do rm -f "$f"; done || true
 # 4. Upload; Sundays also go to weekly/.
 name="$(basename "$out")"
 "$RCLONE" copyto "$out" "$RCLONE_REMOTE/daily/$name"
@@ -47,8 +51,5 @@ prune_remote() { # folder keep
 }
 prune_remote daily "$KEEP_DAILY"
 prune_remote weekly "$KEEP_WEEKLY"
-# Local copies: the last 3.
-ls -1 "$BACKUP_DIR"/aretia-*.dump.age 2>/dev/null | sort | head -n -3 | while read -r f; do rm -f "$f"; done || true
-
 echo "backup ok: $name ($(wc -c < "$out") bytes encrypted)"
 ping_url "${BACKUP_PING_URL:-}"

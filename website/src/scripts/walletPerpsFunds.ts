@@ -562,50 +562,49 @@ export function openFunds(o: FundsOptions): void {
   function drawChoices(): void {
     if (tab === 'deposit') {
       const ready = walletUnits === null ? 'Reading your USDC…' : walletUnits === 0n ? 'No USDC in this wallet yet' : `${usd(Number(fromUnits(walletUnits)))} USDC ready to add`;
-      body.append(el('p', 'wpp-funds__lead', 'How do you want to add money?'));
-      if (o.mode === 'mainnet' && cardCfg) {
-        body.append(
-          option('Pay by card', 'Debit or credit card, Apple Pay, Google Pay', () => {
-            cardOpen = true;
-            step = 'amount';
-            draw();
-          }, true),
-        );
-      }
       const solHas = typeof solUnits === 'bigint' && solUnits >= 5_000_000n;
-      const arbEmpty = walletUnits !== null && walletUnits < 5_000_000n;
-      const solOption = solOwner
-        ? option(
-            'Add USDC from Solana',
-            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, transfer fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`,
-            () => {
+      // One clear way in first, picked from where this person's money actually is; every other way waits behind "Other ways",
+      // so the sheet never asks someone to choose between five routes they do not understand.
+      const arbHas = walletUnits !== null && walletUnits >= 5_000_000n;
+      const fromWallet = (): HTMLButtonElement => option('From this wallet', ready, toAmount, true);
+      const fromSolana = (primary: boolean): HTMLButtonElement | null =>
+        solOwner
+          ? option('From your Solana USDC', solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`, () => {
               solOpen = true;
               step = 'amount';
               draw();
-            },
-            solHas && arbEmpty && !cardCfg,
-          )
-        : null;
-      // USDC on Solana and none here: that is the way in, so it comes first.
-      if (solOption && solHas && arbEmpty) body.append(solOption);
-      body.append(
-        option('From this wallet', walletUnits === 0n ? 'No USDC on Arbitrum in this wallet' : ready, toAmount, !cardCfg && !(solHas && arbEmpty)),
-        option('From an exchange or another wallet', 'Send USDC to your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click())),
-      );
+            }, primary)
+          : null;
+      const fromOutside = (primary: boolean): HTMLButtonElement => option('Send USDC from an exchange', 'Get your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click()), primary);
+      const card = o.mode === 'mainnet' && cardCfg ? option('Pay by card', 'Debit or credit card, Apple Pay, Google Pay', () => {
+        cardOpen = true;
+        step = 'amount';
+        draw();
+      }, true) : null;
+      const best: HTMLButtonElement = arbHas ? fromWallet() : card ?? (solHas ? (fromSolana(true) ?? fromOutside(true)) : fromOutside(true));
+      body.append(el('p', 'wpp-funds__lead', 'Add money to trade'), best);
+      const more: HTMLButtonElement[] = [];
+      if (!arbHas && walletUnits !== null && walletUnits > 0n) more.push(option('From this wallet', ready, toAmount));
+      if (best.textContent?.startsWith('From your Solana') !== true && solOwner) { const s = fromSolana(false); if (s) more.push(s); }
+      if (best.textContent?.startsWith('Send USDC') !== true) more.push(fromOutside(false));
       if (o.mode === 'mainnet') {
-        body.append(
-          option('Swap ETH or USDT to USDC', 'Use what this wallet already holds', () => {
+        more.push(
+          option('Swap ETH or USDT to USDC', 'Use other coins in this wallet', () => {
             swapOpen = true;
             step = 'amount';
             draw();
           }),
-          option('Move USDC from another network', 'From Ethereum, Base or Polygon', () => {
+          option('Move USDC from another network', 'From Ethereum or Polygon', () => {
             moveOpen = true;
             step = 'amount';
             draw();
           }),
         );
-        if (solOption && !(solHas && arbEmpty)) body.append(solOption);
+      }
+      if (more.length) {
+        const box = el('details', 'wpp-funds__more');
+        box.append(el('summary', '', 'Other ways'), ...more);
+        body.append(box);
       }
       return;
     }

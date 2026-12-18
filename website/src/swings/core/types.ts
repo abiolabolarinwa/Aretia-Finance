@@ -33,6 +33,10 @@ export const CHAINS: Readonly<Record<ChainId, ChainInfo>> = {
 };
 
 export const CHAIN_IDS = Object.keys(CHAINS) as ChainId[];
+/** Networks kept off every screen (owner 2026-12-18: Base is hidden; only the gas-free Base buy at /api/gasbuy stays). */
+export const HIDDEN_ON_SCREENS: ReadonlySet<ChainId> = new Set<ChainId>(['base']);
+/** The networks the app shows: every one except those hidden. */
+export const SCREEN_CHAIN_IDS: readonly ChainId[] = CHAIN_IDS.filter((c) => !HIDDEN_ON_SCREENS.has(c));
 
 export const isChainId = (value: unknown): value is ChainId => typeof value === 'string' && value in CHAINS;
 

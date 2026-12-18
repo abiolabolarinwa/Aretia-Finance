@@ -55,6 +55,8 @@ export interface FundsOptions {
   tab?: 'deposit' | 'withdraw';
   /** Called after a deposit is sent or a withdrawal accepted, so the account is read again. */
   onDone?: () => void;
+  /** One click: move everything (this wallet's USDC to perps, or perps' withdrawable USDC to this wallet) without the choices or a second confirm. */
+  quick?: boolean;
 }
 
 /** Opens the Add funds / Withdraw sheet. */
@@ -160,7 +162,10 @@ export function openFunds(o: FundsOptions): void {
   /** After a move lands, fill the deposit amount so one more tap adds it. */
   let prefill = false;
   /** Each tab opens on its choices (where the money comes from, or where it goes); "amount" is the transfer between this wallet and perps. */
-  let step: 'choose' | 'amount' = 'choose';
+  let step: 'choose' | 'amount' = o.quick ? 'amount' : 'choose';
+  /** Quick mode: start the move by itself once the full amount is known; the button the person pressed was the confirmation. */
+  let autoGo = o.quick === true;
+  let skipConfirm = false;
   /** USDC this wallet holds on the other networks, read once when the sheet opens (mainnet only). */
   const otherBal = new Map<number, bigint | null>();
   const readOther = async (src: MoveSource): Promise<void> => {
@@ -800,14 +805,28 @@ export function openFunds(o: FundsOptions): void {
     fit();
     check();
 
+    queueMicrotask(() => {
+      if (!autoGo || busy) return;
+      const all = tab === 'deposit' ? (walletUnits === null ? null : fromUnits(walletUnits)) : o.available === null ? null : String(Math.floor(o.available * 100) / 100);
+      if (all === null) return; // not read yet: the next draw tries again
+      autoGo = false;
+      input.value = all;
+      input.dispatchEvent(new Event('input'));
+      if (go.disabled) return; // the reason is shown under the amount
+      skipConfirm = true;
+      go.click();
+    });
+
     go.addEventListener('click', () => {
       const units = toUnits(input.value);
       if (busy || units === null) return;
       const amount = fromUnits(units);
       const sure =
-        tab === 'deposit'
+        skipConfirm ||
+        (tab === 'deposit'
           ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
-          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
+          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the ${WITHDRAW_FEE_USDC} fee.`));
+      skipConfirm = false;
       if (!sure) return;
       busy = true;
       status.textContent = '';

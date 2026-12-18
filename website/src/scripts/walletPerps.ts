@@ -434,7 +434,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     return p ? { value: p.leverage.value, cross: p.leverage.type !== 'isolated' } : null;
   };
   /** Add funds / Withdraw, signed by the connected Ethereum-style wallet. */
-  function openPerpFunds(tab: 'deposit' | 'withdraw', available: number | null): void {
+  function openPerpFunds(tab: 'deposit' | 'withdraw', available: number | null, quick = false): void {
     const a = o.evmAccount?.() ?? null;
     const provider = evmProvider();
     if (!a || !provider) {
@@ -444,7 +444,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       else window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your perps account is that wallet\'s address.');
       return;
     }
-    void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, onDone: () => acct.refresh() }));
+    void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, quick, onDone: () => acct.refresh() }));
   }
   // "Move to Perps" from Deposit (walletDeposit.ts sets this flag): Add funds opens by itself once the wallet is known (up to 20 s),
   // whether Perps is opened now or was already open.
@@ -470,7 +470,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   window.setTimeout(askedFunds, 0);
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
-    funds: (tab, available) => openPerpFunds(tab, available),
+    funds: (tab, available, quick) => openPerpFunds(tab, available, quick),
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     actions: (p) => positionActions(p),
     client: createHlAccountClient({ testnet }),

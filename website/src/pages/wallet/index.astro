@@ -5277,6 +5277,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-acct__pnl.is-up { color: var(--ap-green, #16c784); background: color-mix(in srgb, var(--ap-green, #16c784) 14%, transparent); }
   .wpp-acct__pnl.is-down { color: var(--ap-red, #ea3943); background: color-mix(in srgb, var(--ap-red, #ea3943) 14%, transparent); }
   .wpp-acct__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+  .wpp-acct__actions { flex-wrap: wrap; }
+  .wpp-acct__quick:disabled { opacity: .45; cursor: default; }
   .wpp-acct__funds { font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wpp-acct__tabs { display: flex; gap: 20px; padding: 0 2px; background: none; border-bottom: 1px solid var(--color-border); border-radius: 0; }
   .wpp-acct__tab, html:not([data-theme='dark']) .wpp-acct__tab[aria-selected='true'] { min-height: 0; padding: 6px 0 9px; margin-bottom: -1px; font-size: 15px; font-weight: 500; color: var(--color-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; opacity: 1; }

@@ -2131,7 +2131,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-tp__stat.is-up .wapp-tp__v { color: #1b8a4b; }
   .wapp-tp__stat.is-down .wapp-tp__v { color: #b3261e; }
   .wapp-tp__links { display: flex; flex-wrap: wrap; gap: 6px; }
-  .wapp-tp__risk { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--color-strong); background: var(--color-brand-soft); border-radius: 10px; }
   .wapp-tp__actions { display: grid; gap: 8px; }
   /* The live swap card, above the numbers: the chart is the page's, so only the card shows. */
   .wapp-tp__swap .wapp__grid.wapp__grid--trade { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
@@ -6577,4 +6576,55 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   [data-sw-panel='swap']:has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go),
   .wapp-tp :has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go) { display: none !important; }
   html.pre-token [data-sw-panel='markets'], html.pre-token [data-pane='dashboard'] { visibility: hidden; }
+  /* Token page: until the card knows whether this person buys here or from another network (walletSwings markDeciding), the parts
+     that the one-step panel would replace stay hidden, so a refresh never shows the usual card first (owner 2026-12-18). */
+  [data-deciding] :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go, .wapp__swap-empty) { display: none !important; }
+
+  /* Token page, buying with a dollar coin on the same network: the same look as the one-step panel (owner 2026-12-18). */
+  [data-simple] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  [data-simple] .wapp__swap-main { justify-content: flex-start; gap: 4px; }
+  [data-simple] .wapp__swap-dollar { font-size: 20px; font-weight: 700; color: var(--color-strong); }
+  [data-simple] .wapp__swap-amount { text-align: left; font-size: 20px !important; }
+  .wapp__swap-get { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-strong); }
+  /* Token page, compact (owner 2026-12-18): smaller type in the header, the side column and the token list, so more fits on screen. */
+  @media (min-width: 1081px) {
+    .wapp .wapp-tp__top { gap: 14px; padding: 6px 12px; }
+    .wapp .wapp-tp__top > .wapp-tp__back { width: 30px; height: 30px; }
+    .wapp .wapp-tp__title > :first-child { width: 34px; height: 34px; }
+    .wapp .wapp-tp__name { font-size: 15px; }
+    .wapp .wapp-tp__net { font-size: 11.5px; }
+    .wapp .wapp-tp__headline { gap: 10px; }
+    .wapp .wapp-tp__price { font-size: 20px; }
+    .wapp .wapp-tp__chg { padding: 3px 8px; font-size: 12px; }
+    .wapp .wapp-tp__stats { gap: 18px; padding: 5px 12px; border-radius: 10px; }
+    .wapp .wapp-tp__k { font-size: 11px; }
+    .wapp .wapp-tp__v { font-size: 12.5px; }
+    .wapp .wapp-tp__acts > * { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+    .wapp .wapp-tp__side { gap: 8px; padding: 10px; }
+    .wapp .wapp-tp__side .wapp-tp__stat { padding: 5px 6px; border-radius: 8px; }
+    .wapp .wapp-tp__side .wapp-tp__k { font-size: 10.5px; }
+    .wapp .wapp-tp__side .wapp-tp__v { font-size: 12px; }
+  }
+  .wapp-tp__side .wapp-tp__duo, .wapp-tp__side .wapp-tp__quad { gap: 6px; }
+  .wapp-tp__side .wapp-tp__pair { font-size: 13px; }
+  .wapp-tp__side .wapp__fine { font-size: 11.5px; }
+  .wapp-tp__side .wapp-mp__group { gap: 4px; font-size: 12px; }
+  .wapp-tp__swap .wapp__swap-amount, .wapp-tp__swap .wapp__swap-out { font-size: 1.05rem; }
+  .wapp-tp__swap .wapp__swap-go { padding: 11px 16px; }
+  .wapp-tp__swap .wapp-xbuy { gap: 8px; }
+  .wapp-tp__swap .wapp-xbuy__amount { padding: 8px 10px; font-size: 20px; border-radius: 12px; }
+  .wapp-tp__swap .wapp-xbuy__get { font-size: 13px; }
+  .wapp-tp__swap .wapp-xbuy__go { min-height: 40px; font-size: 14px; }
+  .wapp-tp__swap .wapp-xbuy__note { font-size: 12px; }
+  .wapp-tp__rail .wpd-rail__row { padding: 4px 6px !important; gap: 6px !important; }
+  .wapp-tp__rail .wpd-rail__row strong { font-size: 11.5px !important; }
+  .wapp-tp__rail .wpd-rail__row small { font-size: 10px !important; }
+  .wapp-tp__rail .wpd-rail__row > .wpp-pic { width: 20px !important; height: 20px !important; }
+  .wapp-tp__rail .wpd-rail__tab { font-size: 11px !important; }
+  .wapp-tp__rail .wpd-rail__find { padding: 5px 8px !important; font-size: 11.5px !important; }
+  /* The project's links as small round icons (name on hover and for screen readers). */
+  .wapp-tp__links { gap: 6px; }
+  .wapp-tp__link { display: grid; place-items: center; width: 30px; height: 30px; color: var(--color-muted); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 50%; transition: color 150ms ease, border-color 150ms ease; }
+  .wapp-tp__link:hover, .wapp-tp__link:focus-visible { color: #2563eb; border-color: #2563eb; }
+  .wapp-tp__link svg { width: 15px; height: 15px; }
 </style>

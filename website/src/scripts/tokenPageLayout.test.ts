@@ -40,13 +40,15 @@ describe('the token page numbers', () => {
   });
 });
 
-describe('the chart opens on one-minute candles', () => {
+describe('the chart opens on 15-minute candles, every time (owner 2026-12-18)', () => {
   const read = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
   it('on the token page, the Launch Box chart and as the default of the chart itself', () => {
-    expect(read('./walletTokenPage.ts')).toContain("interval: '1', toolbar: !phone, minimal: phone");
-    expect(read('./walletLaunchBox.ts')).toContain("interval: '1', toolbar: true");
+    expect(read('./walletTokenPage.ts')).toContain("interval: '15', toolbar: !phone, minimal: phone");
+    expect(read('./walletLaunchBox.ts')).toContain("interval: '15', toolbar: true");
     const tv = read('./walletTvChart.ts');
-    expect(tv).toContain("o.interval ?? '1'");
-    expect(tv).not.toContain("o.interval ?? '15'");
+    expect(tv).toContain("o.interval ?? '15'");
+    expect(tv).not.toContain("o.interval ?? '1'\n");
+    // A timeframe picked on an earlier chart is not carried to the next one.
+    expect(tv).toContain('lastInterval = null;');
   });
 });

@@ -55,6 +55,10 @@ export interface FundsOptions {
   tab?: 'deposit' | 'withdraw';
   /** Called after a deposit is sent or a withdrawal accepted, so the account is read again. */
   onDone?: () => void;
+  /** One click: move everything (this wallet's USDC to perps, or perps' withdrawable USDC to this wallet) without the choices or a second confirm. */
+  quick?: boolean;
+  /** Opens on the amount step with this amount filled in (from the Transfer window). */
+  amount?: string;
 }
 
 /** Opens the Add funds / Withdraw sheet. */
@@ -160,7 +164,11 @@ export function openFunds(o: FundsOptions): void {
   /** After a move lands, fill the deposit amount so one more tap adds it. */
   let prefill = false;
   /** Each tab opens on its choices (where the money comes from, or where it goes); "amount" is the transfer between this wallet and perps. */
-  let step: 'choose' | 'amount' = 'choose';
+  let step: 'choose' | 'amount' = o.quick || o.amount ? 'amount' : 'choose';
+  let presetAmount = o.amount ?? null;
+  /** Quick mode: start the move by itself once the full amount is known; the button the person pressed was the confirmation. */
+  let autoGo = o.quick === true;
+  let skipConfirm = false;
   /** USDC this wallet holds on the other networks, read once when the sheet opens (mainnet only). */
   const otherBal = new Map<number, bigint | null>();
   const readOther = async (src: MoveSource): Promise<void> => {
@@ -562,50 +570,58 @@ export function openFunds(o: FundsOptions): void {
   function drawChoices(): void {
     if (tab === 'deposit') {
       const ready = walletUnits === null ? 'Reading your USDC…' : walletUnits === 0n ? 'No USDC in this wallet yet' : `${usd(Number(fromUnits(walletUnits)))} USDC ready to add`;
-      body.append(el('p', 'wpp-funds__lead', 'How do you want to add money?'));
-      if (o.mode === 'mainnet' && cardCfg) {
-        body.append(
-          option('Pay by card', 'Debit or credit card, Apple Pay, Google Pay', () => {
-            cardOpen = true;
-            step = 'amount';
-            draw();
-          }, true),
-        );
-      }
       const solHas = typeof solUnits === 'bigint' && solUnits >= 5_000_000n;
-      const arbEmpty = walletUnits !== null && walletUnits < 5_000_000n;
-      const solOption = solOwner
-        ? option(
-            'Add USDC from Solana',
-            solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, transfer fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`,
-            () => {
+      // One clear way in first, picked from where this person's money actually is; every other way waits behind "Other ways",
+      // so the sheet never asks someone to choose between five routes they do not understand.
+      const arbHas = walletUnits !== null && walletUnits >= 5_000_000n;
+      const fromWallet = (): HTMLButtonElement => option('From this wallet', ready, toAmount, true);
+      const fromSolana = (primary: boolean): HTMLButtonElement | null =>
+        solOwner
+          ? option('From your Solana USDC', solUnits === undefined ? 'Reading your USDC on Solana…' : solUnits === null ? 'Straight into perps, fee about $0.25' : `${usd(Number(solUnits) / 1e6)} USDC on Solana · fee about $0.25`, () => {
               solOpen = true;
               step = 'amount';
               draw();
-            },
-            solHas && arbEmpty && !cardCfg,
-          )
-        : null;
-      // USDC on Solana and none here: that is the way in, so it comes first.
-      if (solOption && solHas && arbEmpty) body.append(solOption);
-      body.append(
-        option('From this wallet', walletUnits === 0n ? 'No USDC on Arbitrum in this wallet' : ready, toAmount, !cardCfg && !(solHas && arbEmpty)),
-        option('From an exchange or another wallet', 'Send USDC to your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click())),
-      );
+            }, primary)
+          : null;
+      const fromOutside = (primary: boolean): HTMLButtonElement => option('Send USDC from an exchange', 'Get your address, then add it here', () => handOff(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click()), primary);
+      const card = o.mode === 'mainnet' && cardCfg ? option('Pay by card', 'Debit or credit card, Apple Pay, Google Pay', () => {
+        cardOpen = true;
+        step = 'amount';
+        draw();
+      }, true) : null;
+      // USDC already on another network (BNB Chain, Ethereum, Polygon…): say where and how much, and bring it in with one tap.
+      const other = o.mode === 'mainnet' ? bestOther() : null;
+      const otherHas = other !== null && other.six >= 1_000_000n;
+      const fromOther = (): HTMLButtonElement => option(`Move ${usd(Number(moveUnits(other!.six, 6, 2)))} USDC from ${other!.s.name}`, `Already in your wallet on ${other!.s.name}. Fee shown before you move.`, () => {
+        movePreset = other!.s;
+        moveOpen = true;
+        step = 'amount';
+        draw();
+      }, true);
+      const best: HTMLButtonElement = arbHas ? fromWallet() : card ?? (otherHas ? fromOther() : solHas ? (fromSolana(true) ?? fromOutside(true)) : fromOutside(true));
+      body.append(el('p', 'wpp-funds__lead', 'Add money to trade'), best);
+      const more: HTMLButtonElement[] = [];
+      if (!arbHas && walletUnits !== null && walletUnits > 0n) more.push(option('From this wallet', ready, toAmount));
+      if (best.textContent?.startsWith('From your Solana') !== true && solOwner) { const s = fromSolana(false); if (s) more.push(s); }
+      if (best.textContent?.startsWith('Send USDC') !== true) more.push(fromOutside(false));
       if (o.mode === 'mainnet') {
-        body.append(
-          option('Swap ETH or USDT to USDC', 'Use what this wallet already holds', () => {
+        more.push(
+          option('Swap ETH or USDT to USDC', 'Use other coins in this wallet', () => {
             swapOpen = true;
             step = 'amount';
             draw();
           }),
-          option('Move USDC from another network', 'From Ethereum, Base or Polygon', () => {
+          option('Move USDC from another network', `From ${MOVE_SOURCES.filter((x) => x.name !== 'Base').map((x) => x.name).join(', ')}`, () => {
             moveOpen = true;
             step = 'amount';
             draw();
           }),
         );
-        if (solOption && !(solHas && arbEmpty)) body.append(solOption);
+      }
+      if (more.length) {
+        const box = el('details', 'wpp-funds__more');
+        box.append(el('summary', '', 'Other ways'), ...more);
+        body.append(box);
       }
       return;
     }
@@ -800,15 +816,34 @@ export function openFunds(o: FundsOptions): void {
     });
     fit();
     check();
+    if (presetAmount !== null) {
+      input.value = presetAmount;
+      presetAmount = null;
+      queueMicrotask(() => input.dispatchEvent(new Event('input')));
+    }
+
+    queueMicrotask(() => {
+      if (!autoGo || busy) return;
+      const all = tab === 'deposit' ? (walletUnits === null ? null : fromUnits(walletUnits)) : o.available === null ? null : String(Math.floor(o.available * 100) / 100);
+      if (all === null) return; // not read yet: the next draw tries again
+      autoGo = false;
+      input.value = all;
+      input.dispatchEvent(new Event('input'));
+      if (go.disabled) return; // the reason is shown under the amount
+      skipConfirm = true;
+      go.click();
+    });
 
     go.addEventListener('click', () => {
       const units = toUnits(input.value);
       if (busy || units === null) return;
       const amount = fromUnits(units);
       const sure =
-        tab === 'deposit'
+        skipConfirm ||
+        (tab === 'deposit'
           ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
-          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the $${WITHDRAW_FEE_USDC} fee.`);
+          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the ${WITHDRAW_FEE_USDC} fee.`));
+      skipConfirm = false;
       if (!sure) return;
       busy = true;
       status.textContent = '';

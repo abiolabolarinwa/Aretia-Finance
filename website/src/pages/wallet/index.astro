@@ -123,7 +123,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   </div>
 
   <!-- Computers use the top bar: mark it before the page draws, so the old sidebar never flashes on a refresh. -->
-  <script is:inline>if (window.matchMedia && window.matchMedia('(min-width: 1081px)').matches) document.documentElement.classList.add('pre-topnav');</script>
+  <script is:inline>if (window.matchMedia && window.matchMedia('(min-width: 1081px)').matches) document.documentElement.classList.add('pre-topnav');
+  // A token address (/wallet/<network>/<token>): keep Discover's list hidden until the token page opens, so a refresh never flashes it.
+  if (/^\/wallet\/[a-z]+\/[A-Za-z0-9]{32,}\/?$/.test(location.pathname)) { document.documentElement.classList.add('pre-token'); setTimeout(function () { document.documentElement.classList.remove('pre-token'); }, 8000); }</script>
   <div class="wapp" data-wapp data-connected="false" data-view="dashboard" data-game={gameOn ? '1' : '0'}>
     <!-- Computers open on Discover (walletApp.ts currentView): set it before the first paint, so the wallet's old "Connect your
          wallet" box never shows for the seconds the app takes to start (review 2026-12-17). -->
@@ -2129,7 +2131,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-tp__stat.is-up .wapp-tp__v { color: #1b8a4b; }
   .wapp-tp__stat.is-down .wapp-tp__v { color: #b3261e; }
   .wapp-tp__links { display: flex; flex-wrap: wrap; gap: 6px; }
-  .wapp-tp__risk { margin: 0; padding: 10px 12px; font-size: 12px; color: var(--color-strong); background: var(--color-brand-soft); border-radius: 10px; }
   .wapp-tp__actions { display: grid; gap: 8px; }
   /* The live swap card, above the numbers: the chart is the page's, so only the card shows. */
   .wapp-tp__swap .wapp__grid.wapp__grid--trade { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
@@ -5195,6 +5196,12 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-funds__lead { margin: 2px 0 4px; font-size: 15px; font-weight: 600; color: var(--color-strong); }
   .wpp-funds__opt { position: relative; display: grid; gap: 2px; width: 100%; padding: 13px 40px 13px 16px; text-align: left; font: inherit; color: var(--color-strong); background: color-mix(in srgb, currentColor 6%, transparent); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); border-radius: 14px; cursor: pointer; }
   .wpp-funds__opt + .wpp-funds__opt { margin-top: 8px; }
+  .wpp-funds__more { margin-top: 14px; }
+  .wpp-funds__more > summary { cursor: pointer; padding: 8px 2px; font-size: 14px; opacity: .7; list-style: none; }
+  .wpp-funds__more > summary::-webkit-details-marker { display: none; }
+  .wpp-funds__more > summary::after { content: " ›"; display: inline-block; transition: transform .2s; }
+  .wpp-funds__more[open] > summary::after { transform: rotate(90deg); }
+  .wpp-funds__more > .wpp-funds__opt { margin-top: 8px; }
   .wpp-funds__opt strong { font-size: 15px; }
   .wpp-funds__opt span { font-size: 13px; color: var(--color-muted); }
   .wpp-funds__opt i { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-style: normal; font-size: 22px; color: var(--color-muted); }
@@ -5269,6 +5276,20 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-acct__pnl.is-up { color: var(--ap-green, #16c784); background: color-mix(in srgb, var(--ap-green, #16c784) 14%, transparent); }
   .wpp-acct__pnl.is-down { color: var(--ap-red, #ea3943); background: color-mix(in srgb, var(--ap-red, #ea3943) 14%, transparent); }
   .wpp-acct__facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+  .wpp-acct__actions { flex-wrap: wrap; }
+  .wpp-acct__quick:disabled { opacity: .45; cursor: default; }
+  .wpp-xfer { display: grid; gap: 10px; }
+  .wpp-xfer__row { display: grid; grid-template-columns: 48px 1fr; align-items: center; gap: 4px 10px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, currentColor 6%, transparent); }
+  .wpp-xfer__label { font-size: 13px; opacity: .65; }
+  .wpp-xfer__select { font: inherit; font-weight: 600; color: inherit; background: transparent; border: 0; padding: 4px 0; cursor: pointer; }
+  .wpp-xfer__bal { grid-column: 2; font-size: 12.5px; opacity: .6; }
+  .wpp-xfer__swap { justify-self: center; width: 36px; height: 36px; margin: -16px 0; position: relative; z-index: 1; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 15%, transparent); background: var(--color-surface, #fff); color: inherit; font-size: 16px; cursor: pointer; }
+  .wpp-xfer__amount { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+  .wpp-xfer__amount input { flex: 1; min-width: 0; font-size: 22px; font-weight: 700; border: 0; background: transparent; }
+  .wpp-xfer__unit { opacity: .6; font-size: 14px; }
+  .wpp-xfer__note { margin: 0; font-size: 13px; opacity: .75; }
+  .wpp-xfer__note.is-free { color: #16a34a; opacity: 1; font-weight: 600; }
+  .wpp-xfer__note.is-problem { color: #dc2626; opacity: 1; }
   .wpp-acct__funds { font-weight: 600; color: var(--color-brand-bright, var(--color-brand)); text-decoration: none; }
   .wpp-acct__tabs { display: flex; gap: 20px; padding: 0 2px; background: none; border-bottom: 1px solid var(--color-border); border-radius: 0; }
   .wpp-acct__tab, html:not([data-theme='dark']) .wpp-acct__tab[aria-selected='true'] { min-height: 0; padding: 6px 0 9px; margin-bottom: -1px; font-size: 15px; font-weight: 500; color: var(--color-muted); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; opacity: 1; }
@@ -5856,9 +5877,11 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-chip__addr:hover { color: var(--color-strong); }
 
   /* One-step buy across networks in the swap card: an amount in dollars, what it buys, one button. */
-  .wapp-xbuy { display: grid; gap: 10px; width: 100%; margin-top: 6px; }
+  /* One column that may shrink below its content: the amount field's default width (about 20 characters at 26px) made the grid wider
+     than the side column, pushing the whole Pay card past its edge. */
+  .wapp-xbuy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; min-width: 0; margin-top: 6px; }
   .wapp-xbuy__amount { display: flex; align-items: center; gap: 6px; padding: 10px 12px; font-size: 26px; font-weight: 700; color: var(--color-strong); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 14px; }
-  .wapp-xbuy__input { flex: 1; min-width: 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; outline: none; }
+  .wapp-xbuy__input { flex: 1; width: 0; min-width: 0; padding: 0; font: inherit; color: inherit; background: none; border: 0; outline: none; }
   .wapp-xbuy__amount .wapp__chip { flex: none; font-size: 12px; }
   .wapp-xbuy__get { min-height: 20px; margin: 0; font-size: 15px; font-weight: 600; color: var(--color-strong); }
   .wapp-xbuy__get.is-bad { color: #f59e0b; }
@@ -6561,4 +6584,59 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .nav-assets__transfer button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: transparent; color: var(--color-strong); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .nav-assets__transfer button:hover { border-color: #2563eb; }
   .nav-assets__transfer small { color: var(--color-faint); font-weight: 400; }
+  /* Buying with USDC from another network: the panel says what you get, so You receive and the card's own button go (owner 2026-12-18). */
+  [data-sw-panel='swap']:has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go),
+  .wapp-tp :has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go) { display: none !important; }
+  html.pre-token [data-sw-panel='markets'], html.pre-token [data-pane='dashboard'] { visibility: hidden; }
+  /* Token page: until the card knows whether this person buys here or from another network (walletSwings markDeciding), the parts
+     that the one-step panel would replace stay hidden, so a refresh never shows the usual card first (owner 2026-12-18). */
+  [data-deciding] :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go, .wapp__swap-empty) { display: none !important; }
+
+  /* Token page, buying with a dollar coin on the same network: the same look as the one-step panel (owner 2026-12-18). */
+  [data-simple] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  [data-simple] .wapp__swap-main { justify-content: flex-start; gap: 4px; }
+  [data-simple] .wapp__swap-dollar { font-size: 20px; font-weight: 700; color: var(--color-strong); }
+  [data-simple] .wapp__swap-amount { text-align: left; font-size: 20px !important; }
+  .wapp__swap-get { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-strong); }
+  /* Token page, compact (owner 2026-12-18): smaller type in the header, the side column and the token list, so more fits on screen. */
+  @media (min-width: 1081px) {
+    .wapp .wapp-tp__top { gap: 14px; padding: 6px 12px; }
+    .wapp .wapp-tp__top > .wapp-tp__back { width: 30px; height: 30px; }
+    .wapp .wapp-tp__title > :first-child { width: 34px; height: 34px; }
+    .wapp .wapp-tp__name { font-size: 15px; }
+    .wapp .wapp-tp__net { font-size: 11.5px; }
+    .wapp .wapp-tp__headline { gap: 10px; }
+    .wapp .wapp-tp__price { font-size: 20px; }
+    .wapp .wapp-tp__chg { padding: 3px 8px; font-size: 12px; }
+    .wapp .wapp-tp__stats { gap: 18px; padding: 5px 12px; border-radius: 10px; }
+    .wapp .wapp-tp__k { font-size: 11px; }
+    .wapp .wapp-tp__v { font-size: 12.5px; }
+    .wapp .wapp-tp__acts > * { min-height: 30px; padding: 0 10px; font-size: 12.5px; }
+    .wapp .wapp-tp__side { gap: 8px; padding: 10px; }
+    .wapp .wapp-tp__side .wapp-tp__stat { padding: 5px 6px; border-radius: 8px; }
+    .wapp .wapp-tp__side .wapp-tp__k { font-size: 10.5px; }
+    .wapp .wapp-tp__side .wapp-tp__v { font-size: 12px; }
+  }
+  .wapp-tp__side .wapp-tp__duo, .wapp-tp__side .wapp-tp__quad { gap: 6px; }
+  .wapp-tp__side .wapp-tp__pair { font-size: 13px; }
+  .wapp-tp__side .wapp__fine { font-size: 11.5px; }
+  .wapp-tp__side .wapp-mp__group { gap: 4px; font-size: 12px; }
+  .wapp-tp__swap .wapp__swap-amount, .wapp-tp__swap .wapp__swap-out { font-size: 1.05rem; }
+  .wapp-tp__swap .wapp__swap-go { padding: 11px 16px; }
+  .wapp-tp__swap .wapp-xbuy { gap: 8px; }
+  .wapp-tp__swap .wapp-xbuy__amount { padding: 8px 10px; font-size: 20px; border-radius: 12px; }
+  .wapp-tp__swap .wapp-xbuy__get { font-size: 13px; }
+  .wapp-tp__swap .wapp-xbuy__go { min-height: 40px; font-size: 14px; }
+  .wapp-tp__swap .wapp-xbuy__note { font-size: 12px; }
+  .wapp-tp__rail .wpd-rail__row { padding: 4px 6px !important; gap: 6px !important; }
+  .wapp-tp__rail .wpd-rail__row strong { font-size: 11.5px !important; }
+  .wapp-tp__rail .wpd-rail__row small { font-size: 10px !important; }
+  .wapp-tp__rail .wpd-rail__row > .wpp-pic { width: 20px !important; height: 20px !important; }
+  .wapp-tp__rail .wpd-rail__tab { font-size: 11px !important; }
+  .wapp-tp__rail .wpd-rail__find { padding: 5px 8px !important; font-size: 11.5px !important; }
+  /* The project's links as small round icons (name on hover and for screen readers). */
+  .wapp-tp__links { gap: 6px; }
+  .wapp-tp__link { display: grid; place-items: center; width: 30px; height: 30px; color: var(--color-muted); background: var(--color-bg-alt); border: 1px solid var(--color-border); border-radius: 50%; transition: color 150ms ease, border-color 150ms ease; }
+  .wapp-tp__link:hover, .wapp-tp__link:focus-visible { color: #2563eb; border-color: #2563eb; }
+  .wapp-tp__link svg { width: 15px; height: 15px; }
 </style>

@@ -61,7 +61,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null, quick?: boolean) => void; transfer?: () => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -239,7 +239,11 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     const outBtn = el('button', 'wpp-acct__funds', 'Withdraw');
     outBtn.type = 'button';
     outBtn.addEventListener('click', () => o.funds?.('withdraw', avail));
-    if (o.funds) actions.append(addBtn, outBtn);
+    // One Transfer window for every move between Wallet, Perps and Hyperliquid Spot (walletPerpsTransfer.ts).
+    const xferBtn = el('button', 'wpp-acct__funds', 'Transfer');
+    xferBtn.type = 'button';
+    xferBtn.addEventListener('click', () => o.transfer?.());
+    if (o.funds) actions.append(addBtn, ...(o.transfer ? [xferBtn] : []), outBtn);
     // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
     const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');

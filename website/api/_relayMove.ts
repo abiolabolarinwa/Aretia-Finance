@@ -113,14 +113,22 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
       headers: { 'x-api-key': key, 'content-type': 'application/json' },
       body: JSON.stringify({ user: solanaUser, recipient: account, originChainId: RELAY_SOLANA.chainId, destinationChainId: RELAY_PERPS.chainId, originCurrency: RELAY_SOLANA.usdc, destinationCurrency: RELAY_PERPS.currency, amount, tradeType: 'EXACT_INPUT' }),
     };
-  } else if (p.action === 'buy-solana') {
+  } else if (p.action === 'buy-solana' || p.action === 'buy-token') {
     // USDC on BNB Chain, Ethereum, Base or Polygon buys a Solana token, paid to the person's own Solana wallet (owner 2026-12-18).
     // The browser names the network, amount, both of its wallets and the token; Relay's answer is checked again before signing.
-    const { originChainId, amount, user, solanaRecipient, mint } = p;
+    // buy-token (owner 2026-12-18): the same, for a token on Ethereum, BNB Chain, Base or Polygon, paid to the same EVM wallet.
+    const { originChainId, amount, user } = p;
+    const dest = p.action === 'buy-solana' ? RELAY_SOLANA.chainId : p.destinationChainId;
+    const solanaRecipient = p.action === 'buy-solana' ? p.solanaRecipient : p.recipient;
+    const mint = p.action === 'buy-solana' ? p.mint : p.token;
+    const toSolana = dest === RELAY_SOLANA.chainId;
     if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof dest !== 'number' || (!toSolana && !RELAY_SOURCES[dest]) || dest === originChainId) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
     if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
-    if (typeof solanaRecipient !== 'string' || !SOLANA_ADDRESS.test(solanaRecipient)) return fail(400, 'recipient', 'Invalid Solana address.', headers);
-    if (typeof mint !== 'string' || !SOLANA_ADDRESS.test(mint)) return fail(400, 'token', 'Invalid token.', headers);
+    const addr = toSolana ? SOLANA_ADDRESS : EVM_ADDRESS;
+    if (typeof solanaRecipient !== 'string' || !addr.test(solanaRecipient)) return fail(400, 'recipient', 'Invalid receiving address.', headers);
+    if (!toSolana && solanaRecipient.toLowerCase() !== user.toLowerCase()) return fail(400, 'recipient', 'Tokens go to your own wallet.', headers);
+    if (typeof mint !== 'string' || !addr.test(mint)) return fail(400, 'token', 'Invalid token.', headers);
     if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
     url = RELAY_QUOTE_URL;
     init = {
@@ -130,7 +138,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         user,
         recipient: solanaRecipient,
         originChainId,
-        destinationChainId: RELAY_SOLANA.chainId,
+        destinationChainId: dest,
         originCurrency: RELAY_SOURCES[originChainId],
         destinationCurrency: mint,
         amount,

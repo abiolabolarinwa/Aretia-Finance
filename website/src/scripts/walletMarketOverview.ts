@@ -5,15 +5,11 @@
  * where there is not enough it says "Insufficient market data" instead of a number. The short lists come from the rows the list holds.
  * A click on a token in a short list opens the token.
  */
-import { CHAINS } from '../swings/core/types.js';
-import { newlyListed, topGainers, trendingNow } from '../swings/market/overview.js';
-import { looksJunk } from '../swings/market/junk.js';
 import type { IntelResult } from '../swings/market/intel/compute.js';
 import type { Window } from '../swings/market/intel/common.js';
 import { agoText } from '../swings/market/marketStats.js';
-import { compactUsd, formatChange, formatPrice, type MarketRow } from '../swings/market/types.js';
+import { compactUsd, formatChange, type MarketRow } from '../swings/market/types.js';
 import { dexInitial, dexLogoSrc } from '../swings/market/dexLogo.js';
-import { marketLogo } from './walletMarketTable.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -182,48 +178,12 @@ function venueCard(intel: IntelResult | null): HTMLElement {
   return c;
 }
 
-function listPanel(title: string, tip: string, items: readonly MarketRow[], onOpen: (r: MarketRow) => void): HTMLElement {
-  const c = h('section', 'wapp-ov__panel');
-  c.title = tip;
-  c.append(h('h3', 'wapp-ov__ptitle', title));
-  if (items.length === 0) {
-    c.append(h('p', 'wapp-ov__none', 'Nothing yet.'));
-    return c;
-  }
-  const head = h('div', 'wapp-ov__phead');
-  head.append(h('span', '', 'Token'), h('span', '', 'Price'), h('span', '', '24H'));
-  c.append(head);
-  for (const r of items) {
-    const b = h('button', 'wapp-ov__prow');
-    b.type = 'button';
-    b.setAttribute('aria-label', `${r.symbol} on ${CHAINS[r.chain].name}: open`);
-    const who = h('span', 'wapp-ov__who');
-    const names = h('span', 'wapp-ov__names');
-    const line = h('span', 'wapp-ov__line');
-    line.append(h('strong', '', r.symbol), h('small', '', r.quoteSymbol ? `/ ${r.quoteSymbol}` : ''));
-    names.append(line, h('small', 'wapp-ov__full', r.name || CHAINS[r.chain].name));
-    who.append(marketLogo(r), names);
-    b.append(who, h('span', 'wapp-ov__price', formatPrice(r.priceUsd)), changeSpan(r.change.h24));
-    b.addEventListener('click', () => onOpen(r));
-    c.append(b);
-  }
-  return c;
-}
-
 /** The band, or null when the list is too short to say anything. */
 export function overviewBand(rows: readonly MarketRow[], o: { onOpen(r: MarketRow): void; /** What the market intelligence engine worked out, or null before it has answered. */ intel: IntelResult | null }): HTMLElement | null {
   if (rows.length < 3) return null;
   const band = h('div', 'wapp-ov');
   const cards = h('div', 'wapp-ov__cards');
   cards.append(moodCard(o.intel), breadthCard(o.intel), venueCard(o.intel));
-  const lists = h('div', 'wapp-ov__lists');
-  // The short lists are a showcase: never a token that names itself a fake or a thin pool's impossible day (junk.ts).
-  const clean = rows.filter((r) => !looksJunk(r));
-  lists.append(
-    listPanel('Top gainers', 'The biggest 24-hour risers among the tokens in this list that traded at least $1,000 in the day.', topGainers(clean), o.onOpen),
-    listPanel('Newly listed', 'The youngest pools in this list that have traded.', newlyListed(clean), o.onOpen),
-    listPanel('Trending', 'The most traded value in the last hour among the tokens in this list.', trendingNow(clean), o.onOpen),
-  );
-  band.append(cards, lists);
+  band.append(cards);
   return band;
 }

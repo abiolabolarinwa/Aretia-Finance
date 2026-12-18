@@ -62,7 +62,7 @@ import { deepSnapshot, fetchDeepRows } from '../swings/market/deepList.js';
 import { fetchIndexPage, indexPageOrLastGood, loadPageSize, savePageSize, PAGE_SIZE_CHOICES, pageButtons, showingText, serverSort, indexCovers, type IndexPage, type IndexSort, type IndexWindow } from '../swings/market/pagedList.js';
 import { fetchIndexedPages, fetchNativeList, mergeIndexRows, rankIndexRows } from '../swings/mi/clientRows.js';
 import { createRatingQueue } from './walletRatings.js';
-import { marketFactsOf, ratingView, riskMemory } from '../swings/market/rowRisk.js';
+import { marketFactsOf, riskMemory } from '../swings/market/rowRisk.js';
 import { GeckoMarket, RECENT_MIN, type MarketKind, type Window as MarketWindow } from '../swings/market/gecko.js';
 import { rowsFromFavourites, rowsFromRecords } from '../swings/market/registryRows.js';
 import { applyRatings, fetchRatings } from '../swings/market/ratings.js';
@@ -79,7 +79,7 @@ import { featuredForMarkets } from './walletFeatured';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
 import { connectWalletConnect, hasSavedSession, isProjectId, restoreWalletConnect } from '../swings/wallet/walletConnect.js';
-import { CHAINS, CHAIN_IDS, EVM_NATIVE_ADDRESS, SwingsError, type ChainId, type PreparedSwap, type Quote, type SwapExecution, type TokenRecord, type TokenRisk } from '../swings/core/types.js';
+import { CHAINS, CHAIN_IDS, SCREEN_CHAIN_IDS, HIDDEN_ON_SCREENS, EVM_NATIVE_ADDRESS, SwingsError, type ChainId, type PreparedSwap, type Quote, type SwapExecution, type TokenRecord, type TokenRisk } from '../swings/core/types.js';
 import { describeSafety } from '../swings/tokens/safety.js';
 import { avatar, createChartPanel } from './walletChart';
 import { createTokenPage } from './walletTokenPage';
@@ -728,7 +728,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     defaulting = true;
     const chain = s.chain;
     try {
-      const { coin, stables } = essentialTokens(chain);
+      const { coin: native, stables } = essentialTokens(chain);
+      // USDC pays first on every network (owner 2026-12-18); the network's coin is what it buys.
+      const usdc = stables.find((t) => t.symbol.toUpperCase() === 'USDC');
+      const coin = usdc ?? native;
+      if (usdc) stables.splice(0, stables.length, native);
       // A fresh page must not open on an error: if a default token cannot be read from the chain just now, the page stays as it was and nothing is said.
       const before = s.error;
       if (!s.from) await pick('from', coin, chain);
@@ -1231,10 +1235,32 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   /** Shown only after the server said it can pay network fees (asked once). */
   let crossOn = false;
-  void crossBuyAvailable().then((on) => {
-    crossOn = on;
-    if (on) render();
-  });
+  /** True once the server has answered (yes or no), so the token page knows whether the one-step panel could still appear. */
+  let crossKnown = false;
+  /** When the card was last put on a token page, and the redraw that ends its wait (see markDeciding). */
+  let embedAt = 0;
+  /** The token whose page the card is on ('' when it is not on one). */
+  let embedMint = '';
+  /**
+   * Buying a token on its own page with a dollar coin on the same network: the card looks like the one-step panel (owner 2026-12-18),
+   * an amount in dollars, what it buys, one button. The paying coin, the switch and the receive box are left out.
+   */
+  function simpleBuy(): boolean {
+    if (!embedMint || !s.from || !s.to || s.to.mint.toLowerCase() !== embedMint.toLowerCase()) return false;
+    const from = s.from.mint.toLowerCase();
+    return essentialTokens(s.chain).stables.some((t) => t.mint.toLowerCase() === from);
+  }
+  let decideTimer: ReturnType<typeof setTimeout> | undefined;
+  const DECIDE_MS = 4_000;
+  void crossBuyAvailable()
+    .then((on) => {
+      crossOn = on;
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      crossKnown = true;
+      render();
+    });
   /** Kept across redraws so typing is not lost: the amount, the latest price and what is happening. */
   const cross = { text: '', quote: null as CrossQuote | null, busy: '' as '' | 'pricing' | 'signing' | 'buying', note: '', timer: 0, seq: 0 };
   /**
@@ -1372,8 +1398,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return row;
       }
       // The other way round (owner 2026-12-18): USDC on BNB Chain, Ethereum, Base or Polygon buys this Solana token, no SOL needed.
-      const toSol = s.chain === 'solana' && s.to && evm.account && host.getAddress()
-        ? evmToSolanaPanel({ held, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress()!, evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
+      // And for a token on Ethereum, BNB Chain, Base or Polygon, with the USDC on one of the others.
+      const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
+      const toSol = s.to && evm.account && (s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId))
+        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
         : null;
       if (toSol) {
         row.append(toSol);
@@ -1577,17 +1605,23 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const all = el('button', { class: 'wapp__netbtn wapp__netbtn--all', attrs: { type: 'button', title: 'All networks', 'aria-pressed': String(listChain === ''), 'aria-label': 'All networks' } });
       all.append(el('img', { attrs: { src: '/assets/logo-mark.png', alt: '', width: '36', height: '36', draggable: 'false' } }));
       all.addEventListener('click', () => {
+        // On a token page, the logo goes to Discover for every network.
+        markets.leavePage();
         markets.setChain('');
         renderRail();
       });
       railEl.append(all);
     }
-    for (const id of CHAIN_IDS) {
+    for (const id of SCREEN_CHAIN_IDS) {
       const off = runtime.loaded && !isChainEnabled(id);
       const pressed = railView === 'swap' ? s.chain === id : listChain === id;
       const b = el('button', { class: 'wapp__netbtn', attrs: { type: 'button', title: off ? `${CHAINS[id].name} (switched off)` : CHAINS[id].name, 'data-off': String(off), 'aria-pressed': String(pressed), 'aria-label': `${CHAINS[id].name}${off ? ', switched off' : ''}` } });
       b.append(el('img', { attrs: { src: `/assets/chains/${id}.png`, alt: '', width: '36', height: '36', draggable: 'false' } }));
-      b.addEventListener('click', () => selectChain(id));
+      b.addEventListener('click', () => {
+        // On a token page, a network's logo goes to Discover for that network.
+        if (railView === 'markets') markets.leavePage();
+        selectChain(id);
+      });
       railEl.append(b);
     }
     if (railView === 'markets') {
@@ -1839,7 +1873,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       again.addEventListener('click', () => void repeatSwap(last));
       card.append(el('div', { class: 'wapp__row' }, [again]));
     }
-    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: '0.0', autocomplete: 'off', 'aria-label': 'Amount to pay' } });
+    const simple = simpleBuy();
+    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
     amount.value = s.amount;
     amount.addEventListener('input', () => {
       s.amount = amount.value;
@@ -1852,7 +1887,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     card.append(
       el('div', { class: 'wapp__swap-box' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You pay' }), tokenNote('from')]),
-        el('div', { class: 'wapp__swap-main' }, [tokenButton('from'), amount]),
+        el('div', { class: 'wapp__swap-main' }, simple ? [el('span', { class: 'wapp__swap-dollar', text: '$' }), amount] : [tokenButton('from'), amount]),
         pickerSlot('from'),
         shareRow(),
       ]),
@@ -1873,8 +1908,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // The amount to receive fills in by itself as soon as a price is read.
     const reading = s.phase === 'quoting' && rawAmount() !== null;
     const estimate = s.quote && s.to && s.phase !== 'idle' && s.phase !== 'quoting' ? shortAmount(fromSmallestUnit(s.quote.expectedOut, s.to.decimals)) : reading ? '…' : '0.0';
+    // The simple buy says what the amount buys in one line instead of the receive box (hidden by the page's CSS).
+    if (simple && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
+    swapPanel.toggleAttribute('data-simple', simple);
     card.append(
-      el('div', { class: 'wapp__swap-box' }, [
+      el('div', { class: 'wapp__swap-box wapp__swap-receive' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You receive' }), tokenNote('to')]),
         el('div', { class: 'wapp__swap-main' }, [tokenButton('to'), el('output', { class: 'wapp__swap-out', text: estimate })]),
         pickerSlot('to'),
@@ -2228,7 +2266,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.phase === 'quoted' && s.error) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' && s.error && amountIn !== null && s.from && s.to) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' || s.phase === 'quoting' || s.phase === 'preparing') {
-      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : 'Enter an amount') : problem ? problem : 'Getting the best price…';
+      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
       actions.append(btn(label, () => undefined, true));
       return;
     }
@@ -2252,11 +2290,28 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   /** Keeps the cursor in the amount box when the screen is redrawn around it (a quiet price refresh, a result arriving). */
+  /**
+   * On a token page the card waits, with its receive box, switch and main button hidden, until it knows which way this person buys:
+   * the usual swap (money on this network) or a one-step panel from another network. Otherwise a refresh showed the usual card for a
+   * moment before the panel replaced it (owner 2026-12-18). Never longer than DECIDE_MS; a signed-out visitor sees the card at once.
+   */
+  function markDeciding(): void {
+    const left = embedAt + DECIDE_MS - Date.now();
+    let deciding = false;
+    if (embedAt > 0 && left > 0 && swapEmbedded && accountFor(s.chain)) {
+      const bal = currentBalance();
+      deciding = !s.from || !s.to || bal === null || (bal === 0n && (!crossKnown || heldRows().length === 0));
+    }
+    swapPanel.toggleAttribute('data-deciding', deciding);
+    clearTimeout(decideTimer);
+    if (deciding) decideTimer = setTimeout(render, left + 20);
+  }
   function render(): void {
     const active = document.activeElement;
     const inAmount = active instanceof HTMLInputElement && active.classList.contains('wapp__swap-amount');
     const caret = inAmount ? active.selectionStart : null;
     renderSwap();
+    markDeciding();
     if (inAmount) {
       const again = swapPanel.querySelector<HTMLInputElement>('.wapp__swap-amount');
       if (again) {
@@ -2374,6 +2429,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let page = false;
+    /** Leaves the open token page for the list (set while one is open). */
+    let leave: (() => void) | null = null;
     const tokenPage = createTokenPage();
     // A finger landing on a token row starts reading that token at once (its pool, numbers and the chart library), so the page that
     // the tap opens a moment later is usually ready. Rows carry their key as "chain:address" (tableRowKey).
@@ -2406,7 +2463,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const rowKey = (chain: ChainId, address: string): string => `${chain}:${chain === 'solana' ? address : address.toLowerCase()}`;
     let tableEl: HTMLElement | null = null;
     /** The all-networks list (the Aretia mark) is the board: four network columns. A single network chosen from the rail keeps the table. */
-    let fourthChain: FourthChain = 'base';
+    let fourthChain: FourthChain = 'robinhood';
     /** The tokens that only fill up a short column (keys), as opposed to the tab's own. */
     let boardFill = new Set<string>();
     /** When the overview cards' sample was last asked for, so a failing read is not repeated at every redraw. */
@@ -3018,6 +3075,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const st = r.risk?.status ?? 'unknown';
         if (f.hideRisky && f.risk !== 'high' && f.risk !== 'restricted' && (st === 'high' || st === 'restricted')) return false;
         // Tokens that name themselves as fakes, and thin pools with an impossible day (src/swings/market/junk.ts); a star keeps one listed.
+        if (HIDDEN_ON_SCREENS.has(r.chain)) return false;
         if (f.hideRisky && m.kind !== 'favourites' && !f.risk && looksJunk(r)) return false;
         if (f.risk && st !== f.risk) return false;
         // "Bullish only" is a filter the person turned on, with its rule written on the page (market/bullish.ts).
@@ -3128,21 +3186,25 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** A row was clicked: the token page opens in place of the list, with a way back. */
     function openRow(r: MarketRow): void {
       const rec = records.get(rowKey(r.chain, r.address));
-      const riskNote = r.risk
-        ? r.risk.score === null
-          ? 'Aretia: not enough data to rate this token. That is not a good sign or a bad one.'
-          : `Aretia rating: ${r.risk.label} (${ratingView(r, 'done').band}). Behind the colour is a concern score of ${r.risk.score}/100; higher means more concerns.`
-        : 'Aretia has not rated this token yet. That is not a good sign or a bad one.';
       page = true;
       draw();
       target.scrollIntoView({ block: 'start' });
+      const back = (): void => {
+        leave = null;
+        // The address bar goes back to the list, so a copied link opens the list and not the token that was left.
+        if (parseMarketsHash(hashNow()) || /^\/wallet\/[a-z]+\/[^/]+\/?$/.test(location.pathname)) window.history.replaceState(window.history.state, '', '/wallet#/swings');
+        tokenPage.close();
+        page = false;
+        draw();
+        panel.refresh();
+      };
+      leave = back;
       void tokenPage.open({
         chain: r.chain,
         address: r.address,
         symbol: r.symbol,
         name: r.name,
         icon: r.icon ?? rec?.logo ?? null,
-        riskNote,
         onSwap: swapHandler(r),
         mountSwap: (host, side) => embedSwap(host, r, rec, side),
         holding: () => {
@@ -3153,14 +3215,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         },
         favourite: { on: () => favourites.has(r.chain, r.address), toggle: () => toggleFavourite(r) },
         unmountSwap: releaseSwap,
-        onBack: () => {
-          // The address bar goes back to the list, so a copied link opens the list and not the token that was left.
-          if (parseMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', '/wallet#/swings');
-          tokenPage.close();
-          page = false;
-          draw();
-          panel.refresh();
-        },
+        onBack: back,
       });
     }
 
@@ -3723,6 +3778,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       },
       /** The network the lists are filtered to: a chain, or '' for every network. */
       chain: (): '' | ChainId => m.chain,
+      /** Closes an open token page and shows the list (a network logo was clicked on it, owner 2026-12-18). */
+      leavePage(): void {
+        leave?.();
+      },
       /** The exchange the lists are filtered to (a key of VENUES), or '' for every exchange. */
       venue: (): string => venuePick,
       setVenue(v: string): void {
@@ -3921,6 +3980,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     embedHost = null;
     if (!swapEmbedded) return;
     swapEmbedded = false;
+    embedMint = '';
     // The slippage worked out for that token does not follow the person to the next swap they open.
     s.marketSlippage = null;
     if (!s.slippageTouched) s.slippageBps = defaultSlippageBps(false);
@@ -3945,7 +4005,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       symbol: t.symbol,
       name: t.name,
       icon: t.icon,
-      riskNote: null,
       hideBack: true,
       onBack: () => undefined,
       onSwap: () => undefined,
@@ -3963,6 +4022,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function embedSwap(host: HTMLElement, r: MarketRow, rec: { logo?: string | null; decimals?: number | null } | undefined, side: 'buy' | 'sell' = 'buy'): void {
     closeSwapDialog();
     swapEmbedded = true;
+    embedAt = Date.now();
+    embedMint = side === 'buy' ? r.address : '';
     embedHost = host;
     lentFrom = null;
     host.append(swapPanel);
@@ -3975,9 +4036,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Selling: once the token is chosen, the two sides are switched as the card's own switch button does.
     // The other side is the network's coin (or its first stablecoin when the token is the coin itself), never a token left over from
     // an earlier trade.
+    // USDC pays on every network (owner 2026-12-18), unless the token is USDC itself (then the network's coin).
     const base = (): TokenInfo => {
       const { coin, stables } = essentialTokens(r.chain);
-      return coin.mint.toLowerCase() === r.address.toLowerCase() && stables[0] ? stables[0] : coin;
+      const usdc = stables.find((t) => t.symbol.toUpperCase() === 'USDC') ?? stables[0];
+      return usdc && usdc.mint.toLowerCase() !== r.address.toLowerCase() ? usdc : coin;
     };
     void chosen.then(() => {
       if (s.to?.mint !== r.address) return;
@@ -3987,7 +4050,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Selling: the token pays, the coin is received.
         s.from = s.to;
         s.to = base();
-      } else if (!basic(s.from) || s.from?.mint.toLowerCase() === r.address.toLowerCase()) s.from = base();
+      } else if (!basic(s.from) || s.from?.mint.toLowerCase() === r.address.toLowerCase() || s.from?.mint.toLowerCase() !== base().mint.toLowerCase()) s.from = base();
       else return;
       s.picker = null;
       s.amount = '';

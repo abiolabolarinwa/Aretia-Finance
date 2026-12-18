@@ -1555,6 +1555,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     ['pump', 'Pump.fun', 'pump', ['solana']],
     ['raydium', 'Raydium', 'raydium', ['solana']],
     ['orca', 'Orca', 'orca', ['solana']],
+    ['meteora', 'Meteora', 'meteora', ['solana']],
     ['uniswap', 'Uniswap', 'uniswap', ['ethereum', 'base', 'polygon', 'bnb']],
     ['pancakeswap', 'PancakeSwap', 'pancakeswap', ['bnb', 'ethereum', 'base']],
   ];

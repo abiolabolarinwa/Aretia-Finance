@@ -11,6 +11,7 @@ const LOGOS: [RegExp, string][] = [
   [/aerodrome/i, 'aerodrome'],
   [/quickswap/i, 'quickswap'],
   [/pump/i, 'pump'],
+  [/meteora/i, 'meteora'],
 ];
 
 /** The logo file of the exchange a venue name belongs to, or null when there is none. */

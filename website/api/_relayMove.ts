@@ -123,7 +123,8 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     const mint = p.action === 'buy-solana' ? p.mint : p.token;
     const toSolana = dest === RELAY_SOLANA.chainId;
     if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
-    if (typeof dest !== 'number' || (!toSolana && !RELAY_SOURCES[dest]) || dest === originChainId) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
+    // Same network allowed for buy-token (owner 2026-12-18: one Buy box on every chain): Relay swaps USDC to the token there.
+    if (typeof dest !== 'number' || (!toSolana && !RELAY_SOURCES[dest]) || (toSolana && dest === originChainId)) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
     if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
     const addr = toSolana ? SOLANA_ADDRESS : EVM_ADDRESS;
     if (typeof solanaRecipient !== 'string' || !addr.test(solanaRecipient)) return fail(400, 'recipient', 'Invalid receiving address.', headers);
@@ -146,6 +147,20 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         appFees: [ARETIA_APP_FEE],
         ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
       }),
+    };
+  } else if (p.action === 'sell-token') {
+    // Sell (owner 2026-12-18): a token on Ethereum, BNB Chain, Base or Polygon becomes that network's USDC, paid to the same wallet,
+    // with Aretia's 0.58%. The browser names the network, the token, the amount (in the token's units) and its wallet; nothing else.
+    const { originChainId, amount, user, token } = p;
+    if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
+    if (typeof token !== 'string' || !EVM_ADDRESS.test(token) || token.toLowerCase() === RELAY_SOURCES[originChainId]) return fail(400, 'token', 'Invalid token.', headers);
+    if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    url = RELAY_QUOTE_URL;
+    init = {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ user, recipient: user, originChainId, destinationChainId: originChainId, originCurrency: token, destinationCurrency: RELAY_SOURCES[originChainId], amount, tradeType: 'EXACT_INPUT', appFees: [ARETIA_APP_FEE] }),
     };
   } else {
     const { originChainId, amount, user } = p;

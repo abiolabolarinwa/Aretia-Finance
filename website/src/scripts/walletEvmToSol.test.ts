@@ -19,3 +19,21 @@ describe('evm to solana buy', () => {
     expect(dollarUnits('1.234', 6)).toBeNull();
   });
 });
+
+import { heldTokenUsd, sellUnits } from './walletEvmToSol';
+describe('one-box sell', () => {
+  it('prefers USDC on the token network', () => {
+    const held = [
+      { chain: 'bnb', address: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', symbol: 'USDC', decimals: 18, value: 20 },
+      { chain: 'base', address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', symbol: 'USDC', decimals: 6, value: 3 },
+    ];
+    expect(pickSource(held, 8453)?.src.chainId).toBe(8453);
+    expect(pickSource(held, 1)?.src.chainId).toBe(56);
+  });
+  it('turns dollars into token units, all of it at Max', () => {
+    expect(sellUnits(5, 10, 1000n)).toBe(500n);
+    expect(sellUnits(10, 10, 1000n)).toBe(1000n);
+    expect(sellUnits(0, 10, 1000n)).toBeNull();
+    expect(heldTokenUsd([{ chain: 'ethereum', address: '0xABC', symbol: 'X', decimals: 18, value: 7 }], 1, '0xabc')).toBe(7);
+  });
+});

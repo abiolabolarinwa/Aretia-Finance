@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keysFromSignature } from './engine';
+import { keysFromSignature, poiNodes } from './engine';
 
 describe('keysFromSignature', () => {
   const sig = '0x' + 'ab'.repeat(65);
@@ -14,5 +14,13 @@ describe('keysFromSignature', () => {
   });
   it('never changes (a change would strand every private balance)', () => {
     expect(keysFromSignature(sig).mnemonic).toBe('bag kidney cluster food desk capable rail dice fish column street sure');
+  });
+});
+
+describe('poiNodes', () => {
+  it('uses the docs default unless own https nodes are set', () => {
+    expect(poiNodes(undefined)).toEqual(['https://ppoi.fdi.network']);
+    expect(poiNodes('http://insecure.example, ')).toEqual(['https://ppoi.fdi.network']);
+    expect(poiNodes('https://a.example, https://b.example')).toEqual(['https://a.example', 'https://b.example']);
   });
 });

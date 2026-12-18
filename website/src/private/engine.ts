@@ -15,13 +15,20 @@ export const TESTNET = import.meta.env.PUBLIC_PRIVATE_MODE_TESTNET === '1';
 export const net = (chain: PrivateChainId) => privateNetwork(chain, TESTNET);
 
 /**
- * Railgun proof-of-innocence nodes (deposits from listed stolen or sanctioned funds cannot be spent privately). Set at build
- * time in PUBLIC_RAILGUN_POI_NODES (comma-separated); Private mode will not start without at least one.
+ * Railgun proof-of-innocence nodes (deposits from listed stolen or sanctioned funds cannot be spent privately). The default
+ * is the public aggregator node Railgun's developer docs use in their engine setup ("run by the community", not a Railgun
+ * guarantee): docs.railgun.org/developer-guide/wallet/getting-started/5.-start-the-railgun-privacy-engine. Set
+ * PUBLIC_RAILGUN_POI_NODES (comma-separated https URLs) to use other nodes, such as Aretia's own.
  */
-const POI_NODES = String(import.meta.env.PUBLIC_RAILGUN_POI_NODES ?? '')
-  .split(',')
-  .map((u) => u.trim())
-  .filter((u) => /^https:\/\//.test(u));
+export const DEFAULT_POI_NODES = ['https://ppoi.fdi.network'];
+export function poiNodes(setting: string | undefined): string[] {
+  const own = String(setting ?? '')
+    .split(',')
+    .map((u) => u.trim())
+    .filter((u) => /^https:\/\/[^\s/]+/.test(u));
+  return own.length ? own : DEFAULT_POI_NODES;
+}
+const POI_NODES = poiNodes(import.meta.env.PUBLIC_RAILGUN_POI_NODES);
 
 export interface SignFn {
   (message: string): Promise<string>;
@@ -42,7 +49,6 @@ let started: Promise<Wallet> | null = null;
 /** Starts the engine once per page: browser storage, proof files cached in the browser, prover, network readers. */
 function start(): Promise<Wallet> {
   started ??= (async () => {
-    if (!POI_NODES.length) throw new Error('Private mode is not set up on this site yet.');
     // The engine expects Node's globals; give it the browser equivalents before it loads.
     const g = globalThis as unknown as { global?: unknown; Buffer?: unknown; process?: { env: Record<string, string>; version: string; browser: boolean; nextTick?: unknown } };
     g.global ??= globalThis;

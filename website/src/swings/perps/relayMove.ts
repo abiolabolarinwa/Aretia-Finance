@@ -111,7 +111,12 @@ export interface BuyTarget {
 /** The least share of the dollars going in that must arrive as the token, by Relay's own dollar figures. */
 export const MIN_BUY_SHARE = 0.9;
 
-export function checkMove(json: unknown, source: MoveSource, amount: bigint, account: string, buy?: BuyTarget): CheckedMove {
+/**
+ * `spend`: the token that leaves the wallet, when it is not the source's USDC (a sell, owner 2026-12-18). Approvals and transfers are
+ * then checked on that token, and a signature step is refused (only USDC can be moved by a signed authorization).
+ */
+export function checkMove(json: unknown, source: MoveSource, amount: bigint, account: string, buy?: BuyTarget, spend?: string): CheckedMove {
+  if (spend) source = { ...source, usdc: spend.toLowerCase(), permit: false };
   const me = account.toLowerCase();
   const bad = (why: string): never => {
     throw new Error(`${why} Nothing was sent.`);
@@ -187,9 +192,9 @@ function checkSteps(o: Record<string, unknown>, source: MoveSource, amount: bigi
           if (n > amount) bad('Relay asked to approve more than you entered.');
           label = 'Approve';
         } else if (sel === '0xa9059cbb') {
-          if (who !== RELAY_SOLVER && !(who && RELAY_CONTRACTS.has(who))) bad('Relay asked to send your USDC to an address Aretia does not recognise.');
+          if (who !== RELAY_SOLVER && !(who && RELAY_CONTRACTS.has(who))) bad('Relay asked to send your tokens to an address Aretia does not recognise.');
           if (n > amount) bad('Relay asked to send more than you entered.');
-        } else bad('Relay asked for a USDC call Aretia does not expect.');
+        } else bad('Relay asked for a token call Aretia does not expect.');
       } else if (!RELAY_CONTRACTS.has(to)) bad('Relay asked to call a contract Aretia does not recognise.');
       out2.push({ kind: 'tx', to, data, value: '0x0', chainId: source.chainId, label });
     }

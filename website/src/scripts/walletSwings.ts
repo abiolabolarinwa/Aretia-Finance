@@ -1241,6 +1241,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   let embedAt = 0;
   /** The token whose page the card is on ('' when it is not on one). */
   let embedMint = '';
+  /** The token of the page the card is on, and which side the page's Buy / Sell buttons chose. */
+  let embedToken = '';
+  let embedSide: 'buy' | 'sell' = 'buy';
   /**
    * Buying a token on its own page with a dollar coin on the same network: the card looks like the one-step panel (owner 2026-12-18),
    * an amount in dollars, what it buys, one button. The paying coin, the switch and the receive box are left out.
@@ -1369,12 +1372,50 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   /** Under "You pay": what is held, and 10% / 50% / Max buttons for filling the amount in one tap. */
+  /** Buy / Sell above the card on a token page (owner 2026-12-18): switches which side the page's token is on. */
+  function sideTabs(): HTMLElement {
+    const tabs = el('div', { class: 'wapp-xbuy__tabs', attrs: { role: 'tablist' } });
+    for (const m of ['buy', 'sell'] as const) {
+      const b = el('button', { class: `wapp-xbuy__tab${embedSide === m ? ' is-on' : ''}`, text: m === 'buy' ? 'Buy' : 'Sell', attrs: { type: 'button', role: 'tab', 'aria-selected': String(embedSide === m) } });
+      b.addEventListener('click', () => {
+        if (embedSide === m) return;
+        embedSide = m;
+        const tokenPays = s.from?.mint.toLowerCase() === embedToken.toLowerCase();
+        if ((m === 'sell') !== tokenPays) {
+          const was = s.from;
+          s.from = s.to;
+          s.to = was;
+        }
+        embedMint = m === 'buy' ? embedToken : '';
+        s.picker = null;
+        s.amount = '';
+        resetQuote();
+        render();
+      });
+      tabs.append(b);
+    }
+    return tabs;
+  }
   function shareRow(): HTMLElement {
     const row = el('div', { class: 'wapp__swap-quick' });
     if (!s.from) return row;
     const held = heldRows();
     const total = totalOf(held);
     if (held.length > 0) row.append(el('span', { class: 'wapp__swap-total', text: `Pay with: Your balance ${total.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` }));
+    // One Buy / Sell box on a token page (owner 2026-12-18), on every network where Relay can do it: USDC on this network or another
+    // buys the token; the token sells for this network's USDC. Elsewhere, and where it cannot, the full card below.
+    if (swapEmbedded && evm.account) {
+      const tok = embedMint ? (s.to?.mint === embedMint ? s.to : null) : s.from;
+      const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
+      const okChain = s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId);
+      const one = tok && okChain
+        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: tok.mint, symbol: tok.symbol, decimals: tok.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, mode: embedToken ? embedSide : undefined, provider: evm.provider as unknown as Eip1193Request })
+        : null;
+      if (one) {
+        row.append(one);
+        return row;
+      }
+    }
     loadBalance();
     const bal = currentBalance();
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
@@ -1884,6 +1925,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       } else updateActions();
       scheduleAuto();
     });
+    if (swapEmbedded && embedToken) card.append(sideTabs());
     card.append(
       el('div', { class: 'wapp__swap-box' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You pay' }), tokenNote('from')]),
@@ -1996,19 +2038,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     more.addEventListener('toggle', () => {
       detailsOpen = more.open;
     });
-    if (crossTrade) {
-      // Cross-chain trading is switched on for this build: offer it, with the token on screen already filled in.
-      const across = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Buy this with a token on another network', attrs: { type: 'button' } });
-      const target = s.to;
-      const chain = s.chain;
-      across.addEventListener('click', () => {
-        location.hash = '#/send';
-        showPayTab('transfer');
-        showTransferMode('trade');
-        if (target) crossTrade.prefill(chain, target.mint);
-      });
-      more.append(banner('info', `Same-chain swap on ${info.name}. To pay with a token on another network, use a cross-chain trade: swap to USDC, move it across, swap again, each step signed by you.`), across);
-    } else more.append(banner('info', `Same-chain swap on ${info.name}. Cross-chain swaps are not available yet.`));
+    // Details hold only the slippage and what follows it (owner 2026-12-18).
     const slip = el('div', { class: 'wapp__slip', attrs: { role: 'group', 'aria-label': 'Slippage' } });
     slip.append(el('span', { class: 'wapp__eyebrow', text: 'Slippage' }));
     for (const bps of SLIPPAGE_PRESETS_BPS) {
@@ -3981,6 +4011,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (!swapEmbedded) return;
     swapEmbedded = false;
     embedMint = '';
+    embedToken = '';
     // The slippage worked out for that token does not follow the person to the next swap they open.
     s.marketSlippage = null;
     if (!s.slippageTouched) s.slippageBps = defaultSlippageBps(false);
@@ -4024,6 +4055,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     swapEmbedded = true;
     embedAt = Date.now();
     embedMint = side === 'buy' ? r.address : '';
+    embedToken = r.address;
+    embedSide = side;
     embedHost = host;
     lentFrom = null;
     host.append(swapPanel);

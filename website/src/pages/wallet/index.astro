@@ -5530,6 +5530,22 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .nav-assets__sec { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
     .nav-assets__sectitle { display: block; padding: 10px 8px 4px; font-size: 12px; color: var(--color-muted); }
     .nav-assets__sec .nav-assets__sectitle { padding-top: 0; }
+    /* Compact (owner 2026-12-18): one-line rows, no subtitles, transfer buttons side by side, smaller total. */
+    .nav-assets__panel { padding: 10px; }
+    .nav-assets__who { padding: 0 4px 8px; }
+    .nav-assets__over { padding: 10px 12px; border-radius: 12px; }
+    .nav-assets__total { font-size: 24px; }
+    .nav-assets__panel .nav-assets__foot { padding: 8px 0; }
+    .nav-assets__panel .nav-assets__foot .nav-balance__btn { height: 36px; }
+    .nav-assets__sec { padding: 6px 0; }
+    .nav-assets__sectitle { padding: 6px 8px 2px; font-size: 11px; }
+    .nav-assets__link > span, .nav-assets__transfer button small { display: none !important; }
+    .nav-assets__link { padding: 7px 8px !important; min-height: 0 !important; }
+    .nav-assets__transfer { grid-template-columns: 1fr 1fr; gap: 6px; }
+    .nav-assets__transfer .nav-assets__sectitle { grid-column: 1 / -1; }
+    .nav-assets__transfer button { padding: 8px 10px !important; min-height: 0 !important; justify-content: center; }
+    .nav-assets__row { padding: 6px 8px; }
+    .nav-assets__signout { margin-top: 8px; min-height: 38px; font-size: 14px; }
     .nav-assets__link { display: grid; gap: 1px; padding: 9px 10px; text-align: left; font: inherit; color: var(--color-strong); background: none; border: 0; border-radius: 10px; cursor: pointer; }
     .nav-assets__link strong { font-size: 14px; }
     .nav-assets__link span { font-size: 12px; color: var(--color-muted); }
@@ -6615,13 +6631,26 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
 
   /* Token page, buying with a dollar coin on the same network: the same look as the one-step panel (owner 2026-12-18). */
   [data-simple] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  /* Swap page, Apple-style (owner 2026-12-18): flat sections split by one hairline, big amounts, a small round switch, one tall button. */
+  [data-flat] .wapp__swap-box { padding: 10px 2px; gap: 4px; background: transparent; border: 0; border-radius: 0; }
+  [data-flat] .wapp__swap-receive { border-top: 1px solid var(--color-border); }
+  [data-flat] .wapp__swap-box .wapp__eyebrow { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--color-ink-soft, #64748b); }
+  [data-flat] .wapp__swap-amount, [data-flat] .wapp__swap-out { font-size: 32px !important; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); }
+  [data-flat] .wapp__swap-flip { width: 32px; height: 32px; margin: -16px auto; position: relative; z-index: 1; border-radius: 50%; background: var(--color-bg); border: 1px solid var(--color-border); }
+  [data-flat] .wapp__swap-total { display: none; }
+  [data-flat] .wapp__swap-quick .wapp__chip { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
+  [data-flat] .wapp__swap-go, [data-flat] .wapp__swap-go .wapp__btn { border-radius: 14px; min-height: 50px; font-size: 16px; font-weight: 600; }
+  [data-flat] .wapp__swap-more summary { font-size: 13px; color: var(--color-ink-soft, #64748b); }
   /* Token page, Apple-style (owner 2026-12-18): no boxes, one big amount, a quiet balance line, what you get, one button. */
   [data-page] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
   [data-page] .wapp__swap-box { padding: 4px 2px; gap: 2px; background: transparent; border: 0; }
   [data-page] .wapp__swap-box > .wapp__row:first-child { display: none; }
   [data-page] .wapp__swap-main { justify-content: flex-start; align-items: baseline; gap: 6px; }
   [data-page] .wapp__swap-amount, [data-page] .wapp__swap-dollar { font-size: 34px !important; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); text-align: left; }
-  [data-page] .wapp__swap-unit { font-size: 16px; font-weight: 600; color: var(--color-ink-soft, #64748b); }
+  /* The one-step box has its own amount: the card's big amount and its lines step aside, so there is one $ row (owner 2026-12-18). */
+  [data-onebox] :is(.wapp__swap-main, .wapp__swap-get, .wapp__swap-go, .wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  [data-nothing] :is(.wapp__swap-go, .wapp__swap-get, .wapp__banner) { display: none !important; }
+  [data-page] .wapp__swap-unit { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;  font-size: 16px; font-weight: 600; color: var(--color-ink-soft, #64748b); }
   [data-page] .wapp__swap-quick { gap: 6px; }
   [data-page] .wapp__swap-quick .wapp__chip { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
   [data-page] .wapp__swap-get { margin: 0 2px; font-size: 14px; color: var(--color-ink-soft, #64748b); }

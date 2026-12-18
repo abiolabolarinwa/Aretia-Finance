@@ -161,11 +161,6 @@ export function initTopBar(): void {
     ['dashboard', 'Wallet', 'Tokens on every network'],
     ['perps', 'Perps account', 'Margin and open positions'],
   ]);
-  const products = section('More', [
-    ['giftcard', 'GiftCards', 'Cards you sent and received'],
-    ['launchbox', 'Launch Box', 'Tokens you launched'],
-    ['activity', 'Transactions', 'Everything you did'],
-  ]);
   const holdTitle = el('span', 'nav-assets__sectitle', 'Holdings');
   // Who this is: the person's mark and @username, as on the account card (copied from it, so it follows a new username).
   const who = el('div', 'nav-assets__who');
@@ -208,7 +203,7 @@ export function initTopBar(): void {
     });
     transfer.append(b);
   }
-  panel.append(who, over, foot, transfer, accounts, holdTitle, list, products, signOutCard);
+  panel.append(who, over, foot, transfer, accounts, holdTitle, list, signOutCard);
   cash.append(assetsBtn, panel);
   // Computers: Deposit on its own beside Assets, the first thing to see.
   const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');

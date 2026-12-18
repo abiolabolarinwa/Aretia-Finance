@@ -4972,6 +4972,27 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-tk__chip.is-down { color: var(--tk-down); }
   .wpp-tk__settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
   .wpp-tk__foot { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 6px; margin: 0 -4px; padding: 10px 4px calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--color-surface-2, var(--color-bg)) 75%, transparent); }
+  /* Compact order card (owner 2026-12-18): tighter gaps, smaller inputs, chips and button, a shorter outcome panel. */
+  .wpp-tk { gap: 8px; }
+  .wpp-tk__field { gap: 4px; }
+  .wpp-tk__seg button, .wpp-tk__seg > * { min-height: 32px; font-size: 13px; }
+  .wpp-tk__xcards { gap: 6px; }
+  .wpp-tk__xcard { gap: 6px; padding: 8px 10px; }
+  .wpp-tk__xrow { min-height: 38px; }
+  .wpp-tk__xin { font-size: 16px; }
+  .wpp-tk__xchip { min-height: 28px; font-size: 12px; }
+  .wpp-tk__chip { min-height: 28px; padding: 0 10px; font-size: 12px; }
+  .wpp-tk__lev { gap: 4px; }
+  .wpp-tk__sum { padding: 2px 10px; font-size: 13px; }
+  .wpp-tk__out { gap: 8px; padding: 10px; border-radius: 12px; }
+  .wpp-tk__runway { height: 52px; }
+  .wpp-tk__track { top: 24px; }
+  .wpp-tk__dot { top: 20px; }
+  .wpp-tk__wiresult { font-size: 20px; }
+  .wpp-tk__sc { padding: 6px 4px; }
+  .wpp-tk__settings { gap: 6px; }
+  .wpp-tk__go { min-height: 44px; font-size: 15px; }
+  .wpp-tk__foot { gap: 4px; padding-top: 6px; }
   .wpp-tk__go { display: grid; place-items: center; gap: 1px; }
   .wpp-tk__goline { font-size: 12px; font-weight: 500; opacity: 0.9; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
   /* The order ticket with Aretia's keypad: head, the amount large in the middle, the leverage track, liquidation and exits on one line,

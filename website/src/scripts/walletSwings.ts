@@ -1372,6 +1372,25 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   /** Under "You pay": what is held, and 10% / 50% / Max buttons for filling the amount in one tap. */
+  /** Short notes under the card on a token page (owner 2026-12-18, as fomo does): which network the token is on and what that means, and a warning when it is unverified. */
+  const NETWORK_NOTE: Partial<Record<ChainId, string>> = {
+    solana: 'This token is on Solana: trades usually settle in seconds and network costs are tiny.',
+    ethereum: 'This token is on Ethereum, where network costs are higher and trades can take longer. Those costs go to the network, not to Aretia.',
+    bnb: 'This token is on BNB Chain: network costs are low and trades settle in seconds.',
+    polygon: 'This token is on Polygon: network costs are very low and trades settle in seconds.',
+    base: 'This token is on Base: network costs are very low and trades settle in seconds.',
+  };
+  function tokenNotes(): HTMLElement {
+    const box = el('div', { class: 'wapp-tnotes' });
+    const tip = NETWORK_NOTE[s.chain] ?? `This token is on ${CHAINS[s.chain].name}. Network costs go to the network, not to Aretia.`;
+    box.append(el('div', { class: 'wapp-tnotes__row', attrs: { title: tip, tabindex: '0' } }, [el('span', { text: `${CHAINS[s.chain].name} token` }), el('span', { class: 'wapp-tnotes__i', text: 'i' }), el('span', { class: 'wapp-tnotes__tip', text: tip })]));
+    const tok = [s.from, s.to].find((t) => t && t.mint.toLowerCase() === embedToken.toLowerCase());
+    if (tok && tok.verified !== true) {
+      const warn = 'Aretia has not verified this token. Check its address and links before you trade, and only use money you can afford to lose.';
+      box.append(el('div', { class: 'wapp-tnotes__row wapp-tnotes__row--warn', attrs: { title: warn, tabindex: '0' } }, [el('span', { text: '⚠ Unverified token' }), el('span', { class: 'wapp-tnotes__i', text: 'i' }), el('span', { class: 'wapp-tnotes__tip', text: warn })]));
+    }
+    return box;
+  }
   /** Buy / Sell above the card on a token page (owner 2026-12-18): switches which side the page's token is on. */
   function sideTabs(): HTMLElement {
     const tabs = el('div', { class: 'wapp-xbuy__tabs', attrs: { role: 'tablist' } });
@@ -1896,6 +1915,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         render();
       });
     }
+    // Buy / Sell first, before connecting too, so the page always says what the card does.
+    if (swapEmbedded && embedToken) card.append(sideTabs());
     if (isEvm(s.chain)) card.append(evmConnect());
     if (!address) {
       if (!isEvm(s.chain)) {
@@ -1925,7 +1946,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       } else updateActions();
       scheduleAuto();
     });
-    if (swapEmbedded && embedToken) card.append(sideTabs());
     card.append(
       el('div', { class: 'wapp__swap-box' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You pay' }), tokenNote('from')]),
@@ -2086,6 +2106,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       for (const n of summarizeQuote(q).notes) if (!n.startsWith('No Aretia fee')) more.append(el('p', { class: 'wapp__fine', text: n }));
     }
     card.append(more);
+    if (swapEmbedded && embedToken) card.append(tokenNotes());
     // Price orders removed from the swap card (owner 2026-12-15).
     renderPicker();
     updateActions();

@@ -5890,6 +5890,12 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   /* One-step buy across networks in the swap card: an amount in dollars, what it buys, one button. */
   /* One column that may shrink below its content: the amount field's default width (about 20 characters at 26px) made the grid wider
      than the side column, pushing the whole Pay card past its edge. */
+  .wapp-tnotes { display: grid; gap: 6px; margin-top: 10px; }
+  .wapp-tnotes__row { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: var(--color-ink-soft, #64748b); background: var(--color-surface-2, #f1f5f9); cursor: help; }
+  .wapp-tnotes__row--warn { color: #b45309; }
+  .wapp-tnotes__i { margin-left: auto; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; line-height: 14px; text-align: center; }
+  .wapp-tnotes__tip { display: none; position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; width: 240px; padding: 10px 12px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 12px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .wapp-tnotes__row:hover .wapp-tnotes__tip, .wapp-tnotes__row:focus .wapp-tnotes__tip { display: block; }
   .wapp-xbuy__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 8px; border-radius: 12px; background: var(--color-surface-2, #f1f5f9); }
   .wapp-xbuy__tab { padding: 8px 0; border: 0; border-radius: 9px; background: transparent; color: var(--color-ink-soft, #64748b); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
   .wapp-xbuy__tab.is-on { color: #fff; background: #2563eb; }

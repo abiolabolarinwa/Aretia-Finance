@@ -62,7 +62,7 @@ import { deepSnapshot, fetchDeepRows } from '../swings/market/deepList.js';
 import { fetchIndexPage, indexPageOrLastGood, loadPageSize, savePageSize, PAGE_SIZE_CHOICES, pageButtons, showingText, serverSort, indexCovers, type IndexPage, type IndexSort, type IndexWindow } from '../swings/market/pagedList.js';
 import { fetchIndexedPages, fetchNativeList, mergeIndexRows, rankIndexRows } from '../swings/mi/clientRows.js';
 import { createRatingQueue } from './walletRatings.js';
-import { marketFactsOf, ratingView, riskMemory } from '../swings/market/rowRisk.js';
+import { marketFactsOf, riskMemory } from '../swings/market/rowRisk.js';
 import { GeckoMarket, RECENT_MIN, type MarketKind, type Window as MarketWindow } from '../swings/market/gecko.js';
 import { rowsFromFavourites, rowsFromRecords } from '../swings/market/registryRows.js';
 import { applyRatings, fetchRatings } from '../swings/market/ratings.js';
@@ -1235,10 +1235,21 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   /** Shown only after the server said it can pay network fees (asked once). */
   let crossOn = false;
-  void crossBuyAvailable().then((on) => {
-    crossOn = on;
-    if (on) render();
-  });
+  /** True once the server has answered (yes or no), so the token page knows whether the one-step panel could still appear. */
+  let crossKnown = false;
+  /** When the card was last put on a token page, and the redraw that ends its wait (see markDeciding). */
+  let embedAt = 0;
+  let decideTimer: ReturnType<typeof setTimeout> | undefined;
+  const DECIDE_MS = 4_000;
+  void crossBuyAvailable()
+    .then((on) => {
+      crossOn = on;
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      crossKnown = true;
+      render();
+    });
   /** Kept across redraws so typing is not lost: the amount, the latest price and what is happening. */
   const cross = { text: '', quote: null as CrossQuote | null, busy: '' as '' | 'pricing' | 'signing' | 'buying', note: '', timer: 0, seq: 0 };
   /**
@@ -2258,11 +2269,28 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   /** Keeps the cursor in the amount box when the screen is redrawn around it (a quiet price refresh, a result arriving). */
+  /**
+   * On a token page the card waits, with its receive box, switch and main button hidden, until it knows which way this person buys:
+   * the usual swap (money on this network) or a one-step panel from another network. Otherwise a refresh showed the usual card for a
+   * moment before the panel replaced it (owner 2026-12-18). Never longer than DECIDE_MS; a signed-out visitor sees the card at once.
+   */
+  function markDeciding(): void {
+    const left = embedAt + DECIDE_MS - Date.now();
+    let deciding = false;
+    if (embedAt > 0 && left > 0 && swapEmbedded && accountFor(s.chain)) {
+      const bal = currentBalance();
+      deciding = !s.from || !s.to || bal === null || (bal === 0n && (!crossKnown || heldRows().length === 0));
+    }
+    swapPanel.toggleAttribute('data-deciding', deciding);
+    clearTimeout(decideTimer);
+    if (deciding) decideTimer = setTimeout(render, left + 20);
+  }
   function render(): void {
     const active = document.activeElement;
     const inAmount = active instanceof HTMLInputElement && active.classList.contains('wapp__swap-amount');
     const caret = inAmount ? active.selectionStart : null;
     renderSwap();
+    markDeciding();
     if (inAmount) {
       const again = swapPanel.querySelector<HTMLInputElement>('.wapp__swap-amount');
       if (again) {
@@ -3135,11 +3163,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** A row was clicked: the token page opens in place of the list, with a way back. */
     function openRow(r: MarketRow): void {
       const rec = records.get(rowKey(r.chain, r.address));
-      const riskNote = r.risk
-        ? r.risk.score === null
-          ? 'Aretia: not enough data to rate this token. That is not a good sign or a bad one.'
-          : `Aretia rating: ${r.risk.label} (${ratingView(r, 'done').band}). Behind the colour is a concern score of ${r.risk.score}/100; higher means more concerns.`
-        : 'Aretia has not rated this token yet. That is not a good sign or a bad one.';
       page = true;
       draw();
       target.scrollIntoView({ block: 'start' });
@@ -3149,7 +3172,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         symbol: r.symbol,
         name: r.name,
         icon: r.icon ?? rec?.logo ?? null,
-        riskNote,
         onSwap: swapHandler(r),
         mountSwap: (host, side) => embedSwap(host, r, rec, side),
         holding: () => {
@@ -3952,7 +3974,6 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       symbol: t.symbol,
       name: t.name,
       icon: t.icon,
-      riskNote: null,
       hideBack: true,
       onBack: () => undefined,
       onSwap: () => undefined,
@@ -3970,6 +3991,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function embedSwap(host: HTMLElement, r: MarketRow, rec: { logo?: string | null; decimals?: number | null } | undefined, side: 'buy' | 'sell' = 'buy'): void {
     closeSwapDialog();
     swapEmbedded = true;
+    embedAt = Date.now();
     embedHost = host;
     lentFrom = null;
     host.append(swapPanel);

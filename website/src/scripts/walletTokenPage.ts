@@ -21,6 +21,7 @@ import type { MarketRow } from '../swings/market/types.js';
 import { rememberToken } from './walletRecentTokens';
 import { shareButton } from './walletShareButton';
 import { openInsight } from './walletInsights';
+import { linkIconSvg, linkKind } from './tokenLinkIcons';
 
 export interface TokenPageOptions {
   chain: ChainId;
@@ -28,8 +29,6 @@ export interface TokenPageOptions {
   symbol: string;
   name: string;
   icon: string | null;
-  /** Aretia's own note for this token, when it has one (Find Tokens). */
-  riskNote?: string | null;
   /** Null when swaps on this network are switched off. */
   onSwap: (() => void) | null;
   /** Puts the live swap card, with this token chosen, into the given box (the top of the side panel); 'sell' puts the token on the paying side. */
@@ -258,7 +257,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
       const b = el('button', 'wapp-tp__tfbtn', label);
       b.type = 'button';
       b.dataset.tf = code;
-      b.setAttribute('aria-pressed', String(code === '1'));
+      b.setAttribute('aria-pressed', String(code === '15'));
       b.addEventListener('click', () => {
         tv?.setInterval?.(code);
         frames.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
@@ -266,7 +265,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
       frames.append(b);
     }
     parts.chart.replaceChildren(plot, frames, ...(tabsEl ? [tabsEl] : []), tradesHost, ...(detailEl ? [detailEl] : []));
-    tv = mountTvChart(plot, { chain: o.chain, pool, symbol: o.symbol, target: o.address, ...(quoteSymbol ? { quoteSymbol } : {}), priceHint, interval: '1', toolbar: !phone, minimal: phone, fallbackUrl: embedUrl({ network: GECKO_NETWORK[o.chain], pool }), title: `${o.symbol} price chart` });
+    tv = mountTvChart(plot, { chain: o.chain, pool, symbol: o.symbol, target: o.address, ...(quoteSymbol ? { quoteSymbol } : {}), priceHint, interval: '15', toolbar: !phone, minimal: phone, fallbackUrl: embedUrl({ network: GECKO_NETWORK[o.chain], pool }), title: `${o.symbol} price chart` });
     // The pool's recent trades, under the chart.
     trades = mountTrades(tradesHost, { chain: o.chain, pool, symbol: o.symbol, ...(quoteSymbol ? { quoteSymbol } : {}) });
   }
@@ -332,7 +331,11 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
       if (d.links.length > 0) {
         const links = el('div', 'wapp-tp__links');
         for (const l of d.links) {
-          const a = el('a', 'wapp__chip', l.label);
+          // A small round icon; its name shows on hover and is read out by screen readers.
+          const a = el('a', `wapp-tp__link is-${linkKind(l.label, l.url)}`);
+          a.innerHTML = linkIconSvg(linkKind(l.label, l.url));
+          a.title = l.label;
+          a.setAttribute('aria-label', l.label);
           a.href = l.url;
           a.target = '_blank';
           a.rel = 'noopener noreferrer nofollow';
@@ -343,7 +346,6 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     }
     // Pool details sit with the chart that was opened: when the pool opened, what is in it, and the addresses.
     side.append(poolDetailsGroup({ chain: o.chain, address: o.address, pool, ageMs: d?.ageMs ?? null }, d));
-    if (o.riskNote) side.append(el('p', 'wapp-tp__risk', o.riskNote));
     side.append(el('p', 'wapp__fine', 'Anyone can create a token, and Aretia does not endorse the tokens listed. Liquidity can be withdrawn by whoever put it there.'));
   }
 

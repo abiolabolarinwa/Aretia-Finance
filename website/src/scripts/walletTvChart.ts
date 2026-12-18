@@ -257,12 +257,14 @@ export function mountTvChart(
   let currency: 'usd' | 'token' = tokenOnly ? 'token' : canSwitch ? lastCurrency : 'usd';
   host.replaceChildren();
   host.classList.add('wapp-tv');
+  // Every chart opens on 15m (owner 2026-12-18): a timeframe picked on an earlier chart is not carried over.
+  lastInterval = null;
   // The chart asks for its candles in a moment, once the library has loaded; reads for the trades table wait for it.
   holdLowPriority(4_000);
   // Starting up the chart takes a second or so, and it only asks for candles afterwards. Reading them now overlaps the two,
   // so they are usually there the moment the chart asks. (A throwaway datafeed does the reading into a store they share.)
   try {
-    makeFeed(currency, `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol}`, () => undefined, isClosed).warm?.(lastInterval ?? o.interval ?? '1');
+    makeFeed(currency, `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol}`, () => undefined, isClosed).warm?.(lastInterval ?? o.interval ?? '15');
   } catch {
     // Not needed for the chart to work.
   }
@@ -310,7 +312,7 @@ export function mountTvChart(
         });
         buttons.push([r, b]);
       }
-      paint(chart.resolution?.() ?? lastInterval ?? o.interval ?? '1');
+      paint(chart.resolution?.() ?? lastInterval ?? o.interval ?? '15');
       w.activeChart().onIntervalChanged().subscribe(null, (iv) => paint(iv));
     }).catch(() => undefined);
   }
@@ -572,7 +574,7 @@ export function mountTvChart(
           library_path: LIBRARY_PATH,
           datafeed: feed,
           symbol: `${o.chain}:${o.pool}`,
-          interval: lastInterval ?? o.interval ?? '1',
+          interval: lastInterval ?? o.interval ?? '15',
           locale: 'en',
           timezone: 'Etc/UTC',
           theme: currentTheme(),

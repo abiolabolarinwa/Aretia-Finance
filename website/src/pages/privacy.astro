@@ -2,7 +2,7 @@
 import LegalPage from '../components/typography/LegalPage.astro';
 ---
 
-<LegalPage title="Privacy" description="What Aretia Finance collects, why, who it is shared with, and how to have it deleted." updated="4 December 2026">
+<LegalPage title="Privacy" description="What Aretia Finance collects, why, who it is shared with, and how to have it deleted." updated="18 December 2026">
   <h2>Who we are</h2>
   <p>Aretia Finance runs aretiafinance.com, the Aretia app and the Aretia Wallet browser extension. For privacy questions or requests, use the <a href="/contact">contact page</a>. <em>[Legal review required: the legal name and address of the operating entity, and an EU/UK representative if one is needed.]</em></p>
 
@@ -33,9 +33,9 @@ import LegalPage from '../components/typography/LegalPage.astro';
   <ul>
     <li><strong>Hosting:</strong> Cloudflare (website and API) and Hetzner (our data server).</li>
     <li><strong>Blockchain access:</strong> public RPC nodes for each network, wallet-connection services (WalletConnect / Reown) and your own wallet app.</li>
-    <li><strong>Swaps and moving funds:</strong> 0x and other swap routers, and Circle's CCTP (moving USDC between networks).</li>
+    <li><strong>Swaps and moving funds:</strong> 0x and other swap routers, Circle's CCTP (moving USDC between networks), and Relay (relay.link), which moves USDC from BNB Chain into perps and carries some buys between networks.</li>
     <li><strong>Perps:</strong> Hyperliquid, which runs the perps exchange your account is on.</li>
-    <li><strong>Buying and selling with cards or banks:</strong> Onramper and the provider you pick there, when this is switched on. They may ask you for identity checks; we do not receive those documents.</li>
+    <li><strong>Buying and selling with cards or banks:</strong> the card provider shown at the time (currently being chosen; none is switched on), only when you use it. They may ask you for identity checks; we do not receive those documents.</li>
     <li><strong>Prices and token data:</strong> market-data providers and token lists.</li>
     <li><strong>Notifications:</strong> your browser's push service, or Firebase Cloud Messaging in the phone app.</li>
     <li><strong>Forms:</strong> Formspree.</li>

@@ -86,6 +86,7 @@ import { createTokenPage } from './walletTokenPage';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/balance/payWith.js';
+import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
 import { CROSS_CHAINS, SOLANA_STABLES, crossBuyAvailable, crossQuote, crossSend, crossWait, dollarsToUnits, shortTokens, type CrossQuote } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
@@ -1368,6 +1369,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const cross = crossPanel(held);
       if (cross) {
         row.append(cross);
+        return row;
+      }
+      // The other way round (owner 2026-12-18): USDC on BNB Chain, Ethereum, Base or Polygon buys this Solana token, no SOL needed.
+      const toSol = s.chain === 'solana' && s.to && evm.account && host.getAddress()
+        ? evmToSolanaPanel({ held, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress()!, evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
+        : null;
+      if (toSol) {
+        row.append(toSol);
         return row;
       }
       // Say where the money is, not what is missing: "Your $10.99 is on Solana".

@@ -111,6 +111,31 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
       headers: { 'x-api-key': key, 'content-type': 'application/json' },
       body: JSON.stringify({ user: solanaUser, recipient: account, originChainId: RELAY_SOLANA.chainId, destinationChainId: RELAY_PERPS.chainId, originCurrency: RELAY_SOLANA.usdc, destinationCurrency: RELAY_PERPS.currency, amount, tradeType: 'EXACT_INPUT' }),
     };
+  } else if (p.action === 'buy-solana') {
+    // USDC on BNB Chain, Ethereum, Base or Polygon buys a Solana token, paid to the person's own Solana wallet (owner 2026-12-18).
+    // The browser names the network, amount, both of its wallets and the token; Relay's answer is checked again before signing.
+    const { originChainId, amount, user, solanaRecipient, mint } = p;
+    if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
+    if (typeof solanaRecipient !== 'string' || !SOLANA_ADDRESS.test(solanaRecipient)) return fail(400, 'recipient', 'Invalid Solana address.', headers);
+    if (typeof mint !== 'string' || !SOLANA_ADDRESS.test(mint)) return fail(400, 'token', 'Invalid token.', headers);
+    if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    url = RELAY_QUOTE_URL;
+    init = {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        user,
+        recipient: solanaRecipient,
+        originChainId,
+        destinationChainId: RELAY_SOLANA.chainId,
+        originCurrency: RELAY_SOURCES[originChainId],
+        destinationCurrency: mint,
+        amount,
+        tradeType: 'EXACT_INPUT',
+        ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
+      }),
+    };
   } else {
     const { originChainId, amount, user } = p;
     if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);

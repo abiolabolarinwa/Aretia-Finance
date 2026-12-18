@@ -13,7 +13,12 @@ export interface Eip1193Request {
 }
 
 /** The app's network names for Relay's source networks. */
-const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137 };
+const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137, arbitrum: 42161 };
+/** Where a buy can be paid from: the move sources and USDC on Arbitrum (owner 2026-12-18), gas-free by signature (Relay supportsPermit, read 2026-12-18). */
+const BUY_SOURCES: readonly MoveSource[] = [
+  ...MOVE_SOURCES,
+  { chainId: 42161, name: 'Arbitrum', usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', decimals: 6, rpc: 'https://arb1.arbitrum.io/rpc', explorer: 'https://arbiscan.io/tx/', native: 'ETH', permit: true },
+];
 const SOLANA = 792703809;
 const MIN_USD = 2;
 
@@ -40,7 +45,7 @@ export function pickSource(held: readonly HeldRow[], homeChainId = 0): { src: Mo
   let best: { src: MoveSource; usd: number } | null = null;
   for (const r of held) {
     const id = CHAIN_KEY[r.chain];
-    const src = MOVE_SOURCES.find((m) => m.chainId === id);
+    const src = BUY_SOURCES.find((m) => m.chainId === id);
     if (!src || !r.address || r.address.toLowerCase() !== src.usdc || !(r.value >= MIN_USD)) continue;
     if (src.chainId === homeChainId) return { src, usd: r.value };
     if (!best || r.value > best.usd) best = { src, usd: r.value };

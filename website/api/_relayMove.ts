@@ -21,7 +21,9 @@ export const RELAY_SOURCES: Readonly<Record<number, string>> = {
   8453: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
 };
 /** Networks whose USDC Relay can move by a signed authorization (EIP-3009), so the person needs no gas coin there. */
-export const RELAY_PERMIT_CHAINS: ReadonlySet<number> = new Set([1, 137, 8453]);
+export const RELAY_PERMIT_CHAINS: ReadonlySet<number> = new Set([1, 137, 8453, 42161]);
+/** Where a token buy may be paid from: the move sources and Arbitrum's USDC (owner 2026-12-18: USDC on Arbitrum buys tokens too). */
+export const BUY_ORIGINS: Readonly<Record<number, string>> = { ...RELAY_SOURCES, 42161: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' };
 export const RELAY_PERMIT_URL = 'https://api.relay.link/execute/permits/v2';
 const MAX_BODY_BYTES = 4096;
 const SIGNATURE = /^0x[0-9a-fA-F]{130}$/;
@@ -122,7 +124,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     const solanaRecipient = p.action === 'buy-solana' ? p.solanaRecipient : p.recipient;
     const mint = p.action === 'buy-solana' ? p.mint : p.token;
     const toSolana = dest === RELAY_SOLANA.chainId;
-    if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof originChainId !== 'number' || !BUY_ORIGINS[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
     // Same network allowed for buy-token (owner 2026-12-18: one Buy box on every chain): Relay swaps USDC to the token there.
     if (typeof dest !== 'number' || (!toSolana && !RELAY_SOURCES[dest]) || (toSolana && dest === originChainId)) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
     if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
@@ -140,7 +142,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         recipient: solanaRecipient,
         originChainId,
         destinationChainId: dest,
-        originCurrency: RELAY_SOURCES[originChainId],
+        originCurrency: BUY_ORIGINS[originChainId],
         destinationCurrency: mint,
         amount,
         tradeType: 'EXACT_INPUT',

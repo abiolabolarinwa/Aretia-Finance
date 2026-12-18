@@ -6580,6 +6580,12 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
      that the one-step panel would replace stay hidden, so a refresh never shows the usual card first (owner 2026-12-18). */
   [data-deciding] :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go, .wapp__swap-empty) { display: none !important; }
 
+  /* Token page, buying with a dollar coin on the same network: the same look as the one-step panel (owner 2026-12-18). */
+  [data-simple] :is(.wapp__swap-receive, .wapp__swap-flip) { display: none !important; }
+  [data-simple] .wapp__swap-main { justify-content: flex-start; gap: 4px; }
+  [data-simple] .wapp__swap-dollar { font-size: 20px; font-weight: 700; color: var(--color-strong); }
+  [data-simple] .wapp__swap-amount { text-align: left; font-size: 20px !important; }
+  .wapp__swap-get { margin: 0; font-size: 13px; font-weight: 600; color: var(--color-strong); }
   /* Token page, compact (owner 2026-12-18): smaller type in the header, the side column and the token list, so more fits on screen. */
   @media (min-width: 1081px) {
     .wapp .wapp-tp__top { gap: 14px; padding: 6px 12px; }

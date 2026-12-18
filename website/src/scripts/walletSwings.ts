@@ -1239,6 +1239,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   let crossKnown = false;
   /** When the card was last put on a token page, and the redraw that ends its wait (see markDeciding). */
   let embedAt = 0;
+  /** The token whose page the card is on ('' when it is not on one). */
+  let embedMint = '';
+  /**
+   * Buying a token on its own page with a dollar coin on the same network: the card looks like the one-step panel (owner 2026-12-18),
+   * an amount in dollars, what it buys, one button. The paying coin, the switch and the receive box are left out.
+   */
+  function simpleBuy(): boolean {
+    if (!embedMint || !s.from || !s.to || s.to.mint.toLowerCase() !== embedMint.toLowerCase()) return false;
+    const from = s.from.mint.toLowerCase();
+    return essentialTokens(s.chain).stables.some((t) => t.mint.toLowerCase() === from);
+  }
   let decideTimer: ReturnType<typeof setTimeout> | undefined;
   const DECIDE_MS = 4_000;
   void crossBuyAvailable()
@@ -1856,7 +1867,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       again.addEventListener('click', () => void repeatSwap(last));
       card.append(el('div', { class: 'wapp__row' }, [again]));
     }
-    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: '0.0', autocomplete: 'off', 'aria-label': 'Amount to pay' } });
+    const simple = simpleBuy();
+    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
     amount.value = s.amount;
     amount.addEventListener('input', () => {
       s.amount = amount.value;
@@ -1869,7 +1881,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     card.append(
       el('div', { class: 'wapp__swap-box' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You pay' }), tokenNote('from')]),
-        el('div', { class: 'wapp__swap-main' }, [tokenButton('from'), amount]),
+        el('div', { class: 'wapp__swap-main' }, simple ? [el('span', { class: 'wapp__swap-dollar', text: '$' }), amount] : [tokenButton('from'), amount]),
         pickerSlot('from'),
         shareRow(),
       ]),
@@ -1890,6 +1902,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // The amount to receive fills in by itself as soon as a price is read.
     const reading = s.phase === 'quoting' && rawAmount() !== null;
     const estimate = s.quote && s.to && s.phase !== 'idle' && s.phase !== 'quoting' ? shortAmount(fromSmallestUnit(s.quote.expectedOut, s.to.decimals)) : reading ? '…' : '0.0';
+    // The simple buy says what the amount buys in one line instead of the receive box (hidden by the page's CSS).
+    if (simple && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
+    swapPanel.toggleAttribute('data-simple', simple);
     card.append(
       el('div', { class: 'wapp__swap-box wapp__swap-receive' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You receive' }), tokenNote('to')]),
@@ -2245,7 +2260,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.phase === 'quoted' && s.error) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' && s.error && amountIn !== null && s.from && s.to) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' || s.phase === 'quoting' || s.phase === 'preparing') {
-      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : 'Enter an amount') : problem ? problem : 'Getting the best price…';
+      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
       actions.append(btn(label, () => undefined, true));
       return;
     }
@@ -3950,6 +3965,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     embedHost = null;
     if (!swapEmbedded) return;
     swapEmbedded = false;
+    embedMint = '';
     // The slippage worked out for that token does not follow the person to the next swap they open.
     s.marketSlippage = null;
     if (!s.slippageTouched) s.slippageBps = defaultSlippageBps(false);
@@ -3992,6 +4008,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     closeSwapDialog();
     swapEmbedded = true;
     embedAt = Date.now();
+    embedMint = side === 'buy' ? r.address : '';
     embedHost = host;
     lentFrom = null;
     host.append(swapPanel);

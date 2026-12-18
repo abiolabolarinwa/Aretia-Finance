@@ -123,7 +123,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   </div>
 
   <!-- Computers use the top bar: mark it before the page draws, so the old sidebar never flashes on a refresh. -->
-  <script is:inline>if (window.matchMedia && window.matchMedia('(min-width: 1081px)').matches) document.documentElement.classList.add('pre-topnav');</script>
+  <script is:inline>if (window.matchMedia && window.matchMedia('(min-width: 1081px)').matches) document.documentElement.classList.add('pre-topnav');
+  // A token address (/wallet/<network>/<token>): keep Discover's list hidden until the token page opens, so a refresh never flashes it.
+  if (/^\/wallet\/[a-z]+\/[A-Za-z0-9]{32,}\/?$/.test(location.pathname)) { document.documentElement.classList.add('pre-token'); setTimeout(function () { document.documentElement.classList.remove('pre-token'); }, 8000); }</script>
   <div class="wapp" data-wapp data-connected="false" data-view="dashboard" data-game={gameOn ? '1' : '0'}>
     <!-- Computers open on Discover (walletApp.ts currentView): set it before the first paint, so the wallet's old "Connect your
          wallet" box never shows for the seconds the app takes to start (review 2026-12-17). -->
@@ -6569,4 +6571,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .nav-assets__transfer button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: transparent; color: var(--color-strong); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
   .nav-assets__transfer button:hover { border-color: #2563eb; }
   .nav-assets__transfer small { color: var(--color-faint); font-weight: 400; }
+  /* Buying with USDC from another network: the panel says what you get, so You receive and the card's own button go (owner 2026-12-18). */
+  [data-sw-panel='swap']:has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go),
+  .wapp-tp :has(.wapp-xbuy) :is(.wapp__swap-receive, .wapp__swap-flip, .wapp__swap-go) { display: none !important; }
+  html.pre-token [data-sw-panel='markets'], html.pre-token [data-pane='dashboard'] { visibility: hidden; }
 </style>

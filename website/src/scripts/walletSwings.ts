@@ -1880,7 +1880,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const reading = s.phase === 'quoting' && rawAmount() !== null;
     const estimate = s.quote && s.to && s.phase !== 'idle' && s.phase !== 'quoting' ? shortAmount(fromSmallestUnit(s.quote.expectedOut, s.to.decimals)) : reading ? '…' : '0.0';
     card.append(
-      el('div', { class: 'wapp__swap-box' }, [
+      el('div', { class: 'wapp__swap-box wapp__swap-receive' }, [
         el('div', { class: 'wapp__row' }, [el('span', { class: 'wapp__eyebrow', text: 'You receive' }), tokenNote('to')]),
         el('div', { class: 'wapp__swap-main' }, [tokenButton('to'), el('output', { class: 'wapp__swap-out', text: estimate })]),
         pickerSlot('to'),

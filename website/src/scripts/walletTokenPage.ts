@@ -460,6 +460,8 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     chartPool = '';
     const parts = skeleton(o);
     root.hidden = false;
+    // A refresh on a token address hid Discover until now (pages/wallet/index.astro).
+    document.documentElement.classList.remove('pre-token');
     // Kept on this device so the search box can offer it again (walletRecentTokens.ts).
     rememberToken({ chain: o.chain, address: o.address, symbol: o.symbol, name: o.name ?? '', icon: o.icon ?? null });
     try {

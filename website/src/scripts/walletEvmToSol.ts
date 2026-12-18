@@ -103,7 +103,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const provider = o.provider;
   const maxUsd = Math.floor(pick.usd * 100) / 100;
   const box = el('div', 'wapp-xbuy');
-  box.append(el('p', 'wapp__sub', `Pay with your ${maxUsd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} USDC on ${src.name}. No ${toSol ? 'SOL' : 'gas on ' + destName} needed${src.permit ? ', and no gas: you sign once' : `; your wallet pays a little ${src.native} for gas on ${src.name}`}.`));
+  // Short (owner 2026-12-18): only what you get. Where the money comes from and the cost are in the tooltip.
   const amount = el('label', 'wapp-xbuy__amount');
   const input = el('input', 'wapp-xbuy__input');
   input.inputMode = 'decimal';
@@ -128,11 +128,12 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       : state.busy === 'pricing'
         ? 'Getting the price…'
         : q
-          ? `You get ≈ ${formatUnits(q.expectedOut, o.decimals, 4)} ${o.symbol} (at least ${formatUnits(q.minOut, o.decimals, 4)})${q.feeUsd !== null ? ` · costs about $${q.feeUsd.toFixed(2)}, Aretia’s 0.58% included` : ''}`
+          ? `You get ≈ ${formatUnits(q.expectedOut, o.decimals, 2)} ${o.symbol}`
           : '';
     go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? 'Buying…' : `Buy ${o.symbol}`;
     go.disabled = !q || over || state.busy !== '';
-    note.textContent = state.note || `Carried across by Relay (relay.link). The token arrives in your ${destName} wallet, usually within a minute.`;
+    note.textContent = state.note;
+    get.title = q ? `Paid from your USDC on ${src.name}${src.permit ? '' : ` (a little ${src.native} for gas)`}. At least ${formatUnits(q.minOut, o.decimals, 4)} ${o.symbol}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. Carried by Relay (relay.link) to your ${destName} wallet.` : '';
   };
   const price = (): void => {
     window.clearTimeout(state.timer);

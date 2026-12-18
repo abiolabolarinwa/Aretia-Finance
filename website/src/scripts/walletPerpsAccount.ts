@@ -61,7 +61,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null, quick?: boolean) => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -239,7 +239,17 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     const outBtn = el('button', 'wpp-acct__funds', 'Withdraw');
     outBtn.type = 'button';
     outBtn.addEventListener('click', () => o.funds?.('withdraw', avail));
-    if (o.funds) actions.append(addBtn, outBtn);
+    // One click each way: everything moves, the wallet asks for its own signature.
+    const toSpot = el('button', 'wpp-acct__funds wpp-acct__quick', 'Move all to Spot');
+    toSpot.type = 'button';
+    toSpot.title = 'Withdraw everything you can from perps to this wallet ($1 fee)';
+    toSpot.disabled = !(avail > 1);
+    toSpot.addEventListener('click', () => o.funds?.('withdraw', avail, true));
+    const toPerps = el('button', 'wpp-acct__funds wpp-acct__quick', 'Move all to Perps');
+    toPerps.type = 'button';
+    toPerps.title = 'Add all the USDC in this wallet to perps';
+    toPerps.addEventListener('click', () => o.funds?.('deposit', avail, true));
+    if (o.funds) actions.append(addBtn, outBtn, toPerps, toSpot);
     // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
     const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');

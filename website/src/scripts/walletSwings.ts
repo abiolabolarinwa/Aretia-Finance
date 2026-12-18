@@ -842,6 +842,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const rank = (sym: string | undefined): number => (!sym ? 0 : /^(USDC|USDT|USDC\.E|DAI|USD1|PYUSD|FDUSD|USDS)$/i.test(sym) ? 2 : /^(W?SOL|W?ETH|W?BNB|W?POL|MATIC)$/i.test(sym) ? 1 : 0);
     const from = s.from?.symbol;
     const to = s.to?.symbol;
+    // On a token page the Buy / Sell buttons decide.
+    if (swapEmbedded && embedToken) return embedSide === 'sell' ? { word: 'Sell', symbol: from ?? '' } : { word: 'Buy', symbol: to ?? '' };
     return rank(to) > rank(from) ? { word: 'Sell', symbol: from ?? '' } : { word: 'Buy', symbol: to ?? '' };
   }
 
@@ -1420,7 +1422,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (!s.from) return row;
     const held = heldRows();
     const total = totalOf(held);
-    if (held.length > 0) row.append(el('span', { class: 'wapp__swap-total', text: `Pay with: Your balance ${total.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` }));
+    const onPage = swapEmbedded && !!embedToken;
+    const selling = onPage && embedSide === 'sell';
+    // On a token page the card says only what it is about (owner 2026-12-18): no "Pay with: Your balance" total.
+    if (held.length > 0 && !onPage) row.append(el('span', { class: 'wapp__swap-total', text: `Pay with: Your balance ${total.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` }));
     // One Buy / Sell box on a token page (owner 2026-12-18), on every network where Relay can do it: USDC on this network or another
     // buys the token; the token sells for this network's USDC. Elsewhere, and where it cannot, the full card below.
     if (swapEmbedded && evm.account) {
@@ -1439,7 +1444,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const bal = currentBalance();
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
     // Nothing to spend: say so plainly and offer the way to add some, instead of a row of switched-off buttons.
-    if (bal === 0n && autoPayWith()) return row;
+    // Selling a token you do not hold: one calm line and the way to buy it, never a buy of something else.
+    if (selling && bal === 0n) {
+      const sym = s.from.symbol;
+      const buy = el('button', { class: 'wapp__btn wapp__btn--primary', text: `Buy ${sym}`, attrs: { type: 'button' } });
+      buy.addEventListener('click', () => (document.querySelector<HTMLButtonElement>('.wapp-xbuy__tab:first-child'))?.click());
+      row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: `You don't own any ${sym} yet.` }), buy]));
+      return row;
+    }
+    if (bal === 0n && !selling && autoPayWith()) return row;
     if (bal === 0n) {
       const from = s.from;
       const add = el('button', { class: 'wapp__btn wapp__btn--primary wapp__swap-add', text: `Add ${from.symbol}`, attrs: { type: 'button' } });
@@ -2317,7 +2330,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.phase === 'quoted' && s.error) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' && s.error && amountIn !== null && s.from && s.to) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' || s.phase === 'quoting' || s.phase === 'preparing') {
-      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
+      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : swapEmbedded && embedToken && embedSide === 'sell' && s.from ? `Sell ${s.from.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
       actions.append(btn(label, () => undefined, true));
       return;
     }

@@ -586,7 +586,16 @@ export function openFunds(o: FundsOptions): void {
         step = 'amount';
         draw();
       }, true) : null;
-      const best: HTMLButtonElement = arbHas ? fromWallet() : card ?? (solHas ? (fromSolana(true) ?? fromOutside(true)) : fromOutside(true));
+      // USDC already on another network (BNB Chain, Ethereum, Polygon…): say where and how much, and bring it in with one tap.
+      const other = o.mode === 'mainnet' ? bestOther() : null;
+      const otherHas = other !== null && other.six >= 1_000_000n;
+      const fromOther = (): HTMLButtonElement => option(`Move ${usd(Number(moveUnits(other!.six, 6, 2)))} USDC from ${other!.s.name}`, `Already in your wallet on ${other!.s.name}. Fee shown before you move.`, () => {
+        movePreset = other!.s;
+        moveOpen = true;
+        step = 'amount';
+        draw();
+      }, true);
+      const best: HTMLButtonElement = arbHas ? fromWallet() : card ?? (otherHas ? fromOther() : solHas ? (fromSolana(true) ?? fromOutside(true)) : fromOutside(true));
       body.append(el('p', 'wpp-funds__lead', 'Add money to trade'), best);
       const more: HTMLButtonElement[] = [];
       if (!arbHas && walletUnits !== null && walletUnits > 0n) more.push(option('From this wallet', ready, toAmount));
@@ -599,7 +608,7 @@ export function openFunds(o: FundsOptions): void {
             step = 'amount';
             draw();
           }),
-          option('Move USDC from another network', 'From Ethereum or Polygon', () => {
+          option('Move USDC from another network', `From ${MOVE_SOURCES.filter((x) => x.name !== 'Base').map((x) => x.name).join(', ')}`, () => {
             moveOpen = true;
             step = 'amount';
             draw();

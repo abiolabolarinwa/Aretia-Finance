@@ -1605,6 +1605,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const all = el('button', { class: 'wapp__netbtn wapp__netbtn--all', attrs: { type: 'button', title: 'All networks', 'aria-pressed': String(listChain === ''), 'aria-label': 'All networks' } });
       all.append(el('img', { attrs: { src: '/assets/logo-mark.png', alt: '', width: '36', height: '36', draggable: 'false' } }));
       all.addEventListener('click', () => {
+        // On a token page, the logo goes to Discover for every network.
+        markets.leavePage();
         markets.setChain('');
         renderRail();
       });
@@ -1615,7 +1617,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const pressed = railView === 'swap' ? s.chain === id : listChain === id;
       const b = el('button', { class: 'wapp__netbtn', attrs: { type: 'button', title: off ? `${CHAINS[id].name} (switched off)` : CHAINS[id].name, 'data-off': String(off), 'aria-pressed': String(pressed), 'aria-label': `${CHAINS[id].name}${off ? ', switched off' : ''}` } });
       b.append(el('img', { attrs: { src: `/assets/chains/${id}.png`, alt: '', width: '36', height: '36', draggable: 'false' } }));
-      b.addEventListener('click', () => selectChain(id));
+      b.addEventListener('click', () => {
+        // On a token page, a network's logo goes to Discover for that network.
+        if (railView === 'markets') markets.leavePage();
+        selectChain(id);
+      });
       railEl.append(b);
     }
     if (railView === 'markets') {
@@ -2423,6 +2429,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
     let page = false;
+    /** Leaves the open token page for the list (set while one is open). */
+    let leave: (() => void) | null = null;
     const tokenPage = createTokenPage();
     // A finger landing on a token row starts reading that token at once (its pool, numbers and the chart library), so the page that
     // the tap opens a moment later is usually ready. Rows carry their key as "chain:address" (tableRowKey).
@@ -3181,6 +3189,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       page = true;
       draw();
       target.scrollIntoView({ block: 'start' });
+      const back = (): void => {
+        leave = null;
+        // The address bar goes back to the list, so a copied link opens the list and not the token that was left.
+        if (parseMarketsHash(hashNow()) || /^\/wallet\/[a-z]+\/[^/]+\/?$/.test(location.pathname)) window.history.replaceState(window.history.state, '', '/wallet#/swings');
+        tokenPage.close();
+        page = false;
+        draw();
+        panel.refresh();
+      };
+      leave = back;
       void tokenPage.open({
         chain: r.chain,
         address: r.address,
@@ -3197,14 +3215,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         },
         favourite: { on: () => favourites.has(r.chain, r.address), toggle: () => toggleFavourite(r) },
         unmountSwap: releaseSwap,
-        onBack: () => {
-          // The address bar goes back to the list, so a copied link opens the list and not the token that was left.
-          if (parseMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', '/wallet#/swings');
-          tokenPage.close();
-          page = false;
-          draw();
-          panel.refresh();
-        },
+        onBack: back,
       });
     }
 
@@ -3767,6 +3778,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       },
       /** The network the lists are filtered to: a chain, or '' for every network. */
       chain: (): '' | ChainId => m.chain,
+      /** Closes an open token page and shows the list (a network logo was clicked on it, owner 2026-12-18). */
+      leavePage(): void {
+        leave?.();
+      },
       /** The exchange the lists are filtered to (a key of VENUES), or '' for every exchange. */
       venue: (): string => venuePick,
       setVenue(v: string): void {

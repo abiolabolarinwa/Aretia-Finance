@@ -122,7 +122,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       : state.busy === 'pricing'
         ? 'Getting the price…'
         : q
-          ? `You get ≈ ${formatUnits(q.expectedOut, o.decimals, 4)} ${o.symbol} (at least ${formatUnits(q.minOut, o.decimals, 4)})${q.feeUsd !== null ? ` · costs about $${q.feeUsd.toFixed(2)}` : ''}`
+          ? `You get ≈ ${formatUnits(q.expectedOut, o.decimals, 4)} ${o.symbol} (at least ${formatUnits(q.minOut, o.decimals, 4)})${q.feeUsd !== null ? ` · costs about $${q.feeUsd.toFixed(2)}, Aretia’s 0.58% included` : ''}`
           : '';
     go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? 'Buying…' : `Buy ${o.symbol}`;
     go.disabled = !q || over || state.busy !== '';

@@ -8,9 +8,10 @@ describe('the exchange logo of a Markets row', () => {
     expect(dexLogoSrc('Raydium CPMM')).toBe('/assets/dex/raydium.png');
     expect(dexLogoSrc('Orca Whirlpool')).toBe('/assets/dex/orca.png');
     expect(dexLogoSrc('PumpSwap')).toBe('/assets/dex/pump.png');
+    expect(dexLogoSrc('Meteora DLMM')).toBe('/assets/dex/meteora.png');
   });
   it('has no logo for an unknown exchange or no name', () => {
-    expect(dexLogoSrc('Meteora DLMM')).toBeNull();
+    expect(dexLogoSrc('Some New DEX')).toBeNull();
     expect(dexLogoSrc(undefined)).toBeNull();
     expect(dexInitial('Meteora DLMM')).toBe('M');
   });

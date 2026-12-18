@@ -32,6 +32,8 @@ const REQUEST_ID = /^0x[0-9a-fA-F]{64}$/;
 const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** USDC on Solana straight into the perps balance on Hyperliquid (Relay's ids). */
 export const RELAY_SOLANA = { chainId: 792703809, usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' } as const;
+/** Aretia's 0.58% on buys of a Solana token with another network's USDC (owner 2026-12-18), to the EVM fee wallet, collected by Relay. */
+export const ARETIA_APP_FEE = { recipient: '0xeb8725e16e504036c2166aa47804d88ecc4d0945', fee: '58' } as const;
 export const RELAY_PERPS = { chainId: 1337, currency: '0x00000000000000000000000000000000' } as const;
 
 export interface RelayEnv extends ProxyEnv {
@@ -133,6 +135,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         destinationCurrency: mint,
         amount,
         tradeType: 'EXACT_INPUT',
+        appFees: [ARETIA_APP_FEE],
         ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
       }),
     };

@@ -5915,6 +5915,21 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-funds__sol-have { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
   .wpp-funds__sol-have .wpp-tk__chip { padding: 4px 12px; font-size: 13px; font-weight: 600; border-radius: 999px; }
   .wpp-funds__sol .wpp-funds__swap-out { min-height: 20px; margin: 0; text-align: center; font-size: 14px; color: var(--color-muted); }
+  /* Compact funds sheet (owner 2026-12-18): tighter gaps, shorter options, smaller amount and notes. */
+  .wpp-funds { gap: 8px; padding-bottom: 8px; }
+  .wpp-funds__body { gap: 8px; }
+  .wpp-funds__amount { padding: 6px 0 2px; }
+  .wpp-funds__amount .wpp-tk__cur, .wpp-funds__amount .wapp__input { font-size: 34px; }
+  .wpp-funds__suggest, .wpp-funds__card-open { padding: 10px 12px; }
+  .wpp-funds__opt { padding: 9px 36px 9px 12px; font-size: 14px; }
+  .wpp-funds__opt small, .wpp-funds__opt > span:not(:first-child) { font-size: 12px; }
+  .wpp-funds__opt + .wpp-funds__opt, .wpp-funds__more > .wpp-funds__opt { margin-top: 6px; }
+  .wpp-funds__more { margin-top: 8px; }
+  .wpp-funds__lead { margin: 0 0 2px; font-size: 14px; }
+  .wpp-funds__swap { gap: 6px; margin-top: 4px; padding: 10px; border-radius: 12px; }
+  .wpp-funds__swap.wpp-funds__sol { gap: 8px; padding: 10px 12px; }
+  .wpp-funds__swap-chips { gap: 6px; }
+  .wpp-funds__notes { gap: 4px; padding: 8px 10px 8px 24px; font-size: 12px; }
   .wpp-funds__sol .wpp-funds__swap-out.is-bad { color: #f59e0b; }
   .wpp-funds__sol .wpp-tk__status:empty { display: none; }
   .wpp-funds__sol .wpp-tk__status { margin: 0; text-align: center; font-size: 13px; }

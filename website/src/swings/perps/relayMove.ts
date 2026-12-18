@@ -120,8 +120,10 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   const out = rec(details?.currencyOut);
   const outCur = rec(out?.currency);
   if (buy) {
-    if (Number(outCur?.chainId) !== buy.chainId || outCur?.address !== buy.currency) bad('Relay would pay a different token than the one you chose.');
-    if (details?.recipient !== buy.recipient) bad('Relay would pay a different wallet than yours.');
+    // Solana addresses are exact; Ethereum-style ones are compared without case.
+    const same = (a: unknown, b: string): boolean => (buy.chainId === 792703809 ? a === b : lower(a) === b.toLowerCase());
+    if (Number(outCur?.chainId) !== buy.chainId || !same(outCur?.address, buy.currency)) bad('Relay would pay a different token than the one you chose.');
+    if (!same(details?.recipient, buy.recipient)) bad('Relay would pay a different wallet than yours.');
     const expected = typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.');
     const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) : expected;
     if (min <= 0n) bad('Relay would pay nothing.');

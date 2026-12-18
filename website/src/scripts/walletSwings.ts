@@ -728,7 +728,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     defaulting = true;
     const chain = s.chain;
     try {
-      const { coin, stables } = essentialTokens(chain);
+      const { coin: native, stables } = essentialTokens(chain);
+      // USDC pays first on every network (owner 2026-12-18); the network's coin is what it buys.
+      const usdc = stables.find((t) => t.symbol.toUpperCase() === 'USDC');
+      const coin = usdc ?? native;
+      if (usdc) stables.splice(0, stables.length, native);
       // A fresh page must not open on an error: if a default token cannot be read from the chain just now, the page stays as it was and nothing is said.
       const before = s.error;
       if (!s.from) await pick('from', coin, chain);
@@ -1372,8 +1376,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return row;
       }
       // The other way round (owner 2026-12-18): USDC on BNB Chain, Ethereum, Base or Polygon buys this Solana token, no SOL needed.
-      const toSol = s.chain === 'solana' && s.to && evm.account && host.getAddress()
-        ? evmToSolanaPanel({ held, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress()!, evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
+      // And for a token on Ethereum, BNB Chain, Base or Polygon, with the USDC on one of the others.
+      const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
+      const toSol = s.to && evm.account && (s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId))
+        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
         : null;
       if (toSol) {
         row.append(toSol);
@@ -3976,9 +3982,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Selling: once the token is chosen, the two sides are switched as the card's own switch button does.
     // The other side is the network's coin (or its first stablecoin when the token is the coin itself), never a token left over from
     // an earlier trade.
+    // USDC pays on every network (owner 2026-12-18), unless the token is USDC itself (then the network's coin).
     const base = (): TokenInfo => {
       const { coin, stables } = essentialTokens(r.chain);
-      return coin.mint.toLowerCase() === r.address.toLowerCase() && stables[0] ? stables[0] : coin;
+      const usdc = stables.find((t) => t.symbol.toUpperCase() === 'USDC') ?? stables[0];
+      return usdc && usdc.mint.toLowerCase() !== r.address.toLowerCase() ? usdc : coin;
     };
     void chosen.then(() => {
       if (s.to?.mint !== r.address) return;
@@ -3988,7 +3996,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         // Selling: the token pays, the coin is received.
         s.from = s.to;
         s.to = base();
-      } else if (!basic(s.from) || s.from?.mint.toLowerCase() === r.address.toLowerCase()) s.from = base();
+      } else if (!basic(s.from) || s.from?.mint.toLowerCase() === r.address.toLowerCase() || s.from?.mint.toLowerCase() !== base().mint.toLowerCase()) s.from = base();
       else return;
       s.picker = null;
       s.amount = '';

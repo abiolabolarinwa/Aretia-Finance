@@ -19,6 +19,9 @@ const MIN_USD = 2;
 
 export interface ToSolOptions {
   held: readonly HeldRow[];
+  /** Relay's id of the network the token is on: Solana (792703809) or an Ethereum-style chain id. Default Solana. */
+  destChainId?: number;
+  destName?: string;
   mint: string;
   symbol: string;
   decimals: number;
@@ -28,12 +31,12 @@ export interface ToSolOptions {
 }
 
 /** The USDC to pay with: the largest holding of a source network's USDC worth at least $2, with its network. */
-export function pickSource(held: readonly HeldRow[]): { src: MoveSource; usd: number } | null {
+export function pickSource(held: readonly HeldRow[], notChainId = 0): { src: MoveSource; usd: number } | null {
   let best: { src: MoveSource; usd: number } | null = null;
   for (const r of held) {
     const id = CHAIN_KEY[r.chain];
     const src = MOVE_SOURCES.find((m) => m.chainId === id);
-    if (!src || !r.address || r.address.toLowerCase() !== src.usdc || !(r.value >= MIN_USD)) continue;
+    if (!src || src.chainId === notChainId || !r.address || r.address.toLowerCase() !== src.usdc || !(r.value >= MIN_USD)) continue;
     if (!best || r.value > best.usd) best = { src, usd: r.value };
   }
   return best;
@@ -91,13 +94,16 @@ const state = { text: '', quote: null as CheckedMove | null, key: '', busy: '' a
 
 /** The panel, or null when there is no USDC on another network to use. */
 export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
-  const pick = pickSource(o.held);
+  const dest = o.destChainId ?? SOLANA;
+  const toSol = dest === SOLANA;
+  const destName = o.destName ?? 'Solana';
+  const pick = pickSource(o.held, dest);
   if (!pick || !o.provider) return null;
   const { src } = pick;
   const provider = o.provider;
   const maxUsd = Math.floor(pick.usd * 100) / 100;
   const box = el('div', 'wapp-xbuy');
-  box.append(el('p', 'wapp__sub', `Pay with your ${maxUsd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} USDC on ${src.name}. No SOL needed${src.permit ? ', and no gas: you sign once' : `; your wallet pays a little ${src.native} for gas on ${src.name}`}.`));
+  box.append(el('p', 'wapp__sub', `Pay with your ${maxUsd.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} USDC on ${src.name}. No ${toSol ? 'SOL' : 'gas on ' + destName} needed${src.permit ? ', and no gas: you sign once' : `; your wallet pays a little ${src.native} for gas on ${src.name}`}.`));
   const amount = el('label', 'wapp-xbuy__amount');
   const input = el('input', 'wapp-xbuy__input');
   input.inputMode = 'decimal';
@@ -126,7 +132,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
           : '';
     go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? 'Buying…' : `Buy ${o.symbol}`;
     go.disabled = !q || over || state.busy !== '';
-    note.textContent = state.note || 'Carried across by Relay (relay.link). The token arrives in your Solana wallet, usually within a minute.';
+    note.textContent = state.note || `Carried across by Relay (relay.link). The token arrives in your ${destName} wallet, usually within a minute.`;
   };
   const price = (): void => {
     window.clearTimeout(state.timer);
@@ -143,10 +149,10 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const mine = ++state.seq;
     const key = `${src.chainId}:${o.mint}:${units}`;
     state.timer = window.setTimeout(() => {
-      void relayPost({ action: 'buy-solana', originChainId: src.chainId, amount: units.toString(), user: o.evmUser, solanaRecipient: o.solanaUser, mint: o.mint })
+      void relayPost(toSol ? { action: 'buy-solana', originChainId: src.chainId, amount: units.toString(), user: o.evmUser, solanaRecipient: o.solanaUser, mint: o.mint } : { action: 'buy-token', originChainId: src.chainId, destinationChainId: dest, amount: units.toString(), user: o.evmUser, recipient: o.evmUser, token: o.mint })
         .then((data) => {
           if (mine !== state.seq) return;
-          state.quote = checkMove(data, src, units, o.evmUser, { chainId: SOLANA, currency: o.mint, recipient: o.solanaUser });
+          state.quote = checkMove(data, src, units, o.evmUser, { chainId: dest, currency: o.mint, recipient: toSol ? o.solanaUser : o.evmUser });
           state.key = key;
         })
         .catch((e: unknown) => {
@@ -194,7 +200,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         }
       }
       state.busy = 'moving';
-      state.note = `Sent. Relay is buying ${o.symbol} for your Solana wallet…`;
+      state.note = `Sent. Relay is buying ${o.symbol} for your ${destName} wallet…`;
       draw();
       for (let i = 0; i < 150; i++) {
         await new Promise((r) => setTimeout(r, 4000));
@@ -207,13 +213,13 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         if (st === 'refunded') throw new Error(`Relay could not finish and gave the USDC back on ${src.name}.`);
         if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
         if (st === 'done') {
-          state.note = `Done. ${o.symbol} is in your Solana wallet.`;
+          state.note = `Done. ${o.symbol} is in your ${destName} wallet.`;
           state.text = '';
           state.quote = null;
           return;
         }
       }
-      state.note = `Still on its way. ${o.symbol} will show in your Solana wallet when it arrives.`;
+      state.note = `Still on its way. ${o.symbol} will show in your ${destName} wallet when it arrives.`;
     })()
       .catch((e: unknown) => {
         const m = e instanceof Error ? e.message : '';

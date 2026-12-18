@@ -1437,6 +1437,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         : null;
       if (one) {
         row.append(one);
+        swapPanel.setAttribute('data-onebox', '');
         return row;
       }
     }
@@ -1447,9 +1448,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Selling a token you do not hold: one calm line and the way to buy it, never a buy of something else.
     if (selling && bal === 0n) {
       const sym = s.from.symbol;
-      const buy = el('button', { class: 'wapp__btn wapp__btn--primary', text: `Buy ${sym}`, attrs: { type: 'button' } });
-      buy.addEventListener('click', () => (document.querySelector<HTMLButtonElement>('.wapp-xbuy__tab:first-child'))?.click());
-      row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: `You don't own any ${sym} yet.` }), buy]));
+      // Only the line (owner 2026-12-18): the Buy switch above is the way to buy; the Sell button and fee notes are hidden by the page's CSS.
+      row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: `You don't own any ${sym} yet.` })]));
+      swapPanel.setAttribute('data-nothing', '');
       return row;
     }
     if (bal === 0n && !selling && autoPayWith()) return row;
@@ -1468,6 +1469,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const cross = crossPanel(held);
       if (cross) {
         row.append(cross);
+        swapPanel.setAttribute('data-onebox', '');
         return row;
       }
       // The other way round (owner 2026-12-18): USDC on BNB Chain, Ethereum, Base or Polygon buys this Solana token, no SOL needed.
@@ -1478,6 +1480,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         : null;
       if (toSol) {
         row.append(toSol);
+        swapPanel.setAttribute('data-onebox', '');
         return row;
       }
       // Say where the money is, not what is missing: "Your $10.99 is on Solana".
@@ -1953,6 +1956,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const onPage = swapEmbedded && !!embedToken;
     const pageSell = onPage && embedSide === 'sell';
     swapPanel.toggleAttribute('data-page', onPage);
+    swapPanel.removeAttribute('data-nothing');
+    swapPanel.removeAttribute('data-onebox');
+    // The Swap page gets the same clean look, keeping both token choices and the switch (owner 2026-12-18).
+    swapPanel.toggleAttribute('data-flat', !onPage);
     const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
     amount.value = s.amount;
     amount.addEventListener('input', () => {

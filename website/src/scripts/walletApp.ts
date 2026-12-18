@@ -845,6 +845,8 @@ export function initWalletApp(): void {
   });
 
   /** The side card and the count on the dashboard: wallet name, token count and the Ethereum-style account when one is connected. */
+  /** USDC in this wallet on Arbitrum: where Perps withdrawals land (and where Add funds takes from), so it is shown with the rest. */
+  let arbValue: number | null = null;
   function renderTopAssets(): void {
     // The wallet panel in the top bar lists every token too: the Solana ones and those on the Ethereum-style networks.
     window.AretiaWallet?.setHoldings?.(
@@ -863,6 +865,8 @@ export function initWalletApp(): void {
     // What is held on every network, for the swap card's "Pay with: Your balance" (src/swings/balance/payWith.ts).
     if (all) {
       const rows = all.filter((h) => (h.value ?? 0) > 0).map((h) => ({ ...whereOf(h), symbol: h.symbol, decimals: h.decimals, value: h.value ?? 0, name: h.name, icon: iconOf(h) }));
+      // USDC on Arbitrum (read with the perps balance) pays for buys too (owner 2026-12-18): it was in Assets but not in the card.
+      if (arbValue !== null && arbValue > 0) rows.push({ chain: 'arbitrum', address: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', symbol: 'USDC', decimals: 6, value: arbValue, name: 'USD Coin', icon: null } as unknown as (typeof rows)[number]);
       (window as unknown as { AretiaHoldings?: unknown }).AretiaHoldings = { rows };
       window.dispatchEvent(new Event('aretia:holdings'));
     }
@@ -1002,8 +1006,6 @@ export function initWalletApp(): void {
    */
   let perpsValue: number | null = null;
   let perpsFor: string | null = null;
-  /** USDC in this wallet on Arbitrum: where Perps withdrawals land (and where Add funds takes from), so it is shown with the rest. */
-  let arbValue: number | null = null;
   async function readPerpsValue(): Promise<void> {
     const who = evmAccount;
     if (!who) {

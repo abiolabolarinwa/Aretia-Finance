@@ -560,6 +560,9 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
  * Wide screens: the network's busiest tokens down the left of a token page, from Aretia's own index, with search and Volume / Gainers /
  * Losers. The open token is highlighted; another is a click away. Redrawn every 5 seconds, read again every 30.
  */
+/** The side list's last rows per network, so another token page opens with it already full. */
+const railCache = new Map<ChainId, MarketRow[]>();
+
 function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
   grid.classList.add('has-rail');
   const rail = el('nav', 'wpd-rail wapp-tp__rail');
@@ -633,26 +636,38 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
       }),
     );
   };
+  // This read's rows only (the remembered ones are replaced, never mixed with fresher numbers).
+  let fresh: MarketRow[] = [];
+  const merge = (more: MarketRow[]): void => {
+    if (!more.length) return;
+    const best = new Map<string, MarketRow>();
+    for (const x of [...fresh, ...more]) {
+      const k = chain === 'solana' ? x.address : x.address.toLowerCase();
+      const had = best.get(k);
+      if (!had || (x.volume24hUsd ?? 0) > (had.volume24hUsd ?? 0)) best.set(k, x);
+    }
+    fresh = rows = [...best.values()];
+    railCache.set(chain, rows);
+    draw();
+  };
+  const logos = (): void => {
+    // The index has no pictures for most tokens: fetch the missing ones (cached for the session), then redraw.
+    const missing = [...rows].sort((x, y) => (y.volume24hUsd ?? 0) - (x.volume24hUsd ?? 0)).filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
+    if (missing.length) void ensureLogos(chain, missing).then((got) => got && draw()).catch(() => undefined);
+  };
+  // Shown at once from the last read of this network (owner 2026-12-18: the side list was slow); trending (small, fast) draws as soon as
+  // it lands, and the index's pools (up to 300) join it after, instead of waiting for both.
+  rows = railCache.get(chain) ?? [];
   const load = (): void => {
-    // Trending alone is a handful of tokens on some networks (7 on Solana): the list also takes the index's pools (up to 300), one row
-    // per token (its busiest pool), so it fills the whole side.
-    void Promise.all([fetchIndexedRows('trending', chain, Date.now()).catch(() => []), fetchIndexedPages(chain, Date.now(), { max: 300 }).catch(() => [])])
-      .then(([t, all]) => {
-        const best = new Map<string, (typeof t)[number]>();
-        for (const x of [...t, ...all]) {
-          const k = chain === 'solana' ? x.address : x.address.toLowerCase();
-          const had = best.get(k);
-          if (!had || (x.volume24hUsd ?? 0) > (had.volume24hUsd ?? 0)) best.set(k, x);
-        }
-        const r = [...best.values()];
-        if (!r.length) throw new Error('empty');
-        rows = r;
-        draw();
-        // The index has no pictures for most tokens: fetch the missing ones (cached for the session), then redraw.
-        const missing = [...r].sort((x, y) => (y.volume24hUsd ?? 0) - (x.volume24hUsd ?? 0)).filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
-        if (missing.length) void ensureLogos(chain, missing).then((got) => got && draw()).catch(() => undefined);
-      })
-      .catch(() => draw());
+    fresh = [];
+    const t = fetchIndexedRows('trending', chain, Date.now()).catch(() => [] as MarketRow[]).then(merge);
+    const all = fetchIndexedPages(chain, Date.now(), { max: 300 }).catch(() => [] as MarketRow[]).then((r) => {
+      merge(r);
+    });
+    void Promise.all([t, all]).then(() => {
+      if (!rows.length) draw();
+      logos();
+    });
   };
   find.addEventListener('input', draw);
   draw();

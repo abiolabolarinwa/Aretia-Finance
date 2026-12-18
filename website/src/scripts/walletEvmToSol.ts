@@ -53,6 +53,46 @@ export function pickSource(held: readonly HeldRow[], homeChainId = 0): { src: Mo
   return best;
 }
 
+/**
+ * Every USDC holding worth at least $2 that can pay for a buy: the token's own network first (no crossing), then the largest first.
+ * Used to spend money spread over several networks in one go (owner 2026-12-18).
+ */
+export function allSources(held: readonly HeldRow[], homeChainId = 0): { src: MoveSource; usd: number }[] {
+  const out: { src: MoveSource; usd: number }[] = [];
+  for (const r of held) {
+    const src = BUY_SOURCES.find((m) => m.chainId === CHAIN_KEY[r.chain]);
+    if (!src || !r.address || r.address.toLowerCase() !== src.usdc || !(r.value >= MIN_USD)) continue;
+    if (out.some((x) => x.src.chainId === src.chainId)) continue;
+    out.push({ src, usd: Math.floor(r.value * 100) / 100 });
+  }
+  return out.sort((a, b) => (a.src.chainId === homeChainId ? -1 : b.src.chainId === homeChainId ? 1 : b.usd - a.usd));
+}
+
+/**
+ * Splits a dollar amount over the holdings, in order, each piece at least $2 (Relay's smallest). A leftover under $2 is added to an
+ * earlier piece when it fits there, and otherwise dropped. Cents throughout.
+ */
+export function splitBuy(dollars: number, sources: readonly { src: MoveSource; usd: number }[]): { src: MoveSource; usd: number }[] {
+  let left = Math.round(dollars * 100);
+  const out: { src: MoveSource; usd: number; cap: number }[] = [];
+  for (const x of sources) {
+    if (left <= 0) break;
+    const cap = Math.round(x.usd * 100);
+    const take = Math.min(cap, left);
+    if (take >= MIN_USD * 100) {
+      out.push({ src: x.src, usd: take, cap });
+      left -= take;
+    } else {
+      const room = out.find((p) => p.cap - p.usd >= take);
+      if (room) {
+        room.usd += take;
+        left -= take;
+      }
+    }
+  }
+  return out.map((p) => ({ src: p.src, usd: p.usd / 100 }));
+}
+
 /** What this wallet holds of the token on its own network, in dollars (0 when none). */
 export function heldTokenUsd(held: readonly HeldRow[], chainId: number, token: string): number {
   const t = token.toLowerCase();
@@ -123,7 +163,7 @@ async function mined(src: MoveSource, hash: string): Promise<boolean> {
 }
 
 // Kept across redraws of the swap card (it is rebuilt often).
-const state = { mode: 'buy' as 'buy' | 'sell', text: '', quote: null as CheckedMove | null, key: '', busy: '' as '' | 'pricing' | 'signing' | 'moving', note: '', timer: 0, seq: 0, bal: null as bigint | null, balKey: '' };
+const state = { mode: 'buy' as 'buy' | 'sell', text: '', quote: null as CheckedMove | null, key: '', busy: '' as '' | 'pricing' | 'signing' | 'moving', note: '', timer: 0, seq: 0, bal: null as bigint | null, balKey: '', plan: null as { src: MoveSource; units: bigint; quote: CheckedMove }[] | null };
 
 /**
  * The one-box Buy / Sell card (owner 2026-12-18): a dollar amount, what you get, one button. Buy pays with USDC on the token's own network
@@ -150,7 +190,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const sell = state.mode === 'sell';
   // Sell is paid from the token's own network; buy from the chosen USDC.
   const src: MoveSource = sell ? home! : pick!.src;
-  const maxUsd = Math.floor((sell ? sellUsd : pick!.usd) * 100) / 100;
+  const sources = sell ? [] : allSources(o.held, dest);
+  const maxUsd = sell ? Math.floor(sellUsd * 100) / 100 : Math.floor(sources.reduce((t, x) => t + x.usd, 0) * 100) / 100;
   const balKey = `${dest}:${o.mint}:${o.evmUser}`;
   if (sell && state.balKey !== balKey) {
     state.balKey = balKey;
@@ -199,33 +240,51 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   note.setAttribute('role', 'status');
   /** What goes in, in the paying token's units: USDC for a buy, the token for a sell (Max sells the whole balance). */
   const units = (): bigint | null => {
-    if (!sell) return dollarUnits(state.text, src.decimals);
+    if (!sell) return dollarUnits(state.text, 6);
     const d = Number(state.text.replace(/[$,\s]/g, ''));
     if (!(d > 0) || state.bal === null) return null;
     return sellUnits(d >= maxUsd ? sellUsd : d, sellUsd, state.bal);
   };
   const dollars = (): number => Number(state.text.replace(/[$,\s]/g, '')) || 0;
+  /** A buy is one or more pieces, one per network the USDC is on (owner 2026-12-18: spend the whole balance in one go). */
+  const buyKey = (): string => `buy:${o.mint}:${dollars().toFixed(2)}`;
+  const plan = (): { src: MoveSource; units: bigint; quote: CheckedMove }[] | null => (!sell && state.key === buyKey() ? state.plan : null);
+  const quoteBuy = async (from: MoveSource, u: bigint): Promise<CheckedMove> => {
+    const body = toSol
+      ? { action: 'buy-solana', originChainId: from.chainId, amount: u.toString(), user: o.evmUser, solanaRecipient: o.solanaUser, mint: o.mint }
+      : { action: 'buy-token', originChainId: from.chainId, destinationChainId: dest, amount: u.toString(), user: o.evmUser, recipient: o.evmUser, token: o.mint };
+    return checkMove(await relayPost(body), from, u, o.evmUser, { chainId: dest, currency: o.mint, recipient: toSol ? o.solanaUser : o.evmUser });
+  };
   const draw = (): void => {
     const u = units();
     const over = dollars() > maxUsd + 0.004;
-    const q = state.key === `${state.mode}:${src.chainId}:${o.mint}:${u ?? ''}` ? state.quote : null;
+    const q = sell ? (state.key === `${state.mode}:${src.chainId}:${o.mint}:${u ?? ''}` ? state.quote : null) : null;
+    const pl = plan();
+    const ready = sell ? !!q : !!pl && pl.length > 0;
+    const outSum = pl ? pl.reduce((t, x) => t + x.quote.expectedOut, 0n) : 0n;
+    const minSum = pl ? pl.reduce((t, x) => t + x.quote.minOut, 0n) : 0n;
+    const fee = pl && pl.every((x) => x.quote.feeUsd !== null) ? pl.reduce((t, x) => t + (x.quote.feeUsd ?? 0), 0) : null;
     get.textContent = over
       ? `You have $${maxUsd.toFixed(2)}`
       : state.busy === 'pricing'
         ? 'Getting the price…'
-        : q
-          ? sell ? `You get ≈ $${formatUnits(q.expectedOut, src.decimals, 2)} USDC` : `You get ≈ ${formatUnits(q.expectedOut, o.decimals, 2)} ${o.symbol}`
-          : '';
-    go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? (sell ? 'Selling…' : 'Buying…') : `${sell ? 'Sell' : 'Buy'} ${o.symbol}`;
-    go.disabled = !q || over || state.busy !== '';
+        : sell && q
+          ? `You get ≈ $${formatUnits(q.expectedOut, src.decimals, 2)} USDC`
+          : pl
+            ? `You get ≈ ${formatUnits(outSum, o.decimals, 2)} ${o.symbol}`
+            : '';
+    const n = pl?.length ?? 1;
+    go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? (sell ? 'Selling…' : 'Buying…') : `${sell ? 'Sell' : 'Buy'} ${o.symbol}${n > 1 ? ` · ${n} signatures` : ''}`;
+    go.disabled = !ready || over || state.busy !== '';
     note.textContent = state.note;
-    get.title = !q ? '' : sell
-      ? `Sells about ${formatUnits(u ?? 0n, o.decimals, 4)} ${o.symbol} on ${src.name} for USDC to this wallet. At least $${formatUnits(q.minOut, src.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. A little ${src.native} pays the gas. Carried by Relay (relay.link).`
-      : `Paid from your USDC on ${src.name}${src.permit ? '' : ` (a little ${src.native} for gas)`}. At least ${formatUnits(q.minOut, o.decimals, 4)} ${o.symbol}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. Carried by Relay (relay.link) to your ${destName} wallet.`;
+    get.title = sell
+      ? !q ? '' : `Sells about ${formatUnits(u ?? 0n, o.decimals, 4)} ${o.symbol} on ${src.name} for USDC to this wallet. At least $${formatUnits(q.minOut, src.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. A little ${src.native} pays the gas. Carried by Relay (relay.link).`
+      : !pl ? '' : `Paid from your USDC on ${pl.map((x) => `${x.src.name} ($${formatUnits(x.units, 6, 2)})`).join(', ')}${pl.some((x) => !x.src.permit) ? '. A little gas coin is needed where USDC cannot be signed for' : ''}. At least ${formatUnits(minSum, o.decimals, 4)} ${o.symbol}${fee !== null ? `, costs about $${fee.toFixed(2)} with Aretia’s 0.58%` : ''}. Carried by Relay (relay.link) to your ${destName} wallet.`;
   };
   const price = (): void => {
     window.clearTimeout(state.timer);
     state.quote = null;
+    state.plan = null;
     state.note = '';
     const u = units();
     const d = dollars();
@@ -238,21 +297,26 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     state.busy = 'pricing';
     draw();
     const mine = ++state.seq;
-    const key = `${state.mode}:${src.chainId}:${o.mint}:${u}`;
-    const body = sell
-      ? { action: 'sell-token', originChainId: src.chainId, amount: u.toString(), user: o.evmUser, token: o.mint }
-      : toSol
-        ? { action: 'buy-solana', originChainId: src.chainId, amount: u.toString(), user: o.evmUser, solanaRecipient: o.solanaUser, mint: o.mint }
-        : { action: 'buy-token', originChainId: src.chainId, destinationChainId: dest, amount: u.toString(), user: o.evmUser, recipient: o.evmUser, token: o.mint };
     state.timer = window.setTimeout(() => {
-      void relayPost(body)
-        .then((data) => {
-          if (mine !== state.seq) return;
-          state.quote = sell
-            ? checkMove(data, src, u, o.evmUser, { chainId: src.chainId, currency: src.usdc, recipient: o.evmUser }, o.mint)
-            : checkMove(data, src, u, o.evmUser, { chainId: dest, currency: o.mint, recipient: toSol ? o.solanaUser : o.evmUser });
-          state.key = key;
-        })
+      const work = sell
+        ? relayPost({ action: 'sell-token', originChainId: src.chainId, amount: u.toString(), user: o.evmUser, token: o.mint }).then((data) => {
+            if (mine !== state.seq) return;
+            state.quote = checkMove(data, src, u, o.evmUser, { chainId: src.chainId, currency: src.usdc, recipient: o.evmUser }, o.mint);
+            state.key = `${state.mode}:${src.chainId}:${o.mint}:${u}`;
+          })
+        : (async () => {
+            const key = buyKey();
+            const pieces = splitBuy(d, sources);
+            if (pieces.length === 0) throw new Error('No USDC to pay with.');
+            const priced = await Promise.all(pieces.map(async (x) => {
+              const pu = dollarUnits(x.usd.toFixed(2), x.src.decimals)!;
+              return { src: x.src, units: pu, quote: await quoteBuy(x.src, pu) };
+            }));
+            if (mine !== state.seq) return;
+            state.plan = priced;
+            state.key = key;
+          })();
+      void work
         .catch((e: unknown) => {
           if (mine !== state.seq) return;
           state.note = (e instanceof Error ? e.message : 'No price right now.').replace('on this buy', sell ? 'on this sale' : 'on this buy');
@@ -272,58 +336,85 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     state.text = input.value = maxUsd.toFixed(2);
     price();
   });
+  /** Signs and sends one Relay order from one network; returns its request id. */
+  const send = async (q: CheckedMove, from: MoveSource, tag: string): Promise<string> => {
+    const what = sell ? 'sale' : 'buy';
+    await onNetwork(provider, from);
+    for (const [i, st] of q.steps.entries()) {
+      const of = q.steps.length > 1 ? ` (${i + 1} of ${q.steps.length})` : '';
+      if (st.kind === 'sign') {
+        state.note = `${tag}Sign in your wallet${of}. This is not a transaction and costs no gas.`;
+        draw();
+        const signature = String(await provider.request({ method: 'eth_signTypedData_v4', params: [o.evmUser, JSON.stringify(st.typed)] }));
+        await relayPost({ action: 'permit', signature, body: st.post.body });
+      } else {
+        state.note = `${tag}${st.label === 'Approve' ? `Approve ${sell ? o.symbol : 'USDC'}` : `Confirm the ${what}`} in your wallet${of}…`;
+        draw();
+        const h = String(await provider.request({ method: 'eth_sendTransaction', params: [{ from: o.evmUser, to: st.to, data: st.data, value: '0x0' }] }));
+        state.busy = 'moving';
+        state.note = `${tag}Waiting for it to confirm…`;
+        draw();
+        if (!(await mined(from, h))) throw new Error(i === q.steps.length - 1 ? `The ${what} did not confirm. Check your wallet before trying again.` : 'The approval did not confirm. Nothing was spent.');
+        state.busy = 'signing';
+      }
+    }
+    return q.requestId;
+  };
   go.addEventListener('click', () => {
-    const q = state.quote;
-    if (!q) return;
+    const pl = plan();
+    if (sell ? !state.quote : !pl) return;
     state.busy = 'signing';
     state.note = '';
     draw();
-    const what = sell ? 'sale' : 'buy';
+    let sent = 0;
     void (async (): Promise<void> => {
-      await onNetwork(provider, src);
-      for (const [i, st] of q.steps.entries()) {
-        const of = q.steps.length > 1 ? ` (${i + 1} of ${q.steps.length})` : '';
-        if (st.kind === 'sign') {
-          state.note = `Sign in your wallet${of}. This is not a transaction and costs no gas.`;
-          draw();
-          const signature = String(await provider.request({ method: 'eth_signTypedData_v4', params: [o.evmUser, JSON.stringify(st.typed)] }));
-          await relayPost({ action: 'permit', signature, body: st.post.body });
-        } else {
-          state.note = `${st.label === 'Approve' ? `Approve ${sell ? o.symbol : 'USDC'}` : `Confirm the ${what}`} in your wallet${of}…`;
-          draw();
-          const h = String(await provider.request({ method: 'eth_sendTransaction', params: [{ from: o.evmUser, to: st.to, data: st.data, value: '0x0' }] }));
-          state.busy = 'moving';
-          state.note = 'Waiting for it to confirm…';
-          draw();
-          if (!(await mined(src, h))) throw new Error(i === q.steps.length - 1 ? `The ${what} did not confirm. Check your wallet before trying again.` : 'The approval did not confirm. Nothing was spent.');
+      const orders: { id: string; from: MoveSource }[] = [];
+      if (sell) orders.push({ id: await send(state.quote!, src, ''), from: src });
+      else {
+        for (const [i, x] of pl!.entries()) {
+          const tag = pl!.length > 1 ? `${x.src.name}, ${i + 1} of ${pl!.length}: ` : '';
+          // A later piece is priced again just before it is signed: the first price may have expired while the others were signed.
+          const q = i === 0 ? x.quote : await quoteBuy(x.src, x.units);
+          orders.push({ id: await send(q, x.src, tag), from: x.src });
+          sent++;
         }
       }
       state.busy = 'moving';
       state.note = sell ? `Sent. Relay is selling your ${o.symbol} for USDC…` : `Sent. Relay is buying ${o.symbol} for your ${destName} wallet…`;
       draw();
-      for (let i = 0; i < 150; i++) {
+      const open = new Set(orders.map((x) => x.id));
+      const problems: string[] = [];
+      for (let i = 0; i < 150 && open.size > 0; i++) {
         await new Promise((r) => setTimeout(r, 4000));
-        let st: ReturnType<typeof moveState> = 'pending';
-        try {
-          st = moveState(await relayPost({ action: 'status', requestId: q.requestId }));
-        } catch {
-          // keep waiting
-        }
-        if (st === 'refunded') throw new Error(sell ? `Relay could not finish and gave the ${o.symbol} back.` : `Relay could not finish and gave the USDC back on ${src.name}.`);
-        if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
-        if (st === 'done') {
-          state.note = sell ? `Done. The USDC is in your ${src.name} wallet.` : `Done. ${o.symbol} is in your ${destName} wallet.`;
-          state.text = '';
-          state.quote = null;
-          state.balKey = '';
-          return;
+        for (const x of orders) {
+          if (!open.has(x.id)) continue;
+          let st: ReturnType<typeof moveState> = 'pending';
+          try {
+            st = moveState(await relayPost({ action: 'status', requestId: x.id }));
+          } catch {
+            // keep waiting
+          }
+          if (st === 'pending') continue;
+          open.delete(x.id);
+          if (st === 'refunded') problems.push(sell ? `Relay could not finish and gave the ${o.symbol} back.` : `Relay could not finish the part from ${x.from.name} and gave that USDC back there.`);
+          if (st === 'failed') problems.push('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
         }
       }
-      state.note = sell ? 'Still on its way. The USDC will show in your wallet when it arrives.' : `Still on its way. ${o.symbol} will show in your ${destName} wallet when it arrives.`;
+      if (problems.length > 0) throw new Error(problems.join(' '));
+      if (open.size > 0) {
+        state.note = sell ? 'Still on its way. The USDC will show in your wallet when it arrives.' : `Still on its way. ${o.symbol} will show in your ${destName} wallet when it arrives.`;
+        return;
+      }
+      state.note = sell ? `Done. The USDC is in your ${src.name} wallet.` : `Done. ${o.symbol} is in your ${destName} wallet.`;
+      state.text = '';
+      state.quote = null;
+      state.plan = null;
+      state.balKey = '';
     })()
       .catch((e: unknown) => {
         const m = e instanceof Error ? e.message : '';
-        state.note = /reject|denied|cancel/i.test(m) ? 'Cancelled. Nothing was spent.' : m || 'Something went wrong.';
+        const part = sent > 0 ? ` ${sent} of ${pl?.length ?? 1} parts were already sent and will still arrive.` : '';
+        state.note = /reject|denied|cancel/i.test(m) ? `Cancelled.${part || ' Nothing was spent.'}` : (m || 'Something went wrong.') + part;
       })
       .finally(() => {
         state.busy = '';

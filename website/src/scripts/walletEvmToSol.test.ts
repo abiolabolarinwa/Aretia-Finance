@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dollarUnits, pickSource } from './walletEvmToSol';
+import { allSources, splitBuy, dollarUnits, pickSource } from './walletEvmToSol';
 
 describe('evm to solana buy', () => {
   it('picks the largest USDC on a Relay source network worth at least $2', () => {
@@ -35,5 +35,29 @@ describe('one-box sell', () => {
     expect(sellUnits(10, 10, 1000n)).toBe(1000n);
     expect(sellUnits(0, 10, 1000n)).toBeNull();
     expect(heldTokenUsd([{ chain: 'ethereum', address: '0xABC', symbol: 'X', decimals: 18, value: 7 }], 1, '0xabc')).toBe(7);
+  });
+});
+
+describe('spending USDC spread over several networks', () => {
+  const held = [
+    { chain: 'arbitrum', address: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', symbol: 'USDC', decimals: 6, value: 8.23 },
+    { chain: 'bnb', address: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', symbol: 'USDC', decimals: 18, value: 2.39 },
+    { chain: 'base', address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', symbol: 'USDC', decimals: 6, value: 0.5 },
+  ];
+  it('lists every network worth $2, the token\'s own first, then largest', () => {
+    expect(allSources(held, 0).map((x) => x.src.chainId)).toEqual([42161, 56]);
+    expect(allSources(held, 56).map((x) => x.src.chainId)).toEqual([56, 42161]);
+  });
+  it('splits the whole balance over the networks', () => {
+    const p = splitBuy(10.62, allSources(held, 0));
+    expect(p.map((x) => [x.src.chainId, x.usd])).toEqual([[42161, 8.23], [56, 2.39]]);
+  });
+  it('uses one network when it is enough', () => {
+    expect(splitBuy(5, allSources(held, 0)).map((x) => [x.src.chainId, x.usd])).toEqual([[42161, 5]]);
+  });
+  it('never makes a piece under $2', () => {
+    const p = splitBuy(9, allSources(held, 0));
+    expect(p.every((x) => x.usd >= 2)).toBe(true);
+    expect(p.reduce((t, x) => t + x.usd, 0)).toBeCloseTo(8.23, 2);
   });
 });

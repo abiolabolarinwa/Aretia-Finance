@@ -471,6 +471,15 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
     funds: (tab, available, quick) => openPerpFunds(tab, available, quick),
+    instant: async (toPerp) => {
+      const a = o.evmAccount?.() ?? null;
+      const provider = evmProvider();
+      if (!a || !provider) throw new Error('Connect the wallet you trade perps with first.');
+      const m = await import('./walletPerpsSpot');
+      const said = await m.instantMove({ account: a, provider, testnet, toPerp });
+      acct.refresh();
+      return said;
+    },
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     actions: (p) => positionActions(p),
     client: createHlAccountClient({ testnet }),

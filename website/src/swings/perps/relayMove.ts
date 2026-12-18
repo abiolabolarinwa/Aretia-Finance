@@ -50,6 +50,8 @@ export const RELAY_CONTRACTS: ReadonlySet<string> = new Set([
 export const RELAY_SOLVER = '0xf70da97812cb96acdf810712aa562db8dfa3dbef';
 /** The least that must arrive, as a share of what goes in, for a USDC-to-USDC move. */
 export const MIN_OUT_SHARE_BPS = 9_500n;
+/** Small moves: up to this much (USDC, 6 decimals) may go to fees even when it is more than 5%, so a $2 balance can still move. The fee is shown before the person presses Move. */
+export const SMALL_FEE_ALLOWANCE = 300_000n;
 
 export interface MoveTx {
   to: string;
@@ -142,7 +144,9 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   const scale = toPerps ? 100n : 1n;
   const expected = (typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.')) / scale;
   const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) / scale : expected;
-  if (min * 10_000n < toSix(amount, source.decimals) * MIN_OUT_SHARE_BPS) bad('Too little would arrive for this amount (Relay’s fee is too large a share). Try a larger amount.');
+  const inSix = toSix(amount, source.decimals);
+  const lossAllowed = inSix * (10_000n - MIN_OUT_SHARE_BPS) > SMALL_FEE_ALLOWANCE * 10_000n ? (inSix * (10_000n - MIN_OUT_SHARE_BPS)) / 10_000n : SMALL_FEE_ALLOWANCE;
+  if (min <= 0n || min < inSix - lossAllowed) bad('Too little would arrive for this amount (Relay’s fee is too large a share). Try a larger amount.');
   const checked = checkSteps(o, source, amount, me, bad, requestId);
   // The cost is simply what goes in less what arrives (USDC to USDC), which is what the person cares about.
   const gap = toSix(amount, source.decimals) - expected;

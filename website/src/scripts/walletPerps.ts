@@ -434,7 +434,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     return p ? { value: p.leverage.value, cross: p.leverage.type !== 'isolated' } : null;
   };
   /** Add funds / Withdraw, signed by the connected Ethereum-style wallet. */
-  function openPerpFunds(tab: 'deposit' | 'withdraw', available: number | null, quick = false): void {
+  function openPerpFunds(tab: 'deposit' | 'withdraw', available: number | null, quick = false, amount?: string): void {
     const a = o.evmAccount?.() ?? null;
     const provider = evmProvider();
     if (!a || !provider) {
@@ -444,7 +444,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       else window.alert('Connect an Ethereum-style wallet (MetaMask, Rabby or WalletConnect) first: your perps account is that wallet\'s address.');
       return;
     }
-    void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, quick, onDone: () => acct.refresh() }));
+    void import('./walletPerpsFunds').then((f) => f.openFunds({ mode: testnet ? 'testnet' : 'mainnet', account: a, provider, available, tab, quick, ...(amount ? { amount } : {}), onDone: () => acct.refresh() }));
   }
   // "Move to Perps" from Deposit (walletDeposit.ts sets this flag): Add funds opens by itself once the wallet is known (up to 20 s),
   // whether Perps is opened now or was already open.
@@ -471,14 +471,24 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
   const acct = accountView({
     evmAccount: o.evmAccount ?? (() => null),
     funds: (tab, available, quick) => openPerpFunds(tab, available, quick),
-    instant: async (toPerp) => {
+    transfer: () => {
       const a = o.evmAccount?.() ?? null;
       const provider = evmProvider();
-      if (!a || !provider) throw new Error('Connect the wallet you trade perps with first.');
-      const m = await import('./walletPerpsSpot');
-      const said = await m.instantMove({ account: a, provider, testnet, toPerp });
-      acct.refresh();
-      return said;
+      if (!a || !provider) return openPerpFunds('deposit', null);
+      void import('./walletPerpsTransfer').then((t) =>
+        t.openTransfer({
+          account: a,
+          provider,
+          testnet,
+          walletUsdc: async () => {
+            const r = await fetch(testnet ? 'https://sepolia-rollup.arbitrum.io/rpc' : 'https://arb1.arbitrum.io/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: testnet ? '0x75faf114eafb1BDbe2F0316DF893fd58CE46AA4d' : '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', data: '0x70a08231' + a.slice(2).toLowerCase().padStart(64, '0') }, 'latest'] }) });
+            const j = (await r.json()) as { result?: string };
+            return typeof j.result === 'string' && /^0x[0-9a-fA-F]+$/.test(j.result) ? Number(BigInt(j.result)) / 1e6 : null;
+          },
+          funds: (tab, amount) => openPerpFunds(tab, acct.available(), false, amount),
+          onDone: () => acct.refresh(),
+        }),
+      );
     },
     openMarket: (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`),
     actions: (p) => positionActions(p),

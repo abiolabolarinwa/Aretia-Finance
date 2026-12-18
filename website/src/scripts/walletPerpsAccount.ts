@@ -61,7 +61,7 @@ export interface AccountView {
   refresh(): void;
 }
 
-export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null, quick?: boolean) => void; instant?: (toPerp: boolean) => Promise<string>; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
+export function accountView(o: { evmAccount: () => string | null; openMarket: (coin: string) => void; funds?: (tab: 'deposit' | 'withdraw', available: number | null, quick?: boolean) => void; transfer?: () => void; client?: HlAccountClient; cancel?: (coin: string, oid: number) => Promise<void> | null; testnet?: boolean; alerts?: boolean; actions?: (p: PerpPosition) => HTMLElement | null }): AccountView {
   const client = o.client ?? createHlAccountClient();
   const box = el('section', 'wpp-acct');
   let account: PerpAccount | null = null;
@@ -239,41 +239,11 @@ export function accountView(o: { evmAccount: () => string | null; openMarket: (c
     const outBtn = el('button', 'wpp-acct__funds', 'Withdraw');
     outBtn.type = 'button';
     outBtn.addEventListener('click', () => o.funds?.('withdraw', avail));
-    // One click each way: everything moves, the wallet asks for its own signature.
-    const toSpot = el('button', 'wpp-acct__funds wpp-acct__quick', 'Move all to Spot');
-    toSpot.type = 'button';
-    toSpot.title = 'Withdraw everything you can from perps to this wallet ($1 fee)';
-    toSpot.disabled = !(avail > 1);
-    toSpot.addEventListener('click', () => o.funds?.('withdraw', avail, true));
-    const toPerps = el('button', 'wpp-acct__funds wpp-acct__quick', 'Move all to Perps');
-    toPerps.type = 'button';
-    toPerps.title = 'Add all the USDC in this wallet to perps';
-    toPerps.addEventListener('click', () => o.funds?.('deposit', avail, true));
-    if (o.funds) actions.append(addBtn, outBtn, toPerps, toSpot);
-    // Instant and free, both on Hyperliquid: perps <-> Hyperliquid spot (walletPerpsSpot.ts). One tap, one signature, no fee.
-    if (o.instant) {
-      const said = el('p', 'wpp-acct__instant-said');
-      said.setAttribute('role', 'status');
-      const mk = (label: string, toPerp: boolean): HTMLButtonElement => {
-        const b = el('button', 'wpp-acct__funds wpp-acct__quick', label);
-        b.type = 'button';
-        b.title = 'Instant, no fee: both balances are on Hyperliquid';
-        b.addEventListener('click', () => {
-          if (b.disabled) return;
-          b.disabled = true;
-          said.textContent = 'Confirm in your wallet…';
-          o.instant!(toPerp)
-            .then((m) => (said.textContent = m))
-            .catch((e: unknown) => {
-              const m = e instanceof Error ? e.message : String(e ?? '');
-              said.textContent = /reject|denied|cancel/i.test(m) ? 'Cancelled. Nothing moved.' : `Not moved: ${m.slice(0, 160)}`;
-            })
-            .finally(() => (b.disabled = false));
-        });
-        return b;
-      };
-      actions.append(mk('Perps → HL Spot (instant, free)', false), mk('HL Spot → Perps (instant, free)', true), said);
-    }
+    // One Transfer window for every move between Wallet, Perps and Hyperliquid Spot (walletPerpsTransfer.ts).
+    const xferBtn = el('button', 'wpp-acct__funds', 'Transfer');
+    xferBtn.type = 'button';
+    xferBtn.addEventListener('click', () => o.transfer?.());
+    if (o.funds) actions.append(addBtn, ...(o.transfer ? [xferBtn] : []), outBtn);
     // The live PnL updates in place (the stream below finds it by this hook).
     const sum = el('dl', 'wpp-acct__sum');
     const live = el('div', pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '');

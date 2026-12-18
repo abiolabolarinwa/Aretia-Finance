@@ -57,6 +57,8 @@ export interface FundsOptions {
   onDone?: () => void;
   /** One click: move everything (this wallet's USDC to perps, or perps' withdrawable USDC to this wallet) without the choices or a second confirm. */
   quick?: boolean;
+  /** Opens on the amount step with this amount filled in (from the Transfer window). */
+  amount?: string;
 }
 
 /** Opens the Add funds / Withdraw sheet. */
@@ -162,7 +164,8 @@ export function openFunds(o: FundsOptions): void {
   /** After a move lands, fill the deposit amount so one more tap adds it. */
   let prefill = false;
   /** Each tab opens on its choices (where the money comes from, or where it goes); "amount" is the transfer between this wallet and perps. */
-  let step: 'choose' | 'amount' = o.quick ? 'amount' : 'choose';
+  let step: 'choose' | 'amount' = o.quick || o.amount ? 'amount' : 'choose';
+  let presetAmount = o.amount ?? null;
   /** Quick mode: start the move by itself once the full amount is known; the button the person pressed was the confirmation. */
   let autoGo = o.quick === true;
   let skipConfirm = false;
@@ -813,6 +816,11 @@ export function openFunds(o: FundsOptions): void {
     });
     fit();
     check();
+    if (presetAmount !== null) {
+      input.value = presetAmount;
+      presetAmount = null;
+      queueMicrotask(() => input.dispatchEvent(new Event('input')));
+    }
 
     queueMicrotask(() => {
       if (!autoGo || busy) return;

@@ -24,9 +24,10 @@ export const allOf = (v: number): string | null => {
 };
 
 /** Moves everything one way and says what happened in words. */
-export async function instantMove(o: { account: string; provider: Eip1193; testnet: boolean; toPerp: boolean }): Promise<string> {
+export async function instantMove(o: { account: string; provider: Eip1193; testnet: boolean; toPerp: boolean; amount?: string }): Promise<string> {
   const b = await hlBalances(o.account, o.testnet);
-  const amount = allOf(o.toPerp ? b.spot : b.perps);
+  const free = o.toPerp ? b.spot : b.perps;
+  const amount = o.amount !== undefined && Number(o.amount) > 0 && Number(o.amount) <= free + 1e-9 ? o.amount : o.amount !== undefined ? null : allOf(free);
   if (!amount) return o.toPerp ? 'No USDC in your Hyperliquid spot balance to move.' : 'No free USDC in perps to move (money held by open positions stays).';
   const client = new ExchangeClient({ transport: new HttpTransport({ isTestnet: o.testnet }), wallet: eip1193Signer(o.provider, o.account) });
   await client.usdClassTransfer({ amount, toPerp: o.toPerp });

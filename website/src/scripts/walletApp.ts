@@ -1002,6 +1002,8 @@ export function initWalletApp(): void {
    */
   let perpsValue: number | null = null;
   let perpsFor: string | null = null;
+  /** USDC in this wallet on Arbitrum: where Perps withdrawals land (and where Add funds takes from), so it is shown with the rest. */
+  let arbValue: number | null = null;
   async function readPerpsValue(): Promise<void> {
     const who = evmAccount;
     if (!who) {
@@ -1014,10 +1016,21 @@ export function initWalletApp(): void {
     try {
       const ask = (type: string) => fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type, user: who }) }).then((r) => r.json());
       const [perp, spot] = (await Promise.all([ask('clearinghouseState'), ask('spotClearinghouseState')])) as [{ marginSummary?: { accountValue?: string } }, { balances?: { coin?: string; total?: string }[] }];
+      // USDC on Arbitrum (native USDC), read from a public node: the other side of every Spot <-> Perps move.
+      let arb: number | null = null;
+      try {
+        const r = await fetch('https://arb1.arbitrum.io/rpc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', data: '0x70a08231' + who.slice(2).toLowerCase().padStart(64, '0') }, 'latest'] }) });
+        const j = (await r.json()) as { result?: string };
+        if (typeof j.result === 'string' && /^0x[0-9a-fA-F]+$/.test(j.result)) arb = Number(BigInt(j.result)) / 1e6;
+      } catch {
+        arb = arbValue;
+      }
+      const arbNext = arb !== null && arb >= 0.01 ? Math.round(arb * 100) / 100 : null;
       const v = Number(perp.marginSummary?.accountValue ?? 0) + (spot.balances ?? []).filter((b) => b.coin === 'USDC').reduce((t, b) => t + Number(b.total ?? 0), 0);
       if (who !== evmAccount || !Number.isFinite(v)) return;
       const next = v >= 0.01 ? Math.round(v * 100) / 100 : null;
-      if (next !== perpsValue || perpsFor !== who) {
+      if (next !== perpsValue || perpsFor !== who || arbNext !== arbValue) {
+        arbValue = arbNext;
         perpsValue = next;
         perpsFor = who;
         renderDashboard();
@@ -1069,6 +1082,7 @@ export function initWalletApp(): void {
     const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
     const perps = evmAccount && perpsFor === evmAccount ? perpsValue : null;
+    const arbUsdc = evmAccount && perpsFor === evmAccount ? arbValue : null;
     // Anything received (a token up since last seen on this device) pops up; USDC offers Move to Perps (walletDepositArrival.ts).
     if (!pricing) {
       const who = document.querySelector('[data-address]')?.textContent?.trim() || (evmAccount ? `evm:${evmAccount}` : '');
@@ -1086,11 +1100,12 @@ export function initWalletApp(): void {
     }
     publishAssets([
       ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null, where: 'Perps' }] : []),
+      ...(arbUsdc ? [{ symbol: 'USDC', name: 'USD Coin', amount: formatAmount(arbUsdc), value: arbUsdc, icon: null, where: 'Arbitrum' }] : []),
       ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null, where: h.evm ? (CHAINS as Record<string, { name: string }>)[h.evm.chain]?.name ?? h.evm.chain : 'Solana' })),
     ]);
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
-    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd((counted > 0 ? sum : 0) + (perps ?? 0));
+    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd((counted > 0 ? sum : 0) + (perps ?? 0) + (arbUsdc ?? 0));
     renderAllocation(pricing ? null : all, sum);
     sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
             // Plain words: only say something when part of the wallet is left out of the total.
@@ -1105,8 +1120,16 @@ export function initWalletApp(): void {
       row.append(pic, el('span', { class: 'wapp-perps-row__text' }, [el('strong', { text: 'Perps account' }), el('small', { text: 'USDC on Hyperliquid' })]), el('span', { class: 'wapp-perps-row__num' }, [el('strong', { text: amountsHidden ? '••••' : formatUsd(perps) }), el('small', { text: `${formatAmount(perps)} USDC` })]));
       body.append(row);
     }
+    // USDC on Arbitrum: where "Move all to Spot" lands. Listed so withdrawn money never looks gone; a tap opens Perps to move it back.
+    if (arbUsdc) {
+      const row = el('a', { class: 'wapp-perps-row', attrs: { href: '#/perps/account' } });
+      const pic = el('span', { class: 'wapp-perps-row__pic', attrs: { 'aria-hidden': 'true' } });
+      pic.textContent = '$';
+      row.append(pic, el('span', { class: 'wapp-perps-row__text' }, [el('strong', { text: 'USDC' }), el('small', { text: 'On Arbitrum · Spot' })]), el('span', { class: 'wapp-perps-row__num' }, [el('strong', { text: amountsHidden ? '••••' : formatUsd(arbUsdc) }), el('small', { text: `${formatAmount(arbUsdc)} USDC` })]));
+      body.append(row);
+    }
     // Nothing in the wallet itself: the best-known coins to buy, under the perps account when there is one.
-    if (all.length === 0) body.append(...(perps ? [] : [firstDollars()]), popularList());
+    if (all.length === 0) body.append(...(perps || arbUsdc ? [] : [firstDollars()]), popularList());
     if (all.length === 0 && suspects.length === 0) return;
 
     const mask = (t: string) => (amountsHidden ? '••••' : t);

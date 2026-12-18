@@ -100,7 +100,16 @@ const word = (data: string, i: number): string => data.slice(10 + i * 64, 10 + (
 const wordAddr = (w: string): string | null => (/^0{24}[0-9a-f]{40}$/.test(w) ? '0x' + w.slice(24) : null);
 
 /** Checks Relay's quote against what was asked. Throws with a plain reason on anything unexpected. */
-export function checkMove(json: unknown, source: MoveSource, amount: bigint, account: string): CheckedMove {
+/** A buy instead of a move: Relay pays this token on this network to this wallet (exact, as Solana addresses are case-sensitive). */
+export interface BuyTarget {
+  chainId: number;
+  currency: string;
+  recipient: string;
+}
+/** The least share of the dollars going in that must arrive as the token, by Relay's own dollar figures. */
+export const MIN_BUY_SHARE = 0.9;
+
+export function checkMove(json: unknown, source: MoveSource, amount: bigint, account: string, buy?: BuyTarget): CheckedMove {
   const me = account.toLowerCase();
   const bad = (why: string): never => {
     throw new Error(`${why} Nothing was sent.`);
@@ -110,6 +119,18 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   const details = rec(o.details);
   const out = rec(details?.currencyOut);
   const outCur = rec(out?.currency);
+  if (buy) {
+    if (Number(outCur?.chainId) !== buy.chainId || outCur?.address !== buy.currency) bad('Relay would pay a different token than the one you chose.');
+    if (details?.recipient !== buy.recipient) bad('Relay would pay a different wallet than yours.');
+    const expected = typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.');
+    const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) : expected;
+    if (min <= 0n) bad('Relay would pay nothing.');
+    const inUsd = Number(rec(details?.currencyIn)?.amountUsd);
+    const outUsd = Number(out?.amountUsd);
+    if (!(inUsd > 0) || !(outUsd >= 0)) bad('Relay gave no dollar value to check the price against.');
+    if (outUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
+    return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd) };
+  }
   const toPerps = source.chainId === 56;
   const dest = toPerps ? PERPS_DESTINATION : MOVE_DESTINATION;
   if (Number(outCur?.chainId) !== dest.chainId || lower(outCur?.address) !== dest.usdc) bad(toPerps ? 'Relay would pay something other than perps USDC.' : 'Relay would pay a different token than USDC.');
@@ -120,7 +141,15 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   const expected = (typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.')) / scale;
   const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) / scale : expected;
   if (min * 10_000n < toSix(amount, source.decimals) * MIN_OUT_SHARE_BPS) bad('Too little would arrive for this amount (Relay’s fee is too large a share). Try a larger amount.');
+  const checked = checkSteps(o, source, amount, me, bad, requestId);
+  // The cost is simply what goes in less what arrives (USDC to USDC), which is what the person cares about.
+  const gap = toSix(amount, source.decimals) - expected;
+  const feeUsd: number | null = gap >= 0n ? Number(gap) / 1e6 : 0;
+  return { ...checked, expectedOut: expected, minOut: min, feeUsd };
+}
 
+/** The transactions and signatures of a Relay quote, each checked (see the top of this file). */
+function checkSteps(o: Record<string, unknown>, source: MoveSource, amount: bigint, me: string, bad: (why: string) => never, requestId: string): { requestId: string; steps: MoveStep[]; gasFree: boolean } {
   const steps = Array.isArray(o.steps) ? o.steps : bad('Relay sent no steps.');
   const out2: MoveStep[] = [];
   for (const s of steps) {
@@ -160,10 +189,7 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
     }
   }
   if (out2.length === 0) bad('Relay sent nothing to sign.');
-  // The cost is simply what goes in less what arrives (USDC to USDC), which is what the person cares about.
-  const gap = toSix(amount, source.decimals) - expected;
-  const feeUsd: number | null = gap >= 0n ? Number(gap) / 1e6 : 0;
-  return { requestId, steps: out2, gasFree: out2.every((x) => x.kind === 'sign'), expectedOut: expected, minOut: min, feeUsd };
+  return { requestId, steps: out2, gasFree: out2.every((x) => x.kind === 'sign') };
 }
 
 const AUTH_TYPES = new Set(['ReceiveWithAuthorization', 'TransferWithAuthorization']);

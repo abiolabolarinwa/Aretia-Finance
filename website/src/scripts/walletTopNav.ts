@@ -116,6 +116,16 @@ export function initTopNav(): void {
   const inviteBtn = [...menu.children].find((c) => c.textContent?.includes('Invite friends'));
   if (inviteBtn) inviteBtn.after(copyInvite);
   else menu.append(copyInvite);
+  // Private mode (owner 2026-12-18): first in More, opening the Private mode window (src/private/ui.ts).
+  const privateMode = el('button', 'wtn__item');
+  privateMode.type = 'button';
+  privateMode.setAttribute('role', 'menuitem');
+  privateMode.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Private mode</span>';
+  privateMode.addEventListener('click', () => {
+    setOpen(false);
+    void import('../private/ui').then((p) => p.openPrivateMode());
+  });
+  menu.prepend(privateMode);
   // Promote your token, Privacy policy and Terms of use (owner 2026-12-17).
   const promote = el('button', 'wtn__item', 'Promote your token');
   promote.type = 'button';

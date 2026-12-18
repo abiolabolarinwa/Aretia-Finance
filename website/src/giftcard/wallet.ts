@@ -52,6 +52,9 @@ async function session(): Promise<EvmSession> {
   return evmSession;
 }
 
+/** The wallet page's EvmSession (or a new one off the wallet page), for other features that use the same connected wallet. */
+export const pageEvmSession = (): Promise<EvmSession> => session();
+
 export async function evmWallets(): Promise<{ id: string; name: string; icon: string | null }[]> {
   const s = await session();
   return (await s.discover()).map((w) => ({ id: w.info.uuid, name: w.info.name, icon: typeof w.info.icon === 'string' ? w.info.icon : null }));

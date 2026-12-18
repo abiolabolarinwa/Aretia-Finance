@@ -54,3 +54,18 @@ describe('solana-quote', () => {
     expect(sent).toEqual({ user: '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', recipient: ME, originChainId: 792703809, destinationChainId: 1337, originCurrency: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', destinationCurrency: '0x00000000000000000000000000000000', amount: '10000000', tradeType: 'EXACT_INPUT' });
   });
 });
+
+describe('buy-solana', () => {
+  it('asks Relay for the token to the Solana wallet with Aretia’s 0.58%', async () => {
+    let sent: Record<string, unknown> = {};
+    const f = (async (_u: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response('{}');
+    }) as typeof fetch;
+    const sol = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
+    const mint = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+    const r = await run({ action: 'buy-solana', originChainId: 56, amount: '2', user: ME, solanaRecipient: sol, mint }, undefined, f);
+    expect(r.status).toBe(200);
+    expect(sent).toMatchObject({ user: ME, recipient: sol, destinationChainId: 792703809, destinationCurrency: mint, appFees: [{ recipient: '0xeb8725e16e504036c2166aa47804d88ecc4d0945', fee: '58' }] });
+  });
+});

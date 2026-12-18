@@ -35,3 +35,21 @@
 /* "Move to Perps": once the money has arrived, one tap opens Perps with Add funds ready. */
 .wdep__perps { display: block; width: 100%; margin-top: 12px; padding: 13px 16px; border: 0; border-radius: 999px; background: #2563eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .wdep__perps:hover { background: #1d4ed8; }
+
+/* Compact (owner 2026-12-18): shorter options, smaller text, a smaller QR, tighter gaps. */
+.wdep { gap: 6px; }
+.wdep__opt { gap: 10px; padding: 11px 14px; border-radius: 14px; }
+.wdep__opt-text { gap: 1px; }
+.wdep__opt-text strong { font-size: 15px; }
+.wdep__opt-text span { font-size: 12.5px; }
+.wdep__opt-icon svg { width: 20px; height: 20px; }
+.wdep__steps { gap: 4px; font-size: 13px; }
+.wdep__warn { padding: 8px 10px; font-size: 12.5px; }
+.wdep__net { padding: 5px 10px 5px 6px; font-size: 12.5px; }
+.wdep__tile { width: 160px; height: 160px; padding: 6px; border-radius: 14px; }
+.wdep__tile canvas { width: 160px; height: 160px; }
+.wdep__qrlogo { width: 30px; height: 30px; border-width: 3px; }
+.wdep__acts { gap: 6px; }
+.wdep__friend { gap: 6px; }
+.wdep__big { font-size: 22px; }
+.wdep__perps { margin-top: 6px; padding: 10px 14px; }

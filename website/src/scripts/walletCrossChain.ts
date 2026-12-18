@@ -16,7 +16,7 @@ import { assessSettlement } from '../swings/settlement/safety.js';
 import type { ExecutionRecord } from '../swings/orchestrator/states.js';
 import { checkParties, explainMoveError, formatUnits, parseUnits, pickUnfinished, viewQuote, viewStatus } from '../swings/crosschain/view.js';
 
-const CHAIN_CHOICES: ChainId[] = ['solana', 'ethereum', 'base', 'polygon'];
+const CHAIN_CHOICES: ChainId[] = ['solana', 'ethereum', 'polygon'];
 const EXPLORER: Partial<Record<ChainId, string>> = { ethereum: 'https://etherscan.io/tx/', base: 'https://basescan.org/tx/', polygon: 'https://polygonscan.com/tx/', solana: 'https://solscan.io/tx/' };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { class?: string; text?: string; attrs?: Record<string, string> } = {}, children: (Node | null | false)[] = []): HTMLElementTagNameMap[K] {
@@ -40,7 +40,7 @@ export function initCrossChain(root: HTMLElement, rt: CrossChainRuntime): { draw
 
   const s = {
     from: 'ethereum' as ChainId,
-    to: 'base' as ChainId,
+    to: 'polygon' as ChainId,
     amount: '',
     busy: false,
     error: null as string | null,

@@ -48,7 +48,6 @@ export function depositNetworks(solana: string | null, evm: string | null): Depo
       { id: 'hyperliquid', name: 'Hyperliquid', address: evm, note: 'Arrives straight in your perps balance, ready to trade. Choose the Hyperliquid network when you send.' },
       { id: 'arbitrum', name: 'Arbitrum', address: evm, note: 'Arrives in your wallet on Arbitrum, the quickest way into perps: press Move to Perps once it arrives.' },
       { id: 'ethereum', name: 'Ethereum', address: evm, note: wallet('Ethereum') },
-      { id: 'base', name: 'Base', address: evm, note: wallet('Base') },
       { id: 'bnb', name: 'BNB Chain', address: evm, note: wallet('BNB Chain') },
       { id: 'polygon', name: 'Polygon', address: evm, note: wallet('Polygon') },
     );

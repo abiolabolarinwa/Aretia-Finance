@@ -25,12 +25,12 @@ export const FIXED_COLUMNS: readonly BoardColumn[] = [
   { chain: 'bnb', title: 'BNB Chain' },
 ];
 export const FOURTH_TITLES: Readonly<Record<FourthChain, string>> = { base: 'Base', robinhood: 'Robinhood' };
-export const FOURTH_CHOICES: readonly FourthChain[] = ['base', 'robinhood'];
+export const FOURTH_CHOICES: readonly FourthChain[] = ['robinhood'];
 /** Column titles for every network a single board can show. */
 const ALL_TITLES: Readonly<Partial<Record<ChainId, string>>> = { solana: 'Solana', ethereum: 'Ethereum', bnb: 'BNB Chain', polygon: 'Polygon', base: 'Base', robinhood: 'Robinhood' };
 
 /** Every network the board can show, in the order it asks the index for them. */
-export const BOARD_CHAINS: readonly ChainId[] = ['solana', 'ethereum', 'bnb', 'base', 'robinhood'];
+export const BOARD_CHAINS: readonly ChainId[] = ['solana', 'ethereum', 'bnb', 'robinhood'];
 /** The index serves 100 tokens a page; the board reads two pages of each network, so a column starts with 100 or more. */
 export const BOARD_PAGE_SIZE = 100;
 /** A column holding fewer tokens than this from the tab itself is filled up with the network's most liquid ones (the tab's own may be filtered a little more afterwards). */
@@ -468,15 +468,15 @@ export function marketBoard(o: BoardOptions): HTMLElement {
   }
   for (const c of FIXED_COLUMNS) board.append(column(c.title, c.chain, columnRows(o.rows, c.chain), o));
   const fourth = pickFourth(o.rows, o.fourth);
-  const sw = el('div', 'wapp-bd__switch');
-  sw.setAttribute('role', 'group');
-  sw.setAttribute('aria-label', 'Fourth network');
-  for (const c of FOURTH_CHOICES) {
+  const sw = FOURTH_CHOICES.length > 1 ? el('div', 'wapp-bd__switch') : undefined;
+  sw?.setAttribute('role', 'group');
+  sw?.setAttribute('aria-label', 'Fourth network');
+  for (const c of sw ? FOURTH_CHOICES : []) {
     const b = el('button', '', FOURTH_TITLES[c]);
     b.type = 'button';
     b.setAttribute('aria-pressed', String(c === fourth));
     b.addEventListener('click', () => o.onFourth(c));
-    sw.append(b);
+    sw?.append(b);
   }
   board.append(column(FOURTH_TITLES[fourth], fourth, columnRows(o.rows, fourth), o, sw));
   return board;

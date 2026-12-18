@@ -79,7 +79,7 @@ import { featuredForMarkets } from './walletFeatured';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
 import { connectWalletConnect, hasSavedSession, isProjectId, restoreWalletConnect } from '../swings/wallet/walletConnect.js';
-import { CHAINS, CHAIN_IDS, EVM_NATIVE_ADDRESS, SwingsError, type ChainId, type PreparedSwap, type Quote, type SwapExecution, type TokenRecord, type TokenRisk } from '../swings/core/types.js';
+import { CHAINS, CHAIN_IDS, SCREEN_CHAIN_IDS, HIDDEN_ON_SCREENS, EVM_NATIVE_ADDRESS, SwingsError, type ChainId, type PreparedSwap, type Quote, type SwapExecution, type TokenRecord, type TokenRisk } from '../swings/core/types.js';
 import { describeSafety } from '../swings/tokens/safety.js';
 import { avatar, createChartPanel } from './walletChart';
 import { createTokenPage } from './walletTokenPage';
@@ -1582,7 +1582,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       });
       railEl.append(all);
     }
-    for (const id of CHAIN_IDS) {
+    for (const id of SCREEN_CHAIN_IDS) {
       const off = runtime.loaded && !isChainEnabled(id);
       const pressed = railView === 'swap' ? s.chain === id : listChain === id;
       const b = el('button', { class: 'wapp__netbtn', attrs: { type: 'button', title: off ? `${CHAINS[id].name} (switched off)` : CHAINS[id].name, 'data-off': String(off), 'aria-pressed': String(pressed), 'aria-label': `${CHAINS[id].name}${off ? ', switched off' : ''}` } });
@@ -2406,7 +2406,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const rowKey = (chain: ChainId, address: string): string => `${chain}:${chain === 'solana' ? address : address.toLowerCase()}`;
     let tableEl: HTMLElement | null = null;
     /** The all-networks list (the Aretia mark) is the board: four network columns. A single network chosen from the rail keeps the table. */
-    let fourthChain: FourthChain = 'base';
+    let fourthChain: FourthChain = 'robinhood';
     /** The tokens that only fill up a short column (keys), as opposed to the tab's own. */
     let boardFill = new Set<string>();
     /** When the overview cards' sample was last asked for, so a failing read is not repeated at every redraw. */
@@ -3018,6 +3018,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const st = r.risk?.status ?? 'unknown';
         if (f.hideRisky && f.risk !== 'high' && f.risk !== 'restricted' && (st === 'high' || st === 'restricted')) return false;
         // Tokens that name themselves as fakes, and thin pools with an impossible day (src/swings/market/junk.ts); a star keeps one listed.
+        if (HIDDEN_ON_SCREENS.has(r.chain)) return false;
         if (f.hideRisky && m.kind !== 'favourites' && !f.risk && looksJunk(r)) return false;
         if (f.risk && st !== f.risk) return false;
         // "Bullish only" is a filter the person turned on, with its rule written on the page (market/bullish.ts).

@@ -321,6 +321,8 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
       const sells = sum(d.sells);
       const txns = buys === null || sells === null ? null : buys + sells;
       const stats = root.querySelector<HTMLElement>('[data-tp-stats]');
+      tabSym = d.baseSymbol || '';
+      tabTitle(d.marketCapUsd);
       if (stats) {
         stats.replaceChildren(stat(`Price ${d.quoteSymbol}`, nativePrice(d), undefined, 'pq'), stat('Liquidity', compactUsd(d.liquidityUsd), undefined, 'liq'), stat('FDV', compactUsd(d.fdvUsd), undefined, 'fdv'), stat('Market cap', compactUsd(d.marketCapUsd), undefined, 'mcap'), stat('Txns 24H', compactCount(txns), undefined, 'txns'), stat('Buys', compactCount(buys), 'is-up', 'buys'), stat('Sells', compactCount(sells), 'is-down', 'sells'));
       }
@@ -386,6 +388,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     if (basis.open24 !== null) showChange((p / basis.open24 - 1) * 100);
     if (basis.fdv !== null) putText('fdv', compactUsd((basis.fdv / basis.price) * p));
     if (basis.mcap !== null) putText('mcap', compactUsd((basis.mcap / basis.price) * p));
+    if (basis.mcap !== null) tabTitle((basis.mcap / basis.price) * p);
   }
 
   /** Writes a fresh reading into the numbers already on the page, flashing the price when it moved. Nothing is rebuilt, so the chart and the swap card are not touched. */
@@ -510,7 +513,16 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     }
   }
 
+  // The tab reads like pump.fun's: "EARTH $5.6K | Aretia" (symbol and market cap), and goes back when the page closes (owner 2026-12-18).
+  let tabSym = '';
+  const pageTitle = document.title;
+  function tabTitle(mcap: number | null): void {
+    if (!tabSym) return;
+    document.title = `${tabSym}${mcap !== null && mcap > 0 ? ` ${compactUsd(mcap)}` : ''} | Aretia`;
+  }
   function close(): void {
+    tabSym = '';
+    document.title = pageTitle;
     seq++;
     clearInterval(liveTimer);
     stopChain?.();

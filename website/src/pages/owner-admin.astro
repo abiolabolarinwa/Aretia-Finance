@@ -187,4 +187,128 @@ import Base from '../layouts/Base.astro';
   .oa-review-big { margin: 0; font-size: 24px; font-weight: 700; color: var(--color-strong); font-variant-numeric: tabular-nums; }
   .oa-review-addr { margin: 0; font-family: var(--font-mono); font-size: 12.5px; word-break: break-all; color: var(--color-strong); }
   .oa-move > a.oa-btn { display: inline-flex; margin-top: 4px; text-decoration: none; }
+
+  /* ------------------------------------------------------------------------------------------------------------------------------
+     Apple-style refresh (owner 2026-12-19). One quiet system: a soft grey page, white grouped cards with no borders, one accent
+     (Aretia blue), numbers that lead, labels that step back, hairlines instead of boxes, and a frosted tab bar that stays in reach.
+     Everything above still works; this layer only changes how it looks.
+     ------------------------------------------------------------------------------------------------------------------------------ */
+  body:has(.oa) { background: #f2f2f7; }
+  html[data-theme='dark'] body:has(.oa) { background: #000; }
+  .oa {
+    --oa-card: #fff;
+    --oa-label: rgba(60, 60, 67, 0.6);
+    --oa-hair: rgba(60, 60, 67, 0.14);
+    --oa-fill: rgba(118, 118, 128, 0.12);
+    --oa-ink: #1c1c1e;
+    --oa-blue: #2563eb;
+    --oa-radius: 22px;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    max-width: 1080px;
+    color: var(--oa-ink);
+  }
+  html[data-theme='dark'] .oa { --oa-card: #1c1c1e; --oa-label: rgba(235, 235, 245, 0.6); --oa-hair: rgba(84, 84, 88, 0.55); --oa-fill: rgba(118, 118, 128, 0.24); --oa-ink: #fff; }
+
+  /* Type: big things tight, small things open. */
+  .oa h1 { font-size: 40px; font-weight: 700; letter-spacing: -0.035em; color: var(--oa-ink); }
+  .oa-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--oa-blue); }
+  .oa h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--oa-ink); }
+  .oa h3 { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--oa-label); }
+  .oa .oa-section-title { margin: 32px 0 12px; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; color: var(--oa-ink); }
+  .oa-note, .oa-updated, .oa-kpi-sub, .oa-empty { color: var(--oa-label); letter-spacing: 0; }
+  .oa-lead { color: var(--oa-label); }
+
+  /* Surfaces: white, borderless, generously rounded; depth from a whisper of shadow, never a border. */
+  .oa-card, .oa-kpi, .oa-shortcut, .oa-signin, .oa-limits, .oa-move-list > li {
+    border: 0;
+    border-radius: var(--oa-radius);
+    background: var(--oa-card);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+  }
+  html[data-theme='dark'] :is(.oa-card, .oa-kpi, .oa-shortcut, .oa-signin, .oa-limits, .oa-move-list > li) { box-shadow: none; }
+  .oa-card { padding: 20px 20px 16px; }
+  .oa-grid { gap: 16px; }
+
+  /* Headline numbers: the value leads, the label sits above it small and grey. */
+  .oa-kpis { gap: 12px; margin-bottom: 28px; }
+  .oa-kpi { padding: 16px 18px 18px; }
+  .oa-kpi-label { margin-bottom: 8px; font-size: 13px; font-weight: 500; color: var(--oa-label); }
+  .oa-kpi-value { font-size: 30px; font-weight: 700; letter-spacing: -0.035em; color: var(--oa-ink); }
+  .oa-kpi-value.is-off { font-size: 15px; color: var(--oa-label); }
+
+  /* Total revenue: one calm white card with the number in Aretia blue, not a loud gradient slab. */
+  .oa-hero { padding: 28px 24px 24px; border-radius: 28px; color: var(--oa-ink); background: var(--oa-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(37, 99, 235, 0.08); }
+  .oa-hero-label { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--oa-label); opacity: 1; }
+  .oa-hero-value { margin: 6px 0 8px; font-size: clamp(44px, 10vw, 72px); font-weight: 700; letter-spacing: -0.045em; color: var(--oa-blue); }
+  .oa-hero-sub { font-size: 14px; line-height: 1.45; color: var(--oa-label); opacity: 1; }
+  .oa .oa-hero-h { margin: 28px 0 4px; font-size: 13px; font-weight: 600; color: var(--oa-label); opacity: 1; }
+  /* Sources as an inset list: rows divided by hairlines, a thin blue share bar under each. */
+  .oa-sources { gap: 0; }
+  .oa-sources li { padding: 14px 0; border-radius: 0; background: none; border-top: 0.5px solid var(--oa-hair); }
+  .oa-sources li:first-child { border-top: 0; }
+  .oa-src-name { font-size: 15px; font-weight: 500; }
+  .oa-src-name strong { font-weight: 600; }
+  .oa-src-where, .oa-src-detail { color: var(--oa-label); opacity: 1; }
+  .oa-src-usd { font-size: 17px; font-weight: 600; color: var(--oa-ink); }
+  .oa-src-bar { height: 4px; margin: 10px 0 6px; background: var(--oa-fill); }
+  .oa-src-bar i { background: var(--oa-blue); }
+
+  /* Controls: filled, tinted, 44pt tall, pressed state is immediate. */
+  .oa-btn { min-height: 40px; padding: 9px 18px; border: 0; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--oa-blue); background: rgba(37, 99, 235, 0.1); transition: transform 100ms ease-out, background 160ms ease; }
+  .oa-btn:hover { background: rgba(37, 99, 235, 0.16); }
+  .oa-btn:active { transform: scale(0.97); }
+  .oa-btn--primary { color: #fff; background: var(--oa-blue); }
+  .oa-btn--primary:hover { background: #1d4ed8; }
+  /* Segmented control, as iOS draws it. */
+  .oa-seg { padding: 2px; border: 0; border-radius: 10px; background: var(--oa-fill); }
+  .oa-seg button { padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--oa-ink); }
+  .oa-seg button[aria-pressed='true'] { background: var(--oa-card); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+
+  /* The toolbar and the section tabs float on frosted glass, with content scrolling underneath. */
+  .oa-bar { background: color-mix(in srgb, #f2f2f7 78%, transparent); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
+  html[data-theme='dark'] .oa-bar { background: color-mix(in srgb, #000 72%, transparent); }
+  .oa-menu { padding: 6px; border: 0; border-radius: 18px; background: var(--oa-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04); }
+  .oa-menu-item { padding: 10px 14px; border-radius: 12px; font-size: 15px; font-weight: 500; color: var(--oa-ink); }
+  .oa-menu-item:hover { background: var(--oa-fill); }
+  .oa-menu-item[aria-current='true'] { color: #fff; background: var(--oa-blue); box-shadow: none; }
+  .oa-menu-item[aria-current='true'] .oa-menu-count { color: var(--oa-blue); background: #fff; }
+  .oa-menu-count { background: #ff3b30; }
+
+  /* Lists and tables: no grid lines, just hairlines between rows. */
+  .oa th, .oa td { padding: 11px 4px; border-top: 0.5px solid var(--oa-hair); }
+  .oa th { font-size: 12px; font-weight: 600; color: var(--oa-label); }
+  .oa .r { font-weight: 500; }
+  .oa-list .t { height: 6px; background: var(--oa-fill); }
+  .oa-list .t i { background: var(--oa-blue); }
+  .oa-days span { border-radius: 4px 4px 1px 1px; background: var(--oa-blue); opacity: 0.9; }
+
+  /* Notices: soft tinted capsules, never boxes with borders. */
+  .oa-flag { border-radius: 14px; }
+  .oa-chip { border: 0; background: var(--oa-card); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); font-family: inherit; }
+  .oa-chip::before { background: #34c759; }
+  .oa-card a, .oa-tp-head a, .oa-tp-links a { color: var(--oa-blue); text-decoration: none; font-weight: 500; }
+  .oa-card a:hover { text-decoration: underline; }
+  .oa-skel { border-radius: var(--oa-radius); }
+
+  /* Phones: one column of large tappable surfaces, the section tabs as a frosted pill bar that stays at the top. */
+  @media (max-width: 860px) {
+    .oa-menu { position: sticky; top: calc(var(--nav-height, 72px) + 8px); padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--oa-card) 80%, transparent); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); }
+    .oa-menu-item { padding: 8px 14px; border-radius: 10px; font-size: 14px; }
+    .oa-menu-item[aria-current='true'] { box-shadow: none; }
+  }
+  @media (max-width: 720px) {
+    .oa h1 { font-size: 34px; }
+    .oa .oa-section-title { margin-top: 24px; font-size: 24px; }
+    .oa-kpi { padding: 14px; }
+    .oa-kpi-value { font-size: 24px; }
+    .oa-hero { padding: 24px 20px 18px; border-radius: 24px; }
+    .oa-card { padding: 18px 16px 14px; border-radius: 20px; }
+    .oa-btn { min-height: 44px; }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .oa-bar { background: #f2f2f7; backdrop-filter: none; }
+    .oa-menu { backdrop-filter: none; background: var(--oa-card); }
+  }
+  @media (prefers-reduced-motion: reduce) { .oa-btn { transition: none; } }
 </style>

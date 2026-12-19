@@ -33,6 +33,8 @@ describe('security headers', () => {
     expect(directive(p, 'frame-src')).toContain('https://buy.moonpay.com');
     expect(directive(p, 'frame-src')).toContain('https://auth.privy.io');
     expect(directive(p, 'connect-src')).toContain('https://auth.privy.io');
+    // The admin page reads Aretia's fees waiting at Relay (ownerAdminRelay.ts).
+    expect(directive(p, 'connect-src')).toContain('https://api.relay.link');
   });
 
   it('also send X-Frame-Options for browsers that ignore frame-ancestors', () => {

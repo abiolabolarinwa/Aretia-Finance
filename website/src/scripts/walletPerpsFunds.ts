@@ -280,7 +280,7 @@ export function openFunds(o: FundsOptions): void {
       if (VIA_RELAY) {
         if (key !== feeFor) relayQuote = null;
         const q = relayQuote;
-        out.textContent = why ?? (q ? `About ${moveUnits(q.expectedOut, 6)} USDC arrives in perps (at least ${moveUnits(q.minOut, 6)})${q.feeUsd !== null ? `, fee about ${usd(q.feeUsd)}` : ''}. ${source.relay ? ' Your wallet pays a little BNB for gas on BNB Chain.' : ' You only sign: no gas needed.'} Moved by Relay (relay.link).` : amount ? 'Asking Relay…' : '');
+        out.textContent = why ?? (q ? `About ${moveUnits(q.expectedOut, 6)} USDC arrives in perps (at least ${moveUnits(q.minOut, 6)})${q.feeUsd !== null ? `, fee about ${usd(q.feeUsd)}` : ''}. ${source.relay ? ' Free: the first time you approve once (Aretia gives the BNB for it), then you only sign.' : ' You only sign: no gas needed.'} Moved by Relay (relay.link).` : amount ? 'Asking Relay…' : '');
         go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(toSix(amount, source.decimals), 6)} USDC to perps` : 'Move USDC';
         go.disabled = moving || !!why || !amount || !q;
         if (!why && amount && key !== feeFor && !moving) {
@@ -289,7 +289,7 @@ export function openFunds(o: FundsOptions): void {
           void relayPost({ originChainId: src.chainId, amount: amount.toString(), user: o.account })
             .then((data) => {
               if (feeFor !== key) return;
-              relayQuote = checkMove(data, { ...src, permit: !src.relay }, amount, o.account);
+              relayQuote = checkMove(data, { ...src, permit: true }, amount, o.account);
               refresh();
             })
             .catch((e: unknown) => {
@@ -336,8 +336,19 @@ export function openFunds(o: FundsOptions): void {
             if (st.kind === 'sign') {
               note.textContent = `Sign in your wallet${of}. This is not a transaction and costs no gas.`;
               const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(st.typed)] }));
-              await relayPost({ action: 'permit', signature, body: st.post.body });
+              await relayPost({ action: 'permit', signature, body: st.post.body, endpoint: st.post.endpoint });
               continue;
+            }
+            if (st.label === 'Approve' && src.chainId === 56) {
+              // Free on BNB Chain too (owner 2026-12-19): with no BNB for this one-time approval, Aretia sends a tiny amount for it.
+              const bal = BigInt(String(await rpcOn(src, 'eth_getBalance', [o.account, 'latest'])));
+              if (bal < 10_000_000_000_000n) {
+                note.textContent = 'Getting a tiny bit of BNB from Aretia for the one-time approval (free)…';
+                const res = await fetch('/api/bnb-gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: o.account }) });
+                const b = (await res.json().catch(() => null)) as { hash?: string; message?: string } | null;
+                if (!res.ok || !b?.hash) throw new Error(b?.message ?? 'Aretia could not send BNB for the approval. Add a little BNB and try again.');
+                if (!(await minedOn(src, b.hash))) throw new Error('The BNB for the approval did not arrive in time. Try again in a minute.');
+              }
             }
             note.textContent = `${st.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet${of}…`;
             const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: st.to, data: st.data, value: '0x0' }] }));
@@ -721,7 +732,7 @@ export function openFunds(o: FundsOptions): void {
         card.type = 'button';
         card.append(
           el('strong', '', `You have ${usd(Number(moveUnits(best.six, 6, 2)))} USDC on ${best.s.name}`),
-          el('span', '', best.s.relay ? `Bring it into perps. Needs a little ${best.s.native} for gas.` : 'Bring it into perps. You only sign, no gas needed.'),
+          el('span', '', 'Bring it into perps for free, no gas needed.'),
         );
         card.addEventListener('click', () => {
           movePreset = best.s;

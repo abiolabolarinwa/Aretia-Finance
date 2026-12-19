@@ -10,7 +10,7 @@ import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
-import { checkMove, moveState, type CheckedMove } from '../swings/perps/relayMove.js';
+import { ARB_TO_PERPS, checkMove, moveState, type CheckedMove } from '../swings/perps/relayMove.js';
 import { formatUnits as moveUnits, MOVE_SOURCES, parseAmount as moveAmount, toSix, type MoveSource } from '../swings/perps/cctpSources.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
@@ -841,7 +841,7 @@ export function openFunds(o: FundsOptions): void {
       const sure =
         skipConfirm ||
         (tab === 'deposit'
-          ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? A transfer fee of about $0.20 is taken from the amount, and your wallet pays a small network fee in ETH.`)
+          ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? You only sign: no ETH or gas is needed. Relay's small fee is taken from the amount.`)
           : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the ${WITHDRAW_FEE_USDC} fee.`));
       skipConfirm = false;
       if (!sure) return;
@@ -849,6 +849,41 @@ export function openFunds(o: FundsOptions): void {
       status.textContent = '';
       check();
       const run = async (): Promise<string> => {
+        if (tab === 'deposit' && o.mode === 'mainnet') {
+          // Free for the person (owner 2026-12-19): one signature, Relay pays the gas and takes a small fee from the amount. Circle's
+          // route below stays only for when Relay offers no signature-only move.
+          let q: CheckedMove | null = null;
+          try {
+            status.textContent = 'Getting the best route…';
+            q = checkMove(await relayPost({ originChainId: 42161, amount: units.toString(), user: o.account }), ARB_TO_PERPS, units, o.account);
+          } catch {
+            q = null;
+          }
+          if (q && q.steps.length > 0 && q.steps.every((st) => st.kind === 'sign')) {
+            await onNetwork(o.provider, net);
+            for (const st of q.steps) {
+              if (st.kind !== 'sign') continue;
+              status.textContent = 'Sign in your wallet. This is not a transaction and costs no gas.';
+              const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(st.typed)] }));
+              await relayPost({ action: 'permit', signature, body: st.post.body });
+            }
+            status.textContent = `Signed. Relay is moving about ${moveUnits(q.expectedOut, 6)} USDC into your perps balance…`;
+            for (let i = 0; i < 90; i++) {
+              await new Promise((r) => setTimeout(r, 4000));
+              let ms: ReturnType<typeof moveState> = 'pending';
+              try {
+                ms = moveState(await relayPost({ action: 'status', requestId: q.requestId }));
+              } catch {
+                // keep waiting
+              }
+              if (ms === 'done') return 'Done. It is in your perps balance.';
+              if (ms === 'refunded') throw new Error('Relay could not finish and gave the USDC back on Arbitrum.');
+              if (ms === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
+            }
+            return 'Still moving. It will show in your perps balance when it arrives.';
+          }
+          status.textContent = '';
+        }
         if (tab === 'deposit') {
           await onNetwork(o.provider, net);
           // 1. Let Circle's TokenMessenger take the amount (skipped when it already may).

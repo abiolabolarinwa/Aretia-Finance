@@ -289,12 +289,12 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
   bar.append(left, right);
 
   // Fees held at Relay (buys of Solana tokens with another network's USDC): read from Relay itself, after the page is drawn.
-  const relay = card('Waiting at Relay (cross-network buys)');
+  const relay = card('Waiting to be claimed (cross-network buys)', undefined, true);
   relay.append(el('p', 'Reading Relay…', 'oa-note'));
-  const relayKpi = kpi('Waiting at Relay', '…', 'Claim at relay.link');
+  const relayKpi = kpi('Relay Balance', '…', 'Claim at relay.link');
   void readRelayFees()
     .then((r) => {
-      relay.replaceChildren(el('h2', 'Waiting at Relay (cross-network buys)'), el('p', usd(r.totalUsd), 'oa-kpi-value'));
+      relay.replaceChildren(el('h2', 'Waiting to be claimed (cross-network buys)'), el('p', usd(r.totalUsd), 'oa-kpi-value'));
       relay.append(el('p', `Aretia's 0.58% on Solana tokens bought with USDC from another network. Relay keeps it for ${shortAddr(RELAY_FEE_WALLET)} until it is claimed; Relay takes the claim's gas out of the amount, so it is worth letting it grow.`, 'oa-note'));
       relay.append(table(['Chain · asset', 'Amount', 'USD'], r.lines.map((l) => [`${l.chain} · ${l.symbol}`, l.amount.toLocaleString('en-US', { maximumFractionDigits: 6 }), usd(l.usd)]), 'Nothing waiting.'));
       const links = el('p', undefined, 'oa-note');
@@ -307,11 +307,11 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
       };
       links.append(a(RELAY_CLAIM_URL, 'Claim with the fee wallet'), document.createTextNode(' · '), a(RELAY_DASHBOARD_URL, 'Relay dashboard'));
       relay.append(links);
-      relayKpi.replaceWith(kpi('Waiting at Relay', usd(r.totalUsd), 'Claim at relay.link'));
+      relayKpi.replaceWith(kpi('Relay Balance', usd(r.totalUsd), 'Claim at relay.link'));
     })
     .catch((e: unknown) => {
-      relay.replaceChildren(el('h2', 'Waiting at Relay (cross-network buys)'), flag(`Could not be read. ${e instanceof Error ? e.message : ''}`));
-      relayKpi.replaceWith(kpi('Waiting at Relay', null, 'Relay could not be reached'));
+      relay.replaceChildren(el('h2', 'Waiting to be claimed (cross-network buys)'), flag(`Could not be read. ${e instanceof Error ? e.message : ''}`));
+      relayKpi.replaceWith(kpi('Relay Balance', null, 'Relay could not be reached'));
     });
 
   // The headline numbers.
@@ -384,9 +384,14 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
     perps.append(el('p', `Earned since the start (all time) from the 0.08% builder fee on perps trades, paid in USDC to ${p.address.slice(0, 6)}…${p.address.slice(-4)} inside Hyperliquid.`, 'oa-note'));
     perps.append(table(['', 'USD'], [['Waiting to be claimed in Hyperliquid', usd(p.unclaimedUsd)], ['Already claimed', usd(p.claimedUsd)]]));
   });
-  revenue.grid.append(income, held, relay, perps, fees);
+  revenue.grid.append(income, held, perps, fees);
   if (stats.revenue.heldNow.status === 'ok') revenue.grid.prepend(moveSection(stats.revenue.heldNow.holdings, ctl.token, () => setTimeout(ctl.onRefresh, 4000)));
   revenue.box.insertBefore(revenueHero(stats), revenue.box.children[1] ?? null);
+  // Relay Balance (owner 2026-12-19): its own part of Revenue, right under the total, since this money is not at the fee wallets.
+  const relayGrid = el('div', undefined, 'oa-grid');
+  relayGrid.append(relay);
+  revenue.box.insertBefore(relayGrid, revenue.box.children[2] ?? null);
+  revenue.box.insertBefore(el('h3', 'Relay Balance', 'oa-section-title'), relayGrid);
 
   // Issues.
   const issues = section('oa-issues', 'Issues users are hitting');

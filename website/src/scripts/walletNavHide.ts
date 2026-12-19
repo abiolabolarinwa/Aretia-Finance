@@ -1,10 +1,11 @@
 /**
- * Phones, Discover: the bottom bar is there while the person reads on down the list (the finger swiping up, the page scrolling
- * down), and slides away when they scroll back up (the finger swiping down). At the top of the page it is always there. Only the bottom
- * bar moves; the site bar (emoji, balance, trend line, Deposit) stays. As the owner asked, 2026-12-03.
+ * Phones, Discover: the bottom bar slides away while the person reads on down the list (the finger swiping up, the page scrolling
+ * down), so the tokens get the room, and comes straight back when they scroll back up (the finger swiping down). At the top of the page
+ * it is always there. Only the bottom bar moves; the site bar (emoji, balance, trend line, Deposit) stays. As the owner asked, 2026-12-04
+ * (this reverses the direction set on 2026-12-03).
  */
 
-/** Pixels scrolled up before the bar hides, and down before it comes back, so a small wobble does not make it flicker. */
+/** Pixels scrolled down before the bar hides, and up before it comes back, so a small wobble does not make it flicker. */
 export const HIDE_AFTER = 24;
 export const SHOW_AFTER = 8;
 
@@ -15,8 +16,8 @@ export function nextNav(hidden: boolean, from: number, to: number, run: number):
   if (d === 0) return { hidden, run };
   const sameWay = (d > 0 && run >= 0) || (d < 0 && run <= 0);
   const r = sameWay ? run + d : d;
-  if (r < -HIDE_AFTER) return { hidden: true, run: r };
-  if (r > SHOW_AFTER) return { hidden: false, run: r };
+  if (r > HIDE_AFTER) return { hidden: true, run: r };
+  if (r < -SHOW_AFTER) return { hidden: false, run: r };
   return { hidden, run: r };
 }
 
@@ -56,14 +57,14 @@ export function initNavHide(): void {
     },
     { capture: true, passive: true },
   );
-  // A finger swiping up brings it back even where the page cannot scroll any further, so it can never stay away.
+  // A finger swiping down brings it back even where the page cannot scroll any further (at the end of the list), so it can never stay away.
   let touchY: number | null = null;
   document.addEventListener('touchstart', (e) => void (touchY = e.touches[0]?.clientY ?? null), { passive: true });
   document.addEventListener(
     'touchmove',
     (e) => {
       const y = e.touches[0]?.clientY;
-      if (hidden && touchY !== null && y !== undefined && touchY - y > 14) show();
+      if (hidden && touchY !== null && y !== undefined && y - touchY > 14) show();
     },
     { passive: true },
   );

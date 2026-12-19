@@ -166,7 +166,7 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     };
   } else {
     const { originChainId, amount, user } = p;
-    if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof originChainId !== 'number' || !BUY_ORIGINS[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
     if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
     if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
     url = RELAY_QUOTE_URL;
@@ -177,10 +177,11 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         user,
         recipient: user,
         originChainId,
-        // BNB Chain's USDC (Binance's copy) cannot go through Circle, so Relay takes it straight into the perps balance.
-        destinationChainId: originChainId === 56 ? RELAY_PERPS.chainId : RELAY_DESTINATION.chainId,
-        originCurrency: RELAY_SOURCES[originChainId],
-        destinationCurrency: originChainId === 56 ? RELAY_PERPS.currency : RELAY_DESTINATION.currency,
+        // BNB Chain's USDC (Binance's copy) cannot go through Circle, and Arbitrum's would need ETH for gas there (owner 2026-12-19: moving
+        // to perps must be free), so Relay takes both straight into the perps balance.
+        destinationChainId: originChainId === 56 || originChainId === 42161 ? RELAY_PERPS.chainId : RELAY_DESTINATION.chainId,
+        originCurrency: BUY_ORIGINS[originChainId],
+        destinationCurrency: originChainId === 56 || originChainId === 42161 ? RELAY_PERPS.currency : RELAY_DESTINATION.currency,
         amount,
         tradeType: 'EXACT_INPUT',
         ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),

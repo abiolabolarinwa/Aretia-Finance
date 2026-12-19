@@ -28,6 +28,8 @@ export const MOVE_SOURCES: readonly MoveSource[] = [
   { chainId: 137, name: 'Polygon', usdc: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', decimals: 6, rpc: 'https://polygon-rpc.com', explorer: 'https://polygonscan.com/tx/', native: 'POL', permit: true },
 ];
 
+/** Arbitrum USDC into perps through Relay, by signature only: no ETH needed (owner 2026-12-19; Relay supportsPermit, read 2026-12-18). */
+export const ARB_TO_PERPS: MoveSource = { chainId: 42161, name: 'Arbitrum', usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', decimals: 6, rpc: 'https://arb1.arbitrum.io/rpc', explorer: 'https://arbiscan.io/tx/', native: 'ETH', permit: true };
 export const MOVE_DESTINATION = { chainId: 42161, usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' } as const;
 /** BNB Chain moves land straight in the perps balance: Relay's Hyperliquid id and its perps USDC (8 decimals). */
 export const PERPS_DESTINATION = { chainId: 1337, usdc: '0x00000000000000000000000000000000' } as const;
@@ -140,7 +142,7 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
     if (outUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
     return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd) };
   }
-  const toPerps = source.chainId === 56;
+  const toPerps = source.chainId === 56 || source.chainId === 42161;
   const dest = toPerps ? PERPS_DESTINATION : MOVE_DESTINATION;
   if (Number(outCur?.chainId) !== dest.chainId || lower(outCur?.address) !== dest.usdc) bad(toPerps ? 'Relay would pay something other than perps USDC.' : 'Relay would pay a different token than USDC.');
   const recipient = lower(details?.recipient);

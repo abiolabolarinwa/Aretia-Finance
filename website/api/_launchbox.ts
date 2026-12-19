@@ -111,7 +111,7 @@ export async function handleLaunchbox(input: LaunchboxInput): Promise<LaunchboxO
         if (cached && input.now - cached.at < FRESH_MS) maps.set(chain, cached.map);
         else {
           // The price feed first; when it fails, Solana tokens are still read from the chain, so a feed outage alone never blanks the list.
-          let map: Map<string, MarketInfo> | null = null;
+          let map: Map<string, MarketInfo> | null;
           try {
             map = await fetchPools(input.fetchImpl, chain, addrs);
           } catch {

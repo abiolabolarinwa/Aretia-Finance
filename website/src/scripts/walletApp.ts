@@ -1103,11 +1103,19 @@ export function initWalletApp(): void {
     }
     // Owner 2026-12-19: each holding in the Assets menu opens its chart and shows its gain or loss since it was bought.
     const pnlOf = new Map<string, number | null>();
+    // The same figures draw the Entry line on token charts (walletTvChart.ts).
+    const entries = new Map<string, { entry: number; pct: number | null }>();
     try {
-      for (const p of spotPositions()) if (p.open) pnlOf.set(p.mint, p.pnlPct ?? null);
+      for (const p of spotPositions()) {
+        if (!p.open) continue;
+        pnlOf.set(p.mint, p.pnlPct ?? null);
+        if (p.avgEntry !== null && p.avgEntry > 0) entries.set(p.mint, { entry: p.avgEntry, pct: p.price !== null ? ((p.price - p.avgEntry) / p.avgEntry) * 100 : null });
+      }
     } catch {
-      // no figures: the menu shows no %
+      // no figures: the menu shows no % and charts no entry line
     }
+    (window as unknown as { AretiaEntries?: unknown }).AretiaEntries = entries;
+    window.dispatchEvent(new Event('aretia:entries'));
     const lineOf = (h: (typeof all)[number]): { href?: string; pnlPct?: number | null } => {
       const w = whereOf(h);
       const key = h.evm ? (h.mint.endsWith(':native') ? h.mint : evmKey(h.evm.chain, h.evm.address)) : h.mint;

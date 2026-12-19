@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Pull to refresh for the owner page (owner 2026-12-19): drag down from the top and let go to reload.
  * The Admin app is a WebView on the live site that keeps the old page until it is restarted; a reload takes the newest release.
  * Touch only, and only when the page is scrolled to the top, so normal scrolling is untouched.
@@ -14,7 +14,7 @@ export function pullDistance(raw: number, limit = 200): number {
 }
 
 export function setupPullToRefresh(reload: () => void = () => location.reload()): void {
-  if (!('ontouchstart' in window)) return;
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !('ontouchstart' in window)) return;
   const ind = document.createElement('div');
   ind.className = 'oa-ptr';
   ind.setAttribute('aria-hidden', 'true');

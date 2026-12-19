@@ -19,6 +19,17 @@ export interface SponsorTerms {
 /** Stands for SOL as the coin a sell pays the fee back in (owner 2026-12-19). */
 export const SOL_OUT = 'SOL';
 
+/** Little-endian reads and writes on plain bytes: instruction data is a Uint8Array in the browser, not a Node Buffer. */
+const dv = (d: Uint8Array): DataView => new DataView(d.buffer, d.byteOffset, d.byteLength);
+export const readU32 = (d: Uint8Array, o: number): number => dv(d).getUint32(o, true);
+export const readU64 = (d: Uint8Array, o: number): bigint => dv(d).getBigUint64(o, true);
+/** A copy of `d` (or `n` zero bytes) with `v` written as a u64 at `o`. */
+export function withU64(d: Uint8Array | number, o: number, v: bigint): Buffer {
+  const out = typeof d === 'number' ? new Uint8Array(d) : Uint8Array.from(d);
+  dv(out).setBigUint64(o, v, true);
+  return out as unknown as Buffer;
+}
+
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
 const SYSTEM_PROGRAM = '11111111111111111111111111111111';
@@ -71,17 +82,16 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
   const out: Web3.TransactionInstruction[] = [];
   for (const ix of msg.instructions) {
     const program = ix.programId.toBase58();
-    if (program === SYSTEM_PROGRAM && ix.data.length >= 4 && ix.data.readUInt32LE(0) === 2) continue;
+    if (program === SYSTEM_PROGRAM && ix.data.length >= 4 && readU32(ix.data, 0) === 2) continue;
     if (program === ATA_PROGRAM) {
       creates += 1;
       out.push(new web3.TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k, i) => (i === 0 ? { pubkey: payer, isSigner: true, isWritable: true } : k)) }));
       continue;
     }
     if (program === COMPUTE_BUDGET && ix.data[0] === 3 && ix.data.length >= 9) {
-      const price = ix.data.readBigUInt64LE(1);
+      const price = readU64(ix.data, 1);
       if (price > BigInt(t.maxCuPrice)) {
-        const data = Buffer.from(ix.data);
-        data.writeBigUInt64LE(BigInt(t.maxCuPrice), 1);
+        const data = withU64(ix.data, 1, BigInt(t.maxCuPrice));
         out.push(new web3.TransactionInstruction({ programId: ix.programId, data, keys: ix.keys }));
         continue;
       }
@@ -96,9 +106,8 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
     return { transaction: new web3.VersionedTransaction(message), charge: lamports };
   }
   const charge = BigInt(t.charge.baseUnits) + BigInt(t.charge.perAccountUnits) * BigInt(creates);
-  const data = Buffer.alloc(9);
+  const data = withU64(9, 1, charge);
   data[0] = 3; // SPL Token transfer
-  data.writeBigUInt64LE(charge, 1);
   out.push(
     new web3.TransactionInstruction({
       programId: new web3.PublicKey(TOKEN_PROGRAM),
@@ -116,9 +125,8 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
 
 /** A System Program transfer of `lamports` from the user to Aretia's fee wallet. */
 export function solChargeInstruction(web3: typeof Web3, user: string, feeWallet: string, lamports: bigint): Web3.TransactionInstruction {
-  const data = Buffer.alloc(12);
-  data.writeUInt32LE(2, 0);
-  data.writeBigUInt64LE(lamports, 4);
+  const data = withU64(12, 4, lamports);
+  data[0] = 2; // System Program transfer (u32 2, little-endian)
   return new web3.TransactionInstruction({
     programId: new web3.PublicKey(SYSTEM_PROGRAM),
     keys: [

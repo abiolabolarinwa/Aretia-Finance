@@ -16,7 +16,7 @@
  */
 import type * as Web3 from '@solana/web3.js';
 import { fetchAccount, loadWeb3, rpcCall } from './walletSend';
-import { sendSponsored, shouldSponsor, SOL_OUT, solChargeInstruction } from '../swings/solana/sponsor.js';
+import { readU32, readU64, sendSponsored, shouldSponsor, SOL_OUT, solChargeInstruction, withU64 } from '../swings/solana/sponsor.js';
 import { checkSignedTransaction } from './walletSignedCheck';
 import {
   ataAddress,
@@ -342,19 +342,18 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     let creates = 0;
     // The charge covers up to 400k compute units at the cap price, so a larger limit gets a lower price to stay inside it.
     const limitIx = instructions.find((ix) => ix.programId.toBase58() === 'ComputeBudget111111111111111111111111111111' && ix.data[0] === 2 && ix.data.length >= 5);
-    const cuLimit = limitIx ? limitIx.data.readUInt32LE(1) : 200_000;
+    const cuLimit = limitIx ? readU32(limitIx.data, 1) : 200_000;
     const priceCap = BigInt(Math.floor((sponsor.maxCuPrice * Math.min(400_000, cuLimit)) / Math.max(cuLimit, 1)));
     instructions = instructions.flatMap((ix) => {
       const program = ix.programId.toBase58();
       // A SOL transfer from the wallet (a tip) cannot be paid by a wallet with no SOL; it is left out.
-      if (program === '11111111111111111111111111111111' && ix.data.length >= 4 && ix.data.readUInt32LE(0) === 2) return [];
+      if (program === '11111111111111111111111111111111' && ix.data.length >= 4 && readU32(ix.data, 0) === 2) return [];
       if (program === "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL") {
         creates += 1;
         return [new web3.TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k, i) => (i === 0 ? { pubkey: payerKey, isSigner: true, isWritable: true } : k)) })];
       }
-      if (program === 'ComputeBudget111111111111111111111111111111' && ix.data[0] === 3 && ix.data.length >= 9 && ix.data.readBigUInt64LE(1) > priceCap) {
-        const data = Buffer.from(ix.data);
-        data.writeBigUInt64LE(priceCap, 1);
+      if (program === 'ComputeBudget111111111111111111111111111111' && ix.data[0] === 3 && ix.data.length >= 9 && readU64(ix.data, 1) > priceCap) {
+        const data = withU64(ix.data, 1, priceCap);
         return [new web3.TransactionInstruction({ programId: ix.programId, data, keys: ix.keys })];
       }
       return [ix];
@@ -364,9 +363,8 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
       instructions.push(solChargeInstruction(web3, args.user, sponsor.feeWallet, gasCharge));
     } else {
       gasCharge = BigInt(sponsor.charge.baseUnits) + BigInt(sponsor.charge.perAccountUnits) * BigInt(creates);
-      const data = Buffer.alloc(9);
+      const data = withU64(9, 1, gasCharge);
       data[0] = 3; // SPL Token transfer, after the swap, so a sell pays from what it received
-      data.writeBigUInt64LE(gasCharge, 1);
       instructions.push(
         new web3.TransactionInstruction({
           programId: new web3.PublicKey(TOKEN_PROGRAM_ID),

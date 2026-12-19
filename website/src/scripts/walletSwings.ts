@@ -3979,7 +3979,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const check = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Check status', attrs: { type: 'button' } });
         check.addEventListener('click', () => {
           const ex: SwapExecution = { id: i.id, quoteId: i.id, chain: i.chain, status: 'submitted', txId: i.txId!, startedAt: i.at, updatedAt: Date.now() };
-          void router.trackExecution(ex, { timeoutMs: 4_000, intervalMs: 1_000 }).then((res) => {
+          void router.trackExecution(ex, { timeoutMs: 4_000, intervalMs: 500 }).then((res) => {
             history.setStatus(i.id, res.status);
             pushTrades();
             renderActivity();

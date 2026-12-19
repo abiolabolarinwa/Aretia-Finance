@@ -486,10 +486,10 @@ interface SigningContext {
  * Sending the same signed bytes twice is harmless: the signature is the same, so it can land only once.
  */
 const SENT = new Map<string, { wire: string; at: number; lastResend: number }>();
-const RESEND_EVERY_MS = 3_000;
+const RESEND_EVERY_MS = 2_000;
 
 /**
- * Sends a swap again if it was submitted here, is still unconfirmed and was last sent over 3 seconds ago. The caller polls the status
+ * Sends a swap again if it was submitted here, is still unconfirmed and was last sent over 2 seconds ago. The caller polls the status
  * and calls this only while it is not yet seen. Returns whether it was sent. Never throws: a failed resend changes nothing.
  */
 export async function resendSwap(signature: string, now: number = Date.now()): Promise<boolean> {

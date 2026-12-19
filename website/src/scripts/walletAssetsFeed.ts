@@ -7,6 +7,10 @@ export interface AssetLine {
   icon: string | null;
   /** Where it is held: a network name, or "Perps". */
   where?: string;
+  /** Where a tap goes: the token's chart (owner 2026-12-19), or the perps account. */
+  href?: string;
+  /** Gain or loss since it was bought, in percent, when Aretia knows what was paid (the Trades page's figures). */
+  pnlPct?: number | null;
 }
 
 export const ASSETS_EVENT = 'aretia:assets';

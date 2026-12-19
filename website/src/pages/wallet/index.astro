@@ -5526,7 +5526,12 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .nav-assets__text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
     .nav-assets__text strong { font-size: 14px; }
     .nav-assets__text span { overflow: hidden; font-size: 12px; color: var(--color-muted); white-space: nowrap; text-overflow: ellipsis; }
-    .nav-assets__value { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .nav-assets__value { flex: none; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
+    .nav-assets__pnl { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.5); }
+    .nav-assets__pnl.is-up { color: #22c55e; }
+    .nav-assets__pnl.is-down { color: #ef4444; }
+    a.nav-assets__row--link { color: inherit; text-decoration: none; cursor: pointer; border-radius: 10px; }
+    a.nav-assets__row--link:hover { background: rgba(255, 255, 255, 0.06); }
     .nav-assets__empty { margin: 0; padding: 14px 8px; font-size: 13px; color: var(--color-muted); }
     .nav-assets__foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--color-border); }
     .nav-assets__foot .nav-balance__btn { justify-content: center; width: 100%; height: 40px; }

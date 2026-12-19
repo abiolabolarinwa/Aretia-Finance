@@ -59,7 +59,7 @@ import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances,
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
 import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, type AccountSnapshot } from './walletTools';
-import { appHash, installCleanUrls } from './walletRoute';
+import { appHash, installCleanUrls, marketsHash } from './walletRoute';
 
 /**
  * Aretia web wallet (aretiafinance.com/wallet).
@@ -1101,10 +1101,23 @@ export function initWalletApp(): void {
           m.showArrivals(m.noteArrivals(who, seen, store));
         });
     }
+    // Owner 2026-12-19: each holding in the Assets menu opens its chart and shows its gain or loss since it was bought.
+    const pnlOf = new Map<string, number | null>();
+    try {
+      for (const p of spotPositions()) if (p.open) pnlOf.set(p.mint, p.pnlPct ?? null);
+    } catch {
+      // no figures: the menu shows no %
+    }
+    const lineOf = (h: (typeof all)[number]): { href?: string; pnlPct?: number | null } => {
+      const w = whereOf(h);
+      const key = h.evm ? (h.mint.endsWith(':native') ? h.mint : evmKey(h.evm.chain, h.evm.address)) : h.mint;
+      const address = w.address ?? (w.chain === 'solana' ? SOL_MINT : null);
+      return { ...(address ? { href: marketsHash(w.chain, address) } : {}), pnlPct: pnlOf.get(key) ?? null };
+    };
     publishAssets([
-      ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null, where: 'Perps' }] : []),
+      ...(perps ? [{ symbol: 'USDC', name: 'Perps account', amount: formatAmount(perps), value: perps, icon: null, where: 'Perps', href: '#/perps/account' }] : []),
       ...(arbUsdc ? [{ symbol: 'USDC', name: 'USD Coin', amount: formatAmount(arbUsdc), value: arbUsdc, icon: null, where: 'Arbitrum' }] : []),
-      ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null, where: h.evm ? (CHAINS as Record<string, { name: string }>)[h.evm.chain]?.name ?? h.evm.chain : 'Solana' })),
+      ...all.map((h) => ({ symbol: h.symbol, name: h.name || h.symbol, amount: formatAmount(h.amount), value: countsTowardTotal(h) ? h.value : null, icon: typeof h.icon === 'string' ? h.icon : null, where: h.evm ? (CHAINS as Record<string, { name: string }>)[h.evm.chain]?.name ?? h.evm.chain : 'Solana', ...lineOf(h) })),
     ]);
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
@@ -1202,13 +1215,8 @@ export function initWalletApp(): void {
     }
   }
 
-  /** The Trades page: each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts). */
-  function renderTradesPage(): void {
-    const body = $('[data-trades]');
-    if (!body) return;
-    body.textContent = '';
-    if (!address && !evmAccount) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a wallet to see your trades.' }));
-    if (address && trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
+  /** Each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts): the Trades page, and the Assets menu's %. */
+  function spotPositions(): ReturnType<typeof positions> {
     const held = new Map<string, HeldNow>();
     for (const h of holdings ?? []) held.set(h.mint, { amount: h.amount, price: h.price, icon: h.icon, symbol: h.symbol, name: h.name });
     for (const e of evmHoldings) held.set(e.mint.endsWith(':native') ? e.mint : evmKey(e.chain, e.address), { amount: e.amount, price: e.price, icon: null, symbol: e.symbol, name: e.name });
@@ -1218,7 +1226,17 @@ export function initWalletApp(): void {
     // Solana swaps made through Aretia that the read of the chain missed (an older swap, or a transaction the node could not read).
     const seen = new Set(parsed.map((r) => r.signature));
     const solRows = address ? [...parsed, ...swapTradeRows(new SwapHistory(browserStorage()).list(address).filter((s) => s.chain === 'solana'), seen)] : [];
-    const list = positions([...solRows, ...evmRows], held);
+    return positions([...solRows, ...evmRows], held);
+  }
+
+  /** The Trades page: each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts). */
+  function renderTradesPage(): void {
+    const body = $('[data-trades]');
+    if (!body) return;
+    body.textContent = '';
+    if (!address && !evmAccount) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a wallet to see your trades.' }));
+    if (address && trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
+    const list = spotPositions();
     body.append(el('h2', { class: 'wapp__h2', text: 'Spot' }));
     if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No spot buys or sells found for this wallet yet.' }));
     const sign = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '');
@@ -1256,7 +1274,7 @@ export function initWalletApp(): void {
       }
       body.append(ul);
     }
-    body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `Solana: from this wallet's latest ${solRows.length} transactions. BNB, Ethereum and Polygon: from swaps made through Aretia (on this device, or saved to your account). Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
+    body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `Solana: from this wallet's recent transactions. BNB, Ethereum and Polygon: from swaps made through Aretia (on this device, or saved to your account). Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
   }
 
   function renderActivity(error?: string): void {

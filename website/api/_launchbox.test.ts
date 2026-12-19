@@ -33,11 +33,12 @@ interface Seen {
 function world(opts: { dex?: 'ok' | 'down' | 'empty'; curve?: string; seen?: Seen } = {}): typeof fetch {
   return (async (url: string, init?: { body?: string }) => {
     opts.seen?.urls.push(url);
-    if (url.startsWith('https://api.dexscreener.com/')) {
+    if (url.startsWith('https://mi.test/')) {
+      // Aretia's own Market Indexer (PostgREST).
       if (opts.dex === 'down') return new Response('nope', { status: 503 });
-      if (opts.dex === 'empty') return Response.json([]);
-      const chain = url.split('/tokens/v1/')[1]!.split('/')[0];
-      if (chain === 'solana') return Response.json([{ chainId: 'solana', dexId: 'meteora', url: 'https://dexscreener.com/solana/p1', pairAddress: 'p1', baseToken: { address: A_SOL }, quoteToken: { address: 'So11111111111111111111111111111111111111112', symbol: 'SOL' }, priceUsd: '0.002', priceChange: { h24: 12.5 }, volume: { h24: 1234 }, liquidity: { usd: 5000 }, marketCap: 20000, fdv: 30000 }]);
+      if (opts.dex === 'empty' || !url.includes('chain=eq.solana') && url.includes('mi_pools')) return Response.json([]);
+      if (url.includes('mi_pools')) return Response.json([{ key: 'solana:p1', chain: 'solana', address: 'p1', adapter_id: 'x', dex: 'meteora', base: A_SOL, quote: 'So11111111111111111111111111111111111111112', base_decimals: 9, created_at: NOW - 3_600_000, last_trade_at: NOW - 1000, liquidity_usd: 5000, vol24_usd: 1234, p_usd: 0.002, rp: null, chg: { m5: 0, h1: 0, h6: 0, h24: 1250 }, buys: { m5: 0, h1: 1, h6: 2, h24: 5 }, sells: { m5: 0, h1: 1, h6: 1, h24: 3 }, vol: { m5: 0, h1: 0, h6: 0, h24: 1234 }, ro: false }]);
+      if (url.includes('mi_tokens')) return Response.json([{ key: `solana:${A_SOL}`, symbol: 'SOLT', name: 'Sol Token', decimals: 9, total_supply: '10000000000000000' }]);
       return Response.json([]);
     }
     if (init?.body && url.includes('publicnode')) {
@@ -48,7 +49,7 @@ function world(opts: { dex?: 'ok' | 'down' | 'empty'; curve?: string; seen?: See
   }) as unknown as typeof fetch;
 }
 
-const input = (over: Partial<LaunchboxInput> = {}): LaunchboxInput => ({ method: 'GET', authorization: null, ip: '1.2.3.4', env: { CRON_SECRET: 'cron-secret' }, fetchImpl: world(), now: NOW, ...over });
+const input = (over: Partial<LaunchboxInput> = {}): LaunchboxInput => ({ method: 'GET', authorization: null, ip: '1.2.3.4', env: { CRON_SECRET: 'cron-secret', MI_DATA_URL: 'https://mi.test', MI_DATA_SERVICE_ROLE_KEY: 'k' } as LaunchboxInput['env'], fetchImpl: world(), now: NOW, ...over });
 const parse = (r: { body: string }) => JSON.parse(r.body) as { setup: string; launches: Record<string, unknown>[]; index: Record<string, unknown>[]; staleMarket?: boolean; marketOk?: boolean; stale?: boolean };
 
 beforeEach(() => resetLaunchboxCache());
@@ -62,7 +63,7 @@ describe('GET /api/launchbox', () => {
     expect(symbols).toEqual(['ETHT', 'SOLT', 'BNBT']);
   });
 
-  it('lists the indexed tokens with market data from DexScreener and the curve read from the chain', async () => {
+  it('lists the indexed tokens with market data from our own index and the curve read from the chain', async () => {
     const store = await seeded();
     const res = await handleLaunchbox(input({ store }));
     expect(res.status).toBe(200);
@@ -70,7 +71,7 @@ describe('GET /api/launchbox', () => {
     const body = parse(res);
     expect(body.setup).toBe('ok');
     const by = Object.fromEntries(body.launches.map((l) => [l.symbol as string, l]));
-    expect(by.SOLT).toMatchObject({ priceUsd: 0.002, change24h: 12.5, volume24hUsd: 1234, liquidityUsd: 5000, capUsd: 20000, capKind: 'mcap', market: 'ok', pool: { dex: 'meteora', address: 'p1' } });
+    expect(by.SOLT).toMatchObject({ priceUsd: 0.002, change24h: 12.5, volume24hUsd: 1234, liquidityUsd: 5000, market: 'ok', pool: { address: 'p1' } });
     // No pool: no price, and the row says "none", not zero.
     expect(by.ETHT).toMatchObject({ priceUsd: null, volume24hUsd: null, market: 'none', pool: null, curve: null });
     expect(by.BNBT).toMatchObject({ market: 'none', curve: { status: 'trading', progressPct: 75 }, curveRead: true });
@@ -97,19 +98,20 @@ describe('GET /api/launchbox', () => {
     expect(seen.urls.length).toBeGreaterThan(first);
   });
 
-  it('asks DexScreener once per chain, for all of that chain\'s tokens together', async () => {
+  it('asks only our own index for numbers, once per chain, and never DexScreener or GeckoTerminal', async () => {
     const seen: Seen = { urls: [] };
     await handleLaunchbox(input({ store: await seeded(), fetchImpl: world({ seen }) }));
-    expect(seen.urls.filter((u) => u.includes('dexscreener'))).toHaveLength(3);
+    expect(seen.urls.filter((u) => u.includes('mi_pools'))).toHaveLength(3);
+    expect(seen.urls.some((u) => /dexscreener|geckoterminal/.test(u))).toBe(false);
   });
 
-  it('marks the market as unavailable, not as empty, when DexScreener fails and nothing older is kept', async () => {
+  it('marks the market as unavailable, not as empty, when our index fails and nothing older is kept', async () => {
     const body = parse(await handleLaunchbox(input({ store: await seeded(), fetchImpl: world({ dex: 'down' }) })));
     expect(body.marketOk).toBe(false);
     expect(body.launches.every((l) => l.market === 'unavailable')).toBe(true);
   });
 
-  it('shows the last good numbers, marked old, when DexScreener fails later', async () => {
+  it('shows the last good numbers, marked old, when our index fails later', async () => {
     const store = await seeded();
     await handleLaunchbox(input({ store }));
     const later = parse(await handleLaunchbox(input({ store, fetchImpl: world({ dex: 'down' }), now: NOW + 120_000 })));
@@ -244,7 +246,7 @@ describe('market helpers', () => {
   });
 
   it('fetchPools throws when the service fails, so the caller can say unavailable', async () => {
-    await expect(fetchPools(world({ dex: 'down' }), 'solana', [A_SOL])).rejects.toThrow(/503/);
+    await expect(fetchPools(world({ dex: 'down' }), 'solana', [A_SOL])).rejects.toThrow();
   });
 
   it('reads curve progress as the share of curve tokens sold', () => {

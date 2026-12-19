@@ -12,8 +12,11 @@ import { overLimit } from './_rpcProxy.js';
 import { LAUNCH_CHAINS, type CurveView, type LaunchChain, type LaunchView } from '../src/swings/launchbox/core.js';
 import { MissingTableError, type CursorRow, type LaunchStore } from '../src/swings/launchbox/store.js';
 import { PUBLIC_EVM_RPC, runIndexer, type IndexerEnv } from '../src/swings/launchbox/indexer.js';
-import { fetchPools, readCurves, toView, type MarketInfo } from '../src/swings/launchbox/markets.js';
+import { readCurves, toView, type MarketInfo } from '../src/swings/launchbox/markets.js';
 import { dammMarkets, makeRpc, solanaUsd, web3Lite } from '../src/swings/launchbox/dammMarkets.js';
+import { fetchIndexPools } from '../src/swings/launchbox/indexMarkets.js';
+import { postgrestReader } from '../src/swings/mi/marketList.js';
+import { supabaseBase, supabaseHeaders } from '../src/swings/tokens/supabaseAuth.js';
 import { D1LaunchStore, type D1Db } from '../src/swings/launchbox/d1Store.js';
 import { refreshLinks } from '../src/swings/launchbox/links.js';
 
@@ -101,6 +104,12 @@ export async function handleLaunchbox(input: LaunchboxInput): Promise<LaunchboxO
     /** Why the chain read for Solana tokens the price feed lacks did not run, in a few words; absent when it ran. */
     let chainReadNote: string | undefined;
     const maps = new Map<LaunchChain, Map<string, MarketInfo>>();
+    // Numbers come from Aretia's own Market Indexer, and for Solana also straight from the chain: no outside price service.
+    const miEnv = input.env as { MI_DATA_URL?: string; MI_DATA_SERVICE_ROLE_KEY?: string; SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string };
+    const miOwn = Boolean(miEnv.MI_DATA_URL?.trim() && miEnv.MI_DATA_SERVICE_ROLE_KEY?.trim());
+    const miUrl = supabaseBase(miOwn ? miEnv.MI_DATA_URL : miEnv.SUPABASE_URL);
+    const miKey = (miOwn ? miEnv.MI_DATA_SERVICE_ROLE_KEY : miEnv.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+    const reader = miUrl && miKey ? postgrestReader(miUrl, supabaseHeaders(miKey), input.fetchImpl, AbortSignal.timeout(8000)) : null;
     const curves = new Map<string, CurveView | 'none' | 'unknown'>();
     await Promise.all(
       LAUNCH_CHAINS.map(async (chain) => {
@@ -110,10 +119,11 @@ export async function handleLaunchbox(input: LaunchboxInput): Promise<LaunchboxO
         const cached = marketCache.get(chain);
         if (cached && input.now - cached.at < FRESH_MS) maps.set(chain, cached.map);
         else {
-          // The price feed first; when it fails, Solana tokens are still read from the chain, so a feed outage alone never blanks the list.
+          // Our index first; when it fails, Solana tokens are still read from the chain, so a feed outage alone never blanks the list.
           let map: Map<string, MarketInfo> | null;
           try {
-            map = await fetchPools(input.fetchImpl, chain, addrs);
+            if (!reader) throw new Error('index not configured');
+            map = await fetchIndexPools(reader, chain, addrs, input.now);
           } catch {
             map = null;
           }

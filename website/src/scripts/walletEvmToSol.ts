@@ -6,6 +6,8 @@
  * Asked through Aretia's /api/relay-move (which holds the key); every step of Relay's answer is checked by checkMove before signing.
  */
 import type { HeldRow } from '../swings/balance/payWith.js';
+import { browserStorage, SwapHistory } from '../swings/history.js';
+import type { ChainId } from '../swings/core/types.js';
 import { checkMove, formatUnits, moveState, MOVE_SOURCES, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 
 export interface Eip1193Request {
@@ -367,6 +369,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     state.note = '';
     draw();
     let sent = 0;
+    // What this trade was, kept for the history once it is done (Trades, the Assets menu's % and the chart's Entry line need it).
+    const plain = (v: bigint, d: number): string => {
+      const s = v.toString().padStart(d + 1, '0');
+      const t = `${s.slice(0, s.length - d)}.${s.slice(s.length - d)}`.replace(/\.?0+$/, '');
+      return t || '0';
+    };
+    const usdIn = sell ? null : dollars();
+    const tokensOut = !sell && pl ? plain(pl.reduce((t, x) => t + x.quote.expectedOut, 0n), o.decimals) : null;
+    const sellIn = sell ? plain(units() ?? 0n, o.decimals) : null;
+    const usdOut = sell && state.quote ? plain(state.quote.expectedOut, src.decimals) : null;
     void (async (): Promise<void> => {
       const orders: { id: string; from: MoveSource }[] = [];
       if (sell) orders.push({ id: await send(state.quote!, src, ''), from: src });
@@ -406,6 +418,31 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         return;
       }
       state.note = sell ? `Done. The USDC is in your ${src.name} wallet.` : `Done. ${o.symbol} is in your ${destName} wallet.`;
+      try {
+        const chain = (toSol ? 'solana' : (Object.keys(CHAIN_KEY).find((k) => CHAIN_KEY[k] === dest) ?? '')) as ChainId;
+        const account = toSol ? (o.solanaUser ?? '') : o.evmUser;
+        const usdc = toSol ? 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' : (MOVE_SOURCES.find((m) => m.chainId === dest)?.usdc ?? src.usdc);
+        if (chain && account) {
+          new SwapHistory(browserStorage()).save({
+            id: `relay:${orders[0]?.id ?? Date.now()}`,
+            at: Date.now(),
+            account,
+            chain,
+            provider: 'relay',
+            fromSymbol: sell ? o.symbol : 'USDC',
+            toSymbol: sell ? 'USDC' : o.symbol,
+            amountIn: sell ? sellIn! : String(usdIn),
+            expectedOut: sell ? usdOut! : tokensOut!,
+            txId: orders[0]?.id ?? null,
+            status: 'confirmed',
+            fromAddress: sell ? o.mint : usdc,
+            toAddress: sell ? usdc : o.mint,
+          });
+          window.dispatchEvent(new Event('aretia:holdings-refresh'));
+        }
+      } catch {
+        // the history is a nicety
+      }
       state.text = '';
       state.quote = null;
       state.plan = null;

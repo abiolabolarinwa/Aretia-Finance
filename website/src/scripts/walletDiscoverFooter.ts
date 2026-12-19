@@ -49,6 +49,12 @@ export function initDiscoverFooter(): void {
   live.className = 'wapp-dfoot__live';
   live.textContent = 'Live';
   right.append(live);
+  // Promote your token (owner 2026-12-19): opens the promote form in place (walletTopNav.ts handles [data-promote-link]).
+  const promote = document.createElement('a');
+  promote.href = '/wallet?promote=1';
+  promote.textContent = 'Promote your token';
+  promote.dataset.promoteLink = '';
+  right.append(promote);
   for (const [label, href] of [['Privacy', '/privacy'], ['Terms', '/terms'], ['Help', '/support']] as const) {
     const a = document.createElement('a');
     a.href = href;

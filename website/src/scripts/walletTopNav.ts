@@ -133,8 +133,16 @@ export function initTopNav(): void {
     menu.append(a);
   }
   document.addEventListener('click', (e) => {
-    if ((e.target as HTMLElement | null)?.closest?.('[data-promote-link]')) void import('./walletPromote').then((p) => p.openPromote('featured'));
+    if (!(e.target as HTMLElement | null)?.closest?.('[data-promote-link]')) return;
+    e.preventDefault();
+    void import('./walletPromote').then((p) => p.openPromote('featured'));
   });
+  const here = new URL(location.href);
+  if (here.searchParams.get('promote') === '1') {
+    here.searchParams.delete('promote');
+    history.replaceState(history.state, '', here.pathname + here.search + here.hash);
+    void import('./walletPromote').then((p) => p.openPromote('featured'));
+  }
   // Lock wallet has nowhere else to live once the sidebar is hidden.
   const lock = document.querySelector<HTMLButtonElement>('.wapp__side [data-lock]');
   if (lock) {

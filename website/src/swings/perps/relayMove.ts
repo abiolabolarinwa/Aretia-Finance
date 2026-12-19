@@ -190,7 +190,11 @@ function checkSteps(o: Record<string, unknown>, source: MoveSource, amount: bigi
         const sel = data.slice(0, 10);
         const who = wordAddr(word(data, 0));
         const n = BigInt('0x' + (word(data, 1) || '0'));
-        if (sel === '0x095ea7b3') {
+        if (sel === '0x095ea7b3' && who === PERMIT2 && source.chainId === 56) {
+          // BNB Chain (owner 2026-12-19, free moves): Binance's USDC has no signed transfers, so Relay uses Uniswap's Permit2. Its one-time
+          // approval is unlimited, as everywhere; Permit2 itself moves nothing without a fresh signature for each amount (checked below).
+          label = 'Approve';
+        } else if (sel === '0x095ea7b3') {
           if (!who || !RELAY_CONTRACTS.has(who)) bad('Relay asked to approve a contract Aretia does not recognise.');
           if (n > amount) bad('Relay asked to approve more than you entered.');
           label = 'Approve';
@@ -221,6 +225,7 @@ function checkSign(d: Record<string, unknown>, source: MoveSource, amount: bigin
   const message = rec(sign.value) ?? rec(sign.message) ?? bad('Relay sent an empty signature.');
   const primaryType = typeof sign.primaryType === 'string' ? sign.primaryType : bad('Relay sent a signature of no kind.');
   if (sign.signatureKind !== undefined && sign.signatureKind !== 'eip712') bad('Relay asked for a kind of signature Aretia does not support.');
+  if (primaryType === 'PermitBatchWitnessTransferFrom' && source.chainId === 56) return checkPermit2(sign, post, domain, types, message, source, amount, bad);
   if (!AUTH_TYPES.has(primaryType)) bad('Relay asked for a signature that is not a USDC authorization.');
   if (lower(domain.verifyingContract) !== source.usdc || Number(domain.chainId) !== source.chainId) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
   if (lower(message.from) !== me) bad('Relay asked to sign for a different wallet.');
@@ -331,6 +336,42 @@ function toUnitsSix(s: string): bigint | null {
   const dec = (m[2] ?? '').padEnd(8, '0');
   if (dec.slice(6) !== '00') return null;
   return BigInt(m[1]!) * 1_000_000n + BigInt(dec.slice(0, 6));
+}
+
+/** Uniswap's Permit2, the same address on every network. */
+export const PERMIT2 = '0x000000000022d473030f116ddee9f6b43ac78ba3';
+
+/**
+ * A Permit2 signature on BNB Chain: for Permit2 there, one permission only, for this network's USDC and no more than the amount, spent
+ * by a Relay contract, for Relay's solver, every call it makes aimed at a Relay contract, and posted to Relay's permit endpoint.
+ */
+function checkPermit2(sign: Record<string, unknown>, post: Record<string, unknown>, domain: Record<string, unknown>, types: Record<string, unknown>, message: Record<string, unknown>, source: MoveSource, amount: bigint, bad: (why: string) => never): { typed: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> }; post: { endpoint: string; body: Record<string, unknown> } } {
+  if (domain.name !== 'Permit2' || lower(domain.verifyingContract) !== PERMIT2 || Number(domain.chainId) !== source.chainId) bad('Relay asked to sign for a contract other than Permit2.');
+  const permitted = Array.isArray(message.permitted) ? message.permitted.map(rec) : [];
+  if (permitted.length !== 1 || lower(permitted[0]?.token) !== source.usdc) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
+  const v = String(permitted[0]!.amount ?? '');
+  if (!/^\d+$/.test(v) || BigInt(v) > amount) bad('Relay asked to authorize more than you entered.');
+  if (!RELAY_CONTRACTS.has(lower(message.spender))) bad('Relay asked to authorize an address Aretia does not recognise.');
+  const w = rec(message.witness) ?? bad('Relay sent a signature without its details.');
+  if (lower(w.relayer) !== RELAY_SOLVER) bad('Relay asked to sign for a relayer Aretia does not recognise.');
+  if (String(w.msgValue ?? '0') !== '0') bad('Relay asked to send native coin with a USDC move.');
+  const calls = Array.isArray(w.call3Values) ? w.call3Values.map(rec) : [];
+  for (const c of calls) if (!c || !RELAY_CONTRACTS.has(lower(c.target)) || String(c.value ?? '0') !== '0') bad('Relay asked to call a contract Aretia does not recognise.');
+  const endpoint = typeof post.endpoint === 'string' ? post.endpoint : '';
+  if (!/^\/execute\/permits(\/v2)?$/.test(endpoint)) bad('Relay asked to send the signature somewhere unexpected.');
+  const body = rec(post.body) ?? bad('Relay sent a signature with nothing to send.');
+  const t: Record<string, { name: string; type: string }[]> = {};
+  for (const [k, list] of Object.entries(types)) {
+    if (!Array.isArray(list)) bad('Relay sent a signature layout Aretia cannot read.');
+    t[k] = (list as unknown[]).map((f) => {
+      const r = rec(f);
+      if (typeof r?.name !== 'string' || typeof r.type !== 'string') bad('Relay sent a signature layout Aretia cannot read.');
+      return { name: r!.name as string, type: r!.type as string };
+    });
+  }
+  if (!t.EIP712Domain) t.EIP712Domain = DOMAIN_FIELDS.filter(([k]) => domain[k] !== undefined).map(([name, type]) => ({ name, type }));
+  void sign;
+  return { typed: { domain, types: t, primaryType: 'PermitBatchWitnessTransferFrom', message }, post: { endpoint, body } };
 }
 
 /** What a Relay status means for the sheet: still going, arrived, or given back. */

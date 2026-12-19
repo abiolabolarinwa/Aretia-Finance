@@ -37,7 +37,7 @@ describe('relay-move', () => {
     await run({ originChainId: 56, amount: '1', user: ME }, undefined, f);
     await run({ action: 'permit', signature: '0x' + 'b'.repeat(130), body: { kind: 'eip3009', requestId: '0x' + 'a'.repeat(64) } }, undefined, f);
     expect(sent[0]!.body.usePermit).toBe(true);
-    expect(sent[1]!.body.usePermit).toBeUndefined();
+    expect(sent[1]!.body.usePermit).toBe(true); // BNB Chain too, by Permit2 (owner 2026-12-19)
     expect(sent[2]!.url).toContain('/execute/permits/v2?signature=0x');
   });
 });

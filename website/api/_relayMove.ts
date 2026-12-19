@@ -21,7 +21,7 @@ export const RELAY_SOURCES: Readonly<Record<number, string>> = {
   8453: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
 };
 /** Networks whose USDC Relay can move by a signed authorization (EIP-3009), so the person needs no gas coin there. */
-export const RELAY_PERMIT_CHAINS: ReadonlySet<number> = new Set([1, 137, 8453, 42161]);
+export const RELAY_PERMIT_CHAINS: ReadonlySet<number> = new Set([56, 1, 137, 8453, 42161]);
 /** Where a token buy may be paid from: the move sources and Arbitrum's USDC (owner 2026-12-18: USDC on Arbitrum buys tokens too). */
 export const BUY_ORIGINS: Readonly<Record<number, string>> = { ...RELAY_SOURCES, 42161: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' };
 export const RELAY_PERMIT_URL = 'https://api.relay.link/execute/permits/v2';
@@ -99,7 +99,9 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     const pb = typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
     if (typeof p.signature !== 'string' || !SIGNATURE.test(p.signature)) return fail(400, 'signature', 'Invalid signature.', headers);
     if (!pb || typeof pb.requestId !== 'string' || !REQUEST_ID.test(pb.requestId)) return fail(400, 'request', 'Invalid request.', headers);
-    url = `${RELAY_PERMIT_URL}?${new URLSearchParams({ signature: p.signature })}`;
+    // Permit2 signatures (BNB Chain) go to Relay's first permit endpoint, as its quote says; USDC authorizations to v2.
+    const permitUrl = p.endpoint === '/execute/permits' ? 'https://api.relay.link/execute/permits' : RELAY_PERMIT_URL;
+    url = `${permitUrl}?${new URLSearchParams({ signature: p.signature })}`;
     init = { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(pb) };
   } else if (p.action === 'authorize') {
     // Withdraw from perps (owner 2026-12-19, free): hands Relay the signed nonce-mapping that ties the person's Hyperliquid send to the quote.

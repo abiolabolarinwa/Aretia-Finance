@@ -863,7 +863,7 @@ export function openFunds(o: FundsOptions): void {
         if (tab === 'deposit' && o.mode === 'mainnet') {
           // Free for the person (owner 2026-12-19): one signature, Relay pays the gas and takes a small fee from the amount. Circle's
           // route below stays only for when Relay offers no signature-only move.
-          let q: CheckedMove | null = null;
+          let q: CheckedMove | null;
           try {
             status.textContent = 'Getting the best route…';
             q = checkMove(await relayPost({ originChainId: 42161, amount: units.toString(), user: o.account }), ARB_TO_PERPS, units, o.account);
@@ -914,7 +914,7 @@ export function openFunds(o: FundsOptions): void {
         if (o.mode === 'mainnet') {
           // Free withdrawals (owner 2026-12-19): instead of Hyperliquid's withdraw3 and its $1 fee, Relay buys the perps USDC for Arbitrum
           // USDC. Two signatures, no gas: a nonce mapping for Relay, then a Hyperliquid send of the amount to Relay with that nonce.
-          let w: ReturnType<typeof checkWithdraw> | null = null;
+          let w: ReturnType<typeof checkWithdraw> | null;
           try {
             status.textContent = 'Getting the best route…';
             w = checkWithdraw(await relayPost({ action: 'withdraw', amount: units.toString(), user: o.account }), units, o.account);

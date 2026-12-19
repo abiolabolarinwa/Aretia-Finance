@@ -250,7 +250,12 @@ export function initTopBar(): void {
     }
     list.replaceChildren(
       ...sortAssets(mergeUsdc(all, money)).map((a) => {
-        const row = el('div', 'nav-assets__row');
+        // A tap opens the token's chart (owner 2026-12-19).
+        const row = a.href ? el('a', 'nav-assets__row nav-assets__row--link') : el('div', 'nav-assets__row');
+        if (a.href && row instanceof HTMLAnchorElement) {
+          row.href = a.href;
+          row.addEventListener('click', () => cash.classList.remove('is-open'));
+        }
         const pic = el('span', 'nav-assets__pic');
         const initials = a.symbol.slice(0, 2).toUpperCase();
         if (a.icon) {
@@ -267,7 +272,13 @@ export function initTopBar(): void {
         const where = a.name && a.name !== a.symbol ? a.name + ' · ' : '';
         // The merged USDC line's note already says where each part is (and its dollars), so it is shown alone.
         text.append(el('strong', '', a.symbol), el('span', '', a.where === 'All networks' ? (hide ? 'On every network' : a.name) : where + (hide ? '••••' : a.amount + ' ' + a.symbol)));
-        row.append(pic, text, el('span', 'nav-assets__value', hide ? '••••' : a.value === null ? '—' : money(a.value)));
+        const value = el('span', 'nav-assets__value', hide ? '••••' : a.value === null ? '—' : money(a.value));
+        // Gain or loss since bought, small, beneath the value.
+        if (!hide && typeof a.pnlPct === 'number' && Number.isFinite(a.pnlPct)) {
+          const p = a.pnlPct;
+          value.append(el('small', `nav-assets__pnl ${p > 0 ? 'is-up' : p < 0 ? 'is-down' : ''}`, `${p > 0 ? '+' : p < 0 ? '−' : ''}${Math.abs(p).toFixed(2)}%`));
+        }
+        row.append(pic, text, value);
         return row;
       }),
     );

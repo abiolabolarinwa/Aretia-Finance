@@ -138,6 +138,20 @@ async function exposeWallets(mod: PrivyMod, privy: PrivyClient, user: User): Pro
   if (sol && !solRegistered) {
     solRegistered = true;
     const provider = await privy.embeddedWallet.getSolanaProvider(sol, ent.entropyId, ent.entropyIdVerifier);
+    // Speed (owner 2026-12-19): connect the secure frame and load the key now, not on the first signature, which otherwise waits
+    // for it (and after a refresh could time out). Again when the tab comes back after a while. Errors are left to the real request.
+    const warm = (): void => {
+      void privy
+        .getAccessToken()
+        .then((token) => (token ? (provider as unknown as { prepare?: (t: string) => Promise<void> }).prepare?.(token) : undefined))
+        .catch(() => undefined);
+    };
+    warm();
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 60_000) warm();
+    });
     const chains = ['solana:mainnet'] as const;
     const account = Object.freeze({ address: sol.address, publicKey: base58Decode(sol.address), chains, features: ['solana:signTransaction', 'solana:signMessage'] as const });
     let accounts: (typeof account)[] = [];

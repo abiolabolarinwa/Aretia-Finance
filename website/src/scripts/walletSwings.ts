@@ -1139,6 +1139,22 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
   }
 
+  // Speed (owner 2026-12-19): while a ready swap is on screen, its price and checked transaction are renewed quietly before they go
+  // stale, so pressing the button goes straight to the wallet instead of fetching and building again first.
+  setInterval(() => {
+    if (swapBusy || document.hidden || s.phase !== 'review' || !s.prepared) return;
+    if (Date.now() - s.preparedAt > LOCK_MS - 15_000) void getQuote(true);
+  }, 5_000);
+
+  /** The coin a gas-free Solana trade pays its network fee back in (sponsor.ts), or null when the wallet pays the fee itself in SOL. */
+  function gasFreeFeeCoin(): { symbol: string } | null {
+    const t = knownSponsorTerms();
+    if (!t || isEvm(s.chain) || s.gas.lamports === null || s.gas.lamports >= SOLANA_GAS_MIN_LAMPORTS) return null;
+    if (s.from && t.mints.includes(s.from.mint)) return s.from;
+    if (s.to && (t.mints.includes(s.to.mint) || (s.to.symbol === 'SOL' && t.lamports && s.from?.symbol !== 'SOL'))) return s.to;
+    return null;
+  }
+
   function record(execution: SwapExecution, quote: Quote): void {
     if (!s.from || !s.to) return;
     const item: HistoryItem = {
@@ -1894,7 +1910,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       ['Price impact (your trade size)', impactBps === null ? 'Not available' : `${(impactBps / 100).toFixed(2)}%`],
       ['Sandwich exposure', mev.level],
       ['Route', sum.swap.route.join(' + ') || 'Not reported'],
-      ['Network fee', sum.network ? `About ${fmt(sum.network.amount, info.nativeDecimals)} ${info.nativeSymbol}` : `Paid in ${info.nativeSymbol}; shown by your wallet before you sign`],
+      ['Network fee', sum.network ? `About ${fmt(sum.network.amount, info.nativeDecimals)} ${info.nativeSymbol}` : gasFreeFeeCoin() ? `Paid by Aretia, taken back in ${gasFreeFeeCoin()!.symbol}; no SOL needed` : `Paid in ${info.nativeSymbol}; shown by your wallet before you sign`],
       ['DEX / provider fee', sum.provider ? 'Included' : 'Included in the quoted price'],
       ['Aretia fee', sum.aretiaFee.state === 'off' ? (sum.aretiaFee.offBecause === 'token' ? 'None: you are selling a token, and Aretia charges only when you pay with a coin or stablecoin' : 'None') : sum.aretiaFee.state === 'ready' ? `${fmt(sum.aretiaFee.amount, from.decimals)} ${from.symbol} (${FEE_PERCENT}), taken from the amount you entered` : 'Paused: the fee address is not set up for this network yet'],
       ['Priced and built by', providerLabel(quote.providerId)],
@@ -2070,7 +2086,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.notice) card.append(banner('info', s.notice));
     const gasFree = knownSponsorTerms();
     const lowGas = !isEvm(s.chain) && s.gas.lamports !== null && s.gas.lamports < SOLANA_GAS_MIN_LAMPORTS && host.getAddress();
-    const feeCoin = gasFree && s.from && gasFree.mints.includes(s.from.mint) ? s.from : gasFree && s.to && (gasFree.mints.includes(s.to.mint) || (s.to.symbol === 'SOL' && gasFree.lamports && s.from?.symbol !== 'SOL')) ? s.to : null;
+    const feeCoin = gasFreeFeeCoin();
     if (lowGas && gasFree && feeCoin) {
       // Gas-free (src/swings/solana/sponsor.ts): Aretia pays the SOL fee, paid back in the coin being spent, or on a sell in the USDC/USDT it gives.
       card.append(banner('info', `No SOL needed · network fee paid in ${feeCoin.symbol} (about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)})`));
@@ -2278,7 +2294,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (sum.network && (aretia === 0n || payIsCoin)) fees = `About ${fmt(sum.network.amount + aretia, info.nativeDecimals)} ${info.nativeSymbol}`;
     else if (sum.network) fees = `About ${fmt(sum.network.amount, info.nativeDecimals)} ${info.nativeSymbol} + ${fmt(aretia, from.decimals)} ${from.symbol}`;
     else if (aretia > 0n) fees = `${fmt(aretia, from.decimals)} ${from.symbol}, plus the network fee your wallet shows`;
-    else fees = `The network fee your wallet shows, in ${info.nativeSymbol}`;
+    else {
+      const coin = gasFreeFeeCoin();
+      fees = coin ? `Network fee paid by Aretia, taken back in ${coin.symbol} (about $${(Number(knownSponsorTerms()?.charge.baseUnits ?? 0) / 1e6).toFixed(2)})` : `The network fee your wallet shows, in ${info.nativeSymbol}`;
+    }
     rows.push(['Fees', fees]);
     const ex = s.execution;
     const ok = s.prepared?.simulation.ok === true && s.extraBlockers.length === 0 && !safetyNeedsAck();

@@ -44,14 +44,14 @@ function pic(p: Popular): HTMLElement {
   return img;
 }
 
-interface Quote {
+export interface Quote {
   price: number;
   change: number | null;
 }
 let cache: { at: number; quotes: Promise<Map<string, Quote>> } | null = null;
 
 /** Prices and 24-hour changes from Hyperliquid (one request for all of them), kept for a minute. */
-function quotes(): Promise<Map<string, Quote>> {
+export function quotes(): Promise<Map<string, Quote>> {
   if (cache && Date.now() - cache.at < 60_000) return cache.quotes;
   const q = (async () => {
     const r = await fetch('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ type: 'metaAndAssetCtxs' }) });

@@ -7,6 +7,7 @@ import { profilesSection } from './ownerAdminProfiles';
 import { checksSection } from './ownerAdminChecks';
 import { moveSection } from './ownerAdminMoney';
 import { readRelayFees, RELAY_CLAIM_URL, RELAY_DASHBOARD_URL, RELAY_FEE_WALLET } from './ownerAdminRelay';
+import { setupPullToRefresh } from './ownerAdminPull';
 import { AccountClient, type Session, type Signer } from '../swings/account/client';
 import { deeplinkWallet, deeplinksReady } from './walletDeeplink';
 import type { DeeplinkWallet } from './walletDeeplinkCore';
@@ -595,3 +596,4 @@ function init(): void {
 }
 
 init();
+setupPullToRefresh();

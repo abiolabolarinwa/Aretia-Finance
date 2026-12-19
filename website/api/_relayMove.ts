@@ -37,6 +37,8 @@ export const RELAY_SOLANA = { chainId: 792703809, usdc: 'EPjFWdd5AufqSSqeM2qN1xz
 /** Aretia's 0.58% on buys of a Solana token with another network's USDC (owner 2026-12-18), to the EVM fee wallet, collected by Relay. */
 export const ARETIA_APP_FEE = { recipient: '0xeb8725e16e504036c2166aa47804d88ecc4d0945', fee: '58' } as const;
 export const RELAY_PERPS = { chainId: 1337, currency: '0x00000000000000000000000000000000' } as const;
+export const RELAY_AUTHORIZE_URL = 'https://api.relay.link/authorize';
+const ARB_USDC = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
 
 export interface RelayEnv extends ProxyEnv {
   RELAY_API_KEY?: string;
@@ -99,6 +101,26 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     if (!pb || typeof pb.requestId !== 'string' || !REQUEST_ID.test(pb.requestId)) return fail(400, 'request', 'Invalid request.', headers);
     url = `${RELAY_PERMIT_URL}?${new URLSearchParams({ signature: p.signature })}`;
     init = { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(pb) };
+  } else if (p.action === 'authorize') {
+    // Withdraw from perps (owner 2026-12-19, free): hands Relay the signed nonce-mapping that ties the person's Hyperliquid send to the quote.
+    const b = p.body;
+    const pb = typeof b === 'object' && b !== null && !Array.isArray(b) ? (b as Record<string, unknown>) : null;
+    if (typeof p.signature !== 'string' || !SIGNATURE.test(p.signature)) return fail(400, 'signature', 'Invalid signature.', headers);
+    if (!pb || pb.type !== 'nonce-mapping' || typeof pb.wallet !== 'string' || !EVM_ADDRESS.test(pb.wallet)) return fail(400, 'request', 'Invalid request.', headers);
+    url = `${RELAY_AUTHORIZE_URL}?${new URLSearchParams({ signature: p.signature })}`;
+    init = { method: 'POST', headers: { 'x-api-key': key, 'content-type': 'application/json' }, body: JSON.stringify(pb) };
+  } else if (p.action === 'withdraw') {
+    // Perps USDC to the same wallet's USDC on Arbitrum through Relay, with no Aretia fee (owner 2026-12-19: withdrawals free).
+    // The browser sends the amount in 6 decimals; perps USDC on Relay has 8.
+    const { amount, user } = p;
+    if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
+    if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    url = RELAY_QUOTE_URL;
+    init = {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ user, recipient: user, originChainId: RELAY_PERPS.chainId, destinationChainId: 42161, originCurrency: RELAY_PERPS.currency, destinationCurrency: ARB_USDC, amount: (BigInt(amount) * 100n).toString(), tradeType: 'EXACT_INPUT' }),
+    };
   } else if (p.action === 'status') {
     if (typeof p.requestId !== 'string' || !REQUEST_ID.test(p.requestId)) return fail(400, 'request', 'Invalid request id.', headers);
     url = `${RELAY_STATUS_URL}?${new URLSearchParams({ requestId: p.requestId })}`;

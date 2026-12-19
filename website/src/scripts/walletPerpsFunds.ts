@@ -3,14 +3,14 @@
  *
  * Deposit: the person's wallet sends USDC on Arbitrum to Hyperliquid's bridge (one transaction they approve; it needs a little ETH on
  * Arbitrum for gas). Hyperliquid credits the account that sent it in under a minute. Never less than 5 USDC, which would be lost.
- * Withdraw: the person's wallet signs a Hyperliquid withdrawal to its own address; USDC arrives on Arbitrum in a few minutes, less $1.
+ * Withdraw: free through Relay on mainnet (two signatures, no gas, no $1 fee); Hyperliquid's withdraw3 (less $1) only as the fallback and on testnet.
  * Aretia never holds the money: the wallet signs both, and the account on Hyperliquid is the wallet's own.
  */
 import { ExchangeClient, HttpTransport } from '@nktkas/hyperliquid';
 import { fromUnits, toUnits, walletUsdc, WITHDRAW_FEE_USDC, withdrawProblem, type BridgeNet } from '../swings/perps/bridge.js';
 import { allowanceData, approveData, CCTP, cctpDepositProblem, depositForBurnData, maxFeeFor } from '../swings/perps/cctp.js';
 import { checkSwap, formatAmount, GET_USDC_SOURCES, maxSellable, parseAmount, quoteBody, registryNames, settlerCheckCalls, swapProblem, type CheckedSwap, type SwapSource } from '../swings/perps/getUsdc.js';
-import { ARB_TO_PERPS, checkMove, moveState, type CheckedMove } from '../swings/perps/relayMove.js';
+import { ARB_TO_PERPS, checkMove, checkWithdraw, moveState, type CheckedMove } from '../swings/perps/relayMove.js';
 import { formatUnits as moveUnits, MOVE_SOURCES, parseAmount as moveAmount, toSix, type MoveSource } from '../swings/perps/cctpSources.js';
 import { EVM_NATIVE_ADDRESS } from '../swings/core/types.js';
 import { eip1193Signer } from './walletPerpsTrade';
@@ -810,7 +810,7 @@ export function openFunds(o: FundsOptions): void {
 
     function check(): void {
       const units = toUnits(input.value);
-      const why = tab === 'deposit' ? cctpDepositProblem(units, walletUnits) : withdrawProblem(units, o.available);
+      const why = tab === 'deposit' ? cctpDepositProblem(units, walletUnits) : withdrawProblem(units, o.available, o.mode === 'mainnet');
       problem.textContent = input.value.trim() ? why ?? '' : '';
       const amt = units === null ? '' : ` ${fromUnits(units)} USDC`;
       go.textContent = busy ? (tab === 'deposit' ? 'Waiting for your wallet…' : 'Waiting for your signature…') : tab === 'deposit' ? `Add${amt}` : `Withdraw${amt}`;
@@ -851,7 +851,9 @@ export function openFunds(o: FundsOptions): void {
         skipConfirm ||
         (tab === 'deposit'
           ? window.confirm(`Add ${amount} USDC from this wallet to your perps account? You only sign: no ETH or gas is needed. Relay's small fee is taken from the amount.`)
-          : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the ${WITHDRAW_FEE_USDC} fee.`));
+          : o.mode === 'mainnet'
+            ? window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet on Arbitrum? You only sign twice: no gas and no withdrawal fee. Relay's tiny fee (about a cent) is taken from the amount.`)
+            : window.confirm(`Withdraw ${amount} USDC from your perps account to this wallet? You receive about ${fromUnits(units - BigInt(WITHDRAW_FEE_USDC) * 1_000_000n)} USDC after the ${WITHDRAW_FEE_USDC} fee.`));
       skipConfirm = false;
       if (!sure) return;
       busy = true;
@@ -861,7 +863,7 @@ export function openFunds(o: FundsOptions): void {
         if (tab === 'deposit' && o.mode === 'mainnet') {
           // Free for the person (owner 2026-12-19): one signature, Relay pays the gas and takes a small fee from the amount. Circle's
           // route below stays only for when Relay offers no signature-only move.
-          let q: CheckedMove | null = null;
+          let q: CheckedMove | null;
           try {
             status.textContent = 'Getting the best route…';
             q = checkMove(await relayPost({ originChainId: 42161, amount: units.toString(), user: o.account }), ARB_TO_PERPS, units, o.account);
@@ -908,6 +910,50 @@ export function openFunds(o: FundsOptions): void {
           status.textContent = 'Step 2 of 2: confirm the transfer in your wallet…';
           const hash = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: net.tokenMessenger, data: depositForBurnData(net, o.account, units, maxFee), value: '0x0' }] }));
           return `Sent. It reaches your perps account in about a minute. ${net.explorer}${hash}`;
+        }
+        if (o.mode === 'mainnet') {
+          // Free withdrawals (owner 2026-12-19): instead of Hyperliquid's withdraw3 and its $1 fee, Relay buys the perps USDC for Arbitrum
+          // USDC. Two signatures, no gas: a nonce mapping for Relay, then a Hyperliquid send of the amount to Relay with that nonce.
+          let w: ReturnType<typeof checkWithdraw> | null;
+          try {
+            status.textContent = 'Getting the best route…';
+            w = checkWithdraw(await relayPost({ action: 'withdraw', amount: units.toString(), user: o.account }), units, o.account);
+          } catch (e) {
+            if (e instanceof Error && /Nothing was sent/.test(e.message)) throw e;
+            w = null;
+          }
+          if (w) {
+            const chainId = Number(w.typed.domain.chainId);
+            if (Number.isSafeInteger(chainId) && chainId > 0) {
+              try {
+                await o.provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${chainId.toString(16)}` }] });
+              } catch {
+                // the wallet may sign anyway
+              }
+            }
+            status.textContent = 'Signature 1 of 2: sign in your wallet. This is not a transaction and costs no gas.';
+            const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(w.typed)] }));
+            await relayPost({ action: 'authorize', signature, body: w.authBody });
+            status.textContent = 'Signature 2 of 2: sign the send to Relay in your wallet. No gas.';
+            const nonce = w.send.nonce;
+            const sender = new ExchangeClient({ transport: new HttpTransport({ isTestnet: false }), wallet: eip1193Signer(o.provider, o.account), nonceManager: () => nonce });
+            await sender.sendAsset({ destination: w.send.destination, sourceDex: '', destinationDex: '', token: w.send.token, amount: w.send.amount, fromSubAccount: '' });
+            status.textContent = `Sent. Relay is paying about ${moveUnits(w.expectedOut, 6)} USDC to this wallet on Arbitrum…`;
+            for (let i = 0; i < 90; i++) {
+              await new Promise((r) => setTimeout(r, 4000));
+              let ms: ReturnType<typeof moveState> = 'pending';
+              try {
+                ms = moveState(await relayPost({ action: 'status', requestId: w.requestId }));
+              } catch {
+                // keep waiting
+              }
+              if (ms === 'done') return `Done. About ${moveUnits(w.expectedOut, 6)} USDC is in this wallet on Arbitrum.`;
+              if (ms === 'refunded') throw new Error('Relay could not finish and gave the USDC back to your perps balance.');
+              if (ms === 'failed') throw new Error('Relay reports a failure. Contact Relay support with this wallet address.');
+            }
+            return 'Still moving. It will show in this wallet on Arbitrum when it arrives.';
+          }
+          if (!window.confirm(`Relay has no free route for this amount right now. Withdraw through Hyperliquid instead? Its ${WITHDRAW_FEE_USDC} USDC fee is taken from the amount.`)) return 'Nothing was sent.';
         }
         const client = new ExchangeClient({ transport: new HttpTransport({ isTestnet: o.mode === 'testnet' }), wallet: eip1193Signer(o.provider, o.account) });
         await client.withdraw3({ destination: o.account as `0x${string}`, amount });

@@ -172,8 +172,15 @@ export class DirectSolanaProvider implements DexProvider {
   private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint }> {
     const built = await this.buildPlain(web3, user, legs, o, blockhash);
     // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
-    const mint = legs[0]?.tokenIn.address;
-    const terms = mint ? await shouldSponsor(this.deps.rpc, user, mint, o.nativeIn, this.now(), this.deps.sponsorTerms) : null;
+    // Sells too (owner 2026-12-19): a token sold for USDC/USDT pays the fee back from what the sale gives, later in the same transaction.
+    const first = legs[0]?.tokenIn.address;
+    const last = o.nativeOut ? undefined : legs[legs.length - 1]?.tokenOut.address;
+    let mint = first;
+    let terms = first ? await shouldSponsor(this.deps.rpc, user, first, o.nativeIn, this.now(), this.deps.sponsorTerms) : null;
+    if (!terms && last && last !== first) {
+      terms = await shouldSponsor(this.deps.rpc, user, last, o.nativeIn, this.now(), this.deps.sponsorTerms);
+      mint = last;
+    }
     if (!terms || !mint) return built;
     const s = sponsorTransaction(web3, built.transaction, terms, user, mint);
     return { ...built, transaction: s.transaction, gasCharge: s.charge };

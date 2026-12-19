@@ -16,6 +16,7 @@
  */
 import type * as Web3 from '@solana/web3.js';
 import { fetchAccount, loadWeb3, rpcCall } from './walletSend';
+import { sendSponsored, shouldSponsor } from '../swings/solana/sponsor.js';
 import { checkSignedTransaction } from './walletSignedCheck';
 import {
   ataAddress,
@@ -163,6 +164,10 @@ export async function searchTokens(query: string): Promise<TokenInfo[]> {
 // ---------------------------------------------------------------- planning
 
 export interface SwapPlan {
+  /** Aretia's fee payer pays the network fee; the wallet pays it back (gasCharge, 6 decimals) in gasChargeSymbol. Sent through /api/sponsor. */
+  sponsored?: boolean;
+  gasCharge?: bigint;
+  gasChargeSymbol?: string;
   quote: Quote;
   transaction: Web3.VersionedTransaction;
   verdict: SwapVerdict;
@@ -309,7 +314,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     if (!account) throw new Error('A lookup table the swap needs could not be read. Try again.');
     return new web3.AddressLookupTableAccount({ key: new web3.PublicKey(address), state: web3.AddressLookupTableAccount.deserialize(bytesFromBase64(account.data[0])) });
   });
-  const instructions = [
+  let instructions = [
     ...(built.computeBudgetInstructions ?? []).map(toInstruction),
     ...(built.setupInstructions ?? []).map(toInstruction),
     ...feeInstructions,
@@ -317,14 +322,62 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     ...(built.cleanupInstruction ? [toInstruction(built.cleanupInstruction)] : []),
     ...(built.otherInstructions ?? []).map(toInstruction),
   ];
-  const message = new web3.TransactionMessage({ payerKey: new web3.PublicKey(args.user), recentBlockhash: blockhashResult.value.blockhash, instructions }).compileToV0Message(tables);
+  // Gas-free (owner 2026-12-19, Jupiter too): a wallet with almost no SOL that pays with, or sells for, USDC/USDT has Aretia's fee payer
+  // pay the network fee and fund new token accounts, and pays it back in that coin at the end of the same transaction (api/_sponsor.ts).
+  const stableMint = !inIsSol && args.from.mint !== SOL_MINT ? args.from.mint : '';
+  let sponsor = stableMint ? await shouldSponsor(rpcCall, args.user, stableMint, inIsSol) : null;
+  let chargeMint = stableMint;
+  if (!sponsor && !outIsSol) {
+    sponsor = await shouldSponsor(rpcCall, args.user, args.to.mint, inIsSol);
+    chargeMint = args.to.mint;
+  }
+  let gasCharge: bigint | undefined;
+  if (sponsor) {
+    const payerKey = new web3.PublicKey(sponsor.payer);
+    let creates = 0;
+    // The charge covers up to 400k compute units at the cap price, so a larger limit gets a lower price to stay inside it.
+    const limitIx = instructions.find((ix) => ix.programId.toBase58() === 'ComputeBudget111111111111111111111111111111' && ix.data[0] === 2 && ix.data.length >= 5);
+    const cuLimit = limitIx ? limitIx.data.readUInt32LE(1) : 200_000;
+    const priceCap = BigInt(Math.floor((sponsor.maxCuPrice * Math.min(400_000, cuLimit)) / Math.max(cuLimit, 1)));
+    instructions = instructions.flatMap((ix) => {
+      const program = ix.programId.toBase58();
+      // A SOL transfer from the wallet (a tip) cannot be paid by a wallet with no SOL; it is left out.
+      if (program === '11111111111111111111111111111111' && ix.data.length >= 4 && ix.data.readUInt32LE(0) === 2) return [];
+      if (program === "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL") {
+        creates += 1;
+        return [new web3.TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k, i) => (i === 0 ? { pubkey: payerKey, isSigner: true, isWritable: true } : k)) })];
+      }
+      if (program === 'ComputeBudget111111111111111111111111111111' && ix.data[0] === 3 && ix.data.length >= 9 && ix.data.readBigUInt64LE(1) > priceCap) {
+        const data = Buffer.from(ix.data);
+        data.writeBigUInt64LE(priceCap, 1);
+        return [new web3.TransactionInstruction({ programId: ix.programId, data, keys: ix.keys })];
+      }
+      return [ix];
+    });
+    gasCharge = BigInt(sponsor.charge.baseUnits) + BigInt(sponsor.charge.perAccountUnits) * BigInt(creates);
+    const data = Buffer.alloc(9);
+    data[0] = 3; // SPL Token transfer, after the swap, so a sell pays from what it received
+    data.writeBigUInt64LE(gasCharge, 1);
+    instructions.push(
+      new web3.TransactionInstruction({
+        programId: new web3.PublicKey(TOKEN_PROGRAM_ID),
+        keys: [
+          { pubkey: new web3.PublicKey(ataAddress(web3, args.user, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
+          { pubkey: new web3.PublicKey(ataAddress(web3, sponsor.feeWallet, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
+          { pubkey: new web3.PublicKey(args.user), isSigner: true, isWritable: false },
+        ],
+        data,
+      }),
+    );
+  }
+  const message = new web3.TransactionMessage({ payerKey: sponsor ? new web3.PublicKey(sponsor.payer) : new web3.PublicKey(args.user), recentBlockhash: blockhashResult.value.blockhash, instructions }).compileToV0Message(tables);
   const transaction = new web3.VersionedTransaction(message);
   try {
     transaction.serialize();
   } catch {
     throw new Error('This route is too large to add the Aretia fee. Try a smaller amount or a different pair.');
   }
-  if (transaction.message.header.numRequiredSignatures !== 1) blockers.push('The swap transaction asks for a signature from someone other than your wallet. It was blocked.');
+  if (transaction.message.header.numRequiredSignatures !== (sponsor ? 2 : 1)) blockers.push('The swap transaction asks for a signature from someone other than your wallet. It was blocked.');
 
   // Watched: the wallet, the two token accounts of the swap, and every other account the transaction can write to (an account
   // it cannot write to cannot change). Those that turn out to be token accounts of this wallet are held to "nothing lost, no
@@ -404,6 +457,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     opensOutputAccount: outIdx >= 0 && tokenAmount(pre.value[outIdx]) === null,
     plannedAt: Date.now(),
     lookupTables: tables,
+    ...(sponsor ? { sponsored: true, gasCharge, gasChargeSymbol: chargeMint === args.from.mint ? args.from.symbol : args.to.symbol } : {}),
   };
 }
 
@@ -454,6 +508,8 @@ export async function signAndSubmitSwap(plan: SwapPlan, opts: { protectedSubmit?
   // The wallet must hand back what was shown. Guard instructions some wallets add (Phantom's Lighthouse) are allowed; nothing else is.
   const checked = checkSignedTransaction(await loadWeb3(), plan.transaction, signed as Web3.VersionedTransaction, plan.lookupTables ?? []);
   if (!checked.ok) throw new Error(`The wallet returned a different transaction from the one shown (${checked.reason}). Nothing was sent.`);
+  // Gas-free swaps go through Aretia's server, which checks them again and adds the fee payer's signature.
+  if (plan.sponsored) return sendSponsored(signed.serialize());
   if (opts.protectedSubmit) {
     // Protected sending goes through Aretia's relay to Jito. If it cannot, nothing is sent the public way instead:
     // that would quietly defeat what the user asked for.

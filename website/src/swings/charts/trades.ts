@@ -112,22 +112,8 @@ export async function fetchTrades(chain: ChainId, pool: string, side: TradeSide 
       markRouteDown(ROUTE, now());
     }
   }
-  // Reading GeckoTerminal directly spends this visitor's own small allowance, and the chart's candles need it too. So the
-  // table does it at most once every 15 seconds per pool; in between it keeps showing what it has.
-  if (!allowEvery(`trades-direct:${chain}:${pool}`, DIRECT_GAP_MS, now())) throw new Error('The trades will refresh shortly.');
-  let res: Response;
-  try {
-    res = await spaced(() => fetchImpl(`https://api.geckoterminal.com/api/v2/networks/${GECKO_NETWORK[chain]}/pools/${encodeURIComponent(pool)}/trades`, { headers: { accept: 'application/json' }, signal }));
-  } catch {
-    throw new Error(signal?.aborted ? 'cancelled' : 'The trades could not be loaded.');
-  }
-  if (res.status === 404) return [];
-  if (!res.ok) throw new Error(res.status === 429 ? 'The price service is busy. The trades will appear shortly.' : 'The trades could not be loaded.');
-  try {
-    return parseTrades(await res.json(), side);
-  } catch {
-    throw new Error('The trades could not be loaded.');
-  }
+  // No outside service is read from the browser: Aretia's route is the only source.
+  throw new Error('The trades could not be loaded.');
 }
 
 /** Checks rows that came from Aretia's own server route before they are drawn. Pure. */

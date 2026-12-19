@@ -142,7 +142,7 @@ export class DexScreenerPoolFinder implements PoolFinder {
 export class AretiaPoolFinder implements PoolFinder {
   constructor(
     private readonly server: PoolFinder = new DexScreenerPoolFinder(undefined, '/api/swings-poolfind'),
-    private readonly direct: PoolFinder = new DexScreenerPoolFinder(),
+    private readonly direct: PoolFinder = new DexScreenerPoolFinder(undefined, '/api/swings-poolfind'),
   ) {}
 
   async find(chain: ChainId, address: string, signal?: AbortSignal, fresh = false): Promise<PoolInfo> {

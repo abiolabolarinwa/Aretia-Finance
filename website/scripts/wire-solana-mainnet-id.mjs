@@ -2,7 +2,7 @@
 // Writes a VERIFIED Solana mainnet program id into the site and updates the gate tests that pin it as null. It touches only source files
 // and holds no key. Run it ONLY after `curve-solana-mainnet.mjs verify` (or `pool-solana-mainnet.mjs verify`) printed "Verified".
 //
-//   node scripts/wire-solana-mainnet-id.mjs curve --address CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu --i-ran-verify
+//   node scripts/wire-solana-mainnet-id.mjs curve --address HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84 --i-ran-verify
 //   node scripts/wire-solana-mainnet-id.mjs pool  --address <the mainnet Aretia Pool id>                  --i-ran-verify
 //
 // Then: npm test, and commit. Setting the id makes the card live as soon as the site is deployed with its flag on

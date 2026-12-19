@@ -11,7 +11,7 @@ use solana_instruction::{AccountMeta, Instruction};
 use solana_keypair::Keypair;
 use solana_signer::Signer;
 
-const CURVE: &str = "CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu";
+const CURVE: &str = "HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84";
 const ADAPTER: &str = "5Vq3f4oT2g7sP3k3dQp8b6m1cXyCwK9Gx7B2Dn4Nn1Fh";
 const NATIVE: &str = "So11111111111111111111111111111111111111112";
 const CURVE_FEE_WALLET: &str = "2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2";

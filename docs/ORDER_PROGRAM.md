@@ -207,7 +207,7 @@ With `ORDERS_DEVNET_VENUE` set, `walletOrders.devnet.ts` also places a second li
 
 Findings from getting there:
 - **Owner and keeper must be different accounts.** If the keeper is also the owner, `fill_order` fails with `ConstraintDuplicateMutableAccount` (the keeper's token accounts are the owner's). Not a bug for real use, but a keeper must never run from an order owner's wallet.
-- **The adapter and the curve must be built for each other.** The committed adapter hard-codes the *planned mainnet* curve id (`CCBr6D…tVBu`); a devnet fill needs a devnet build, and a mainnet fill needs the curve to be deployed at exactly that id.
+- **The adapter and the curve must be built for each other.** The committed adapter hard-codes the *planned mainnet* curve id (`HCEGiS…mz84`); a devnet fill needs a devnet build, and a mainnet fill needs the curve to be deployed at exactly that id.
 - **A fill needs per-fill setup in the same transaction:** the keeper's two token accounts and the adapter wallet's two token accounts (idempotent creations), and about 400,000 compute units.
 - The curve's target was set to 10 SOL so the 0.3 SOL buy would not sell the curve out; the adapter requires the curve to take exactly the amount spent.
 

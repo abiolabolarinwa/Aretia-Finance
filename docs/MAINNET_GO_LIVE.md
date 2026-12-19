@@ -10,7 +10,7 @@ Written 2026-10-23. This is the one ordered list for taking everything live on m
 | EVM `AretiaCurveRescue`, `AretiaPairSeeder` | Rescue: **deployed on all three chains** (`0xc47c9113…ca50c`, 22 Nov 2026, code verified). Seeder: deployed on BNB and Polygon (`0x5656d13f…e71d7`), **Ethereum not yet**. Wired into the app. Not proven on a real poisoned pair | Yes |
 | EVM `AretiaLaunchFactory` | **BNB Chain: deployed 2026-11-22** at `0x509be9ff85607911c221a252b80308e5ce7f0f56`, checked on chain (the code equals the committed build run with the expected settings, every setting reads back, it holds 0 BNB) and written into `LAUNCH_EVM_CHAINS`. **Polygon: deployed 2026-11-22 at the same address** (the same wallet and transaction count; checked on chain the same way). **Ethereum: deployed 2026-11-22, same address, checked the same way.** A token made by it is NOT accepted by the EVM curve (the curve is immutable and accepts only the older token factory), so on all three chains a new launch is a locked pool, not a curve | Yes |
 | EVM `AretiaPool` | Built, flag off, mainnet addresses null, public testnets not deployed | Yes |
-| Solana Aretia Curve | Built, tested on devnet, **not on mainnet**. Planned id `CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu` | Yes |
+| Solana Aretia Curve | Built, tested on devnet, **not on mainnet**. Planned id `HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84` | Yes |
 | Solana Aretia Pool and `aretia-curve-grad` | Devnet only. The committed builds are made for the **devnet** ids, so mainnet needs a rebuild with new ids (step 7) | Yes |
 | Jupiter / DexScreener listing | Not submitted; waits for a mainnet pool, an audit and the other items in step 8 | n/a |
 
@@ -26,7 +26,7 @@ Rent of a deploy = program data account (45-byte header + `--max-len`) + the 36-
 
 | Program | Build size (bytes) | Data account (bytes) | Rent: data + program account | Fund the deployer with |
 |---|---|---|---|---|
-| Aretia Curve (`aretia_curve.so`) | 395,024 | 395,069 | (395,197 × 5,080) 2,007,600,760 + 833,120 = 2,008,433,880 lamports = **2.0084 SOL** | **2.06 SOL** |
+| Aretia Curve (`aretia_curve.so`) | 354,312 | 354,357 | (354,485 × 5,080) 1,800,783,800 + 833,120 = 1,801,616,920 lamports = **1.8016 SOL** | **1.85 SOL** |
 | Aretia Pool (`aretia_pool.so`, mainnet rebuild, same size to within a few bytes) | 407,488 | 407,533 | 2,070,917,880 + 833,120 = **2.0718 SOL** | **2.12 SOL** |
 | `aretia-curve-grad` (mainnet rebuild) | 356,168 | 356,213 | 1,810,212,280 + 833,120 = **1.8110 SOL** | **1.86 SOL** |
 
@@ -90,7 +90,7 @@ Merge to `main`, let Vercel deploy. Check: sign in with an EVM wallet and a Sola
 
 Files: `program/aretia-curve/artifacts/aretia_curve.so`, `website/scripts/curve-solana-mainnet.mjs`.
 
-**Re-checked 2026-10-23:** the committed build is 395,024 bytes with sha-256 `0275bb1f7a1844b8d1a993d501538947866cd0ee928283f3b412e111006ed5a5`, equal to its `.sha256` file and to the hash in `docs/BONDING_CURVE.md` 11b; the program id `CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu` appears exactly once inside it and equals `declare_id!` in the source and `CURVE_PROGRAM_ID_MAINNET_PLANNED`; there is no `.STALE` marker.
+**Rebuilt 2026-12-19 for a new program id** (the key for the old planned id was not found, and nothing was ever deployed there): the committed build is 354,312 bytes with sha-256 `9fb9c7f6a8896a11d2574c97e342e011c4d74ad894e4ee263c271e83f60c2376`, equal to its `.sha256` file; the program id `HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84` appears exactly once inside it and equals `declare_id!` in the source and `CURVE_PROGRAM_ID_MAINNET_PLANNED`. Built with `cargo-build-sbf` 4.1.0 (platform-tools v1.54) against the committed `Cargo.lock`, with no "Stack offset" line in the log. Same source as the 2026-10-23 build; only the id changed.
 
 **4a. Re-run the curve tests with Meteora's current mainnet binary.** The review requires this before deploy, because six migration and fee tests skip without the binary. From the repo root in PowerShell:
 
@@ -103,7 +103,7 @@ cargo test --manifest-path program\aretia-curve\tests\Cargo.toml
 
 All tests must pass with none skipped (19 in total, including the migration and fee-claim ones, and the I-11 check inside `migrate`). If anything fails or skips, stop. *Proves:* the committed build migrates a sold-out curve into Meteora's current mainnet program, in a local VM. It does not prove a real mainnet transaction.
 
-**4b. Check and fund.** `cd website; node scripts/curve-solana-mainnet.mjs prepare` (read-only) prints the live rent and the commands below. Fund the deployer with **2.06 SOL**.
+**4b. Check and fund.** `cd website; node scripts/curve-solana-mainnet.mjs prepare` (read-only) prints the live rent and the commands below. Fund the deployer with **1.85 SOL**.
 
 **4c. Deploy and hand over** (PowerShell; `<folder>` holds the program key, kept outside the repo):
 
@@ -112,12 +112,12 @@ solana-keygen new --no-bip39-passphrase --outfile <folder>\aretia-curve-program.
 solana address --keypair <folder>\aretia-curve-program.json
 ```
 
-The printed address must be `CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu`. It will not be by chance: a fresh key gives a random address, so the key file for this id must be the one you made for it earlier. If you no longer have that key, the build has to be remade for a new id, and this step changes.
+The printed address must be `HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84`. It will not be by chance: a fresh key gives a random address, so the key file for this id must be the one you made for it earlier. If you no longer have that key, the build has to be remade for a new id, and this step changes.
 
 ```powershell
-solana program deploy program\aretia-curve\artifacts\aretia_curve.so --program-id <folder>\aretia-curve-program.json --max-len 395024 --keypair <deployer-keypair.json> --url mainnet-beta
-solana program set-upgrade-authority CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu --new-upgrade-authority GtKGE6mQRjpFgb6k4yuQdfgM38qQL5WufSK6wQbryZnA --skip-new-upgrade-authority-signer-check --keypair <deployer-keypair.json> --url mainnet-beta
-node scripts/curve-solana-mainnet.mjs verify --program CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu
+solana program deploy program\aretia-curve\artifacts\aretia_curve.so --program-id <folder>\aretia-curve-program.json --max-len 354312 --keypair <deployer-keypair.json> --url mainnet-beta
+solana program set-upgrade-authority HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84 --new-upgrade-authority GtKGE6mQRjpFgb6k4yuQdfgM38qQL5WufSK6wQbryZnA --skip-new-upgrade-authority-signer-check --keypair <deployer-keypair.json> --url mainnet-beta
+node scripts/curve-solana-mainnet.mjs verify --program HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84
 ```
 
 Do the second command at once: until you do, one key can replace the program. `verify` must print `Verified`. *Proves:* the bytes on chain are exactly the committed build, nothing but zeros follows them, the id is inside it, and the upgrade authority is the Squads vault. It does not prove the program is correct.
@@ -126,7 +126,7 @@ Do the second command at once: until you do, one key can replace the program. `v
 
 ```powershell
 cd website
-node scripts/wire-solana-mainnet-id.mjs curve --address CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu --i-ran-verify
+node scripts/wire-solana-mainnet-id.mjs curve --address HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84 --i-ran-verify
 npm test
 ```
 

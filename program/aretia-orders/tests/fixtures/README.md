@@ -1,7 +1,7 @@
 # Test fixtures
 
 `aretia_curve.so` is the web wallet's bonding-curve program (Aretia-Finance, `program/aretia-curve/artifacts/aretia_curve.so`),
-built for its mainnet program id `CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu`. It is copied here unchanged so the order
+built for its mainnet program id `HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84`. It is copied here unchanged so the order
 program's venue adapter can be tested against the real curve in CI. `aretia_curve.so.sha256` is the checksum published beside it;
 `tests/curve_venue.rs` checks the file against it, so a stale copy fails loudly.
 

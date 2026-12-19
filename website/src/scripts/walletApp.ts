@@ -36,7 +36,7 @@ import { initPullRefresh, restorePullReturn } from './walletPullRefresh';
 import { initPaySend } from './walletPaySend';
 import { initSystemBars } from './walletSystemBars';
 import { initAppPushTaps } from './walletAppPush';
-import { initBackButton } from './walletBack';
+import { initBackButton, initBrowserBackClosesOverlays } from './walletBack';
 import { initDiscoverFooter } from './walletDiscoverFooter';
 import { initShadeTaps } from './walletShade';
 import { perpsAddress, perpsListed, perpsTestnet } from './walletPerpsFlag';
@@ -2101,6 +2101,7 @@ export function initWalletApp(): void {
   initBalanceMood();
   initAppPushTaps();
   initBackButton();
+  initBrowserBackClosesOverlays();
   initDiscoverFooter();
   initShadeTaps();
   // Discover scrolls like the Perps page now (owner, 2026-12-03): the balance bar, the trend line, Deposit and the bottom bar stay put

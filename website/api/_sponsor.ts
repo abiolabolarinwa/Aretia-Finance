@@ -91,7 +91,10 @@ export interface Checked {
 export function checkSponsored(web3: typeof Web3, tx: Web3.VersionedTransaction, payer: string, usd: number): Checked {
   const m = tx.message;
   const no = (reason: string): Checked => ({ ok: false, reason });
-  if ('addressTableLookups' in m && m.addressTableLookups.length > 0) return no('lookup tables are not allowed');
+  // Lookup tables (owner 2026-12-19: Jupiter sells gas-free). Signers and programs are always in the static keys, so every rule below
+  // still sees the fee payer wherever it is used; a table that named the payer again would be refused by the network (account loaded
+  // twice), and the simulation runs before anything is signed. Accounts loaded from a table are never counted as the fee paid back.
+  if ('addressTableLookups' in m && m.addressTableLookups.length > 4) return no('too many lookup tables');
   const keys = m.staticAccountKeys.map((k) => k.toBase58());
   if (m.header.numRequiredSignatures !== 2 || keys[0] !== payer) return no('the fee payer must be first of exactly two signers');
   const user = keys[1]!;

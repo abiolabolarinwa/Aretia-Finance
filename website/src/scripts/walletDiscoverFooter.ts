@@ -73,7 +73,7 @@ export function initDiscoverFooter(): void {
         for (const c of COINS) {
           const v = q.get(c.coin);
           const cell = cells.get(c.coin)!;
-          cell.price.textContent = v ? `$${formatPrice(v.price)}` : '—';
+          cell.price.textContent = v ? formatPrice(v.price) : '—';
           const ch = v?.change ?? null;
           cell.change.textContent = ch === null ? '' : `${ch >= 0 ? '▲' : '▼'}${Math.abs(ch).toFixed(2)}%`;
           cell.change.classList.toggle('is-up', ch !== null && ch >= 0);

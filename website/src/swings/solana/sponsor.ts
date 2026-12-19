@@ -12,7 +12,12 @@ export interface SponsorTerms {
   mints: string[];
   maxCuPrice: number;
   charge: { baseUnits: string; perAccountUnits: string };
+  /** The charge in lamports, for sells for SOL (absent from older servers). */
+  lamports?: { base: string; perAccount: string };
 }
+
+/** Stands for SOL as the coin a sell pays the fee back in (owner 2026-12-19). */
+export const SOL_OUT = 'SOL';
 
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';
@@ -42,7 +47,7 @@ const balances = new Map<string, { at: number; lamports: Promise<number> }>();
 export async function shouldSponsor(rpc: SolRpc, user: string, inputMint: string, nativeIn: boolean, now = Date.now(), source: () => Promise<SponsorTerms | null> = () => sponsorTerms(now)): Promise<SponsorTerms | null> {
   if (nativeIn) return null;
   const t = await source();
-  if (!t || !t.mints.includes(inputMint)) return null;
+  if (!t || !(t.mints.includes(inputMint) || (inputMint === SOL_OUT && t.lamports))) return null;
   let b = balances.get(user);
   if (!b || now - b.at > 30_000) {
     b = { at: now, lamports: rpc<{ value: number }>('getBalance', [user, { commitment: 'confirmed' }]).then((r) => r.value).catch(() => Number.MAX_SAFE_INTEGER) };
@@ -83,6 +88,13 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
     }
     out.push(ix);
   }
+  if (mint === SOL_OUT) {
+    // Paid back in SOL, at the end, from what the sell gave.
+    const lamports = BigInt(t.lamports!.base) + BigInt(t.lamports!.perAccount) * BigInt(creates);
+    out.push(solChargeInstruction(web3, user, t.feeWallet, lamports));
+    const message = new web3.TransactionMessage({ payerKey: payer, recentBlockhash: msg.recentBlockhash, instructions: out }).compileToV0Message();
+    return { transaction: new web3.VersionedTransaction(message), charge: lamports };
+  }
   const charge = BigInt(t.charge.baseUnits) + BigInt(t.charge.perAccountUnits) * BigInt(creates);
   const data = Buffer.alloc(9);
   data[0] = 3; // SPL Token transfer
@@ -100,6 +112,21 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
   );
   const message = new web3.TransactionMessage({ payerKey: payer, recentBlockhash: msg.recentBlockhash, instructions: out }).compileToV0Message();
   return { transaction: new web3.VersionedTransaction(message), charge };
+}
+
+/** A System Program transfer of `lamports` from the user to Aretia's fee wallet. */
+export function solChargeInstruction(web3: typeof Web3, user: string, feeWallet: string, lamports: bigint): Web3.TransactionInstruction {
+  const data = Buffer.alloc(12);
+  data.writeUInt32LE(2, 0);
+  data.writeBigUInt64LE(lamports, 4);
+  return new web3.TransactionInstruction({
+    programId: new web3.PublicKey(SYSTEM_PROGRAM),
+    keys: [
+      { pubkey: new web3.PublicKey(user), isSigner: true, isWritable: true },
+      { pubkey: new web3.PublicKey(feeWallet), isSigner: false, isWritable: true },
+    ],
+    data,
+  });
 }
 
 /** Is this transaction paid by someone other than the user (so it goes to Aretia's server, which adds the fee payer's signature)? */

@@ -22,7 +22,7 @@ import type { LiquidityPool } from '../engine/types.js';
 import { buildRouteTransaction, WSOL_MINT, type BuiltRoute, type RouteBuildOptions, type RouteStep } from './builder.js';
 import { checkTip, DEFAULT_TIP_LAMPORTS, pickTipAccount } from './jito.js';
 import type { SolRpc } from './raydiumCpmm.js';
-import { shouldSponsor, sponsorTransaction, type SponsorTerms } from './sponsor.js';
+import { shouldSponsor, SOL_OUT, sponsorTransaction, type SponsorTerms } from './sponsor.js';
 import { simulateSolanaSwap, type SolanaSimResult } from './simulate.js';
 import { createSolanaVenues, type SolanaVenue } from './venues.js';
 
@@ -169,7 +169,7 @@ export class DirectSolanaProvider implements DexProvider {
     };
   }
 
-  private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint }> {
+  private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint; gasChargeOut?: boolean }> {
     const built = await this.buildPlain(web3, user, legs, o, blockhash);
     // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
     // Sells too (owner 2026-12-19): a token sold for USDC/USDT pays the fee back from what the sale gives, later in the same transaction.
@@ -181,9 +181,14 @@ export class DirectSolanaProvider implements DexProvider {
       terms = await shouldSponsor(this.deps.rpc, user, last, o.nativeIn, this.now(), this.deps.sponsorTerms);
       mint = last;
     }
+    // Sells for SOL too (owner 2026-12-19): paid back in SOL from what the sell gave.
+    if (!terms && o.nativeOut) {
+      terms = await shouldSponsor(this.deps.rpc, user, SOL_OUT, o.nativeIn, this.now(), this.deps.sponsorTerms);
+      mint = SOL_OUT;
+    }
     if (!terms || !mint) return built;
     const s = sponsorTransaction(web3, built.transaction, terms, user, mint);
-    return { ...built, transaction: s.transaction, gasCharge: s.charge };
+    return { ...built, transaction: s.transaction, gasCharge: s.charge, gasChargeOut: mint !== first };
   }
 
   private buildPlain(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute> {
@@ -217,7 +222,7 @@ export class DirectSolanaProvider implements DexProvider {
     }
   }
 
-  private simulate(built: BuiltRoute & { gasCharge?: bigint }, user: string, route: { nativeIn: boolean; outputIsNative: boolean; amountIn: bigint; minOut: bigint }, watch: string[] = []): Promise<SolanaSimResult> {
+  private simulate(built: BuiltRoute & { gasCharge?: bigint; gasChargeOut?: boolean }, user: string, route: { nativeIn: boolean; outputIsNative: boolean; amountIn: bigint; minOut: bigint }, watch: string[] = []): Promise<SolanaSimResult> {
     return simulateSolanaSwap(this.deps.rpc, built.transaction, {
       user,
       inAccount: built.inAccount,
@@ -225,8 +230,9 @@ export class DirectSolanaProvider implements DexProvider {
       inputIsSol: route.nativeIn,
       outputIsSol: route.outputIsNative,
       // A gas-free trade also pays the network fee back in the coin being spent.
-      amountIn: route.amountIn + (built.gasCharge ?? 0n),
-      minOut: route.minOut,
+      // ...or, on a sell, out of what it gives, so that much less arrives.
+      amountIn: route.amountIn + (built.gasChargeOut ? 0n : (built.gasCharge ?? 0n)),
+      minOut: built.gasChargeOut && built.gasCharge ? (route.minOut > built.gasCharge ? route.minOut - built.gasCharge : 0n) : route.minOut,
       overheadLamports: OVERHEAD_LAMPORTS,
       watch,
     });

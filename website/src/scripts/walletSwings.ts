@@ -129,6 +129,8 @@ export interface SwingsHost {
   /** The Ethereum-style wallet connected from the Connect picker (MetaMask and others), reused here without asking again. */
   getEvmWalletName?(): string | null;
   getHoldings(): SwingsHolding[] | null;
+  /** What the Ethereum-style wallet holds, per network (for "Your position" on a token page). */
+  getEvmHoldings?(): { chain: string; address: string; amount: number }[];
   refresh(): Promise<void>;
 }
 
@@ -3309,8 +3311,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         onSwap: swapHandler(r),
         mountSwap: (host, side) => embedSwap(host, r, rec, side),
         holding: () => {
-          // Solana balances only for now: the wallet's other holdings are not listed by token here.
-          if (r.chain !== 'solana') return null;
+          if (r.chain !== 'solana') {
+            const a = r.address.toLowerCase();
+            const e = (host.getEvmHoldings?.() ?? []).find((x) => x.chain === r.chain && x.address.toLowerCase() === a);
+            return e ? { amount: e.amount } : null;
+          }
           const h = (host.getHoldings() ?? []).find((x) => x.mint === r.address);
           return h ? { amount: h.amount } : null;
         },

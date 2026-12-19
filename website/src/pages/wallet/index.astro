@@ -6260,6 +6260,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     html.has-topnav header.nav.nav--wallet, html.has-topnav header.nav.nav--wallet.is-hidden { transform: none !important; top: 0 !important; }
     /* Above the page's own sticky strips (Discover's stats bar is at 60), so the Assets drop-down is never covered. */
     html.has-topnav header.nav.nav--wallet { z-index: 120 !important; }
+    /* While searching the bar (and the search panel inside it) must sit above the page shade at 200, or every click lands on the shade. */
+    html.has-topnav.is-searching header.nav.nav--wallet { z-index: 205 !important; }
     html.has-topnav .nav--wallet .nav__bar { min-height: 60px !important; height: 60px; gap: 6px !important; }
     html.has-topnav .wtn { gap: 14px; }
     html.has-topnav .wtn__logo { width: 34px; height: 34px; }

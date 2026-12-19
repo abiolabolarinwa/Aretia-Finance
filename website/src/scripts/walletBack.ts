@@ -59,3 +59,59 @@ export function initBackButton(): void {
     // no Back handling: Android's default stays
   }
 }
+
+/**
+ * The website's own Back (browser button, phone swipe): while something is open on top, Back closes it instead of leaving the page.
+ * Opening it adds one history step at the same address; closing it any other way takes that step out again, so history never fills
+ * with dead steps. The app does this through initBackButton instead.
+ */
+export function initBrowserBackClosesOverlays(): void {
+  if (isNativeApp()) return;
+  const MARK = 'aretiaOverlay';
+  const marked = (): boolean => (history.state as Record<string, unknown> | null)?.[MARK] === true;
+  const anyOpen = (): boolean => OVERLAYS.some((s) => document.querySelector(s) !== null);
+  let pushed = false;
+  let ignoreNext = false;
+  const sync = (): void => {
+    const open = anyOpen();
+    if (open && !pushed) {
+      history.pushState({ ...((history.state as object | null) ?? {}), [MARK]: true }, '', location.href);
+      pushed = true;
+    } else if (!open && pushed) {
+      pushed = false;
+      // Only when the extra step is still the current one: after following a link it is not, and going back would undo the link.
+      if (marked()) {
+        ignoreNext = true;
+        history.back();
+      }
+    }
+  };
+  // Capture, so the router (walletRoute) does not redraw the page for a step that only closed a sheet.
+  window.addEventListener(
+    'popstate',
+    (e) => {
+      if (ignoreNext) {
+        ignoreNext = false;
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (pushed && !marked()) {
+        pushed = false;
+        e.stopImmediatePropagation();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        // Two things were open: the one still showing gets its own step back.
+        requestAnimationFrame(sync);
+      }
+    },
+    true,
+  );
+  let queued = false;
+  new MutationObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      sync();
+    });
+  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open', 'class', 'data-more-open'] });
+}

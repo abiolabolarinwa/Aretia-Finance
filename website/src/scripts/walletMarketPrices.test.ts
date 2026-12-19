@@ -30,7 +30,7 @@ describe('fetchLivePrices', () => {
     }) as unknown as typeof fetch;
     const got = await fetchLivePrices(tokens, { fetchImpl: f });
     expect(urls).toHaveLength(2);
-    expect(urls[0]).toContain('/tokens/v1/bsc/');
+    expect(urls[0]).toContain('src=pairs&chain=bsc&addresses=');
     expect(got.get(`bnb:${tokens[0]!.address}`)?.priceUsd).toBe(7);
   });
 

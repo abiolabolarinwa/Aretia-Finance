@@ -290,7 +290,7 @@ export async function loadHoldings(address: string, onBalances?: (rows: Holding[
   // Jupiter's token data (names, icons, a price) and DexScreener's prices are asked at the same time; DexScreener's answer is used only for
   // what Jupiter does not price, as before. One round trip instead of two before the total can be shown.
   const dexRead = Promise.allSettled(
-    inBatches(mints, 30).map(async (batch) => ({ batch, pairs: await getJson<DexPricePair[]>(`https://api.dexscreener.com/tokens/v1/solana/${batch.join(',')}`) })),
+    inBatches(mints, 30).map(async (batch) => ({ batch, pairs: await getJson<DexPricePair[]>(`/api/swings-market?src=pairs&chain=solana&addresses=${batch.join(',')}`) })),
   );
   try {
     for (const t of await getJson<JupToken[]>(`https://lite-api.jup.ag/tokens/v2/search?query=${mints.join(',')}`)) meta.set(t.id, t);
@@ -312,21 +312,7 @@ export async function loadHoldings(address: string, onBalances?: (rows: Holding[
     // Pools against SOL or a main stablecoin first, then depth: a pool against a made-up token cannot set the price.
     for (const [mint, p] of dexScreenerPrices(pairs, majorsOf('solana'))) if (batch.includes(mint) && !prices.has(mint)) prices.set(mint, { ...p, source: 'DexScreener' });
   }
-  // A token neither Jupiter nor DexScreener prices (DexScreener can lag on a new pool) may still be priced by
-  // GeckoTerminal, which reads the pool from the chain. A failed batch leaves those rows at "—" rather than a guess.
-  const stillUnpriced = mints.filter((m) => !prices.has(m));
-  await Promise.allSettled(
-    inBatches(stillUnpriced, 30).map(async (batch) => {
-      const r = await getJson<{ data?: { attributes?: { token_prices?: Record<string, string>; total_reserve_in_usd?: Record<string, string> } } }>(`https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/${batch.join(',')}?include_total_reserve_in_usd=true`);
-      const reserves = r.data?.attributes?.total_reserve_in_usd ?? {};
-      for (const [mint, value] of Object.entries(r.data?.attributes?.token_prices ?? {})) {
-        const reserve = Number(reserves[mint]);
-        // No reserve figure: no value, rather than a price nothing stands behind.
-        const priced = batch.includes(mint) && Number.isFinite(reserve) ? priceWithLiquidity(Number(value), reserve) : null;
-        if (priced) prices.set(mint, { ...priced, source: 'GeckoTerminal' });
-      }
-    }),
-  );
+  // A token neither Jupiter nor our index prices stays at "—" rather than a guess; no outside price service is asked.
 
   return entries
     .map(([mint, amount]): Holding => {

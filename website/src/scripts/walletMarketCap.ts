@@ -105,7 +105,7 @@ export async function fetchMissingCaps(rows: readonly Pick<MarketRow, 'chain' | 
       const job = jobs[next++];
       if (!job) return;
       try {
-        const res = await fetchImpl(`https://api.dexscreener.com/tokens/v1/${DEXSCREENER_CHAIN[job.chain]}/${job.batch.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+        const res = await fetchImpl(`/api/swings-market?src=pairs&chain=${DEXSCREENER_CHAIN[job.chain]}&addresses=${job.batch.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
         if (!res.ok) {
           if (res.status === 429) pausedUntil.set(job.chain, now() + PAUSE_MS);
           continue;

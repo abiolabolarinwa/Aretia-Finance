@@ -62,7 +62,7 @@ export async function fetchCardSeries(p: Position, fetchImpl: typeof fetch = fet
     const [chain, address] = p.mint.includes(':') ? (p.mint.split(':') as [ChainId, string]) : (['solana', p.mint] as [ChainId, string]);
     const dx = DEXSCREENER_CHAIN[chain];
     if (!dx || address === 'native') return null;
-    const r = await fetchImpl(`https://api.dexscreener.com/tokens/v1/${dx}/${encodeURIComponent(address)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetchImpl(`/api/swings-market?src=pairs&chain=${dx}&addresses=${encodeURIComponent(address)}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) return null;
     const pairs = ((await r.json()) as { pairAddress?: string; baseToken?: { address?: string }; liquidity?: { usd?: number } }[] | null) ?? [];
     const best = pairs.filter((x) => x.pairAddress).sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];

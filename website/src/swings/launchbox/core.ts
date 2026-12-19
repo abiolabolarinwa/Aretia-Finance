@@ -343,6 +343,8 @@ export interface PoolView {
   url: string;
   /** The token the pool prices against, as the market source names it. */
   quoteSymbol?: string | null;
+  /** The quote token's address, when the source states it. */
+  quoteAddress?: string;
   /** False when that is not a main stablecoin or the wrapped native coin: the price is then in a token of unknown worth. */
   quoteMajor?: boolean;
 }

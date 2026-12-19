@@ -503,7 +503,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   const tradePanel = document.querySelector<HTMLElement>('[data-transfer-pane="trade"]');
   const crossTrade = tradePanel ? initCrossTrade(tradePanel, chainRuntime, router) : null;
   const ramp = initRamp(rampPanel, evm, () => host.getAddress(), (c) => isChainEnabled(c));
-  // Worldwide buy and sell through the Onramper aggregator, above the MoonPay screen; shown only when the server has it set up.
+  // Buy and sell with cash through Transak, above the MoonPay screen; shown only when the server has it set up.
   mountOnramp(rampPanel, { solana: () => host.getAddress(), evm: () => evm.account });
   const s = {
     chain: 'solana' as ChainId,

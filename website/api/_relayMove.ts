@@ -178,10 +178,10 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         recipient: user,
         originChainId,
         // BNB Chain's USDC (Binance's copy) cannot go through Circle, and Arbitrum's would need ETH for gas there (owner 2026-12-19: moving
-        // to perps must be free), so Relay takes both straight into the perps balance.
-        destinationChainId: originChainId === 56 || originChainId === 42161 ? RELAY_PERPS.chainId : RELAY_DESTINATION.chainId,
+        // to perps must be free), so Relay takes both straight into the perps balance. Ethereum, Base and Polygon too (owner 2026-12-19), by signature, no gas.
+        destinationChainId: RELAY_PERPS.chainId,
         originCurrency: BUY_ORIGINS[originChainId],
-        destinationCurrency: originChainId === 56 || originChainId === 42161 ? RELAY_PERPS.currency : RELAY_DESTINATION.currency,
+        destinationCurrency: RELAY_PERPS.currency,
         amount,
         tradeType: 'EXACT_INPUT',
         ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),

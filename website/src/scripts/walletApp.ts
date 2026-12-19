@@ -620,7 +620,7 @@ export function initWalletApp(): void {
   // The swap engine and the launch tools are large. They are downloaded right after the first screen is drawn (or sooner,
   // if a page needs them), so connecting and the balances never wait for them. Calls made before they arrive are queued.
   const swingsLoad = lazyApi<ReturnType<typeof initSwings>>(async () => {
-    const api = (await import('./walletSwings')).initSwings({ getAddress: () => address, getWalletName: () => walletName, getEvmWalletName: () => evmWalletName, getHoldings: () => holdings, refresh: () => refresh() });
+    const api = (await import('./walletSwings')).initSwings({ getAddress: () => address, getWalletName: () => walletName, getEvmWalletName: () => evmWalletName, getHoldings: () => holdings, getEvmHoldings: () => evmHoldings.map((e) => ({ chain: e.chain, address: e.address, amount: e.amount })), refresh: () => refresh() });
     if (address) api.onWalletChange();
     return api;
   });

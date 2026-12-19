@@ -1364,9 +1364,17 @@ export function initWalletApp(): void {
           trades = rows;
           renderActivity();
         },
-        () => undefined,
+        () => {
+          // A failed read must not leave Trades on "Reading…" for ever.
+          if (mine !== loadToken) return;
+          trades = [];
+          renderActivity();
+        },
       );
-    } else renderActivity(act.reason instanceof Error ? act.reason.message : 'unknown error');
+    } else {
+      trades = [];
+      renderActivity(act.reason instanceof Error ? act.reason.message : 'unknown error');
+    }
   }
 
   // ---- send tab
@@ -1798,7 +1806,12 @@ export function initWalletApp(): void {
       const perpsHost = document.querySelector<HTMLElement>('[data-perps-activity]');
       if (perpsHost && evmAccount) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: perpsAddress(evmAccount), testnet: perpsTestnet() }));
     }
-    if (view === 'trades') renderTradesPage();
+    if (view === 'trades') {
+      renderTradesPage();
+      // Perps trades on Hyperliquid, above the token trades, for the connected Ethereum-style account.
+      const perpsHost = document.querySelector<HTMLElement>('[data-perps-trades]');
+      if (perpsHost) void import('./walletPerpsActivity').then((m) => m.renderPerpsActivity(perpsHost, { address: evmAccount ? perpsAddress(evmAccount) : null, testnet: perpsTestnet() }));
+    }
     // Search, a page of its own on phones (walletSearchPage.ts); leaving it puts the search box back.
     if (view === 'search') {
       const host = document.querySelector<HTMLElement>('[data-search-root]');

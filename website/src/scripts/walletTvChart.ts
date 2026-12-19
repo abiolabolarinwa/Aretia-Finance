@@ -645,6 +645,21 @@ export function mountTvChart(
 
   let wantLines: readonly { price: number; text: string; color: string }[] = [];
   let lineIds: unknown[] = [];
+  // Entry line (owner 2026-12-19, as in Perps): the average price this wallet paid for the token, with its gain or loss since,
+  // from the Trades figures walletApp publishes on window.AretiaEntries. Prices in US dollars only.
+  const entryKey = o.target ? (/^0x[0-9a-fA-F]{40}$/.test(o.target) ? `${o.chain}:${o.target.toLowerCase()}` : o.target) : null;
+  const entryLine = (): { price: number; text: string; color: string }[] => {
+    if (!entryKey || currency !== 'usd') return [];
+    const e = (window as unknown as { AretiaEntries?: Map<string, { entry: number; pct: number | null }> }).AretiaEntries?.get(entryKey);
+    if (!e || !(e.entry > 0)) return [];
+    const pct = e.pct;
+    const text = pct === null || !Number.isFinite(pct) ? 'Entry' : `Entry ${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct).toFixed(2)}%`;
+    return [{ price: e.entry, text, color: pct !== null && pct < 0 ? '#ef4444' : '#22c55e' }];
+  };
+  const onEntries = (): void => {
+    if (!disposed) drawLines();
+  };
+  window.addEventListener('aretia:entries', onEntries);
   const drawLines = (): void => {
     if (!chartReady || !widget) return;
     type C = { createShape?(p: { time?: number; price: number }, o: Record<string, unknown>): unknown; removeEntity?(id: unknown): void };
@@ -663,7 +678,7 @@ export function mountTvChart(
     }
     lineIds = [];
     const now = Math.floor(Date.now() / 1000);
-    for (const l of wantLines) {
+    for (const l of [...wantLines, ...entryLine()]) {
       try {
         const made = c.createShape?.({ time: now, price: l.price }, { shape: 'horizontal_line', lock: true, disableSelection: true, disableSave: true, disableUndo: true, zOrder: 'top', overrides: { linecolor: l.color, linewidth: 1, linestyle: 2, showLabel: true, text: l.text, textcolor: l.color, fontsize: 11, horzLabelsAlign: 'left', vertLabelsAlign: 'bottom', showPrice: true } });
         void Promise.resolve(made).then((id) => {
@@ -684,7 +699,7 @@ export function mountTvChart(
   return {
     setLines(lines) {
       const key = (ls: readonly { price: number; text: string }[]): string => ls.map((l) => `${l.text}@${l.price}`).join('|');
-      if (key(lines) === key(wantLines) && lineIds.length === lines.length) return;
+      if (key(lines) === key(wantLines) && lineIds.length === lines.length + entryLine().length) return;
       wantLines = lines;
       drawLines();
     },
@@ -699,6 +714,7 @@ export function mountTvChart(
     },
     dispose() {
       disposed = true;
+      window.removeEventListener('aretia:entries', onEntries);
       clearInterval(readyWatch);
       themeWatch.disconnect();
       stopRoom?.();

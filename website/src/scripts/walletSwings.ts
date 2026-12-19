@@ -97,7 +97,7 @@ import { normalizeTokenRef } from '../swings/core/token.js';
 import { assessTokenSafety, createLiveRouter, onchainDecimals, registerEvmWallet } from '../swings/live.js';
 import { evmGasProblem, EvmSession, publicRead, readBalance, readErc20 } from '../swings/chains/evmSession.js';
 import { isChainEnabled, loadRuntime, runtime } from '../swings/runtime.js';
-import { browserStorage, lastSwapOf, repeatLabel, SwapHistory, type HistoryItem } from '../swings/history.js';
+import { browserStorage, HISTORY_SAVED_EVENT, lastSwapOf, repeatLabel, SwapHistory, type HistoryItem } from '../swings/history.js';
 import { AretiaRouter, explainNoRoute } from '../swings/router/router.js';
 import { fetchSizeImpact, searchTokens, SOL_MINT, type Quote as JupiterQuote, type TokenInfo } from './walletSwap';
 import { closeInsight, openInsight } from './walletInsights';
@@ -443,6 +443,21 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function autoSync(): void {
     const session = sessionNow();
     if (session) void syncAccount(session).then(() => { redrawAccount(); pushOrders(); }).catch(() => undefined);
+    // The other wallet too (Solana beside an EVM wallet, or the reverse), when it is signed in: its trades come from the account as well.
+    for (const [family, who] of [['solana', host.getAddress()], ['evm', evm.account]] as const) {
+      if (!who || (session && session.address.toLowerCase() === who.toLowerCase())) continue;
+      const other = account.session(family, who);
+      if (!other) continue;
+      void account
+        .get(other)
+        .then((data) => {
+          history.merge(data.trades);
+          const mine = history.list(who);
+          if (mine.length > 0) void account.saveTrades(other, mine).catch(() => undefined);
+          if (data.trades.length > 0) window.dispatchEvent(new Event(HISTORY_SYNCED_EVENT));
+        })
+        .catch(() => undefined);
+    }
   }
   /** Copies the price orders to the wallet's saved data so the server can watch them while the page is closed (only when signed in). */
   const pushOrders = (): void => {
@@ -460,6 +475,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const session = sessionNow();
     if (session) void account.saveTrades(session, history.list(session.address)).catch(() => undefined);
   };
+  // Owner 2026-12-19: every finished trade goes to the account of the wallet it belongs to as soon as it is saved, whichever wallet
+  // signed (a Solana buy paid from an EVM wallet is the Solana wallet's), so Trades, the Assets % and the chart's Entry line follow
+  // the person to every device. A wallet that is not signed in keeps it on this device until it signs in (syncAccount merges then).
+  window.addEventListener(HISTORY_SAVED_EVENT, (e) => {
+    const who = (e as CustomEvent<{ account?: string }>).detail?.account;
+    if (!who) return;
+    const s = account.session(who.startsWith('0x') ? 'evm' : 'solana', who);
+    if (s) void account.saveTrades(s, history.list(who)).catch(() => undefined);
+  });
 
   /** The line that says whether favourites and swaps are saved to the wallet, with the one button to turn that on or off. */
   function accountBar(): HTMLElement {

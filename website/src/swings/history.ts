@@ -30,6 +30,8 @@ export interface StorageLike {
 }
 
 const KEY = 'aretia-swings-history-v1';
+/** Sent when a confirmed trade is saved; detail.account is the wallet it belongs to. */
+export const HISTORY_SAVED_EVENT = 'aretia:history-saved';
 const MAX = 100;
 const STATUSES: TransactionStatus[] = ['quoting', 'building', 'simulating', 'awaiting-signature', 'submitted', 'confirmed', 'failed', 'rejected', 'expired'];
 
@@ -107,6 +109,8 @@ export class SwapHistory {
   /** Adds or replaces by id. */
   save(item: HistoryItem): void {
     this.write([item, ...this.read().filter((i) => i.id !== item.id)]);
+    // A finished trade is copied to the wallet's account at once when it is signed in (walletSwings.ts), not only at the next sign-in.
+    if (item.status === 'confirmed' && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(HISTORY_SAVED_EVENT, { detail: { account: item.account } }));
   }
 
   /** Adds the items this device does not have yet (by id); the ones it has are kept as they are. Returns how many were new. */

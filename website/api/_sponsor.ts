@@ -108,6 +108,7 @@ export function checkSponsored(web3: typeof Web3, tx: Web3.VersionedTransaction,
   let limitSet = false;
   let paid = 0n;
   let paidMint: string | undefined;
+  let paidLamports = 0n;
   for (const ix of m.compiledInstructions) {
     const program = keys[ix.programIdIndex];
     const accounts = ix.accountKeyIndexes;
@@ -128,6 +129,11 @@ export function checkSponsored(web3: typeof Web3, tx: Web3.VersionedTransaction,
       else return no('unexpected compute budget instruction');
       continue;
     }
+    // A SOL transfer from the user to Aretia's fee wallet: the fee paid back in SOL, from what a sell for SOL gave.
+    if (program === '11111111111111111111111111111111' && accounts.length >= 2 && data.length >= 12 && data[0] === 2 && data[1] === 0 && data[2] === 0 && data[3] === 0 && keys[accounts[0]!] === user && keys[accounts[1]!] === FEE_WALLET) {
+      paidLamports += new DataView(data.buffer, data.byteOffset, data.byteLength).getBigUint64(4, true);
+      continue;
+    }
     if (program === TOKEN_PROGRAM && accounts.length >= 3) {
       // transfer (3): source, destination, owner · transferChecked (12): source, mint, destination, owner
       const dest = data[0] === 3 ? keys[accounts[1]!] : data[0] === 12 ? keys[accounts[2]!] : undefined;
@@ -143,6 +149,11 @@ export function checkSponsored(web3: typeof Web3, tx: Web3.VersionedTransaction,
   if (cuPrice > 0 && !limitSet) return no('a priority fee needs a compute limit');
   const costLamports = BASE_FEE_LAMPORTS * 2 + Math.ceil((cuPrice * cuLimit) / 1e6) + creates * RENT_LAMPORTS;
   const need = chargeFor(costLamports, usd) * 10n / 12n; // the page priced it up to a minute earlier: accept down to the price without the slack
+  // In SOL: the cost itself plus half the margin (the page priced it up to a minute earlier).
+  if (paidLamports > 0n && paid === 0n) {
+    if (paidLamports < BigInt(costLamports + Math.floor(lamportsMargin(usd) / 2))) return no('the network fee is not paid back in SOL');
+    return { ok: true, user, costLamports, paidUnits: paidLamports, paidMint: 'sol' };
+  }
   if (paid < need) return no(`the network fee is not paid back (needs ${need} units of USDC/USDT)`);
   return { ok: true, user, costLamports, paidUnits: paid, paidMint };
 }
@@ -188,8 +199,11 @@ export async function sponsorTermsFromEnv(env: { SOLANA_SPONSOR_SECRET?: string 
   }
 }
 
+/** The charge in SOL (sells for SOL, owner 2026-12-19): the cost, plus a cent at today's price. */
+export const lamportsMargin = (usd: number): number => Math.ceil((MARGIN_USD / Math.max(usd, 1)) * 1e9);
+
 function termsOf(payer: string, usd: number) {
-  return { payer, feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } };
+  return { payer, feeWallet: FEE_WALLET, mints: STABLE_MINTS, maxCuPrice: MAX_CU_PRICE, lamports: { base: String(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6) + lamportsMargin(usd)), perAccount: String(RENT_LAMPORTS) }, charge: { baseUnits: String(chargeFor(BASE_FEE_LAMPORTS * 2 + Math.ceil((MAX_CU_PRICE * 400_000) / 1e6), usd)), perAccountUnits: String(chargeFor(RENT_LAMPORTS, usd) - chargeFor(0, usd)) } };
 }
 
 export async function handleSponsor(input: SponsorInput & { auth?: string | null; reclaim?: boolean }) {

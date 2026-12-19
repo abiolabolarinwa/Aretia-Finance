@@ -16,7 +16,7 @@
  */
 import type * as Web3 from '@solana/web3.js';
 import { fetchAccount, loadWeb3, rpcCall } from './walletSend';
-import { sendSponsored, shouldSponsor } from '../swings/solana/sponsor.js';
+import { sendSponsored, shouldSponsor, SOL_OUT, solChargeInstruction } from '../swings/solana/sponsor.js';
 import { checkSignedTransaction } from './walletSignedCheck';
 import {
   ataAddress,
@@ -331,6 +331,11 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     sponsor = await shouldSponsor(rpcCall, args.user, args.to.mint, inIsSol);
     chargeMint = args.to.mint;
   }
+  // Sells for SOL too (owner 2026-12-19): paid back in SOL after Jupiter unwraps it to the wallet.
+  if (!sponsor && outIsSol && !inIsSol) {
+    sponsor = await shouldSponsor(rpcCall, args.user, SOL_OUT, inIsSol);
+    chargeMint = SOL_OUT;
+  }
   let gasCharge: bigint | undefined;
   if (sponsor) {
     const payerKey = new web3.PublicKey(sponsor.payer);
@@ -354,21 +359,26 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
       }
       return [ix];
     });
-    gasCharge = BigInt(sponsor.charge.baseUnits) + BigInt(sponsor.charge.perAccountUnits) * BigInt(creates);
-    const data = Buffer.alloc(9);
-    data[0] = 3; // SPL Token transfer, after the swap, so a sell pays from what it received
-    data.writeBigUInt64LE(gasCharge, 1);
-    instructions.push(
-      new web3.TransactionInstruction({
-        programId: new web3.PublicKey(TOKEN_PROGRAM_ID),
-        keys: [
-          { pubkey: new web3.PublicKey(ataAddress(web3, args.user, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
-          { pubkey: new web3.PublicKey(ataAddress(web3, sponsor.feeWallet, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
-          { pubkey: new web3.PublicKey(args.user), isSigner: true, isWritable: false },
-        ],
-        data,
-      }),
-    );
+    if (chargeMint === SOL_OUT) {
+      gasCharge = BigInt(sponsor.lamports!.base) + BigInt(sponsor.lamports!.perAccount) * BigInt(creates);
+      instructions.push(solChargeInstruction(web3, args.user, sponsor.feeWallet, gasCharge));
+    } else {
+      gasCharge = BigInt(sponsor.charge.baseUnits) + BigInt(sponsor.charge.perAccountUnits) * BigInt(creates);
+      const data = Buffer.alloc(9);
+      data[0] = 3; // SPL Token transfer, after the swap, so a sell pays from what it received
+      data.writeBigUInt64LE(gasCharge, 1);
+      instructions.push(
+        new web3.TransactionInstruction({
+          programId: new web3.PublicKey(TOKEN_PROGRAM_ID),
+          keys: [
+            { pubkey: new web3.PublicKey(ataAddress(web3, args.user, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
+            { pubkey: new web3.PublicKey(ataAddress(web3, sponsor.feeWallet, chargeMint, TOKEN_PROGRAM_ID)), isSigner: false, isWritable: true },
+            { pubkey: new web3.PublicKey(args.user), isSigner: true, isWritable: false },
+          ],
+          data,
+        }),
+      );
+    }
   }
   const message = new web3.TransactionMessage({ payerKey: sponsor ? new web3.PublicKey(sponsor.payer) : new web3.PublicKey(args.user), recentBlockhash: blockhashResult.value.blockhash, instructions }).compileToV0Message(tables);
   const transaction = new web3.VersionedTransaction(message);
@@ -457,7 +467,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     opensOutputAccount: outIdx >= 0 && tokenAmount(pre.value[outIdx]) === null,
     plannedAt: Date.now(),
     lookupTables: tables,
-    ...(sponsor ? { sponsored: true, gasCharge, gasChargeSymbol: chargeMint === args.from.mint ? args.from.symbol : args.to.symbol } : {}),
+    ...(sponsor ? { sponsored: true, gasCharge, gasChargeSymbol: chargeMint === SOL_OUT ? 'SOL' : chargeMint === args.from.mint ? args.from.symbol : args.to.symbol } : {}),
   };
 }
 

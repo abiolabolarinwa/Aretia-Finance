@@ -2176,6 +2176,13 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   @keyframes wapp-tick-up-dark { from { color: #3ddc84; background-color: rgba(61, 220, 132, .22); } to { background-color: transparent; } }
   @keyframes wapp-tick-down-dark { from { color: #ff6b6b; background-color: rgba(255, 107, 107, .22); } to { background-color: transparent; } }
   @media (prefers-reduced-motion: reduce) { .wapp-mt__num.is-tick-up, .wapp-mt__num.is-tick-down { animation: none; } }
+  /* Token page: your position's dollar value follows the live price with a short green/red flash. */
+  .wapp-tp__posworth { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; border-radius: 4px; padding: 0 3px; }
+  .wapp-tp__posworth.is-tick-up { animation: wapp-tick-up 0.6s ease-out; }
+  .wapp-tp__posworth.is-tick-down { animation: wapp-tick-down 0.6s ease-out; }
+  :root[data-theme='dark'] .wapp-tp__posworth.is-tick-up { animation-name: wapp-tick-up-dark; }
+  :root[data-theme='dark'] .wapp-tp__posworth.is-tick-down { animation-name: wapp-tick-down-dark; }
+  @media (prefers-reduced-motion: reduce) { .wapp-tp__posworth.is-tick-up, .wapp-tp__posworth.is-tick-down { animation: none; } }
   /* ---- Markets, compact: one dense toolbar, short rows and a tight side panel, in the manner of a trading list ---- */
   .wapp__card.wapp-mt__card { padding: 8px 10px 10px; gap: 6px; }
   .wapp-mt__bar { gap: 6px; }

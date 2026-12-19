@@ -289,7 +289,12 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
         const held = o.holding?.();
         if (pos && held && held.amount > 0) {
           const worth = d.priceUsd !== null ? held.amount * d.priceUsd : null;
-          pos.replaceChildren(el('span', 'wapp-tp__poslabel', 'Your position'), el('strong', '', `${held.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${o.symbol}`), el('span', '', worth === null ? '' : formatPrice(worth)));
+          const worthEl = el('span', 'wapp-tp__posworth', worth === null ? '' : formatPrice(worth));
+          // The worth follows every price tick (showPrice), flashing green or red as it moves.
+          worthEl.dataset.live = 'posworth';
+          worthEl.dataset.amount = String(held.amount);
+          if (worth !== null) worthEl.dataset.was = String(worth);
+          pos.replaceChildren(el('span', 'wapp-tp__poslabel', 'Your position'), el('strong', '', `${held.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${o.symbol}`), worthEl);
           pos.hidden = false;
         }
       }
@@ -368,6 +373,21 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
     }
     const price = root.querySelector<HTMLElement>('[data-live="price"]');
     if (price && usd !== null) price.dataset.was = String(usd);
+    // Your position's dollar value moves with the price, flashing the same way.
+    const w = root.querySelector<HTMLElement>('[data-live="posworth"]');
+    const amt = Number(w?.dataset.amount);
+    if (w && usd !== null && Number.isFinite(amt) && amt > 0) {
+      const worth = amt * usd;
+      const text = formatPrice(worth);
+      if (w.textContent !== text) {
+        const prev = Number(w.dataset.was);
+        w.textContent = text;
+        w.classList.remove('is-tick-up', 'is-tick-down');
+        void w.offsetWidth;
+        if (Number.isFinite(prev) && prev !== worth) w.classList.add(worth > prev ? 'is-tick-up' : 'is-tick-down');
+      }
+      w.dataset.was = String(worth);
+    }
   }
   function showChange(day: number | null): void {
     putText('chg24', formatChange(day));

@@ -1,6 +1,6 @@
 /**
  * Buy or sell crypto with cash: one button each, at the top of Pay > Cash out or top up. The first provider the server has set
- * up is used: Onramper (an aggregator of many providers, api/_onramp.ts) if Aretia subscribes to it, otherwise Transak
+ * up is used: Transak
  * (api/_transak.ts). The crypto goes to the person's own connected wallet, which the server writes into the provider's link;
  * Aretia never sees a card or a document and holds nothing. With no provider set up, nothing is drawn.
  */
@@ -10,7 +10,6 @@ interface Provider {
   hosts: readonly string[];
 }
 const PROVIDERS: readonly Provider[] = [
-  { api: '/api/swings-onramp', hosts: ['https://buy.onramper.com'] },
   { api: '/api/swings-transak', hosts: ['https://global.transak.com', 'https://global-stg.transak.com'] },
 ];
 

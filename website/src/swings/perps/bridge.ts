@@ -88,9 +88,11 @@ export function depositProblem(units: bigint | null, walletUnits: bigint | null)
 }
 
 /** Why a withdrawal cannot go ahead, or null when it can. `available` is the account's withdrawable USDC. Pure. */
-export function withdrawProblem(units: bigint | null, available: number | null): string | null {
+export function withdrawProblem(units: bigint | null, available: number | null, free = false): string | null {
   if (units === null) return 'Enter an amount of USDC.';
-  if (units <= BigInt(WITHDRAW_FEE_USDC) * 10n ** BigInt(DECIMALS)) return `Withdraw more than the $${WITHDRAW_FEE_USDC} withdrawal fee.`;
+  // Free withdrawals through Relay (owner 2026-12-19) only need a sensible minimum.
+  if (free && units < 10n ** BigInt(DECIMALS)) return 'Withdraw at least $1.';
+  if (!free && units <= BigInt(WITHDRAW_FEE_USDC) * 10n ** BigInt(DECIMALS)) return `Withdraw more than the $${WITHDRAW_FEE_USDC} withdrawal fee.`;
   if (available !== null && Number(fromUnits(units)) > available + 1e-9) return 'That is more than your perps account can withdraw right now.';
   return null;
 }

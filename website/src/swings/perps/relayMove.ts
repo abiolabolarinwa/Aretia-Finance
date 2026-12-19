@@ -246,6 +246,93 @@ function checkSign(d: Record<string, unknown>, source: MoveSource, amount: bigin
   return { typed: { domain, types: t, primaryType, message }, post: { endpoint, body } };
 }
 
+/** A withdrawal out of perps through Relay, checked: what to sign, what to send on Hyperliquid, and what arrives. */
+export interface CheckedWithdraw {
+  requestId: string;
+  /** The nonce-mapping to sign (EIP-712) and the body Relay's /authorize wants with it. */
+  typed: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> };
+  authBody: Record<string, unknown>;
+  /** The Hyperliquid sendAsset the person signs: perps USDC to Relay's address, with the nonce the mapping names. */
+  send: { destination: `0x${string}`; token: string; amount: string; nonce: number };
+  expectedOut: bigint;
+  minOut: bigint;
+}
+
+/**
+ * Relay's answer for perps USDC to this wallet's USDC on Arbitrum (owner 2026-12-19: free withdrawals). It must pay Arbitrum USDC to
+ * this wallet, lose little, ask for one nonce-mapping signature for this wallet and one Hyperliquid send of exactly the amount, from the
+ * main perps balance, with the same nonce. Anything else is refused before anything is signed. `amount` is in 6 decimals.
+ */
+export function checkWithdraw(json: unknown, amount: bigint, account: string): CheckedWithdraw {
+  const me = account.toLowerCase();
+  const bad = (why: string): never => {
+    throw new Error(`${why} Nothing was sent.`);
+  };
+  const o = rec(json) ?? bad('Relay sent an answer Aretia cannot read.');
+  const details = rec(o.details);
+  const out = rec(details?.currencyOut);
+  const outCur = rec(out?.currency);
+  if (Number(outCur?.chainId) !== MOVE_DESTINATION.chainId || lower(outCur?.address) !== MOVE_DESTINATION.usdc) bad('Relay would pay something other than USDC on Arbitrum.');
+  if (lower(details?.recipient) !== me) bad('Relay would pay a different wallet than yours.');
+  const expected = typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.');
+  const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) : expected;
+  const lossAllowed = amount * (10_000n - MIN_OUT_SHARE_BPS) > SMALL_FEE_ALLOWANCE * 10_000n ? (amount * (10_000n - MIN_OUT_SHARE_BPS)) / 10_000n : SMALL_FEE_ALLOWANCE;
+  if (min <= 0n || min < amount - lossAllowed) bad('Too little would arrive for this amount. Try a larger amount.');
+  const steps = Array.isArray(o.steps) ? (o.steps as unknown[]).map(rec) : [];
+  if (steps.length !== 2 || steps[0]?.kind !== 'signature' || steps[1]?.kind !== 'transaction') bad('Relay asked for steps Aretia does not expect.');
+  const item = (st: Record<string, unknown> | null): Record<string, unknown> => {
+    const items = Array.isArray(st?.items) ? (st!.items as unknown[]) : [];
+    if (items.length !== 1) bad('Relay asked for steps Aretia does not expect.');
+    return rec(rec(items[0])?.data) ?? bad('Relay sent a step Aretia cannot read.');
+  };
+  const requestId = typeof steps[0]?.requestId === 'string' && /^0x[0-9a-fA-F]{64}$/.test(steps[0].requestId as string) ? (steps[0].requestId as string) : bad('Relay sent no request id.');
+  // 1. The nonce-mapping.
+  const d1 = item(steps[0]);
+  const sign = rec(d1.sign) ?? bad('Relay sent a signature request Aretia cannot read.');
+  const post = rec(d1.post) ?? bad('Relay sent a signature with nowhere to go.');
+  const domain = rec(sign.domain) ?? bad('Relay sent a signature without its domain.');
+  const types = rec(sign.types) ?? bad('Relay sent a signature without its layout.');
+  const message = rec(sign.value) ?? bad('Relay sent an empty signature.');
+  if (sign.primaryType !== 'NonceMapping' || domain.name !== 'RelayNonceMapping') bad('Relay asked for a signature that is not its nonce mapping.');
+  if (lower(message.wallet) !== me || lower(message.depositor) !== me) bad('Relay asked to sign for a different wallet.');
+  if (post.endpoint !== '/authorize') bad('Relay asked to send the signature somewhere unexpected.');
+  const authBody = rec(post.body) ?? bad('Relay sent a signature with nothing to send.');
+  if (authBody.type !== 'nonce-mapping' || lower(authBody.wallet) !== me) bad('Relay sent a signature for a different wallet.');
+  const t: Record<string, { name: string; type: string }[]> = {};
+  for (const [k, list] of Object.entries(types)) {
+    if (!Array.isArray(list)) bad('Relay sent a signature layout Aretia cannot read.');
+    t[k] = (list as unknown[]).map((f) => {
+      const r = rec(f);
+      if (typeof r?.name !== 'string' || typeof r.type !== 'string') bad('Relay sent a signature layout Aretia cannot read.');
+      return { name: r!.name as string, type: r!.type as string };
+    });
+  }
+  if (!t.EIP712Domain) t.EIP712Domain = DOMAIN_FIELDS.filter(([k]) => domain[k] !== undefined).map(([name, type]) => ({ name, type }));
+  if (!t.NonceMapping) bad('Relay sent a signature whose layout is missing.');
+  // 2. The Hyperliquid send.
+  const action = rec(item(steps[1]).action);
+  const prm = rec(action?.parameters);
+  if (action?.type !== 'sendAsset' || !prm) bad('Relay asked for a Hyperliquid action other than a send.');
+  if (prm!.hyperliquidChain !== 'Mainnet' || prm!.sourceDex !== '' || prm!.destinationDex !== '' || (prm!.fromSubAccount ?? '') !== '') bad('Relay asked to send from somewhere other than your perps balance.');
+  const token = typeof prm!.token === 'string' && /^USDC:0x[0-9a-f]{32}$/i.test(prm!.token) ? prm!.token : bad('Relay asked to send a token other than USDC.');
+  const destination = typeof prm!.destination === 'string' && /^0x[0-9a-fA-F]{40}$/.test(prm!.destination) ? (prm!.destination.toLowerCase() as `0x${string}`) : bad('Relay gave no address to send to.');
+  if (destination === me) bad('Relay asked to send to your own wallet.');
+  const sent = typeof prm!.amount === 'string' ? toUnitsSix(prm!.amount) : null;
+  if (sent === null || sent !== amount) bad('Relay asked to send a different amount than you entered.');
+  const nonce = Number(prm!.nonce);
+  if (!Number.isSafeInteger(nonce) || nonce <= 0 || String(message.nonce) !== String(prm!.nonce) || String(authBody.nonce) !== String(prm!.nonce)) bad('Relay sent steps that do not match each other.');
+  return { requestId, typed: { domain, types: t, primaryType: 'NonceMapping', message }, authBody, send: { destination, token, amount: prm!.amount as string, nonce }, expectedOut: expected, minOut: min };
+}
+
+/** "8.000000" as 6-decimal units, or null. */
+function toUnitsSix(s: string): bigint | null {
+  const m = /^(\d+)(?:\.(\d{1,8}))?$/.exec(s);
+  if (!m) return null;
+  const dec = (m[2] ?? '').padEnd(8, '0');
+  if (dec.slice(6) !== '00') return null;
+  return BigInt(m[1]!) * 1_000_000n + BigInt(dec.slice(0, 6));
+}
+
 /** What a Relay status means for the sheet: still going, arrived, or given back. */
 export function moveState(json: unknown): 'pending' | 'done' | 'refunded' | 'failed' {
   const o = rec(json);

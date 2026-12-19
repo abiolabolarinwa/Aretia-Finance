@@ -8,6 +8,10 @@ import type { D1Like } from '../../api/_d1Rest';
 import { handleLaunchbox, type LaunchboxEnv } from '../../api/_launchbox';
 
 interface Env extends LaunchboxEnv {
+  MI_DATA_URL?: string;
+  MI_DATA_SERVICE_ROLE_KEY?: string;
+  SUPABASE_URL?: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   ARETIA_DB?: D1Like;
 }
 
@@ -17,7 +21,7 @@ export async function onRequest(context: { request: Request; env: Env }): Promis
     method: request.method,
     authorization: request.headers.get('authorization'),
     ip: request.headers.get('cf-connecting-ip') ?? 'unknown',
-    env: { CRON_SECRET: env.CRON_SECRET, SOLANA_RPC_URL: env.SOLANA_RPC_URL, EVM_RPC_BNB: env.EVM_RPC_BNB, EVM_RPC_ETHEREUM: env.EVM_RPC_ETHEREUM, EVM_RPC_POLYGON: env.EVM_RPC_POLYGON },
+    env: { CRON_SECRET: env.CRON_SECRET, SOLANA_RPC_URL: env.SOLANA_RPC_URL, EVM_RPC_BNB: env.EVM_RPC_BNB, EVM_RPC_ETHEREUM: env.EVM_RPC_ETHEREUM, EVM_RPC_POLYGON: env.EVM_RPC_POLYGON, MI_DATA_URL: env.MI_DATA_URL, MI_DATA_SERVICE_ROLE_KEY: env.MI_DATA_SERVICE_ROLE_KEY, SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY } as LaunchboxEnv,
     db: env.ARETIA_DB ?? null,
     fetchImpl: (...a) => fetch(...a),
     now: Date.now(),

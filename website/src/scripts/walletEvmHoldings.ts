@@ -206,7 +206,7 @@ async function readExtras(read: (chain: ChainId) => EvmRead, account: string, ex
 export const PRICE_GROUP = 30;
 
 const defaultPairs = async (slug: string, addresses: string[]): Promise<DexPair[]> => {
-  const res = await fetch(`https://api.dexscreener.com/tokens/v1/${slug}/${addresses.join(',')}`);
+  const res = await fetch(`/api/swings-market?src=pairs&chain=${slug}&addresses=${addresses.join(',')}`);
   if (!res.ok) throw new Error(`DexScreener answered ${res.status}`);
   return (await res.json()) as DexPair[];
 };

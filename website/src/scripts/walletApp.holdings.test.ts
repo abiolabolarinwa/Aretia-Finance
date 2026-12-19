@@ -35,8 +35,8 @@ function stubNetwork(stub: Stub) {
         const wanted = new URL(url).searchParams.get('query')!.split(',');
         return json(wanted.filter((m) => stub.prices?.[m] !== undefined).map((id) => ({ id, symbol: id.slice(0, 4), name: id, usdPrice: stub.prices![id], decimals: 6 })));
       }
-      if (hostOf(url) === 'api.dexscreener.com') {
-        const wanted = url.split('/').pop()!.split(',');
+      if (url.includes('/api/swings-market?src=pairs')) {
+        const wanted = new URL(url, 'https://aretiafinance.org').searchParams.get('addresses')!.split(',');
         return json(wanted.filter((m) => stub.dexscreener?.[m] !== undefined).map((m) => ({ baseToken: { address: m }, priceUsd: String(stub.dexscreener![m]), liquidity: { usd: 50_000 } })));
       }
       if (hostOf(url) === 'api.geckoterminal.com') return json({ data: { attributes: { token_prices: {} } } });
@@ -132,7 +132,8 @@ describe('loadHoldings', () => {
       dexscreener: { [mints[64]!]: 3 }, // priced only by DexScreener, and only in the third batch
     });
     const holdings = await loadHoldings(OWNER);
-    expect(calls.filter((u) => hostOf(u) === 'api.dexscreener.com')).toHaveLength(3);
+    expect(calls.filter((u) => u.includes('src=pairs'))).toHaveLength(3);
+    expect(calls.some((u) => /dexscreener|geckoterminal/.test(u))).toBe(false);
     expect(holdings.find((h) => h.mint === mints[64])).toMatchObject({ price: 3, priceSource: 'DexScreener' });
   });
 

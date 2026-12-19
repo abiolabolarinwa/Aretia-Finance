@@ -35,7 +35,7 @@ describe('fetchMissingCaps', () => {
     }) as unknown as typeof fetch;
     const got = await fetchMissingCaps([...many, row('bnb', B, 99)], { fetchImpl: f });
     expect(urls).toHaveLength(3);
-    expect(urls[0]).toContain('/tokens/v1/bsc/');
+    expect(urls[0]).toContain('src=pairs&chain=bsc&addresses=');
     expect(urls.join(' ')).not.toContain(B);
     expect(got.get(`bnb:${many[0]!.address.toLowerCase()}`)).toEqual({ capUsd: 123, isFdv: false });
   });

@@ -80,7 +80,7 @@ export async function fetchLivePrices(tokens: readonly { chain: ChainId; address
   await Promise.all(
     jobs.map(async (job) => {
       try {
-        const res = await fetchImpl(`https://api.dexscreener.com/tokens/v1/${DEXSCREENER_CHAIN[job.chain]}/${job.batch.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const res = await fetchImpl(`/api/swings-market?src=pairs&chain=${DEXSCREENER_CHAIN[job.chain]}&addresses=${job.batch.map(encodeURIComponent).join(',')}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) });
         if (!res.ok) {
           if (res.status === 429) pausedUntil.set(job.chain, now() + PAUSE_MS);
           return;

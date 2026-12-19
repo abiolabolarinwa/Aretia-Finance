@@ -110,28 +110,32 @@ export async function handleLaunchbox(input: LaunchboxInput): Promise<LaunchboxO
         const cached = marketCache.get(chain);
         if (cached && input.now - cached.at < FRESH_MS) maps.set(chain, cached.map);
         else {
+          // The price feed first; when it fails, Solana tokens are still read from the chain, so a feed outage alone never blanks the list.
+          let map: Map<string, MarketInfo> | null = null;
           try {
-            const map = await fetchPools(input.fetchImpl, chain, addrs);
-            // A Solana token the price feed has no pool for yet (a new or one-sided pool opened on the Launch page) is read from the chain.
-            if (chain === 'solana') {
-              try {
-                const missing = addrs.filter((a) => !map.has(a));
-                const rpc = makeRpc(input.fetchImpl, input.env.SOLANA_RPC_URL?.trim() || 'https://solana-rpc.publicnode.com');
-                for (const [k, v] of await dammMarkets({ rpc, web3: web3Lite, solUsd: () => solanaUsd(input.fetchImpl) }, missing)) map.set(k, v);
-              } catch (e) {
-                // The chain read is an addition: the feed's numbers stand as they are.
-                chainReadNote = String(e instanceof Error ? e.message : e).slice(0, 120);
-              }
+            map = await fetchPools(input.fetchImpl, chain, addrs);
+          } catch {
+            map = null;
+          }
+          if (chain === 'solana') {
+            try {
+              const got = map ?? new Map<string, MarketInfo>();
+              const missing = addrs.filter((a) => !got.has(a));
+              const rpc = makeRpc(input.fetchImpl, input.env.SOLANA_RPC_URL?.trim() || 'https://solana-rpc.publicnode.com');
+              for (const [k, v] of await dammMarkets({ rpc, web3: web3Lite, solUsd: () => solanaUsd(input.fetchImpl) }, missing)) got.set(k, v);
+              if (map || got.size > 0) map = got;
+            } catch (e) {
+              chainReadNote = String(e instanceof Error ? e.message : e).slice(0, 120);
             }
+          }
+          if (map) {
             marketCache.set(chain, { at: input.now, map });
             maps.set(chain, map);
-          } catch {
+          } else if (cached && input.now - cached.at < STALE_MS) {
             // The source failed: the last good numbers (up to six hours old) are shown and marked old; with none, the row says unavailable.
-            if (cached && input.now - cached.at < STALE_MS) {
-              maps.set(chain, cached.map);
-              staleMarket = true;
-            } else marketOk = false;
-          }
+            maps.set(chain, cached.map);
+            staleMarket = true;
+          } else marketOk = false;
         }
         if (chain !== 'solana') for (const [a, c] of await readCurves(input.fetchImpl, evmUrl(input.env, chain), addrs)) curves.set(`${chain}:${a}`, c);
       }),

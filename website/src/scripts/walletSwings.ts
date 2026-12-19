@@ -2047,7 +2047,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (lowGas && gasFree && s.from && gasFree.mints.includes(s.from.mint)) {
       // Gas-free (src/swings/solana/sponsor.ts): Aretia pays the SOL fee, paid back in the coin being spent.
       card.append(banner('info', `No SOL needed · network fee paid in ${s.from.symbol} (about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)})`));
-    } else if (lowGas && !s.error) {
+    } else if (lowGas && !s.error && !/Add a little SOL/.test(card.textContent ?? '')) {
+      // Said once: the card may already carry the same reason above the button.
       card.append(banner('warn', 'Add a little SOL (about 0.01) to pay the network fee.'));
     }
     if (s.phase === 'tracking') card.append(banner('info', 'Sent. Waiting for the network to confirm. Do not send it again.'));

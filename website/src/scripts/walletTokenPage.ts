@@ -297,6 +297,33 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
           pos.replaceChildren(el('span', 'wapp-tp__poslabel', 'Your position'), el('strong', '', `${held.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${o.symbol}`), worthEl);
           pos.hidden = false;
         }
+        // After a buy or sell the wallet's balances are read again (aretia:holdings): the amount, and its worth at the last price, follow.
+        if (pos && !pos.dataset.watching) {
+          pos.dataset.watching = '1';
+          const onHoldings = (): void => {
+            if (!pos.isConnected) return void window.removeEventListener('aretia:holdings', onHoldings);
+            const now = o.holding?.();
+            const amt = now?.amount ?? 0;
+            if (amt <= 0) return void (pos.hidden = true);
+            const last = Number(root.querySelector<HTMLElement>('[data-live="price"]')?.dataset.was);
+            const px = Number.isFinite(last) && last > 0 ? last : null;
+            if (!pos.querySelector('strong')) {
+              const nw = el('span', 'wapp-tp__posworth', '');
+              nw.dataset.live = 'posworth';
+              pos.replaceChildren(el('span', 'wapp-tp__poslabel', 'Your position'), el('strong', '', ''), nw);
+            }
+            const strong = pos.querySelector('strong')!;
+            const w = pos.querySelector<HTMLElement>('[data-live="posworth"]')!;
+            strong.textContent = `${amt.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${o.symbol}`;
+            w.dataset.amount = String(amt);
+            if (px !== null) {
+              w.textContent = formatPrice(amt * px);
+              w.dataset.was = String(amt * px);
+            }
+            pos.hidden = false;
+          };
+          window.addEventListener('aretia:holdings', onHoldings);
+        }
       }
     }
     const act = el('div', 'wapp-tp__actions');

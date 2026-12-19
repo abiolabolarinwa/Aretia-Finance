@@ -71,7 +71,7 @@ export class CrossChainOrchestrator {
     this.o = {
       now: Date.now,
       newId: () => secureId('x'),
-      confirmPollMs: 4_000,
+      confirmPollMs: 1_500,
       confirmTimeoutMs: 10 * 60_000,
       sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
       ...options,

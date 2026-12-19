@@ -316,7 +316,7 @@ export class EvmChainAdapter implements ChainAdapter {
         return;
       } catch (e) {
         last = e;
-        if (attempt < 2) await new Promise((r) => setTimeout(r, this.options.pollMs ?? 2_000));
+        if (attempt < 2) await new Promise((r) => setTimeout(r, this.options.pollMs ?? 1_000));
       }
     }
     const why = last instanceof Error ? ` (${last.message.slice(0, 160)})` : '';
@@ -328,7 +328,7 @@ export class EvmChainAdapter implements ChainAdapter {
     while (Date.now() < deadline) {
       const s = await this.getStatus(hash);
       if (s === 'confirmed' || s === 'failed') return s;
-      await new Promise((r) => setTimeout(r, this.options.pollMs ?? 2_000));
+      await new Promise((r) => setTimeout(r, this.options.pollMs ?? 1_000));
     }
     return 'pending';
   }

@@ -146,7 +146,7 @@ export function initCrossTrade(root: HTMLElement, rt: CrossChainRuntime, router:
     txStatus: async (chain, txId): Promise<TxStatus> => {
       try {
         const t = Date.now();
-        const r = await router.trackExecution({ id: txId, quoteId: txId, chain, status: 'submitted', txId, startedAt: t, updatedAt: t }, { timeoutMs: 3_000, intervalMs: 1_000 });
+        const r = await router.trackExecution({ id: txId, quoteId: txId, chain, status: 'submitted', txId, startedAt: t, updatedAt: t }, { timeoutMs: 3_000, intervalMs: 500 });
         return r.status === 'confirmed' ? 'confirmed' : r.status === 'failed' ? 'failed' : 'pending';
       } catch {
         return null;

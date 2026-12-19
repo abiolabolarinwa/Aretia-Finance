@@ -138,7 +138,7 @@ export async function waitForEvmReceipt(read: EvmRead, hash: string, opts: { pol
     } catch {
       // not answered yet
     }
-    await sleep(opts.pollMs ?? 2_000);
+    await sleep(opts.pollMs ?? 1_000);
   }
   return 'pending';
 }

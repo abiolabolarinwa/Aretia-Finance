@@ -269,7 +269,7 @@ export class Eip1193WalletAdapter implements EvmWalletAdapter {
       if (code >= 400 && code < 500) throw new SwingsError('not-sent', `Your wallet did not send this: it stopped before anything reached the network, so nothing was spent and nothing was swapped. (Wallet status ${code}.)`);
       if (code === 500) throw new SwingsError('failed', 'The transaction reached the network and was reverted. Nothing was swapped; only the network fee was spent.');
       if (code >= 500) throw new SwingsError('failed', `Part of this went through (wallet status ${code}). Check your wallet activity before trying again.`);
-      await new Promise((r) => setTimeout(r, 1_000));
+      await new Promise((r) => setTimeout(r, 500));
     }
     throw new SwingsError('failed', 'The transaction is still pending. Check your wallet before trying again.');
   }

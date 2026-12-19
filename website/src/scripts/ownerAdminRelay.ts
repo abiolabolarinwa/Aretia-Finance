@@ -40,7 +40,7 @@ export async function readRelayFees(fetchImpl: typeof fetch = fetch): Promise<Re
     if (!res.ok) throw new Error(`Relay answered ${res.status}.`);
     return parseRelayFees(await res.json());
   } catch (e) {
-    throw new Error(e instanceof Error && /^Relay answered/.test(e.message) ? e.message : 'Relay could not be reached.');
+    throw new Error(e instanceof Error && /^Relay answered/.test(e.message) ? e.message : 'Relay could not be reached.', { cause: e });
   } finally {
     clearTimeout(timer);
   }

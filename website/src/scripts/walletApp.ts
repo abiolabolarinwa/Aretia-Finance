@@ -46,7 +46,7 @@ import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
 import { AddressBook } from '../swings/shield/addressBook.js';
 import { loadTrades, type TradeRow } from './walletTrades';
-import { evmKey, evmTradeRows, positions, totals, type HeldNow } from './walletTradesPnl';
+import { evmKey, evmTradeRows, swapTradeRows, positions, totals, type HeldNow } from './walletTradesPnl';
 import { activityFeed } from './walletActivityFeed';
 import { SHOW_MARKET_EVENT } from './walletNotifications';
 import { listSkeleton } from '../lib/loader';
@@ -1213,9 +1213,13 @@ export function initWalletApp(): void {
     for (const e of evmHoldings) held.set(e.mint.endsWith(':native') ? e.mint : evmKey(e.chain, e.address), { amount: e.amount, price: e.price, icon: null, symbol: e.symbol, name: e.name });
     // BNB, Ethereum and Polygon: the swaps made through Aretia (free nodes cannot give a wallet's full history on these chains).
     const evmRows = evmAccount ? evmTradeRows(new SwapHistory(browserStorage()).list(evmAccount)) : [];
-    const solRows = address ? (trades ?? []) : [];
+    const parsed = address ? (trades ?? []) : [];
+    // Solana swaps made through Aretia that the read of the chain missed (an older swap, or a transaction the node could not read).
+    const seen = new Set(parsed.map((r) => r.signature));
+    const solRows = address ? [...parsed, ...swapTradeRows(new SwapHistory(browserStorage()).list(address).filter((s) => s.chain === 'solana'), seen)] : [];
     const list = positions([...solRows, ...evmRows], held);
-    if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No buys or sells found for this wallet yet.' }));
+    body.append(el('h2', { class: 'wapp__h2', text: 'Spot' }));
+    if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No spot buys or sells found for this wallet yet.' }));
     const sign = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '');
     const tone = (n: number | null): string => (n == null || n === 0 ? '' : n > 0 ? 'is-up' : 'is-down');
     const t = totals(list);

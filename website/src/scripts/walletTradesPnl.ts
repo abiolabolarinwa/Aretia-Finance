@@ -126,9 +126,15 @@ export const evmKey = (chain: string, address: string): string => (NATIVE.test(a
  * tokens there is no dollar figure: the token got is a buy and the token given a sell, without a value. The amount out is the quoted one.
  */
 export function evmTradeRows(swaps: readonly EvmSwap[]): TradeRow[] {
+  return swapTradeRows(swaps.filter((s) => s.chain !== 'solana'));
+}
+
+/** The same for swaps on any chain. Solana tokens are keyed by their mint, as in the Solana balances list. Swaps whose transaction is in `skip` are left out. */
+export function swapTradeRows(swaps: readonly (EvmSwap & { txId?: string | null })[], skip: ReadonlySet<string> = new Set()): TradeRow[] {
+  const key = (chain: string, address: string): string => (chain === 'solana' ? address : evmKey(chain, address));
   const out: TradeRow[] = [];
   for (const s of swaps) {
-    if (s.chain === 'solana' || s.status !== 'confirmed' || !s.fromAddress || !s.toAddress) continue;
+    if (s.status !== 'confirmed' || !s.fromAddress || !s.toAddress || (s.txId && skip.has(s.txId))) continue;
     const inAmt = Number(s.amountIn);
     const outAmt = Number(s.expectedOut);
     if (!(inAmt > 0) || !(outAmt > 0)) continue;
@@ -137,11 +143,11 @@ export function evmTradeRows(swaps: readonly EvmSwap[]): TradeRow[] {
     const toStable = STABLE.test(s.toSymbol);
     if (!toStable) {
       const v = fromStable ? inAmt : null;
-      out.push({ ...base, signature: `${s.id}:b`, kind: 'bought', token: { mint: evmKey(s.chain, s.toAddress), symbol: s.toSymbol, amount: outAmt }, price: { usd: v == null ? null : v / outAmt, inQuote: null, valueUsd: v } });
+      out.push({ ...base, signature: `${s.id}:b`, kind: 'bought', token: { mint: key(s.chain, s.toAddress), symbol: s.toSymbol, amount: outAmt }, price: { usd: v == null ? null : v / outAmt, inQuote: null, valueUsd: v } });
     }
     if (!fromStable) {
       const v = toStable ? outAmt : null;
-      out.push({ ...base, signature: `${s.id}:s`, kind: 'sold', token: { mint: evmKey(s.chain, s.fromAddress), symbol: s.fromSymbol, amount: inAmt }, price: { usd: v == null ? null : v / inAmt, inQuote: null, valueUsd: v } });
+      out.push({ ...base, signature: `${s.id}:s`, kind: 'sold', token: { mint: key(s.chain, s.fromAddress), symbol: s.fromSymbol, amount: inAmt }, price: { usd: v == null ? null : v / inAmt, inQuote: null, valueUsd: v } });
     }
   }
   return out;

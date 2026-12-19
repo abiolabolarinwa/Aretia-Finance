@@ -63,7 +63,7 @@ describe('relayMove', () => {
         post: { endpoint: '/execute/permits/v2', method: 'POST', body: { kind: 'eip3009', requestId: RID } },
       },
     }];
-    const q = (steps: unknown[]) => ({ ...quote({ steps }), details: { recipient: ME, currencyOut: { currency: { chainId: 42161, address: MOVE_DESTINATION.usdc }, amount: '9900000', minimumAmount: '9800000' } } });
+    const q = (steps: unknown[]) => ({ ...quote({ steps }), details: { recipient: ME, currencyOut: { currency: { chainId: PERPS_DESTINATION.chainId, address: PERPS_DESTINATION.usdc }, amount: '990000000', minimumAmount: '980000000' } } });
     const c = checkMove(q(sig()), ETH, amt, ME);
     expect(c.gasFree).toBe(true);
     expect(c.steps[0]!.kind).toBe('sign');

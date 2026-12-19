@@ -32,6 +32,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** Puts the wallet on the bridge's network, adding Arbitrum One if the wallet does not know it. */
+/** Moves from other networks go through Relay into perps (owner 2026-12-19); Circle's route is kept below, unused, as a fallback to switch back to. */
+const VIA_RELAY = true as boolean;
+
 async function onNetwork(provider: Eip1193, net: { chainHex: string; name: string; rpc: string; explorer: string; native?: string }): Promise<void> {
   const now = String(await provider.request({ method: 'eth_chainId' })).toLowerCase();
   if (now === net.chainHex) return;
@@ -273,10 +276,11 @@ export function openFunds(o: FundsOptions): void {
         else if (toSix(amount, source.decimals) < 1_000_000n) why = 'Move at least 1 USDC.';
       }
       const key = `${source.chainId}:${amount ?? ''}`;
-      if (source.relay) {
+      // Every network goes through Relay now (owner 2026-12-19): Ethereum, Base and Polygon by one signature, no gas; BNB Chain with a little BNB.
+      if (VIA_RELAY) {
         if (key !== feeFor) relayQuote = null;
         const q = relayQuote;
-        out.textContent = why ?? (q ? `About ${moveUnits(q.expectedOut, 6)} USDC arrives in perps (at least ${moveUnits(q.minOut, 6)})${q.feeUsd !== null ? `, fee about ${usd(q.feeUsd)}` : ''}. Your wallet pays a little BNB for gas on BNB Chain. Moved by Relay (relay.link).` : amount ? 'Asking Relay…' : '');
+        out.textContent = why ?? (q ? `About ${moveUnits(q.expectedOut, 6)} USDC arrives in perps (at least ${moveUnits(q.minOut, 6)})${q.feeUsd !== null ? `, fee about ${usd(q.feeUsd)}` : ''}. ${source.relay ? ' Your wallet pays a little BNB for gas on BNB Chain.' : ' You only sign: no gas needed.'} Moved by Relay (relay.link).` : amount ? 'Asking Relay…' : '');
         go.textContent = moving ? 'Moving…' : amount && !why ? `Move ${moveUnits(toSix(amount, source.decimals), 6)} USDC to perps` : 'Move USDC';
         go.disabled = moving || !!why || !amount || !q;
         if (!why && amount && key !== feeFor && !moving) {
@@ -285,7 +289,7 @@ export function openFunds(o: FundsOptions): void {
           void relayPost({ originChainId: src.chainId, amount: amount.toString(), user: o.account })
             .then((data) => {
               if (feeFor !== key) return;
-              relayQuote = checkMove(data, { ...src, permit: false }, amount, o.account);
+              relayQuote = checkMove(data, { ...src, permit: !src.relay }, amount, o.account);
               refresh();
             })
             .catch((e: unknown) => {
@@ -323,13 +327,18 @@ export function openFunds(o: FundsOptions): void {
       note.textContent = '';
       refresh();
       void (async (): Promise<void> => {
-        if (src.relay) {
+        if (VIA_RELAY) {
           const q = relayQuote;
           if (!q) throw new Error('No price from Relay yet.');
           await onNetwork(o.provider, { ...src.net, name: src.name, chainHex: '0x' + src.chainId.toString(16), rpc: src.rpc, explorer: src.explorer });
           for (const [i, st] of q.steps.entries()) {
-            if (st.kind !== 'tx') throw new Error('Relay asked for a step Aretia does not support on BNB Chain.');
             const of = q.steps.length > 1 ? ` (${i + 1} of ${q.steps.length})` : '';
+            if (st.kind === 'sign') {
+              note.textContent = `Sign in your wallet${of}. This is not a transaction and costs no gas.`;
+              const signature = String(await o.provider.request({ method: 'eth_signTypedData_v4', params: [o.account, JSON.stringify(st.typed)] }));
+              await relayPost({ action: 'permit', signature, body: st.post.body });
+              continue;
+            }
             note.textContent = `${st.label === 'Approve' ? 'Approve USDC' : 'Confirm the move'} in your wallet${of}…`;
             const h = String(await o.provider.request({ method: 'eth_sendTransaction', params: [{ from: o.account, to: st.to, data: st.data, value: '0x0' }] }));
             note.textContent = 'Waiting for it to confirm…';
@@ -344,7 +353,7 @@ export function openFunds(o: FundsOptions): void {
             } catch {
               // keep waiting
             }
-            if (st === 'refunded') throw new Error('Relay could not finish and gave the USDC back on BNB Chain.');
+            if (st === 'refunded') throw new Error(`Relay could not finish and gave the USDC back on ${src.name}.`);
             if (st === 'failed') throw new Error('Relay reports a failure. Check your wallet; contact Relay support with this wallet address.');
             if (st === 'done') {
               note.textContent = 'Done. It is in your perps balance.';
@@ -712,7 +721,7 @@ export function openFunds(o: FundsOptions): void {
         card.type = 'button';
         card.append(
           el('strong', '', `You have ${usd(Number(moveUnits(best.six, 6, 2)))} USDC on ${best.s.name}`),
-          el('span', '', `Bring it into perps. Needs a little ${best.s.native} for gas.`),
+          el('span', '', best.s.relay ? `Bring it into perps. Needs a little ${best.s.native} for gas.` : 'Bring it into perps. You only sign, no gas needed.'),
         );
         card.addEventListener('click', () => {
           movePreset = best.s;

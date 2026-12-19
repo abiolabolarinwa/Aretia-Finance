@@ -142,7 +142,8 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
     if (outUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
     return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd) };
   }
-  const toPerps = source.chainId === 56 || source.chainId === 42161;
+  // Every move lands in the perps balance (owner 2026-12-19).
+  const toPerps = true;
   const dest = toPerps ? PERPS_DESTINATION : MOVE_DESTINATION;
   if (Number(outCur?.chainId) !== dest.chainId || lower(outCur?.address) !== dest.usdc) bad(toPerps ? 'Relay would pay something other than perps USDC.' : 'Relay would pay a different token than USDC.');
   const recipient = lower(details?.recipient);

@@ -104,7 +104,7 @@ if (mode === 'prepare') {
   console.log(`1. Make the program's own key once, and keep it (it signs only this first deployment). Print its address:
      solana-keygen new --no-bip39-passphrase --outfile <folder>\\aretia-curve-program.json
      solana address --keypair <folder>\\aretia-curve-program.json
-     The address must be CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu, the id written into this build. If it is not, the build must be remade (docs/BONDING_CURVE.md).\n`);
+     The address must be HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84, the id written into this build. If it is not, the build must be remade (docs/BONDING_CURVE.md).\n`);
   console.log(`2. Deploy the committed build, signing with your own wallet (the deployer):
      solana program deploy "${artifactPath}" --program-id <folder>\\aretia-curve-program.json --max-len ${maxLen} --keypair <your-deployer-keypair.json> --url ${cluster.name}\n`);
   console.log(`3. Hand the upgrade authority to the treasury multisig straight away. After this, nobody alone can replace the program:

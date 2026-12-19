@@ -203,7 +203,7 @@ describe('create pool', () => {
   it('refuses a pool address that is not the one shown, and a program that is not the one shown', () => {
     const { ixs, check } = make();
     expect(inspectCreate(web3, tx(ixs), { ...check, pool: OTHER }).join(' ')).toMatch(/pool address is not the one shown/);
-    expect(inspectCreate(web3, tx(ixs), { ...check, program: 'CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu' }).length).toBeGreaterThan(0);
+    expect(inspectCreate(web3, tx(ixs), { ...check, program: 'HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84' }).length).toBeGreaterThan(0);
   });
 
   it('a position under another id must be signed for by that id', () => {

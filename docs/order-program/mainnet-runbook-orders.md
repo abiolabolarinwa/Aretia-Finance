@@ -6,7 +6,7 @@ a transaction. Owner decisions are in [ADR 0007](adr/0007-order-program.md).
 
 ## 0. Stop-and-check before anything
 
-- [ ] **The curve comes first.** Orders trade against the web wallet's `aretia-curve` (id reserved as `CCBr6D…tVBu`). It is
+- [ ] **The curve comes first.** Orders trade against the web wallet's `aretia-curve` (id reserved as `HCEGiS…mz84`). It is
       **unaudited and not deployed**. Deploy and verify it under its own plan; until then orders have nothing to fill against, and
       a token that never graduates never reaches the Meteora pool either.
 - [ ] **The curve venue adapter** (`aretia-orders-web-curve-venue`) is only needed to fill SOL orders while a token is still on

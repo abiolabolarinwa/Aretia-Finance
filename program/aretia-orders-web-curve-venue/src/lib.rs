@@ -30,7 +30,7 @@ declare_id!("5Vq3f4oT2g7sP3k3dQp8b6m1cXyCwK9Gx7B2Dn4Nn1Fh");
 pub const ADAPTER_SEED: &[u8] = b"adapter";
 
 /// The web wallet's bonding-curve program (mainnet id; the binary is built for it).
-pub const CURVE_PROGRAM: Pubkey = pubkey!("CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu");
+pub const CURVE_PROGRAM: Pubkey = pubkey!("HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84");
 /// Aretia's fee wallet, which the curve pays its trading fee to and refuses any other.
 pub const CURVE_FEE_WALLET: Pubkey = pubkey!("2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2");
 /// `sha256("global:buy")[..8]` and `sha256("global:sell")[..8]`: the curve's Anchor instruction discriminators.

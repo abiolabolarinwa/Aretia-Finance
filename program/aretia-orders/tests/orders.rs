@@ -931,7 +931,7 @@ fn golden_admin_instructions_match_the_checked_in_file() {
     let deployer = k("2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2");
     let admin = k("4DoV9FEZfTokhhPQvZNCFQCom5KUrrcTbdtX3ctWhjdG");
     let fee = k("2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2");
-    let curve_program = k("CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu");
+    let curve_program = k("HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84");
     let usdc = k("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
     let venues = [
         k("cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG"),

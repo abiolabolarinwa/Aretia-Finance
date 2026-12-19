@@ -4,7 +4,7 @@ use super::*;
 use num_bigint::BigUint;
 use num_traits::ToPrimitive;
 
-pub const CURVE: &str = "CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu";
+pub const CURVE: &str = "HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84";
 pub const METEORA: &str = "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG";
 pub const METEORA_POOL_AUTHORITY: &str = "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC";
 pub const NATIVE: &str = "So11111111111111111111111111111111111111112";

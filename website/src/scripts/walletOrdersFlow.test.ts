@@ -8,7 +8,7 @@ import { DEFAULT_ORDER_FORM, QUOTE_USDC, QUOTE_USDT, orderTerms } from './wallet
 import { METEORA_DAMM_V2_PROGRAM, WRAPPED_SOL_MINT, curveAddressOf, meteoraPoolAddressOf, orderAddress, ordersAssetAddress, ordersConfigAddress } from './walletOrdersTx';
 
 const PROGRAM = 'Fnb5FELt2BGQLzXdKc1pFTJThdYuZQwaamLVpc8pGPKH';
-const CURVE_PROGRAM = 'CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu';
+const CURVE_PROGRAM = 'HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84';
 const OWNER = '4joSwCz3iJypFANhYLWund75Rh6wZPLaCChpjqP2PopX';
 const MINT = '7Ut5njM9ajGDjP83WvJmvrAcfi9JoVYrHSK5x5sSFrTG';
 const FEE = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';

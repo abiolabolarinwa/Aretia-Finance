@@ -287,7 +287,7 @@ describe('flat Aretia fees are not swap fees', () => {
     expect((await record(w)).data.results[0].result).toBe('not-swap');
   });
   it("does not credit a trade on Aretia's own curve", async () => {
-    const w = fakeWorld({ solTx: { [SIG]: solTx([{ programId: 'CCBr6DtydkC83FFoU1Hh3nCdsdsUsqeVsDy8H7UqtVBu' }]) } });
+    const w = fakeWorld({ solTx: { [SIG]: solTx([{ programId: 'HCEGiSZhn3fQRWB4SzetWbgtWpjQvAsdTrC2nHj3mz84' }]) } });
     expect((await record(w)).data.results[0].result).toBe('not-swap');
   });
   it('still credits a plain swap whose fee happens to be a round number', async () => {

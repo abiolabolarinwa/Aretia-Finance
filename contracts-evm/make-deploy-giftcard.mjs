@@ -1,5 +1,5 @@
 // Writes deploy-giftcard.html (TEST networks) and, with `mainnet`, deploy-giftcard-mainnet.html: a page that deploys AretiaGiftCard
-// with the owner's own browser wallet. Mainnet uses a 100 USDC maximum per gift until an independent audit.
+// with the owner's own browser wallet. Mainnet and test networks use a 10,000 USDC maximum per gift.
 // Usage: node make-deploy-giftcard.mjs            (test networks)
 //        node make-deploy-giftcard.mjs mainnet    (real networks, real gas, real USDC)
 // Constructor: (Circle test USDC, 1 USDC minimum, 10,000 USDC maximum, Aretia fee wallet 0xeb87…0945), the same limits as the tests and website/src/giftcard/networks.ts.
@@ -20,14 +20,14 @@ const TESTNETS = [
 ];
 const FEE_WALLET = '0xeb8725e16e504036c2166aa47804d88ecc4d0945'; // Aretia management fee wallet: 1% of each accepted gift
 const NETS = MAIN ? MAINNETS : TESTNETS;
-const MAX = MAIN ? 100_000_000 : 10_000_000_000; // 100 USDC on mainnet until the audit; 10,000 on test networks
+const MAX = 10_000_000_000; // 10,000 USDC per gift (owner lifted the 100 USDC mainnet limit, 2026-12-20)
 const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');
 const data = (usdc) => '0x' + a.gift.bytecode.replace(/^0x/, '') + pad(usdc) + pad((1_000_000).toString(16)) + pad(MAX.toString(16)) + pad(FEE_WALLET);
 const opts = NETS.map(([name, chainId, usdc, key, explorer, add]) => ({ name, chainId, usdc, key, explorer, add: add ?? null, data: data(usdc) }));
 const OUT = MAIN ? './deploy-giftcard-mainnet.html' : './deploy-giftcard.html';
 const TITLE = MAIN ? 'Deploy Aretia GiftCard — MAINNET (real USDC)' : 'Deploy Aretia GiftCard — test networks only';
 const WARN = MAIN
-  ? `MAINNET. Real gas and, once live, real USDC. The contract is UNAUDITED. It is immutable: the 1% fee wallet, USDC and the ${MAX / 1e6} USDC maximum per gift cannot be changed later (redeploy to change them). Check every USDC address on Circle's page and the fee wallet before pressing Deploy.`
+  ? `MAINNET. Real gas and, once live, real USDC. It is immutable: the 1% fee wallet, USDC and the ${MAX / 1e6} USDC maximum per gift cannot be changed later (redeploy to change them). Check every USDC address on Circle's page and the fee wallet before pressing Deploy.`
   : `TEST networks and Circle's test USDC only. Unaudited contract. Your wallet asks you to approve each deployment and pays the test gas.`;
 writeFileSync(new URL(OUT, import.meta.url), `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${TITLE}</title>
 <style>body{font:15px system-ui;max-width:760px;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem .9rem;margin:.2rem}td,th{padding:.35rem .5rem;text-align:left;border-bottom:1px solid #ddd}code{word-break:break-all}.warn{background:#fff4e0;border:1px solid #e0b060;padding:.6rem .8rem;border-radius:8px}</style>

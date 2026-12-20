@@ -93,10 +93,10 @@ export const feeOf = (units: bigint): bigint => units / FEE_DIVISOR;
 export const FEE_WALLET_EVM = '0xeb8725e16e504036c2166aa47804d88ecc4d0945';
 export const FEE_WALLET_SOL = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
 export const MAX_UNITS = 10_000_000_000n; // 10,000 USDC: the contracts' own upper limit on test networks
-/** Until an independent audit, a mainnet gift is at most 100 USDC (the mainnet contracts are deployed with this maximum too). */
-export const MAINNET_CAP_UNITS = 100_000_000n;
-/** The largest gift the server accepts now: GIFTCARD_MAX_USDC if set (whole USDC, never above MAX_UNITS), else 10,000 on test
- *  networks and 100 on mainnet. */
+/** Owner, 2026-12-20: the 100 USDC limit is lifted; mainnet gifts go up to 10,000 USDC, the contract's design limit.
+ *  GIFTCARD_MAX_USDC can still lower it (for example while a contract deployed with a smaller maximum is live). */
+export const MAINNET_CAP_UNITS = 10_000_000_000n;
+/** The largest gift the server accepts now: GIFTCARD_MAX_USDC if set (whole USDC, never above MAX_UNITS), else 10,000. */
 export function capUnits(testnet: boolean, maxUsdc?: string): bigint {
   const own = maxUsdc && /^\d{1,6}$/.test(maxUsdc) ? BigInt(maxUsdc) * 1_000_000n : null;
   const cap = own ?? (testnet ? MAX_UNITS : MAINNET_CAP_UNITS);

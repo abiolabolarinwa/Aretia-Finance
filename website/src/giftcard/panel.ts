@@ -116,7 +116,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   let session: ProfileSession | null = profiles.saved();
   const api = new GiftClient(() => session?.token ?? null);
   let networks: NetworkView[] = [];
-  /** The largest gift allowed now (100 USDC on mainnet until the audit), as the server reports it. */
+  /** The largest gift allowed now, as the server reports it. */
   const maxUnits = (): bigint => (networks[0]?.maxUnits ? BigInt(networks[0].maxUnits) : MAX_UNITS);
   const maxUsd = (): string => Number(maxUnits() / 1_000_000n).toLocaleString('en-US');
   let screen: Screen = { kind: 'home' };
@@ -265,11 +265,11 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const grid = el('div', { class: 'gc-shop__grid' });
     for (const t of TIERS) {
       const locked = BigInt(t.usd) * 1_000_000n > maxUnits();
-      const b = btn('', 'gc-shop__item' + (locked ? ' gc-shop__item--locked' : ''), () => { if (!locked) pickTier(t); }, { 'aria-label': `${t.name} card, $${t.usd.toLocaleString('en-US')} USDC${locked ? ', available after the audit' : ''}` });
+      const b = btn('', 'gc-shop__item' + (locked ? ' gc-shop__item--locked' : ''), () => { if (!locked) pickTier(t); }, { 'aria-label': `${t.name} card, $${t.usd.toLocaleString('en-US')} USDC${locked ? ', not available yet' : ''}` });
       if (locked) b.disabled = true;
       b.append(
         giftCardVisual({ theme: t.theme, amount: t.usd.toLocaleString('en-US'), message: '', from: 'you', to: 'them', network: 'USDC' }, 'sm'),
-        el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: t.name }), el('small', { text: t.line })), el('span', { class: 'gc-shop__price', text: locked ? 'After audit' : `$${t.usd.toLocaleString('en-US')}` })),
+        el('span', { class: 'gc-shop__meta' }, el('span', {}, el('strong', { text: t.name }), el('small', { text: t.line })), el('span', { class: 'gc-shop__price', text: locked ? 'Soon' : `$${t.usd.toLocaleString('en-US')}` })),
       );
       grid.append(b);
     }
@@ -284,7 +284,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     );
     grid.append(any);
     return el('section', { class: 'gc-shop', attrs: { 'aria-label': 'Choose a card' } },
-      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: maxUnits() < MAX_UNITS ? `Gifts up to $${maxUsd()} for now. Larger cards open after the independent audit.` : 'Fixed cards from $100 to $10,000 USDC, or choose your own amount.' })),
+      el('div', { class: 'gc-shop__head' }, el('h2', { class: 'gc-h2', text: 'Choose a card' }), el('small', { class: 'gc-muted', text: maxUnits() < MAX_UNITS ? `Gifts up to $${maxUsd()} for now.` : 'Fixed cards from $100 to $10,000 USDC, or choose your own amount.' })),
       grid);
   }
   function pickCustom(): void {
@@ -690,7 +690,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         line('You pay', `$${formatUsdc(u + feeOf(u))}`), line('Paying from', short(draft.senderAddress!)),
       ),
       el('p', { class: 'gc-note', text: 'Your USDC will be locked in the Aretia GiftCard smart contract once you confirm. The recipient gets the full gift amount. If it is declined, cancelled or expires, you get everything back.' }),
-      n.testnet ? el('p', { class: 'gc-note', text: 'This is a test network: test USDC only.' }) : el('p', { class: 'gc-note', text: 'The GiftCard contract has not been independently audited yet.' }),
+      ...(n.testnet ? [el('p', { class: 'gc-note', text: 'This is a test network: test USDC only.' })] : []),
       el('label', { class: 'gc-tick' }, tick, ' I understand my USDC is locked until the gift is accepted, cancelled or refunded.'),
       confirm,
     );

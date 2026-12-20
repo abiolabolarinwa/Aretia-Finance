@@ -31,7 +31,7 @@ export interface GiftEnv extends ProxyEnv {
   APP_ENV?: string;
   GIFTCARD_ENABLED?: string;
   GIFTCARD_TESTNET?: string;
-  /** Largest gift in whole USDC (default 10,000 on test networks, 100 on mainnet until an audit). */
+  /** Largest gift in whole USDC (default 10,000; set lower only while a contract with a smaller maximum is live). */
   GIFTCARD_MAX_USDC?: string;
   [key: `GIFTCARD_CONTRACT_${string}`]: string | undefined;
   [key: `GIFTCARD_RPC_${string}`]: string | undefined;

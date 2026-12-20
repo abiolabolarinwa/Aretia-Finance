@@ -116,8 +116,22 @@ export function initTopNav(): void {
   const inviteBtn = [...menu.children].find((c) => c.textContent?.includes('Invite friends'));
   if (inviteBtn) inviteBtn.after(copyInvite);
   else menu.append(copyInvite);
-  // Promote your token, Privacy policy and Terms of use (owner 2026-12-17).
-  const promote = el('button', 'wtn__item', 'Promote your token');
+  const icon = (d: string): string => `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  // Create Your Own Token (owner 2026-12-20): opens Launch, with Launch's own icon.
+  if (sideBtn('launch')) {
+    const create = el('button', 'wtn__item');
+    withIcon(create, sideBtn('launch'), 'Create Your Own Token');
+    create.type = 'button';
+    create.setAttribute('role', 'menuitem');
+    create.addEventListener('click', () => {
+      setOpen(false);
+      sideBtn('launch')?.click();
+    });
+    menu.append(create);
+  }
+  // Promote your token, Privacy policy and Terms of use (owner 2026-12-17), each with an icon (owner 2026-12-20).
+  const promote = el('button', 'wtn__item');
+  promote.innerHTML = `${icon('M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13')}<span>Promote your token</span>`;
   promote.type = 'button';
   promote.setAttribute('role', 'menuitem');
   promote.addEventListener('click', () => {
@@ -125,10 +139,12 @@ export function initTopNav(): void {
     void import('./walletPromote').then((p) => p.openPromote('featured'));
   });
   menu.append(promote);
-  for (const [href, label] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of use']] as const) {
+  const SHIELD = 'M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z';
+  const PAGE = 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6';
+  for (const [href, label, d] of [['/privacy', 'Privacy policy', SHIELD], ['/terms', 'Terms of use', PAGE]] as const) {
     const a = el('a', 'wtn__item');
     a.href = href;
-    a.textContent = label;
+    a.innerHTML = `${icon(d)}<span>${label}</span>`;
     a.setAttribute('role', 'menuitem');
     menu.append(a);
   }

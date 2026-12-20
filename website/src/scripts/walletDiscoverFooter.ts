@@ -49,6 +49,13 @@ export function initDiscoverFooter(): void {
   live.className = 'wapp-dfoot__live';
   live.textContent = 'Live';
   right.append(live);
+  // Launch and Launch Box (owner 2026-12-20).
+  for (const [label, href] of [['Create Your Own Token', '#/launch'], ['See Tokens Created on Aretia', '#/launchbox']] as const) {
+    const a = document.createElement('a');
+    a.href = href;
+    a.textContent = label;
+    right.append(a);
+  }
   // Promote your token (owner 2026-12-19): opens the promote form in place (walletTopNav.ts handles [data-promote-link]).
   const promote = document.createElement('a');
   promote.href = '/wallet?promote=1';

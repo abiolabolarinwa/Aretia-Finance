@@ -179,12 +179,11 @@ describe('draft', () => {
     expect(diamond.data.message).toContain('10,000');
     expect((await gift(ada.token, draftBody({ theme: 'gold', amount: '5000000001' }))).status).toBe(400);
     expect((await gift(ada.token, draftBody({ theme: 'silver', amount: '100000000' }))).status).toBe(200);
-    // Mainnet (no GIFTCARD_TESTNET): at most 100 USDC per gift until the audit, so the Diamond card is refused even at its own amount.
+    // Mainnet with GIFTCARD_MAX_USDC unset: up to 10,000 USDC, so the Diamond card goes through at its own amount.
     const big = await gift(ada.token, draftBody({ theme: 'diamond', amount: '10000000000' }));
-    expect(big.status).toBe(400);
-    expect(big.data.message).toContain('100.00 USDC for now');
-    expect((await gift(ada.token, draftBody({ amount: '100000001' }))).status).toBe(400);
-    expect((await gift(ada.token, draftBody({ amount: '100000000' }))).status).toBe(200);
+    expect(big.status).toBe(200);
+    expect((await gift(ada.token, draftBody({ amount: '10000000001' }))).status).toBe(400);
+    expect((await gift(ada.token, draftBody({ amount: '100000001' }))).status).toBe(200);
   });
   it('a recipient never sees a draft', async () => {
     await gift(ada.token, draftBody());
@@ -353,7 +352,7 @@ describe('GiftCard on Arc only', async () => {
   it('offers Arc alone once it has a contract, with what a wallet needs to add it', () => {
     const v = networkViews({ GIFTCARD_CONTRACT_POLYGON: POLY, GIFTCARD_CONTRACT_ARC: ARC } as never);
     expect(v.map((n) => n.key)).toEqual(['arc']);
-    expect(v[0]).toMatchObject({ chainId: 5042, usdc: '0x3600000000000000000000000000000000000000', enabled: true, maxUnits: '100000000' });
+    expect(v[0]).toMatchObject({ chainId: 5042, usdc: '0x3600000000000000000000000000000000000000', enabled: true, maxUnits: '10000000000' });
     expect(v[0]!.addParams?.nativeCurrency.symbol).toBe('USDC');
   });
   it('uses Arc Testnet on test settings', () => {

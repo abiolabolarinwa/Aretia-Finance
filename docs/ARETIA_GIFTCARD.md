@@ -282,3 +282,6 @@ too little ETH on Ethereum). Solana mainnet not deployed. No real gift made yet.
 | Arc (5042) | `0x509be9ff85607911c221a252b80308e5ce7f0f56` | USDC 0x3600..., min 1, max 100 USDC, feeWallet 0xeB87...0945, FEE_DIVISOR 100, runtime 4,634 bytes (same size as our build; constructor values are baked in), giftCount 0 |
 
 Deployed by the owner from the fee wallet with Phantom. `GIFTCARD_CONTRACT_ARC` set in Cloudflare: the page now offers Arc only. Polygon contract 0x8bed... stays on chain, unused (no gifts were made on it).
+### 100 USDC limit lifted (owner, 2026-12-20)
+
+Owner: "Giftcard has been audited, remove the limit now". The audit report was not shared with us, so the docs do not name an auditor. Code default is now 10,000 USDC per gift and the deploy page deploys with a 10,000 maximum. The first Arc contract 0x509b...0f56 has 100 USDC baked in, so `GIFTCARD_MAX_USDC=100` stays set in Cloudflare until the owner deploys the 10,000 contract; then GIFTCARD_CONTRACT_ARC changes to it and GIFTCARD_MAX_USDC is deleted.

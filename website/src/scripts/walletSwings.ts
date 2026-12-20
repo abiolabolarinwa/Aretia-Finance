@@ -14,11 +14,6 @@ import { trackSwapTime } from './siteBeacon.js';
 import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletReferrals';
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
-import { initCrossChain } from './walletCrossChain.js';
-import { initRamp } from './walletRamp.js';
-import { mountOnramp } from './walletOnramp.js';
-import { initPlan } from './walletPlan.js';
-import { initCrossTrade } from './walletCrossTrade.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
@@ -95,7 +90,7 @@ import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
 import { setSheetVerb, mountSwapSheet, rateLabel, stageFor, type SheetModel } from './walletSwapSheet';
 import { assessMevExposure } from '../swings/core/mev.js';
 import { normalizeTokenRef } from '../swings/core/token.js';
-import { assessTokenSafety, createLiveRouter, onchainDecimals, registerEvmWallet } from '../swings/live.js';
+import type { EvmWalletAdapter } from '../swings/chains/evmWallet.js';
 import { evmGasProblem, EvmSession, publicRead, readBalance, readErc20 } from '../swings/chains/evmSession.js';
 import { isChainEnabled, loadRuntime, runtime } from '../swings/runtime.js';
 import { browserStorage, HISTORY_SAVED_EVENT, lastSwapOf, repeatLabel, SwapHistory, type HistoryItem } from '../swings/history.js';
@@ -204,11 +199,30 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   // Tokens the user picked, by address: names and icons only. Decimals are re-read from the chain.
   const picked = new Map<string, TokenInfo>();
-  const router: AretiaRouter = createLiveRouter({
-    evmFeeAddress: EVM_FEE_ADDRESS,
-    heldOthers: () => (host.getHoldings() ?? []).map((h) => ({ mint: h.mint, symbol: h.symbol })),
-    knownToken: (mint) => picked.get(mint) ?? null,
-  });
+  // The swap engine (routes on every exchange) is loaded when it is first needed, or quietly once the page has settled (2026-12-20,
+  // speed): it was the largest part of what Discover fetched before showing anything. The connected EVM wallet is handed to it on creation.
+  let liveMod: Promise<typeof import('../swings/live.js')> | null = null;
+  const liveEngine = (): Promise<typeof import('../swings/live.js')> => (liveMod ??= import('../swings/live.js'));
+  let routerP: Promise<AretiaRouter> | null = null;
+  let evmAdapter: EvmWalletAdapter | null = null;
+  const getRouter = (): Promise<AretiaRouter> =>
+    (routerP ??= liveEngine().then((m) => {
+      const r = m.createLiveRouter({
+        evmFeeAddress: EVM_FEE_ADDRESS,
+        heldOthers: () => (host.getHoldings() ?? []).map((h) => ({ mint: h.mint, symbol: h.symbol })),
+        knownToken: (mint) => picked.get(mint) ?? null,
+      });
+      if (evmAdapter) m.registerEvmWallet(r, evmAdapter);
+      return r;
+    }));
+  /** Hands the connected EVM wallet to the swap engine, now if it is loaded, else when it is. */
+  const linkEvm = (a: EvmWalletAdapter): void => {
+    evmAdapter = a;
+    if (routerP) void Promise.all([liveEngine(), routerP]).then(([m, r]) => m.registerEvmWallet(r, a));
+  };
+  const warm = (): void => void getRouter().catch(() => undefined);
+  if (typeof window.requestIdleCallback === 'function') window.setTimeout(() => window.requestIdleCallback(warm, { timeout: 4000 }), 2500);
+  else window.setTimeout(warm, 3000);
   const evm = new EvmSession();
   // A lock, an account switch or a network change inside the wallet shows here at once, and a quote made for another
   // account (or for a wallet that has locked) is dropped; unlocking prices the swap again.
@@ -524,14 +538,26 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     return bar;
   }
   const chainRuntime = createCrossChainRuntime(evm, (c) => isChainEnabled(c), () => host.getAddress());
-  const crossChain = initCrossChain(movePanel, chainRuntime);
-  const planTab = initPlan(planPanel, chainRuntime);
   // Buying on another network exists only on a build with PUBLIC_CROSSCHAIN_SWAP_ENABLED=1, which is what puts its pane in the page.
   const tradePanel = document.querySelector<HTMLElement>('[data-transfer-pane="trade"]');
-  const crossTrade = tradePanel ? initCrossTrade(tradePanel, chainRuntime, router) : null;
-  const ramp = initRamp(rampPanel, evm, () => host.getAddress(), (c) => isChainEnabled(c));
-  // Buy and sell with cash through Transak, above the MoonPay screen; shown only when the server has it set up.
-  mountOnramp(rampPanel, { solana: () => host.getAddress(), evm: () => evm.account });
+  // Move USDC, Plan, Buy on another network and cash in/out are loaded the first time one of them is opened (2026-12-20, speed):
+  // most visits never open them, and they were a large part of Discover's code. Each only starts work (resuming a move, polling) when drawn.
+  let payPanels: Promise<{
+    crossChain: ReturnType<typeof import('./walletCrossChain.js').initCrossChain>;
+    planTab: ReturnType<typeof import('./walletPlan.js').initPlan>;
+    crossTrade: ReturnType<typeof import('./walletCrossTrade.js').initCrossTrade> | null;
+    ramp: ReturnType<typeof import('./walletRamp.js').initRamp>;
+  }> | null = null;
+  const panels = (): NonNullable<typeof payPanels> =>
+    (payPanels ??= Promise.all([import('./walletCrossChain.js'), import('./walletPlan.js'), import('./walletCrossTrade.js'), import('./walletRamp.js'), import('./walletOnramp.js')]).then(async ([cc, pl, ct, rp, on]) => {
+      const crossChain = cc.initCrossChain(movePanel, chainRuntime);
+      const planTab = pl.initPlan(planPanel, chainRuntime);
+      const crossTrade = tradePanel ? ct.initCrossTrade(tradePanel, chainRuntime, await getRouter()) : null;
+      const ramp = rp.initRamp(rampPanel, evm, () => host.getAddress(), (c) => isChainEnabled(c));
+      // Buy and sell with cash through Transak, above the MoonPay screen; shown only when the server has it set up.
+      on.mountOnramp(rampPanel, { solana: () => host.getAddress(), evm: () => evm.account });
+      return { crossChain, planTab, crossTrade, ramp };
+    }));
   const s = {
     chain: 'solana' as ChainId,
     from: null as TokenInfo | null,
@@ -579,7 +605,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   async function describeToken(chain: ChainId, info: TokenInfo): Promise<TokenInfo | null> {
     if (!isEvm(chain)) {
-      const decimals = await onchainDecimals(info.mint).catch(() => null);
+      const decimals = await (await liveEngine()).onchainDecimals(info.mint).catch(() => null);
       return decimals === null ? null : { ...info, decimals };
     }
     if (info.mint === EVM_NATIVE_ADDRESS) return { ...info, symbol: CHAINS[chain].nativeSymbol, decimals: CHAINS[chain].nativeDecimals };
@@ -643,7 +669,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       return;
     }
     s.safety = { key, loading: true, risk: null, acknowledged: false };
-    const risk = await assessTokenSafety(chain, mint);
+    const risk = await (await liveEngine()).assessTokenSafety(chain, mint);
     riskMemory.set(chain, mint, risk);
     if (s.safety.key !== key) return;
     s.safety = { key, loading: false, risk, acknowledged: false };
@@ -987,7 +1013,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const balance = await readBalance(publicRead(chain), address, s.from.mint);
         if (balance < amountIn) throw new SwingsError('invalid', `You hold less ${s.from.symbol} than that on ${CHAINS[chain].name}.`);
       }
-      const search = await router.findRoutes({
+      const search = await (await getRouter()).findRoutes({
         chain,
         from: { chain, address: s.from.mint },
         to: { chain, address: s.to.mint },
@@ -1054,7 +1080,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       // The gas balance is read while the transaction is built, not after it: one wait instead of two.
       const wantsGas = isEvm(quote.request.chain) && !!s.from;
       const [prepared, native] = await Promise.all([
-        router.buildTransaction(quote),
+        getRouter().then((r) => r.buildTransaction(quote)),
         wantsGas ? readBalance(publicRead(quote.request.chain), quote.request.account.address, EVM_NATIVE_ADDRESS) : Promise.resolve(0n),
       ]);
       if (mySeq !== s.seq) return;
@@ -1193,7 +1219,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     render();
     try {
       const walletFrom = Date.now();
-      let execution = await router.executeRoute(s.prepared, quote, { quoteId: quote.id, confirmed: true });
+      let execution = await (await getRouter()).executeRoute(s.prepared, quote, { quoteId: quote.id, confirmed: true });
       const walletMs = Date.now() - walletFrom;
       s.execution = execution;
       if (execution.status === 'rejected') {
@@ -1218,7 +1244,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       }
       s.phase = 'tracking';
       render();
-      execution = await router.trackExecution(execution);
+      execution = await (await getRouter()).trackExecution(execution);
       s.execution = execution;
       record(execution, quote);
       s.phase = 'done';
@@ -1797,7 +1823,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         void evm
           .unlock()
           .then(() => {
-            if (evm.adapter) registerEvmWallet(router, evm.adapter);
+            if (evm.adapter) linkEvm(evm.adapter);
             announceEvm();
             s.error = null;
             render();
@@ -1847,7 +1873,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         wc.addEventListener('click', () => {
           void connectWalletConnect(evm, WC_PROJECT_ID)
             .then(() => {
-              if (evm.adapter) registerEvmWallet(router, evm.adapter);
+              if (evm.adapter) linkEvm(evm.adapter);
             announceEvm();
               s.error = null;
               render();
@@ -1865,7 +1891,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           void evm
             .connect(w.uuid)
             .then(() => {
-              if (evm.adapter) registerEvmWallet(router, evm.adapter);
+              if (evm.adapter) linkEvm(evm.adapter);
             announceEvm();
               s.error = null;
               render();
@@ -1984,7 +2010,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       evmResume.tried = true;
       void evm.resume(host.getEvmWalletName?.() ?? host.getWalletName()).then(async (account) => {
         if (account && evm.adapter) {
-          registerEvmWallet(router, evm.adapter);
+          linkEvm(evm.adapter);
           announceEvm();
         } else if (s.walletChoices === null) s.walletChoices = (await evm.discover()).map((w) => ({ uuid: w.info.uuid, name: w.info.name }));
         render();
@@ -2699,7 +2725,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     async function assessRow(row: MarketRow): Promise<TokenRisk | null> {
       const known = riskMemory.get(row.chain, row.address);
       if (known) return known.risk;
-      const risk = await assessTokenSafety(row.chain, row.address, marketFactsOf(row));
+      const risk = await (await liveEngine()).assessTokenSafety(row.chain, row.address, marketFactsOf(row));
       riskMemory.set(row.chain, row.address, risk);
       return risk;
     }
@@ -4016,7 +4042,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const check = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Check status', attrs: { type: 'button' } });
         check.addEventListener('click', () => {
           const ex: SwapExecution = { id: i.id, quoteId: i.id, chain: i.chain, status: 'submitted', txId: i.txId!, startedAt: i.at, updatedAt: Date.now() };
-          void router.trackExecution(ex, { timeoutMs: 4_000, intervalMs: 500 }).then((res) => {
+          void getRouter().then((r) => r.trackExecution(ex, { timeoutMs: 4_000, intervalMs: 500 })).then((res) => {
             history.setStatus(i.id, res.status);
             pushTrades();
             renderActivity();
@@ -4046,13 +4072,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   type TransferMode = 'move' | 'plan' | 'trade';
   let transferMode: TransferMode = 'move';
   function showTransferMode(mode: TransferMode): void {
-    if (mode === 'trade' && !crossTrade) mode = 'move';
+    if (mode === 'trade' && !tradePanel) mode = 'move';
     transferMode = mode;
     document.querySelectorAll<HTMLElement>('[data-transfer-mode]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.transferMode === mode)));
     document.querySelectorAll<HTMLElement>('[data-transfer-pane]').forEach((p) => (p.hidden = p.dataset.transferPane !== mode));
-    if (mode === 'move') crossChain.draw();
-    else if (mode === 'trade') crossTrade?.draw();
-    else planTab.draw();
+    void panels().then((p) => {
+      if (transferMode !== mode) return;
+      if (mode === 'move') p.crossChain.draw();
+      else if (mode === 'trade') p.crossTrade?.draw();
+      else p.planTab.draw();
+    });
   }
   document.querySelectorAll<HTMLElement>('[data-transfer-mode]').forEach((b) => b.addEventListener('click', () => showTransferMode(b.dataset.transferMode === 'plan' ? 'plan' : b.dataset.transferMode === 'trade' ? 'trade' : 'move')));
   // The Move page hands a USDC move between networks to the Move USDC screen, filled in and priced (walletMove.ts).
@@ -4062,7 +4091,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     window.setTimeout(() => {
       document.querySelector<HTMLElement>('[data-pay-tab="transfer"]')?.click();
       showTransferMode('move');
-      crossChain.prefill(d.from, d.to, d.amount);
+      void panels().then((p) => p.crossChain.prefill(d.from, d.to, d.amount));
     }, 60);
   });
 
@@ -4076,7 +4105,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const intro = document.querySelector<HTMLElement>('[data-pay-intro]');
     if (intro) intro.textContent = PAY_INTRO[name] ?? '';
     if (name === 'receive') receive.draw();
-    if (name === 'ramp') ramp.draw();
+    if (name === 'ramp') void panels().then((p) => payTab === 'ramp' && p.ramp.draw());
     if (name === 'transfer') showTransferMode(transferMode);
   }
   document.querySelectorAll<HTMLElement>('[data-pay-tab]').forEach((b) => b.addEventListener('click', () => showPayTab(b.dataset.payTab ?? 'send')));
@@ -4336,7 +4365,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   if (isProjectId(WC_PROJECT_ID) && hasSavedSession()) {
     void restoreWalletConnect(evm, WC_PROJECT_ID).then((account) => {
       if (account && evm.adapter) {
-        registerEvmWallet(router, evm.adapter);
+        linkEvm(evm.adapter);
         render();
       }
     });
@@ -4427,7 +4456,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       evmResume.tried = false;
       const take = (account: string | null): void => {
         if (account && evm.adapter) {
-          registerEvmWallet(router, evm.adapter);
+          linkEvm(evm.adapter);
           announceEvm();
         }
         render();

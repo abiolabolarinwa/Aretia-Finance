@@ -233,16 +233,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
         </div>
       </header>
 
+      <!-- The sign-in welcome (walletEmail.ts) is drawn here; only the hidden Connect button is in the page, which other code clicks. -->
       <div class="wapp__gate" data-gate>
-        <h2>Connect your wallet</h2>
-        <p class="wapp__gate-short">Phantom, Solflare, Backpack or another wallet. Aretia never holds your keys.</p>
-        <p class="wapp__gate-long">
-          Phantom, Solflare, Backpack, MetaMask or another wallet. Aretia never holds your keys, and your wallet approves anything that moves money.
-        </p>
-        <button type="button" class="wapp__btn wapp__btn--primary" data-connect>Connect wallet</button>
-        <p class="wapp__fine">
-          No wallet yet? Aretia's own wallet is still in development. <a href="/wallet/about">Read about it and join the waitlist</a>.
-        </p>
+        <button type="button" class="wapp__btn wapp__btn--primary" data-connect hidden>Connect wallet</button>
       </div>
 
       <div data-pane="dashboard" class="wapp__pane wapp-dash">

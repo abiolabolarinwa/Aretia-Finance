@@ -213,7 +213,9 @@ export function askUsername(required = false): Promise<boolean> {
       const sg = signerFn();
       if (!sg) {
         msg.className = 'aun__msg is-bad';
-        msg.textContent = 'Connect your wallet first, then choose your username.';
+        msg.textContent = 'Sign up or sign in first to claim your username.';
+        // Opens the sign-in, so the person can do it straight away.
+        document.querySelector<HTMLButtonElement>('header.nav .aw-connect-btn')?.click();
         return;
       }
       go.disabled = true;

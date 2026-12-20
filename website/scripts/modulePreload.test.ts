@@ -14,7 +14,7 @@ describe('modulePreload', () => {
       '/_astro/b.js': 'export const x=1;',
       '/_astro/c.js': 'const l=()=>import("./d.js");',
     };
-    expect(preloadList(['/_astro/entry.js'], (f) => files[f] ?? null)).toEqual(['/_astro/a.js', '/_astro/b.js', '/_astro/c.js']);
+    expect(preloadList(['/_astro/entry.js'], (f: string) => files[f] ?? null)).toEqual(['/_astro/a.js', '/_astro/b.js', '/_astro/c.js']);
   });
 
   it('adds links before </head> and leaves pages without module scripts alone', () => {

@@ -274,3 +274,11 @@ too little ETH on Ethereum). Solana mainnet not deployed. No real gift made yet.
 - The deploy page `/giftcard-deploy` now deploys on Arc only (100 USDC max per gift, fee wallet 0xeb87...0945). It adds Arc to the wallet if needed. Gas is paid in USDC on Arc.
 - When `GIFTCARD_CONTRACT_ARC` is set in Cloudflare, the page offers Arc alone and every other network (Polygon included) disappears. Until then Polygon stays.
 - Wallets that cannot add custom networks (Phantom's EVM side) cannot use Arc; MetaMask, Rabby and the email wallet can be asked to add it. Not yet tried with a real wallet.
+
+### Arc mainnet deployment (2026-12-20)
+
+| Network | Contract | Checked on chain |
+|---|---|---|
+| Arc (5042) | `0x509be9ff85607911c221a252b80308e5ce7f0f56` | USDC 0x3600..., min 1, max 100 USDC, feeWallet 0xeB87...0945, FEE_DIVISOR 100, runtime 4,634 bytes (same size as our build; constructor values are baked in), giftCount 0 |
+
+Deployed by the owner from the fee wallet with Phantom. `GIFTCARD_CONTRACT_ARC` set in Cloudflare: the page now offers Arc only. Polygon contract 0x8bed... stays on chain, unused (no gifts were made on it).

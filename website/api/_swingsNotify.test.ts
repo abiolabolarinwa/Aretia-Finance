@@ -91,11 +91,11 @@ describe('notify: settings', () => {
 
 describe('notify: the browser inbox', () => {
   it('hands over waiting messages only with the right secret, and clears them', async () => {
-    const f = fake([[/GET .*notify_channels/, () => [{ id: 7, secret: 's'.repeat(48) }]], [/GET .*notify_inbox/, () => [{ id: 1, title: 'T', body: 'B', url: '/wallet' }]]]);
+    const f = fake([[/GET .*notify_channels/, () => [{ id: 7, secret: 's'.repeat(48) }]], [/GET .*notify_inbox/, () => [{ id: 1, title: 'T', body: 'B', url: '/wallet', image: 'https://cdn.example/t.png' }]]]);
     const wrong = await handleNotify(input({ fetchImpl: f.fetchImpl, method: 'GET', query: { inbox: '7', s: 'x'.repeat(48) } }));
     expect(wrong.status).toBe(404);
     const right = await handleNotify(input({ fetchImpl: f.fetchImpl, method: 'GET', query: { inbox: '7', s: 's'.repeat(48) } }));
-    expect(JSON.parse(right.body)).toEqual({ messages: [{ title: 'T', body: 'B', url: '/wallet' }] });
+    expect(JSON.parse(right.body)).toEqual({ messages: [{ title: 'T', body: 'B', url: '/wallet', image: 'https://cdn.example/t.png' }] });
     expect(f.find(/DELETE .*notify_inbox\?id=in\.\(1\)/)).toHaveLength(1);
     expect((await handleNotify(input({ fetchImpl: f.fetchImpl, method: 'GET', query: { inbox: 'abc', s: 's'.repeat(48) } }))).status).toBe(400);
   });

@@ -32,7 +32,7 @@ import { cleanLogo, cleanText } from '../src/swings/tokens/registry.js';
 import { rowsFromFavourites } from '../src/swings/market/registryRows.js';
 import { watchKey, PCT_CHOICES } from '../src/swings/account/priceAlerts.js';
 import type { PriceOrder } from '../src/swings/account/priceOrders.js';
-import { planForOwner, type PlannedMessage, type WatchedFavourite } from '../src/swings/notify/plan.js';
+import { notificationImage, planForOwner, type PlannedMessage, type WatchedFavourite } from '../src/swings/notify/plan.js';
 import { sendPush, validPushEndpoint, type VapidKeys } from '../src/swings/notify/vapid.js';
 import { parseServiceAccount, sendFcm, validFcmToken } from '../src/swings/notify/fcm.js';
 import type { TokensEnv, TokensOutput } from './_swingsTokens.js';
@@ -149,7 +149,11 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
         return false;
       }
-      await db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ channel_id: ch.id, title: m.title, body: m.body, url: m.url, created_at: now }) });
+      const row = { channel_id: ch.id, title: m.title, body: m.body, url: m.url, created_at: now };
+      const image = notificationImage(m.image);
+      // The picture column comes with migration 0033; until the server has it, the message is kept without one.
+      if (image) await db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ ...row, image }) }).catch(() => db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(row) }));
+      else await db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(row) });
       const status = await sendPush(fetchImpl, keys, ch.ref, now);
       if (status === 404 || status === 410) {
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
@@ -226,9 +230,11 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     try {
       const ch = (await base.db.call(`notify_channels?id=eq.${id}&kind=eq.webpush&select=id,secret`)) as { id: number; secret: string | null }[];
       if (!ch[0] || !sameSecret(secret, ch[0].secret)) return json(404, { error: 'not-found' }, headers);
-      const rows = (await base.db.call(`notify_inbox?channel_id=eq.${id}&select=id,title,body,url&order=created_at.asc&limit=20`)) as { id: number; title: string; body: string; url: string }[];
+      const inbox = (cols: string): Promise<{ id: number; title: string; body: string; url: string; image?: string | null }[]> => base.db.call(`notify_inbox?channel_id=eq.${id}&select=${cols}&order=created_at.asc&limit=20`) as Promise<{ id: number; title: string; body: string; url: string; image?: string | null }[]>;
+      // Without migration 0033 there is no picture column: read without it.
+      const rows = await inbox('id,title,body,url,image').catch(() => inbox('id,title,body,url'));
       if (rows.length > 0) await base.db.call(`notify_inbox?id=in.(${rows.map((r) => Number(r.id)).join(',')})`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
-      return json(200, { messages: rows.map((r) => ({ title: r.title, body: r.body, url: r.url })) }, headers);
+      return json(200, { messages: rows.map((r) => ({ title: r.title, body: r.body, url: r.url, image: notificationImage(r.image) })) }, headers);
     } catch {
       return json(502, { error: 'database' }, headers);
     }

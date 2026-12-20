@@ -1,13 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { findLookalikes, isKnown, sharedEnds } from './lookalike.js';
-import { worseBand, type Finding, type KnownAddress, type Subject } from './types.js';
+import type { KnownAddress } from './types.js';
 
 const SOL = 'So11111111111111111111111111111111111111112';
-const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const EVM = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
-const EVM_CHECKSUMMED = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
-const f = (severity: Finding['severity'], title = 't'): Finding => ({ id: title + severity, severity, title, detail: 'd' });
-const NOW = Date.UTC(2026, 9, 11);
 
 describe('look-alike addresses (address poisoning)', () => {
   const known = (address: string): KnownAddress => ({ address, label: 'Mum', trusted: true, lastUsed: 1 });

@@ -12,7 +12,6 @@
  * token they asked for to the user's own wallet. Anything else is refused before it can reach the wallet.
  */
 import { encodeApprove, type EvmSwapPayload } from '../chains/evm.js';
-import { evmFeeTransfer } from '../chains/evmFee.js';
 import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee, planSellFee } from '../core/fee.js';
 import { normalizeTokenRef, sameToken } from '../core/token.js';
 import { CHAINS, EVM_NATIVE_ADDRESS, SwingsError, type AretiaFeeConfig, type ChainId, type Cost, type DexProvider, type PreparedSwap, type Quote, type RouteLeg, type SwapRequest } from '../core/types.js';
@@ -76,6 +75,8 @@ interface ZeroXQuoteRaw {
   fills: { source: string; from: string; to: string; proportionBps: string }[];
   allowance: { actual: string; spender: string } | null;
   balanceShort: boolean;
+  /** The Aretia fee as 0x reports it (fees.integratorFee): taken inside the swap. Null when none. */
+  integratorFee: { amount: string; token: string } | null;
   /** Tax data 0x reports for the token being bought, in basis points. Absent when 0x says nothing. */
   buyTokenTax: { buyBps: number | null; sellBps: number | null } | null;
   tx: { to: string; data: string; value: string; gas: string | null };
@@ -244,6 +245,10 @@ export function parseZeroXQuote(json: unknown): ZeroXQuoteRaw {
     fills: fills.map((f) => ({ source: String(f.source ?? '').slice(0, 40), from: String(f.from ?? ''), to: String(f.to ?? ''), proportionBps: String(f.proportionBps ?? '') })),
     allowance: allowance && isAddr(allowance.spender) && isUint(allowance.actual) ? { actual: allowance.actual, spender: allowance.spender } : null,
     balanceShort: rec(issues?.balance) !== null,
+    integratorFee: (() => {
+      const f = rec(rec(o.fees)?.integratorFee);
+      return f && isUint(f.amount) && isAddr(f.token) ? { amount: f.amount, token: f.token.toLowerCase() } : null;
+    })(),
     buyTokenTax: taxes ? { buyBps: bps(taxes.buyTaxBps), sellBps: bps(taxes.sellTaxBps) } : null,
     tx: { to: tx.to, data: tx.data, value: isUint(tx.value) ? tx.value : '0', gas: isUint(tx.gas) ? tx.gas : null },
   };
@@ -252,7 +257,7 @@ export function parseZeroXQuote(json: unknown): ZeroXQuoteRaw {
 export class Evm0xProvider implements DexProvider {
   readonly id = '0x';
   readonly name = '0x';
-  /** The fee is its own transaction before the swap, so this route can collect it. */
+  /** The fee is taken by 0x inside the swap transaction itself (its integrator fee), so this route can collect it. */
   readonly carriesAretiaFee = true;
   private readonly now: () => number;
 
@@ -277,17 +282,26 @@ export class Evm0xProvider implements DexProvider {
     const feePlan = planAretiaFee(request.amountIn, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, from.address);
     if (feePlan.state === 'blocked') throw new SwingsError('config-missing', feePlan.reasons.join(' '));
 
-    const json = await this.deps.quote({ chainId: info.evmChainId, sellToken: from.address, buyToken: to.address, sellAmount: feePlan.net.toString(), taker: taker.address, slippageBps: request.slippageBps }, signal);
+    // The Aretia fee is taken by 0x inside the one swap transaction (owner 2026-12-20): in the token sold on a buy, in the token bought on
+    // a sale. 0x is asked to swap everything entered and pays the fee to Aretia's address as part of the swap; nothing else is sent.
+    const config = this.deps.fee ?? DEFAULT_FEE_CONFIG;
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(10n ** 30n, request.chain, config, from.address, to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const feeTo = feePlan.state === 'ready' ? { token: from.address, recipient: feePlan.treasury } : sell?.state === 'ready' ? { token: to.address, recipient: sell.treasury } : null;
+    const json = await this.deps.quote({ chainId: info.evmChainId, sellToken: from.address, buyToken: to.address, sellAmount: request.amountIn.toString(), taker: taker.address, slippageBps: request.slippageBps, ...(feeTo ? { swapFeeBps: config.policy.rateBps, swapFeeRecipient: feeTo.recipient, swapFeeToken: feeTo.token } : {}) }, signal);
     const raw = parseZeroXQuote(json);
     const normalized: SwapRequest = { ...request, from, to, account: { chain: request.chain, address: taker.address } };
     // The minimum is the one in the calldata, which Settler enforces, never the JSON field next to it: the router's slippage
     // check must judge what will actually run. A route whose calldata cannot be read is not offered at all.
-    const { settle } = verifyZeroXSettlement(raw.tx, normalized, feePlan.net);
+    const { settle } = verifyZeroXSettlement(raw.tx, normalized, request.amountIn);
     if (settle.minAmountOut !== BigInt(raw.minBuyAmount)) throw new SwingsError('provider-failed', 'The routing provider returned an inconsistent minimum. The route was dropped.');
-    // A sale pays the Aretia fee from what it gives, right after the swap; the minimum stays Settler's own.
-    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(settle.minAmountOut, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, from.address, to.address) : null;
-    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
-    const sellCut = sell?.state === 'ready' ? sell.fee : 0n;
+    let feeTaken = 0n;
+    if (feeTo) {
+      // The fee must really be in this swap, to Aretia's address, in the asked token: otherwise the route is not offered.
+      const f = raw.integratorFee;
+      if (!f || f.token !== feeTo.token.toLowerCase() || !raw.tx.data.toLowerCase().includes(feeTo.recipient.slice(2).toLowerCase())) throw new SwingsError('provider-failed', 'The route did not include the Aretia fee. It was dropped.');
+      feeTaken = BigInt(f.amount);
+    }
     const fetchedAt = this.now();
     const legs: RouteLeg[] = raw.fills.map((f) => ({
       venue: f.source || '0x',
@@ -300,12 +314,13 @@ export class Evm0xProvider implements DexProvider {
       id: `0x:${request.chain}:${fetchedAt}:${from.address.slice(2, 8)}:${to.address.slice(2, 8)}`,
       providerId: this.id,
       request: normalized,
-      inAmount: feePlan.net,
-      expectedOut: BigInt(raw.buyAmount) - sellCut,
+      inAmount: request.amountIn,
+      // 0x's figures are after its integrator fee (the Aretia fee), so what is shown is what arrives.
+      expectedOut: BigInt(raw.buyAmount),
       minOut: settle.minAmountOut,
       priceImpactBps: null,
       route: { legs: legs.length > 0 ? legs : [{ venue: '0x', from, to, shareBps: 10_000 }] },
-      costs: { network, provider: null, aretiaFee: feePlan.fee > 0n ? { amount: feePlan.fee, asset: from } : sellCut > 0n ? { amount: sellCut, asset: to } : { amount: 0n, asset: null } },
+      costs: { network, provider: null, aretiaFee: feeTaken > 0n && feeTo ? { amount: feeTaken, asset: feeTo.token === from.address ? from : to } : { amount: 0n, asset: null } },
       fetchedAt,
       expiresAt: fetchedAt + ZEROX_QUOTE_TTL_MS,
       raw,
@@ -366,27 +381,9 @@ export class Evm0xProvider implements DexProvider {
       if (sim.warning) warnings.push(sim.warning);
     }
 
-    // The Aretia fee: its own transaction, in the asset being sold, sent just before the swap. The balance must cover both.
-    const feePlan = planAretiaFee(request.amountIn, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, request.from.address);
-    if (feePlan.state === 'blocked') throw new SwingsError('config-missing', feePlan.reasons.join(' '));
-    const fee = feePlan.state === 'ready' ? evmFeeTransfer(request.account.address, request.from.address, feePlan.fee, feePlan.treasury) : null;
-    if (fee && !raw.balanceShort) {
-      try {
-        const holds = sellNative
-          ? BigInt((await this.deps.rpc(request.chain, 'eth_getBalance', [request.account.address, 'latest'])) as string)
-          : BigInt((await this.deps.rpc(request.chain, 'eth_call', [{ to: request.from.address, data: '0x70a08231' + request.account.address.slice(2).toLowerCase().padStart(64, '0') }, 'latest'])) as string);
-        if (holds < request.amountIn) blockers.push('Your balance is too low to cover the swap and the Aretia fee.');
-      } catch {
-        blockers.push('Your balance could not be read, so the swap and the Aretia fee could not be checked.');
-      }
-    }
-    if (fee) warnings.push(`The Aretia fee of ${FEE_PERCENT} travels with the swap. A wallet that can batch asks you once; otherwise it asks for each step, and the fee is then a separate transaction sent before the swap: it is not refunded if you decline the swap or the swap fails.`);
-
-    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(quote.minOut, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, request.from.address, request.to.address) : null;
-    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
-    const feeAfter = sell?.state === 'ready' ? evmFeeTransfer(request.account.address, request.to.address, sell.fee, sell.treasury) : null;
-    if (feeAfter) warnings.push(`The Aretia fee of ${FEE_PERCENT} on a sale is taken from what it gives, right after the swap. A wallet that can batch sends both together; otherwise it asks for the fee once the swap is confirmed.`);
-    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker: request.account.address, approval, ...(fee ? { fee } : {}), ...(feeAfter ? { feeAfter } : {}), swap };
+    // The Aretia fee is inside the swap itself (0x's integrator fee): no separate fee transaction.
+    if (quote.costs.aretiaFee.amount > 0n) warnings.push(`The Aretia fee of ${FEE_PERCENT} is taken inside this one swap transaction; the amounts shown are after it.`);
+    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker: request.account.address, approval, swap, ...(quote.costs.aretiaFee.amount > 0n ? { feeInSwap: true } : {}) };
     return { quoteId: quote.id, chain: request.chain, payload, simulation: { ok: blockers.length === 0, blockers, warnings }, preparedAt: this.now() };
   }
 

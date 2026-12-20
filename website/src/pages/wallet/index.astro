@@ -3832,6 +3832,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   /* Dark mode, phones: the bottom bar is a lighter grey than the page, with a faint edge, so it does not sink into the list behind it. */
   @media (max-width: 720px) {
     :root[data-theme='dark'] .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { background: rgba(255, 255, 255, 0.1); }
+    /* Compact bar (owner 2026-12-20: "too tall"): 54 px instead of 66, smaller icons and names; More's circle matches. */
+    :root body .wapp:not([data-more-open]) .wapp__nav.wapp__nav { padding: 4px 0 4px 4px; }
+    :root body .wapp:not([data-more-open]) .wapp__nav > :is(button[data-nav], .wapp__nav-search) { min-height: 46px !important; padding: 4px 0 3px !important; gap: 2px !important; border-radius: 999px !important; }
+    :root body .wapp:not([data-more-open]) .wapp__nav > :is(button[data-nav], .wapp__nav-search) svg { width: 20px !important; height: 20px !important; }
+    :root body .wapp:not([data-more-open]) .wapp__nav > :is(button[data-nav], .wapp__nav-search, .wapp__more) .wapp__label { font-size: 10px !important; }
+    :root body .wapp:not([data-more-open]) .wapp__nav::before { inset: 0 66px 0 0; }
+    :root body .wapp:not([data-more-open]) .wapp__nav > .wapp__more.wapp__more { flex: 0 0 54px !important; width: 54px !important; height: 54px !important; min-height: 54px !important; margin: -4px 0 -4px 12px !important; gap: 1px; }
+    :root body .wapp:not([data-more-open]) .wapp__nav > .wapp__more .wapp__more-logo { width: 20px; height: 20px; }
     :root[data-theme='dark']:root body .nav.nav--wallet.nav--wallet { background: #24262e !important; border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important; }
     /* More stands alone (owner 2026-12-20, like fomo): the four tabs sit in one pill and More is its own round button beside it.
        The bar itself is see-through; the pill is drawn behind the four tabs, and More carries its own circle. */

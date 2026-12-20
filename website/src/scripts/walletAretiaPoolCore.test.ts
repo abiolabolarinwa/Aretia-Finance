@@ -241,10 +241,10 @@ describe('the flag, the program and the words', () => {
     const c = aretiaPoolCost(7_000_000n);
     expect(c).toEqual({ aretiaFee: ARETIA_POOL_FEE_LAMPORTS, network: 7_000_000n, total: 57_000_000n });
   });
-  it('never calls a pool safe, says it is unaudited, and says what the lock and the split mean', () => {
+  it('never calls a pool safe, says it is on a test network, and says what the lock and the split mean', () => {
     const params: CreateParams = { creator: CREATOR, mint: MINT, x0: 1n, y0: 0n, l0: 1n, feeBps: 100, lock: true, sniperBps: 2500, decaySecs: 900, vx0: 0n };
     const text = aretiaPoolDisclosures(params).map((d) => d.text).join(' ');
-    expect(text).toMatch(/not been independently audited/);
+    expect(text).toMatch(/test network only/);
     expect(text).toMatch(/locked for good/);
     expect(text).toMatch(/Aretia keeps 20%/);
     expect(text).toMatch(/Jupiter/);

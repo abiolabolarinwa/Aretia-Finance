@@ -220,10 +220,10 @@ describe('reading the chain', () => {
 });
 
 describe('what the page tells people', () => {
-  it('never calls anything safe, and says the contract is unaudited every time', () => {
+  it('never calls anything safe, and carries no audit claim', () => {
     for (const k of ['create', 'buy', 'sell', 'add', 'remove', 'claim', 'lock'] as const) {
       const text = evmPoolDisclosures(k, 'ETH').map((d) => d.text).join(' ');
-      expect(text).toMatch(/audited/);
+      expect(text).not.toMatch(/audited/);
       expect(text).not.toMatch(/\bsafe\b|guarantee|risk-free/i);
     }
     expect(evmPoolDisclosures('create', 'ETH').map((d) => d.text).join(' ')).toMatch(/20% of it is owed to Aretia/);

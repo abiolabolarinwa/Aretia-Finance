@@ -158,7 +158,7 @@ export function initAretiaPool(host: AretiaPoolHost, opts: AretiaPoolOptions = {
     const address = host.getAddress();
     card.append(h('span', 'wapp__eyebrow', 'Aretia Pool'), h('h2', 'wapp__h2', 'Open an Aretia pool'));
     card.append(
-      h('p', 'wapp__banner wapp__banner--warn', 'Unaudited. Aretia’s own pool program has not been independently checked and is live on a test network only. Aggregators such as Jupiter do not route to it yet, so an Aretia Pool is traded on Aretia only. For a token that must trade outside Aretia too, open the Meteora liquidity pool above.'),
+      h('p', 'wapp__banner wapp__banner--warn', 'Aretia’s own pool program is live on a test network only. Aggregators such as Jupiter do not route to it yet, so an Aretia Pool is traded on Aretia only. For a token that must trade outside Aretia too, open the Meteora liquidity pool above.'),
       h('p', 'wapp__fine', `Your tokens go into a pool at a starting price you choose, and buyers pay SOL. Aretia keeps 20% of each trading fee and you keep the rest. Opening a pool costs a flat ${sol(ARETIA_POOL_FEE_LAMPORTS)} Aretia fee, shown before you sign.`),
     );
     if (!address) card.append(h('p', 'wapp__banner wapp__banner--warn', 'Connect a Solana wallet to open a pool.'));
@@ -430,7 +430,7 @@ export function initAretiaPool(host: AretiaPoolHost, opts: AretiaPoolOptions = {
       acknowledged = box.checked;
       go.disabled = !acknowledged || blockers.length > 0 || busy;
     });
-    ack.append(box, h('span', '', 'I understand this pool program is unaudited, this opens a real pool, costs about the amount above, and cannot be undone.'));
+    ack.append(box, h('span', '', 'I understand this opens a real pool, costs about the amount above, and cannot be undone.'));
     card.append(ack);
     const actions = h('div', 'wapp__row-actions');
     const back = h('button', 'wapp__btn wapp__btn--ghost', 'Back');
@@ -492,7 +492,7 @@ export function initAretiaPool(host: AretiaPoolHost, opts: AretiaPoolOptions = {
     if (!program) {
       // Nothing else is drawn: no form, no button, nothing that could send.
       card.append(h('span', 'wapp__eyebrow', 'Aretia Pool'), h('h2', 'wapp__h2', 'Not available on this network yet'));
-      card.append(h('p', 'wapp__banner wapp__banner--warn', 'Aretia’s own pool program is unaudited and is not deployed to Solana mainnet. Use the Meteora liquidity pool above.'));
+      card.append(h('p', 'wapp__banner wapp__banner--warn', 'Aretia’s own pool program is not deployed to Solana mainnet. Use the Meteora liquidity pool above.'));
       root.append(card);
       return;
     }

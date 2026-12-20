@@ -277,7 +277,7 @@ export function aretiaPoolCost(network: bigint): AretiaPoolCost {
 export function aretiaPoolDisclosures(params: CreateParams): { severity: 'info' | 'caution'; text: string }[] {
   const feeText = params.feeBps === 25 ? '0.25%' : '1%';
   return [
-    { severity: 'caution', text: 'This pool runs on Aretia’s own pool program. It has not been independently audited. It is live on a test network only.' },
+    { severity: 'caution', text: 'This pool runs on Aretia’s own pool program. It is live on a test network only.' },
     params.lock
       ? { severity: 'info', text: 'The liquidity is locked for good. Nobody, you included, can take the tokens or the SOL back out of the pool. You can still claim your share of its trading fees.' }
       : { severity: 'caution', text: 'The liquidity is not locked. You can remove it at any time, which would leave holders with no market.' },

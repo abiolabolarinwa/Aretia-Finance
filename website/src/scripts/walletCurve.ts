@@ -596,7 +596,7 @@ export function initCurve(host: CurveHost, opts: CurveOptions = {}): CurveCard {
     card.append(h('h2', 'wapp__h2', 'Sell on a bonding curve'));
     if (!program) {
       card.append(
-        h('p', 'wapp__banner wapp__banner--warn', 'Not live on Solana mainnet. The curve program is built and tested, but it has not been independently audited, so it is not deployed to mainnet and this page does not send anything.'),
+        h('p', 'wapp__banner wapp__banner--warn', 'Not live on Solana mainnet. The curve program is built and tested, but it is not deployed to mainnet yet, and this page does not send anything.'),
       );
       root.append(card);
       return;

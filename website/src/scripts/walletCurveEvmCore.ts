@@ -426,7 +426,6 @@ export function evmCurvePreview(form: Pick<EvmCurveForm, 'tokenAmount' | 'target
 }
 
 export function evmCurveDisclosures(kind: 'create' | 'buy' | 'sell' | 'graduate' | 'abort' | 'rescue', symbol: string): { severity: 'info' | 'caution'; text: string }[] {
-  const unaudited = { severity: 'caution' as const, text: 'The curve contract is new and has not been independently audited. Do not put in more than you can lose entirely.' };
   const fee = { severity: 'info' as const, text: `Aretia takes ${EVM_FEE_BPS / 100}% of the ${symbol} side of every trade, paid in the same transaction. Nothing else is taken.` };
   switch (kind) {
     case 'create':
@@ -435,31 +434,27 @@ export function evmCurveDisclosures(kind: 'create' | 'buy' | 'sell' | 'graduate'
         { severity: 'info', text: `When every token on the curve is sold, the ${symbol} raised and the tokens set aside open a liquidity pool, and the pool’s liquidity is locked for good.` },
         { severity: 'caution', text: 'If nobody buys, the curve stays open. Anyone who bought can sell back to it, at the price of the curve, minus the fee each way.' },
         fee,
-        unaudited,
       ];
     case 'buy':
       return [
         { severity: 'info', text: `You pay the ${symbol} amount above. The price rises as tokens sell, and the page shows the least you will accept. If your payment would buy more than is left, only what is left is bought and the rest is sent back.` },
         { severity: 'caution', text: 'You can sell back while the curve is open, but you get back less than you paid: the fee is taken each way, and the price may have moved.' },
         fee,
-        unaudited,
       ];
     case 'sell':
-      return [{ severity: 'info', text: 'Two transactions: first you approve exactly the tokens you are selling, then the curve takes them and pays you at its current price, less the fee. The page shows the least you will accept.' }, fee, unaudited];
+      return [{ severity: 'info', text: 'Two transactions: first you approve exactly the tokens you are selling, then the curve takes them and pays you at its current price, less the fee. The page shows the least you will accept.' }, fee];
     case 'graduate':
       return [
         { severity: 'info', text: `Anyone can do this once the curve has sold out. It puts the ${symbol} raised and the pool tokens into the exchange as a new pool and sends the liquidity to the dead address, so nobody can ever take it out.` },
         { severity: 'caution', text: 'Creating the pool costs a lot of network gas, and you pay it. If a pool for this token already exists at another price this fails; after seven days anyone can unwind the curve so holders can sell back.' },
-        unaudited,
       ];
     case 'abort':
-      return [{ severity: 'info', text: 'The curve sold out but never moved into a pool. This reopens selling (not buying), so holders can sell back along the curve.' }, unaudited];
+      return [{ severity: 'info', text: 'The curve sold out but never moved into a pool. This reopens selling (not buying), so holders can sell back along the curve.' }];
     case 'rescue':
       return [
         { severity: 'info', text: `Someone made this token's pool on the exchange before the curve could, and left a few coins or tokens in it, which blocks the normal move into a pool. Aretia's rescue helper repairs that pool to the curve's own price and moves the curve into it, all in one transaction, so nobody can block it again in between.` },
         { severity: 'info', text: `You pay at most the ${symbol} and tokens shown. Anything not needed comes back to you in the same transaction, and so does anything the repair takes out of the pre-made pool. The curve's own checks still apply: it only moves into a pool at its own price.` },
-        { severity: 'caution', text: 'The rescue helper is new and has not been independently audited. It holds nothing, has no owner, and can only take tokens from your own wallet, up to the amount you approve.' },
-        unaudited,
+        { severity: 'caution', text: 'The rescue helper holds nothing, has no owner, and can only take tokens from your own wallet, up to the amount you approve.' },
       ];
   }
 }

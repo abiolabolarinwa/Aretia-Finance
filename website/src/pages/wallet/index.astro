@@ -10,7 +10,7 @@ interface StatusRow { network: string; state: string; tone: Tone }
 const carbonRows: StatusRow[] = [
   { network: 'Issue, approve, reconcile, retire workflow', state: 'Built, simulated', tone: 'on' },
   { network: 'Connection to a real registry', state: 'None', tone: 'off' },
-  { network: 'Token contract on a network', state: 'Not deployed, not audited', tone: 'off' },
+  { network: 'Token contract on a network', state: 'Not deployed', tone: 'off' },
   { network: 'Live carbon credits', state: 'None', tone: 'off' },
 ];
 const carbonSteps = [
@@ -23,7 +23,6 @@ const carbonSteps = [
 ];
 const carbonNeeds = [
   'A carbon registry willing to work with us, with its own documentation, credentials and written approval.',
-  'An independent security audit of the token contract and the key management.',
   'Legal and data-protection review, and approval of the issuance and retirement workflows.',
 ];
 

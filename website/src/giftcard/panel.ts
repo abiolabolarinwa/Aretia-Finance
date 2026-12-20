@@ -6,7 +6,7 @@
  * Nothing on this page decides a money status. Every "funded", "accepted", "declined", "cancelled" or "refunded" shown comes from the
  * server, which reads it back from the chain at a confirmed depth (api/_giftcard.ts). The page only asks it to look again.
  */
-import { ProfileClient, ProfileError, type FoundProfile, type ProfileSession } from '../profile/client.js';
+import { PROFILE_EVENT, ProfileClient, ProfileError, type FoundProfile, type ProfileSession } from '../profile/client.js';
 import { checkUsername } from '../profile/username.js';
 import { browserStorage } from '../swings/history.js';
 import { GiftClient, inviteLink, type InviteView, type GiftView, type GiftStats, type Notice, type SignValues, type GiftEvent } from './client.js';
@@ -234,6 +234,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   }
   /** One automatic attempt per visit with the wallet Aretia is already signed in with; a button after that. */
   let autoTried = false;
+  let profileWatch = false;
   async function signInBox(): Promise<HTMLElement> {
     const box = el('div', { class: 'gc-wallets' });
     const w = await import('./wallet.js');
@@ -253,11 +254,13 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       let watchStarted = false;
       return box;
     }
-    box.append(el('p', { class: 'gc-muted', text: `Signed in to Aretia as ${short(c.address)}. Confirm once (a free message, not a transaction) to open GiftCard.` }), btn('Continue', 'gc-btn gc-btn--solid', () => void signInWith(async () => c)));
     if (!autoTried) {
       autoTried = true;
+      box.append(el('p', { class: 'gc-muted', text: 'Opening GiftCard…' }));
       void signInWith(async () => c);
+      return box;
     }
+    box.append(el('p', { class: 'gc-muted', text: `Signed in to Aretia as ${short(c.address)}. Your wallet did not confirm; try again to open GiftCard.` }), btn('Try again', 'gc-btn gc-btn--solid', () => void signInWith(async () => c)));
     return box;
   }
   /** The card shop: one fixed-value card per tier. Picking one starts a gift with that amount and design. */
@@ -1120,6 +1123,19 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         void api.networks().then((n) => { networks = n; if (screen.kind === 'home') draw(); }).catch(() => undefined);
       }
       session = profiles.saved();
+      if (!session) autoTried = false; // each visit uses the signed-in wallet again, without a button
+      if (!profileWatch) {
+        profileWatch = true;
+        // The app signs in to Aretia in the background (profile/onboard.ts): GiftCard opens as soon as that session exists.
+        window.addEventListener(PROFILE_EVENT, () => {
+          const s = profiles.saved();
+          if (s && !session) {
+            session = s;
+            void loadHome();
+            draw();
+          }
+        });
+      }
       const code = /^#\/giftcard\/invite\/([a-z0-9]{10})/.exec(hash)?.[1];
       if (code) {
         pendingInvite = code;

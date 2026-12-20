@@ -60,6 +60,35 @@ export async function handleTrades(input: TokensInput): Promise<TokensOutput> {
     return ok(own, false);
   }
 
-  // Nothing stored for this pool yet: an empty table, never an outside service.
-  return ok(hit?.trades ?? [], false);
+  const url = `https://api.geckoterminal.com/api/v2/networks/${GECKO_NETWORK[chain]}/pools/${encodeURIComponent(pool)}/trades`;
+  // Visitors asking for the same pool at once share one upstream request.
+  let pending = inFlight.get(key);
+  if (!pending) {
+    pending = (async () => {
+      let res = await input.fetchImpl(url, { headers: { accept: 'application/json' } });
+      // One retry for a server error. A 429 is not retried: a source that is rate-limiting stays that way for far longer than
+      // a retry waits, so retrying only delays the answer (the page falls back to reading the source itself).
+      if (res.status >= 500) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        res = await input.fetchImpl(url, { headers: { accept: 'application/json' } });
+      }
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error(`source ${res.status}`);
+      return parseTrades(await res.json(), token);
+    })().finally(() => inFlight.delete(key));
+    inFlight.set(key, pending);
+  }
+  try {
+    const trades = await pending;
+    if (answers.size >= MAX_ENTRIES) answers.clear();
+    answers.set(key, { at: input.now, trades });
+    return ok(trades, false);
+  } catch (e) {
+    // The source refused or failed: the last good answer is better than a blank table, and it is marked as old.
+    if (hit && input.now - hit.at < STALE_MS) return ok(hit.trades, true);
+    // Say what the source answered (a status number, or null when it could not be reached), so a failure can be diagnosed
+    // from the response instead of guessed at.
+    const status = /source (\d+)/.exec(e instanceof Error ? e.message : '')?.[1];
+    return json(502, { error: 'source', upstream: status ? Number(status) : null }, headers);
+  }
 }

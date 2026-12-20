@@ -97,7 +97,7 @@ async function symbolsFor(mints: readonly string[]): Promise<Map<string, string>
 /** Hourly SOL/USD candles that reach back from just after `newest`. Empty when the lookup fails; the dollar figure is then left out, not guessed. */
 async function solCandles(newest: number): Promise<Candle[]> {
   try {
-    const url = `/api/swings-ohlcv?source=aretia&chain=solana&pool=${SOL_USDC_POOL}&tf=hour&agg=1&limit=1000&currency=usd&before=${newest + HOUR}`;
+    const url = `https://api.geckoterminal.com/api/v2/networks/solana/pools/${SOL_USDC_POOL}/ohlcv/hour?limit=1000&currency=usd&before_timestamp=${newest + HOUR}`;
     const res = await fetch(url);
     if (!res.ok) return [];
     const body = (await res.json()) as { data?: { attributes?: { ohlcv_list?: unknown } } };

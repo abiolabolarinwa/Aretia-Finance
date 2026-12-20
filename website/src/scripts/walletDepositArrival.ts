@@ -25,6 +25,8 @@ export interface Arrival {
   amount: number;
   usd: number | null;
   icon: string | null;
+  /** The whole balance of this token now, after the arrival. */
+  total?: number;
 }
 
 /** Notes the wallet's balances now; returns what rose since last seen (none on the first sighting). Pure but for the store. */
@@ -56,7 +58,7 @@ export function noteArrivals(wallet: string, now: Seen[], store: Store | null): 
     if (out.some((a) => a.id === h.id)) continue;
     const usd = h.value !== null && next[h.id] > 0 ? (h.value * rise) / next[h.id] : null;
     if (usd !== null && usd < 0.01) continue;
-    out.push({ id: h.id, symbol: h.symbol, amount: rise, usd, icon: h.icon });
+    out.push({ id: h.id, symbol: h.symbol, amount: rise, usd, icon: h.icon, total: next[h.id] });
   }
   return out;
 }
@@ -69,8 +71,8 @@ export function showArrivals(list: Arrival[]): void {
   void Promise.all([import('./walletPopups'), import('./walletDeposit')]).then(([p, d]) => {
     for (const a of list.slice(0, 3)) {
       const usdc = a.symbol === 'USDC';
-      const title = `You received ${fmt(a.amount)} ${a.symbol}`;
-      const detail = usdc ? 'Move it to Perps to start trading.' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.';
+      const title = usdc ? `You have ${fmt(a.total ?? a.amount)} USDC in Spot` : `You received ${fmt(a.amount)} ${a.symbol}`;
+      const detail = usdc ? 'Do you want to move it to Perps to start trading?' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.';
       // Also in the phone's notification shade (in the app); tapping it opens the token when it is a Solana one.
       toShade({ title, body: detail, token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a.id) ? { chain: 'solana', address: a.id } : null });
       p.showPop({
@@ -80,7 +82,7 @@ export function showArrivals(list: Arrival[]): void {
         icon: a.icon,
         sticky: usdc,
         ms: 8000,
-        buttons: usdc ? [{ label: 'Move to Perps', primary: true, run: d.moveToPerps }] : undefined,
+        buttons: usdc ? [{ label: 'Yes', primary: true, run: d.moveToPerps }, { label: 'No', run: () => undefined }] : undefined,
       });
     }
   });

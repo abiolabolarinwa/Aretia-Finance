@@ -340,7 +340,7 @@ export class AretiaRouter {
   static preferOwn(routes: readonly Quote[]): Quote[] {
     // One transaction, nothing else asked (owner 2026-12-20): Aretia's own EVM router cannot take the Aretia fee inside its swap, so a
     // route of it that carries the fee goes after any route that takes the fee inside the swap (0x). It stays as the last choice, for
-    // tokens nothing else routes; it is then sent only by a wallet that sends all its steps in one confirmation (chains/evm.ts).
+    // tokens nothing else routes; a wallet that cannot batch then confirms the fee separately (owner: "Allow second prompt").
     const needsSeparateFee = (q: Quote): boolean => q.providerId === 'aretia' && q.costs.aretiaFee.amount > 0n;
     const own = routes.filter((q) => q.providerId.startsWith('aretia') && !needsSeparateFee(q));
     const others = routes.filter((q) => !q.providerId.startsWith('aretia'));

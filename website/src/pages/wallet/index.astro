@@ -3833,6 +3833,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   /* Dark mode, phones: the bottom bar is a lighter grey than the page, with a faint edge, so it does not sink into the list behind it. */
   @media (max-width: 720px) {
     :root[data-theme='dark'] .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { background: rgba(255, 255, 255, 0.1); }
+    :root[data-theme='dark']:root body .nav.nav--wallet.nav--wallet { background: #24262e !important; border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important; }
+    /* More stands alone (owner 2026-12-20, like fomo): the four tabs sit in one pill and More is its own round button beside it.
+       The bar itself is see-through; the pill is drawn behind the four tabs, and More carries its own circle. */
+    :root body .wapp:not([data-more-open]) .wapp__side.wapp__side { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; }
+    .wapp:not([data-more-open]) .wapp__nav { position: relative; padding: 6px 0 6px 6px; }
+    .wapp:not([data-more-open]) .wapp__nav::before { content: ''; position: absolute; inset: 0 82px 0 0; z-index: -1; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 999px; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06); }
+    :root body .wapp:not([data-more-open]) .wapp__nav > .wapp__more.wapp__more { flex: 0 0 66px; width: 66px; height: 66px; min-height: 66px; margin-left: 16px; padding: 0; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 50% !important; box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.06); }
+    :root[data-theme='dark'] .wapp:not([data-more-open]) .wapp__nav::before, :root[data-theme='dark'] body .wapp:not([data-more-open]) .wapp__nav > .wapp__more.wapp__more { background: #24262e; border-color: rgba(255, 255, 255, 0.12); box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.6); }
     :root[data-theme='dark'] .wapp__side { background: #24262e !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px -10px rgba(0, 0, 0, 0.6) !important; }
   }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) {

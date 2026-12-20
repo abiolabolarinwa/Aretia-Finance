@@ -26,7 +26,6 @@ import { CHAIN_IDS, CHAINS, isChainId, type ChainId } from '../swings/core/types
 import { initWalletLock } from './walletLock';
 import { initNotifications } from './walletNotifications';
 import { initWalletConnectSolana } from './solanaWc';
-import { initWalletDeeplinks } from './walletDeeplink';
 import { initMoreSheet } from './walletMoreSheet';
 import { initLaunchSteps } from './launchSteps';
 import { initInsights, openInsight } from './walletInsights';
@@ -2039,7 +2038,8 @@ export function initWalletApp(): void {
   // Inside the Aretia app only: lets phone wallets connect through WalletConnect (no effect on the website).
   initWalletConnectSolana();
   // Inside the Aretia app only: Phantom and Solflare connect and sign through their own app links (no effect on the website).
-  initWalletDeeplinks();
+  // Phone-app only: the Phantom/Solflare return links load only inside the app, so the website never downloads them.
+  if (isNativeApp()) void import('./walletDeeplink').then((m) => m.initWalletDeeplinks()).catch(() => undefined);
   // MetaMask and other Ethereum-style wallets connect from the main Connect picker too (walletEvmConnect.ts), and come back on the next visit.
   const evmConnect = initEvmConnect({
     session: evmSession,

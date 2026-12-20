@@ -2481,7 +2481,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='social'] { order: 4; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
     /* When the current section lives under More, More is the pill */
-    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='social'], [data-nav='perps'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
+    .wapp__nav:has(> button:not([data-nav='dashboard'], [data-nav='swings'], [data-nav='send'], [data-nav='perps'], .wapp__more)[aria-current='page']) .wapp__more { color: #fff; background: var(--color-brand); }
     /* More open: every section as a grid sheet, icons with names */
     .wapp[data-more-open] .wapp__side { padding: 16px 10px 10px; border-radius: 24px; }
     .wapp[data-more-open] .wapp__nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -3830,6 +3830,11 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   @media (max-width: 720px) and (prefers-reduced-transparency: reduce) {
     .nav.nav--wallet, .wapp__side, .wapp-search-fab, .wapp-tp__dock { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--color-bg) !important; }
   }
+  /* Dark mode, phones: the bottom bar is a lighter grey than the page, with a faint edge, so it does not sink into the list behind it. */
+  @media (max-width: 720px) {
+    :root[data-theme='dark'] .wapp:not([data-more-open]) .wapp__nav > button[aria-current='page'] { background: rgba(255, 255, 255, 0.1); }
+    :root[data-theme='dark'] .wapp__side { background: #24262e !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px -10px rgba(0, 0, 0, 0.6) !important; }
+  }
   @media (max-width: 720px) and (prefers-reduced-motion: reduce) {
     :is(.wapp__btn, .wapp__chip--btn, .wapp-tp__tab, .wsb__item, .wst__row, .wapp-af__main, .wapp-tp__sell, .wapp-tp__buy):active { transform: none; }
   }
@@ -4139,6 +4144,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='swings'] { order: 2; }
     .wapp:not([data-more-open]) .wapp__nav > [data-nav='social'] { order: 4; }
     .wapp:not([data-more-open]) .wapp__nav > .wapp__more { order: 5; }
+    /* Five tabs, like pump.fun and fomo (owner 2026-12-20): Home, Discover, Perps, Search, More. Social is in the More menu. */
+    .wapp:not([data-more-open]) .wapp__nav > [data-nav='social'] { display: none; }
     .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) { flex: 1 1 0; flex-direction: column; gap: 3px; min-width: 0; min-height: 54px; padding: 6px 0 4px; border-radius: 18px; }
     .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) .wapp__label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; font-size: 11px; font-weight: 600; letter-spacing: 0; }
     .wapp:not([data-more-open]) .wapp__nav > button:is([data-nav='dashboard'], [data-nav='swings'], [data-nav='perps'], [data-nav='social']) svg { width: 22px; height: 22px; }

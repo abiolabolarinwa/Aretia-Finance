@@ -1,7 +1,6 @@
 import { initLaunch } from './walletLaunch';
 import { initPool } from './walletPool';
 import { initCurve } from './walletCurve';
-import { initOrders } from './walletOrders';
 import { initAretiaPool } from './walletAretiaPool';
 import { initLaunchHub, type LaunchHub } from './walletLaunchHub';
 import { initLaunchBox } from './walletLaunchBox';
@@ -33,7 +32,6 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
   const base = { getAddress: host.getAddress, refreshWallet: host.refreshWallet };
   const pool = initPool(base);
   const curve = initCurve(base);
-  const orders = initOrders(base);
   const aretiaPool = initAretiaPool(base);
   let launchHub: LaunchHub | null = null;
   // Featured launches on the Launch page (drawn only while something is featured today).
@@ -53,7 +51,6 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
     },
     onNetwork: (n) => {
       curve.setActive(n === 'solana');
-      orders.setActive(n === 'solana');
       aretiaPool.setActive(n === 'solana');
     },
     offerPool: (mint) => pool.offer(mint),
@@ -85,7 +82,6 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
       launch.onShow();
       pool.onShow();
       curve.onShow();
-      orders.onShow();
       launchHub ??= initLaunchHub(launch, {
         curveOn: curve.present,
         onPools: () => yourPools.onShow(),
@@ -93,7 +89,6 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
           launch.onWalletChange();
           pool.onWalletChange();
           curve.onWalletChange();
-          orders.onWalletChange();
         },
       });
       launchHub?.onShow();
@@ -103,7 +98,6 @@ export function initLaunchCluster(host: LaunchClusterHost): LaunchCluster {
       yourPools.onWalletChange();
       pool.onWalletChange();
       curve.onWalletChange();
-      orders.onWalletChange();
     },
   };
 }

@@ -164,6 +164,8 @@ export async function searchTokens(query: string): Promise<TokenInfo[]> {
 // ---------------------------------------------------------------- planning
 
 export interface SwapPlan {
+  /** The Aretia fee on a sale, in the output's raw units, sent after the swap; absent for none. */
+  sellFeeRaw?: bigint;
   /** Aretia's fee payer pays the network fee; the wallet pays it back (gasCharge, 6 decimals) in gasChargeSymbol. Sent through /api/sponsor. */
   sponsored?: boolean;
   gasCharge?: bigint;
@@ -211,6 +213,8 @@ export interface PlanArgs {
   quote?: Quote;
   /** Overrides the Trade tab's fee rate. Aretia Swings passes 0n: it carries no 1% fee (see swings/core/fee.ts). */
   feeBps?: bigint;
+  /** The Aretia fee on a sale (core/fee.ts `planSellFee`): basis points of the minimum received, sent from the output after the swap. */
+  sellFeeBps?: bigint;
 }
 
 function bytesFromBase64(b64: string): Uint8Array {
@@ -378,6 +382,20 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
       );
     }
   }
+  // The Aretia fee on a sale: 0.58% of the minimum received, sent from what the swap gave to Aretia's fee wallet, after the swap (and after
+  // any gas-free charge has been placed, which leaves wallet-paid SOL transfers out: this one is added afterwards on purpose).
+  let sellFeeRaw = 0n;
+  if (args.sellFeeBps && args.sellFeeBps > 0n && fee === 0n) {
+    sellFeeRaw = (quote.minOut * args.sellFeeBps) / 10_000n;
+    if (sellFeeRaw > 0n) {
+      if (outIsSol) instructions.push(solTransferInstruction(web3, args.user, SWAP_FEE_WALLET, sellFeeRaw));
+      else if (outInfo && outAta) {
+        const feeAta = ataAddress(web3, SWAP_FEE_WALLET, args.to.mint, outInfo.program);
+        if ((await fetchAccount(feeAta)) === null) instructions.push(createAtaIdempotentInstruction(web3, sponsor ? sponsor.payer : args.user, feeAta, SWAP_FEE_WALLET, args.to.mint, outInfo.program));
+        instructions.push(transferCheckedInstruction(web3, outInfo.program, outAta, args.to.mint, feeAta, args.user, sellFeeRaw, args.to.decimals));
+      } else sellFeeRaw = 0n;
+    }
+  }
   const message = new web3.TransactionMessage({ payerKey: sponsor ? new web3.PublicKey(sponsor.payer) : new web3.PublicKey(args.user), recentBlockhash: blockhashResult.value.blockhash, instructions }).compileToV0Message(tables);
   const transaction = new web3.VersionedTransaction(message);
   try {
@@ -449,7 +467,8 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     inputIsSol: inIsSol,
     outputIsSol: outIsSol,
     amountIn: args.amountRaw,
-    minOut: quote.minOut,
+    // What arrives after the Aretia fee on a sale.
+    minOut: quote.minOut - sellFeeRaw,
     sim,
     overheadLamports: SWAP_SOL_OVERHEAD_LAMPORTS + (opensFeeAccount ? SWAP_FEE_ACCOUNT_RENT_LAMPORTS : 0n),
   });
@@ -461,6 +480,7 @@ export async function planSwap(args: PlanArgs): Promise<SwapPlan> {
     blockers: [...blockers, ...verdict.problems],
     priorityFeeLamports: built.prioritizationFeeLamports ?? 0,
     feeRaw,
+    ...(sellFeeRaw > 0n ? { sellFeeRaw } : {}),
     opensFeeAccount,
     opensOutputAccount: outIdx >= 0 && tokenAmount(pre.value[outIdx]) === null,
     plannedAt: Date.now(),

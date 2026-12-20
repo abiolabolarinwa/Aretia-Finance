@@ -9,7 +9,7 @@ export interface ExecutionSummary {
   network: Cost | null;
   /** 3. DEX / provider cost. Null = not itemised. */
   provider: Cost | null;
-  /** 4. The Aretia fee, in the asset the user is paying with. */
+  /** 4. The Aretia fee: in the asset the user pays with, or on a sale, in the asset received (taken from what the sale gives). */
   aretiaFee: { state: 'off' | 'blocked' | 'ready'; amount: bigint; reasons: string[]; /** When state is 'off': switched off, or the swap is paid with a token that carries no fee (a sale). */ offBecause?: 'policy' | 'token' };
   /** Whether signing may go ahead from the fee policy's point of view. */
   canProceed: boolean;
@@ -29,7 +29,7 @@ export function summarizeQuote(quote: Quote, config: AretiaFeeConfig = DEFAULT_F
   if (quote.costs.network === null) notes.push('The network fee was not reported for this quote.');
   if (fee.state === 'blocked') notes.push(...fee.reasons);
   const offBecause = fee.state === 'off' ? fee.offBecause : undefined;
-  if (fee.state === 'off') notes.push(offBecause === 'token' ? 'No Aretia fee on this swap: Aretia charges only when you pay with a coin or a stablecoin, so selling a token is free.' : 'No Aretia fee is charged on this swap.');
+  if (fee.state === 'off') notes.push(offBecause === 'token' ? 'No Aretia fee on this swap: neither side is a coin or a main stablecoin.' : 'No Aretia fee is charged on this swap.');
   const route = quote.route.legs.map((l) => l.venue || tokenKey(l.to));
   return {
     swap: { amountIn: quote.inAmount, expectedOut: quote.expectedOut, minOut: quote.minOut, priceImpactBps: quote.priceImpactBps, route },

@@ -3,6 +3,7 @@
  * rebuilt so Aretia's fee-payer wallet pays the network fee and any new token account's rent, and one more instruction pays Aretia back
  * in that stablecoin. The user signs it as usual; the server checks it, adds the fee payer's signature and sends it.
  */
+import { SWAP_FEE_WALLET } from '../../scripts/walletTools.js';
 import type * as Web3 from '@solana/web3.js';
 import type { SolRpc } from './raydiumCpmm.js';
 
@@ -82,7 +83,9 @@ export function sponsorTransaction(web3: typeof Web3, tx: Web3.VersionedTransact
   const out: Web3.TransactionInstruction[] = [];
   for (const ix of msg.instructions) {
     const program = ix.programId.toBase58();
-    if (program === SYSTEM_PROGRAM && ix.data.length >= 4 && readU32(ix.data, 0) === 2) continue;
+    // A SOL transfer from the wallet (a tip) cannot be paid by a wallet with no SOL, so it is left out; the Aretia fee on a sale for SOL,
+    // paid from the SOL the sale gave, to Aretia's fee wallet, stays.
+    if (program === SYSTEM_PROGRAM && ix.data.length >= 4 && readU32(ix.data, 0) === 2 && ix.keys[1]?.pubkey.toBase58() !== t.feeWallet && ix.keys[1]?.pubkey.toBase58() !== SWAP_FEE_WALLET) continue;
     if (program === ATA_PROGRAM) {
       creates += 1;
       out.push(new web3.TransactionInstruction({ programId: ix.programId, data: ix.data, keys: ix.keys.map((k, i) => (i === 0 ? { pubkey: payer, isSigner: true, isWritable: true } : k)) }));

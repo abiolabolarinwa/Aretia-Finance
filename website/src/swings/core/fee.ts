@@ -1,11 +1,12 @@
 /**
  * Aretia's economics live here and only here: no provider, adapter or screen may carry its own rate.
  *
- * Policy: Aretia charges 0.58% of the amount the user pays, on every listed network, when the swap is PAID with a network's own
- * coin (SOL, ETH, BNB, POL), that coin wrapped, or a main stablecoin (USDC, USDT, ...): see `core/feeAssets.ts`. Paying with
- * any other token (selling it) carries no fee. So the fee always arrives in an asset that is easy to sell, and swapping between two
- * of those assets (USDC to SOL, say) pays it too. It is taken out of the amount the user enters, so what the user spends is exactly
- * what they typed: the fee, plus the rest, which is what is swapped. The only other Aretia charge is the Move USDC fee below
+ * Policy: Aretia charges 0.58% on every listed network. A swap PAID with a network's own coin (SOL, ETH, BNB, POL), that coin
+ * wrapped, or a main stablecoin (USDC, USDT, ...) pays it out of the amount the user enters (`planAretiaFee`): what the user spends
+ * is exactly what they typed. A SALE, a token sold FOR one of those assets, pays it out of what the sale gives (`planSellFee`, owner
+ * 2026-12-20): 0.58% of the guaranteed minimum, sent to the fee address in the same transaction (Solana) or right after the swap
+ * (EVM), and the quote shows the amount received after it. A swap is charged once: from the input, or else from the output.
+ * Token-for-token swaps, where neither side is such an asset, carry no fee. So the fee always arrives in an asset that is easy to sell. The only other Aretia charge is the Move USDC fee below
  * (`MOVE_FEE_BPS`, 0.1% of every Circle CCTP move, taken in USDC on the source chain).
  *
  * `DEFAULT_FEE_CONFIG` is the neutral baseline (off) that tests and any code without an explicit choice get.
@@ -116,4 +117,22 @@ export function planAretiaFee(amountIn: bigint, chain: ChainId, config: AretiaFe
   if (reasons.length > 0) return { state: 'blocked', fee: 0n, net: amountIn, treasury: null, reasons };
   const fee = (amountIn * BigInt(config.policy.rateBps)) / 10_000n;
   return { state: 'ready', fee, net: amountIn - fee, treasury: c.treasuryAddress!, reasons: [] };
+}
+
+export type SellFeePlan = { state: 'off'; fee: 0n; treasury: null } | { state: 'blocked'; fee: 0n; treasury: null; reasons: string[] } | { state: 'ready'; fee: bigint; treasury: string };
+
+/**
+ * The Aretia fee on a SALE, taken from what the user receives: 0.58% of `minOut` (the amount the swap guarantees, so the fee can
+ * always be paid from it), rounded down. Only when the input carries no fee of its own (`planAretiaFee` is off because of the token)
+ * and the output is a coin, wrapped coin or main stablecoin; otherwise 'off', so a swap is never charged twice.
+ */
+export function planSellFee(minOut: bigint, chain: ChainId, config: AretiaFeeConfig, payAsset: string, receiveAsset: string): SellFeePlan {
+  validateFeeConfig(config);
+  const c: AretiaChainFeeConfig = config.chains[chain];
+  if (!config.policy.enabled || !c.enabled) return { state: 'off', fee: 0n, treasury: null };
+  if (isFeeAsset(chain, payAsset) || !isFeeAsset(chain, receiveAsset)) return { state: 'off', fee: 0n, treasury: null };
+  if (!c.treasuryAddress) return { state: 'blocked', fee: 0n, treasury: null, reasons: [`The Aretia fee address for ${chain} is not set up yet, so swaps on this network are paused.`] };
+  const fee = minOut > 0n ? (minOut * BigInt(config.policy.rateBps)) / 10_000n : 0n;
+  if (fee <= 0n) return { state: 'off', fee: 0n, treasury: null };
+  return { state: 'ready', fee, treasury: c.treasuryAddress };
 }

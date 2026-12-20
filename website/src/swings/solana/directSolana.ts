@@ -13,7 +13,7 @@
  */
 import type * as Web3 from '@solana/web3.js';
 import { ataAddress, createAtaIdempotentInstruction, solTransferInstruction, TOKEN_PROGRAM_ID, transferCheckedInstruction } from '../../scripts/walletTools.js';
-import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee } from '../core/fee.js';
+import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee, planSellFee } from '../core/fee.js';
 import { normalizeTokenRef } from '../core/token.js';
 import { SwingsError, type AretiaFeeConfig, type DexProvider, type PreparedSwap, type Quote, type SwapRequest, type TokenRef } from '../core/types.js';
 import type { ProviderHealth } from '../engine/health.js';
@@ -70,6 +70,8 @@ interface SolanaRaw {
   reasons: string[];
   /** The Aretia fee carried in the same transaction, when the fee policy is on: a transfer, in the asset being sold, to the fee address. */
   fee?: { amount: bigint; treasury: string; mint: string; native: boolean };
+  /** The Aretia fee on a sale, taken from what the sale gives, after the swap (core/fee.ts `planSellFee`). */
+  sellFee?: { amount: bigint; treasury: string; mint: string; native: boolean };
 }
 
 interface Leg {
@@ -169,7 +171,7 @@ export class DirectSolanaProvider implements DexProvider {
     };
   }
 
-  private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint; gasChargeOut?: boolean }> {
+  private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; postlude?: RouteBuildOptions['postlude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint; gasChargeOut?: boolean }> {
     const built = await this.buildPlain(web3, user, legs, o, blockhash);
     // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
     // Sells too (owner 2026-12-19): a token sold for USDC/USDT pays the fee back from what the sale gives, later in the same transaction.
@@ -191,8 +193,8 @@ export class DirectSolanaProvider implements DexProvider {
     return { ...built, transaction: s.transaction, gasCharge: s.charge, gasChargeOut: mint !== first };
   }
 
-  private buildPlain(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; priority?: number }, blockhash: string): Promise<BuiltRoute> {
-    return buildRouteTransaction(web3, { user, steps: legs.map((l) => this.stepOf(l, user)), nativeIn: o.nativeIn, nativeOut: o.nativeOut, closeWsol: o.closeWsol, recentBlockhash: blockhash, ...(o.priority !== undefined ? { priorityMicroLamports: o.priority } : {}), ...(o.tip ? { tip: o.tip } : {}), ...(o.prelude ? { prelude: o.prelude } : {}) });
+  private buildPlain(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; postlude?: RouteBuildOptions['postlude']; priority?: number }, blockhash: string): Promise<BuiltRoute> {
+    return buildRouteTransaction(web3, { user, steps: legs.map((l) => this.stepOf(l, user)), nativeIn: o.nativeIn, nativeOut: o.nativeOut, closeWsol: o.closeWsol, recentBlockhash: blockhash, ...(o.priority !== undefined ? { priorityMicroLamports: o.priority } : {}), ...(o.tip ? { tip: o.tip } : {}), ...(o.prelude ? { prelude: o.prelude } : {}), ...(o.postlude ? { postlude: o.postlude } : {}) });
   }
 
   /** A mint's decimals, read from the mint account itself (byte 44 for both token programs). */
@@ -489,6 +491,11 @@ export class DirectSolanaProvider implements DexProvider {
 
     const legs = this.finalLegs(chosen, minOut, slip);
     if (legs.some((l) => l.minOut <= 0n)) throw new SwingsError('no-route', 'The route pays too little to set a minimum.');
+    // A sale (a token sold for SOL or a main stablecoin) pays the Aretia fee from what it gives, after the swap.
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(minOut, 'solana', this.fee, from.address, to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const sellFee: SolanaRaw['sellFee'] = sell?.state === 'ready' ? { amount: sell.fee, treasury: sell.treasury, mint: to.address, native: isWsol(to) } : undefined;
+    const cut = sellFee?.amount ?? 0n;
 
     // The Aretia fee, taken in the same transaction: SOL for a swap that starts in SOL, otherwise USDC or USDT (paying with any other token carries no fee).
     const fee: SolanaRaw['fee'] = feePlan.state === 'ready' && feePlan.fee > 0n ? { amount: feePlan.fee, treasury: feePlan.treasury, mint: from.address, native: isWsol(from) } : undefined;
@@ -496,17 +503,17 @@ export class DirectSolanaProvider implements DexProvider {
     const label = (p: Plan): string => (p.shape === 'direct' ? p.legs[0]!.venue.name : p.shape === 'two-hop' ? 'two hops' : 'split');
     const compared = plans.slice(0, 5).map((p) => `${label(p)} pays ${p.amountOut}`).join('; ') + (plans.length > 5 ? `; and ${plans.length - 5} more that pay less` : '');
     const fetchedAt = this.now();
-    const raw: SolanaRaw = { shape: chosen.shape, legs, nativeIn: isWsol(from), nativeOut: isWsol(to), reasons: [`Compared: ${compared}.`, ...(read ? [`${read}.`] : []), ...chosen.reasons, ...(fee ? [`Aretia fee: ${fee.amount} (raw, ${FEE_PERCENT} of the amount entered) is sent to ${fee.treasury.slice(0, 6)}… in the same transaction, in ${fee.native ? 'SOL' : 'the stablecoin you are paying with'}.`] : [])], ...(fee ? { fee } : {}) };
+    const raw: SolanaRaw = { shape: chosen.shape, legs, nativeIn: isWsol(from), nativeOut: isWsol(to), reasons: [`Compared: ${compared}.`, ...(read ? [`${read}.`] : []), ...chosen.reasons, ...(fee ? [`Aretia fee: ${fee.amount} (raw, ${FEE_PERCENT} of the amount entered) is sent to ${fee.treasury.slice(0, 6)}… in the same transaction, in ${fee.native ? 'SOL' : 'the stablecoin you are paying with'}.`] : []), ...(sellFee ? [`Aretia fee: ${sellFee.amount} (raw, ${FEE_PERCENT} of the minimum you receive) is sent to ${sellFee.treasury.slice(0, 6)}… from what the sale gives, in the same transaction.`] : [])], ...(fee ? { fee } : {}), ...(sellFee ? { sellFee } : {}) };
     return {
       id: `aretia-sol:${fetchedAt}:${from.address.slice(0, 6)}:${to.address.slice(0, 6)}`,
       providerId: this.id,
       request: { ...req, amountIn: request.amountIn },
       inAmount: feePlan.net,
-      expectedOut: chosen.amountOut,
-      minOut,
+      expectedOut: chosen.amountOut - cut,
+      minOut: minOut - cut,
       priceImpactBps: chosen.impactBps,
       route: { legs: chosen.legs.map((l) => ({ venue: l.venue.name, from: l.tokenIn, to: l.tokenOut, shareBps: chosen.shape === 'split' ? Number((l.amountIn * 10_000n) / feePlan.net) : 10_000 })) },
-      costs: { network: null, provider: null, aretiaFee: fee ? { amount: fee.amount, asset: from } : { amount: 0n, asset: null } },
+      costs: { network: null, provider: null, aretiaFee: fee ? { amount: fee.amount, asset: from } : sellFee ? { amount: sellFee.amount, asset: to } : { amount: 0n, asset: null } },
       fetchedAt,
       expiresAt: fetchedAt + SOLANA_QUOTE_TTL_MS,
       raw,
@@ -626,9 +633,29 @@ export class DirectSolanaProvider implements DexProvider {
         };
       }
     }
+    // The Aretia fee on a sale: one transfer after the swap, from what it gave, to the fee address (its token account opened if new).
+    const sellFee = raw.sellFee;
+    let postlude: RouteBuildOptions['postlude'];
+    if (sellFee) {
+      warnings.push(`The Aretia fee of ${sellFee.amount} (raw, ${FEE_PERCENT}) is taken from what this sale gives, in this same transaction. The amount shown is what you receive after it.`);
+      if (sellFee.native && outputIsNativeNow) {
+        postlude = () => ({ ixs: [solTransferInstruction(web3, user, sellFee.treasury, sellFee.amount)], steps: [`Aretia fee: send ${sellFee.amount} lamports (${FEE_PERCENT}) of the SOL received to ${sellFee.treasury.slice(0, 6)}….`] });
+      } else {
+        const last = mainLegs[mainLegs.length - 1]!;
+        const program = last.venue.programFor(last.pool, sellFee.mint);
+        const decimals = await this.mintDecimals(sellFee.mint);
+        postlude = (accounts) => {
+          const dest = ataAddress(web3, sellFee.treasury, sellFee.mint, program);
+          return {
+            ixs: [createAtaIdempotentInstruction(web3, user, dest, sellFee.treasury, sellFee.mint, program), transferCheckedInstruction(web3, program, accounts[sellFee.mint]!, sellFee.mint, dest, user, sellFee.amount, decimals)],
+            steps: [`Aretia fee: send ${sellFee.amount} (raw, ${FEE_PERCENT}) of what you received to ${sellFee.treasury.slice(0, 6)}….`],
+          };
+        };
+      }
+    }
     // The blockhash and the going fee are read together, so the wait is one round trip, and as late as possible: a blockhash lasts about a minute.
     const [blockhash, priority] = await Promise.all([this.blockhash(), this.priorityFee()]);
-    const built = await this.build(web3, user, legs, { nativeIn: raw.nativeIn, nativeOut: raw.nativeOut, closeWsol, ...(protect ? { tip: { account: pickTipAccount(), lamports: tipLamports } } : {}), ...(prelude ? { prelude } : {}), ...(priority !== undefined ? { priority } : {}) }, blockhash);
+    const built = await this.build(web3, user, legs, { nativeIn: raw.nativeIn, nativeOut: raw.nativeOut, closeWsol, ...(protect ? { tip: { account: pickTipAccount(), lamports: tipLamports } } : {}), ...(prelude ? { prelude } : {}), ...(postlude ? { postlude } : {}), ...(priority !== undefined ? { priority } : {}) }, blockhash);
 
     // 3. Run the exact transaction through the real programs and judge it by what it does to the wallet.
     if (blockers.length === 0) {

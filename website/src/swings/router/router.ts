@@ -9,7 +9,7 @@
  *  - nothing is sent without an explicit confirmation naming the quote.
  */
 import { BUILD_TIMEOUT_MS, QUOTE_GRACE_MS, TRACK_INTERVAL_MS, TRACK_TIMEOUT_MS } from './budget.js';
-import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee } from '../core/fee.js';
+import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee, planSellFee } from '../core/fee.js';
 import { sameToken } from '../core/token.js';
 import { summarizeQuote, type ExecutionSummary } from '../core/summary.js';
 import {
@@ -227,7 +227,8 @@ export class AretiaRouter {
     // not answered when it ends is left out (and told to stop), so one slow provider never holds the price back.
     const problemsOf = (provider: DexProvider, quote: Quote): string[] => {
       const problems = this.executabilityProblems(quote, request);
-      if (!provider.carriesAretiaFee && planAretiaFee(request.amountIn, request.chain, this.feeConfig, request.from.address).state === 'ready') problems.push(`An outside route was found, but it cannot collect the ${FEE_PERCENT} Aretia fee, so Aretia does not offer it.`);
+      // A sale now pays the fee too (from what it gives), so an outside route that cannot collect it is refused for sales as well.
+      if (!provider.carriesAretiaFee && (planAretiaFee(request.amountIn, request.chain, this.feeConfig, request.from.address).state === 'ready' || planSellFee(quote.minOut, request.chain, this.feeConfig, request.from.address, request.to.address).state === 'ready')) problems.push(`An outside route was found, but it cannot collect the ${FEE_PERCENT} Aretia fee, so Aretia does not offer it.`);
       return problems;
     };
     const asked = active.map((p) => {

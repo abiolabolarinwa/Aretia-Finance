@@ -65,25 +65,13 @@ export function noteArrivals(wallet: string, now: Seen[], store: Store | null): 
 
 const fmt = (n: number): string => (n >= 1 ? n.toLocaleString(undefined, { maximumFractionDigits: 4 }) : n.toPrecision(3));
 
-/** Shows one pop-up per arrival; USDC offers Move to Perps. */
+/** One phone notification per arrival. The in-app Yes/No pop-up was removed so the same alert never shows twice. */
 export function showArrivals(list: Arrival[]): void {
-  if (!list.length) return;
-  void Promise.all([import('./walletPopups'), import('./walletDeposit')]).then(([p, d]) => {
-    for (const a of list.slice(0, 3)) {
-      const usdc = a.symbol === 'USDC';
-      const title = usdc ? `You have ${fmt(a.total ?? a.amount)} USDC in Spot` : `You received ${fmt(a.amount)} ${a.symbol}`;
-      const detail = usdc ? 'Do you want to move it to Perps to start trading?' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.';
-      // Also in the phone's notification shade (in the app); tapping it opens the token when it is a Solana one.
-      toShade({ title, body: detail, token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a.id) ? { chain: 'solana', address: a.id } : null });
-      p.showPop({
-        tone: 'up',
-        title,
-        detail,
-        icon: a.icon,
-        sticky: usdc,
-        ms: 8000,
-        buttons: usdc ? [{ label: 'Yes', primary: true, run: d.moveToPerps }, { label: 'No', run: () => undefined }] : undefined,
-      });
-    }
-  });
+  for (const a of list.slice(0, 3)) {
+    const usdc = a.symbol === 'USDC';
+    const title = usdc ? `You have ${fmt(a.total ?? a.amount)} USDC in Spot` : `You received ${fmt(a.amount)} ${a.symbol}`;
+    const detail = usdc ? 'Move it to Perps to start trading.' : a.usd !== null ? `About $${a.usd.toFixed(2)}` : 'Now in your wallet.';
+    // Tapping it opens the token when it is a Solana one.
+    toShade({ title, body: detail, token: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a.id) ? { chain: 'solana', address: a.id } : null });
+  }
 }

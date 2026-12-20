@@ -171,7 +171,7 @@ describe('which swaps carry the Aretia fee', () => {
     for (const id of Object.keys(CHAINS) as ChainId[]) expect(isFeeAsset(id, id === 'solana' ? WSOL : EVM_NATIVE_ADDRESS), id).toBe(true);
   });
 
-  it('says in the summary that selling a token is free, and why', () => {
+  it('says in the summary when no fee applies, and why', () => {
     const sell: Quote = {
       id: 'q2',
       providerId: 'test',
@@ -188,7 +188,7 @@ describe('which swaps carry the Aretia fee', () => {
     };
     const s = summarizeQuote(sell, live);
     expect(s.aretiaFee).toMatchObject({ state: 'off', offBecause: 'token' });
-    expect(s.notes.join(' ')).toMatch(/selling a token is free/);
+    expect(s.notes.join(' ')).toMatch(/No Aretia fee on this swap/);
     expect(s.canProceed).toBe(true);
   });
 });

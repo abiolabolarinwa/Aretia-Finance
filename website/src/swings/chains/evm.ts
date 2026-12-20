@@ -18,6 +18,8 @@ export interface EvmSwapPayload {
   permit2?: { tx: EvmTxRequest } | null;
   /** The Aretia fee: a transfer of the fee, in the asset being sold, to the fee address, sent just before the swap. */
   fee?: { tx: EvmTxRequest; token: string; amount: bigint; recipient: string } | null;
+  /** The Aretia fee on a sale: a transfer, in the asset received, to the fee address, sent right after the swap (core/fee.ts `planSellFee`). */
+  feeAfter?: { tx: EvmTxRequest; token: string; amount: bigint; recipient: string } | null;
   swap: EvmTxRequest;
   /**
    * A second swap that follows this one, for a route that has to go through a middle token (for example ETH to VIRTUAL, then
@@ -212,6 +214,8 @@ export class EvmChainAdapter implements ChainAdapter {
     const feeKey = this.feeKey(p);
     if (p.fee && feeDue) calls.push(p.fee.tx);
     calls.push(p.swap);
+    // The fee on a sale goes in the same all-or-nothing batch, after the swap, so it is paid only if the swap pays.
+    if (p.feeAfter) calls.push(p.feeAfter.tx);
     if (calls.length > 1 && this.wallet.sendBatch && this.wallet.supportsBatch && (await this.wallet.supportsBatch(this.chainId, p.taker).catch(() => false))) {
       await this.stillSame(p.taker);
       this.sent.add(quoteId);
@@ -261,6 +265,14 @@ export class EvmChainAdapter implements ChainAdapter {
     try {
       const hash = await this.send(p.swap, p.taker);
       if (feeKey) this.clearFeeWhenConfirmed(feeKey, hash);
+      if (p.feeAfter) {
+        // One at a time: the fee on a sale is sent only once the swap is confirmed, from what it gave.
+        const status = await this.waitForReceipt(hash);
+        if (status === 'confirmed') {
+          const feeHash = await this.send(p.feeAfter.tx, p.taker);
+          noteFeeTx(this.chain, feeHash);
+        }
+      }
       return hash;
     } catch (e) {
       if (e instanceof SwingsError && e.code === 'rejected') this.sent.delete(quoteId);

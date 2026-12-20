@@ -6,7 +6,7 @@
  */
 import type { EvmSwapPayload } from '../chains/evm.js';
 import { evmFeeTransfer } from '../chains/evmFee.js';
-import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee } from '../core/fee.js';
+import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee, planSellFee } from '../core/fee.js';
 import { encodeApprove } from '../chains/evm.js';
 import type { EvmRead } from '../chains/evmSession.js';
 import { normalizeTokenRef } from '../core/token.js';
@@ -169,6 +169,11 @@ export class DirectEvmProvider implements DexProvider {
     }
     const minOut = (expectedOut * BigInt(10_000 - request.slippageBps)) / 10_000n;
     if (minOut <= 0n) throw new SwingsError('no-route', 'The route pays too little to set a minimum.');
+    // A sale (a token sold for the coin or a main stablecoin) pays the Aretia fee from what it gives, right after the swap. The minimum
+    // stays the swap's own (it is in the calldata); what is shown as expected is after the fee.
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(minOut, chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, from.address, to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const sellCut = sell?.state === 'ready' ? sell.fee : 0n;
     const fetchedAt = this.now();
     const slip = BigInt(request.slippageBps);
     const v3split = best.v3split?.map((l) => ({ fee: l.fee, amountIn: l.amountIn, minOut: (l.out * (10_000n - slip)) / 10_000n }));
@@ -180,12 +185,12 @@ export class DirectEvmProvider implements DexProvider {
       providerId: this.id,
       request: { ...request, from, to },
       inAmount: amountIn,
-      expectedOut,
+      expectedOut: expectedOut - sellCut,
       ...(notes.length > 0 ? { notes } : {}),
       minOut,
       priceImpactBps: best.impactBps,
       route: { legs: best.v3split ? best.v3split.map((l) => ({ venue: `${venueName} ${l.fee / 10_000}%`, from: { chain, address: best.path[0]! }, to: { chain, address: best.path[1]! }, shareBps: Number((l.amountIn * 10_000n) / amountIn) })) : best.path.slice(0, -1).map((token, i) => ({ venue: venueName, from: { chain, address: token }, to: { chain, address: best.path[i + 1]! }, shareBps: 10_000 })) },
-      costs: { network: null, provider: null, aretiaFee: feePlan.fee > 0n ? { amount: feePlan.fee, asset: from } : { amount: 0n, asset: null } },
+      costs: { network: null, provider: null, aretiaFee: feePlan.fee > 0n ? { amount: feePlan.fee, asset: from } : sellCut > 0n ? { amount: sellCut, asset: to } : { amount: 0n, asset: null } },
       fetchedAt,
       expiresAt: fetchedAt + DIRECT_QUOTE_TTL_MS,
       raw,
@@ -604,7 +609,11 @@ export class DirectEvmProvider implements DexProvider {
 
     const fee = feePlan.state === 'ready' ? evmFeeTransfer(taker, raw.nativeIn ? EVM_NATIVE_ADDRESS : raw.path[0]!, feePlan.fee, feePlan.treasury) : null;
     if (fee) warnings.push(`The Aretia fee of ${FEE_PERCENT} travels with the swap. A wallet that can batch asks you once; otherwise it asks for each step, and the fee is then a separate transaction sent before the swap: it is not refunded if you decline the swap or the swap fails.`);
-    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker, approval, ...(permit2 ? { permit2 } : {}), ...(fee ? { fee } : {}), swap: { from: taker, to: plan.to, data: plan.data, value: '0x' + plan.value.toString(16) } };
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(quote.minOut, chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, request.from.address, request.to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const feeAfter = sell?.state === 'ready' ? evmFeeTransfer(taker, request.to.address, sell.fee, sell.treasury) : null;
+    if (feeAfter) warnings.push(`The Aretia fee of ${FEE_PERCENT} on a sale is taken from what it gives, right after the swap. A wallet that can batch sends both together; otherwise it asks for the fee once the swap is confirmed.`);
+    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker, approval, ...(permit2 ? { permit2 } : {}), ...(fee ? { fee } : {}), ...(feeAfter ? { feeAfter } : {}), swap: { from: taker, to: plan.to, data: plan.data, value: '0x' + plan.value.toString(16) } };
     return { quoteId: quote.id, chain, payload, simulation: { ok: blockers.length === 0, blockers, warnings }, preparedAt: this.now() };
   }
 }

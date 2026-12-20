@@ -66,6 +66,7 @@ export function createLiveRouter(deps: LiveDeps): AretiaRouter {
         quote: args.quote as unknown as JupQuote,
         // The Aretia fee (core/fee.ts) is worked out by the provider and taken from the amount in this same transaction.
         feeBps: args.feeBps,
+        ...(args.sellFeeBps ? { sellFeeBps: args.sellFeeBps } : {}),
       });
       // The plan is also the opaque payload the Solana adapter signs; the provider only reads its summary fields.
       return plan;

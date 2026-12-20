@@ -344,16 +344,17 @@ describe('the Aretia fee in the 0x route', () => {
     expect(prepared.simulation.warnings.join(' ')).toMatch(/0\.58%/);
   });
 
-  it('takes no fee when a token is being sold: 0x is asked to swap everything entered, and no fee transaction is added', async () => {
+  it('on a sale, swaps everything entered and takes the fee from what it gives, after the swap (owner 2026-12-20)', async () => {
     const { p, asked } = provider();
     const sell = { ...req, from: { chain: 'base' as const, address: '0x' + '7'.repeat(40) } };
     const q = await p.getQuote(sell);
     expect(asked[0]!.sellAmount).toBe('1000000');
     expect(q.inAmount).toBe(1_000_000n);
-    expect(q.costs.aretiaFee.amount).toBe(0n);
     const prepared = await p.buildTransaction(q);
     expect((prepared.payload as { fee?: unknown }).fee).toBeUndefined();
-    expect(prepared.simulation.warnings.join(' ')).not.toMatch(/Aretia fee of/);
+    // Charged from the output only when the output is the coin or a main stablecoin.
+    const after = (prepared.payload as { feeAfter?: { amount: bigint } }).feeAfter;
+    expect(after ? after.amount : 0n).toBe(q.costs.aretiaFee.amount);
   });
 
   it('pauses the swap when the fee address is not set', async () => {

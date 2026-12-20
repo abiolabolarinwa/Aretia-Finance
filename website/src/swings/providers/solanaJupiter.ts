@@ -8,14 +8,14 @@
  * imports walletSwap is in swings/live.ts, so this module stays testable without a browser.
  */
 import { normalizeTokenRef, sameToken } from '../core/token.js';
-import { planAretiaFee } from '../core/fee.js';
+import { planAretiaFee, planSellFee } from '../core/fee.js';
 import { SwingsError, type AretiaFeeConfig, type DexProvider, type PreparedSwap, type Quote, type SwapRequest } from '../core/types.js';
 
 /** The slice of walletSwap.ts this provider uses. */
 export interface JupiterBackend {
   fetchQuote(inMint: string, outMint: string, amountRaw: bigint, slippageBps: number, signal?: AbortSignal): Promise<JupiterQuote>;
   /** Builds and simulates the swap transaction for a quote; resolves with the plan the wallet will sign. */
-  planSwap(args: { user: string; from: JupiterToken; to: JupiterToken; amountRaw: bigint; slippageBps: number; quote: JupiterQuote; /** The Aretia fee in basis points, taken from `amountRaw` in the same transaction; 0 for none. */ feeBps: bigint }): Promise<JupiterPlan>;
+  planSwap(args: { user: string; from: JupiterToken; to: JupiterToken; amountRaw: bigint; slippageBps: number; quote: JupiterQuote; /** The Aretia fee in basis points, taken from `amountRaw` in the same transaction; 0 for none. */ feeBps: bigint; /** The Aretia fee on a sale, in basis points of the minimum received, sent from the output after the swap; 0 or absent for none. */ sellFeeBps?: bigint }): Promise<JupiterPlan>;
   /** Looks up decimals and symbol for a mint; null if it cannot be read. */
   resolveToken(mint: string): Promise<JupiterToken | null>;
 }
@@ -38,6 +38,8 @@ export interface JupiterQuote {
   raw?: unknown;
   /** The Aretia fee rate this quote was made net of, in basis points (set by the provider, read back when the swap is built). */
   aretiaFeeBps?: bigint;
+  /** The Aretia fee on a sale (basis points of the minimum received), taken from the output after the swap. */
+  aretiaSellFeeBps?: bigint;
 }
 
 export interface JupiterPlan {
@@ -81,6 +83,11 @@ export class SolanaJupiterProvider implements DexProvider {
     const taken = feePlan?.state === 'ready' ? feePlan.fee : 0n;
     const feeBps = feePlan?.state === 'ready' && this.fee ? BigInt(this.fee.policy.rateBps) : 0n;
     const q: JupiterQuote = { ...(await this.backend.fetchQuote(request.from.address, request.to.address, request.amountIn - taken, request.slippageBps, signal)), aretiaFeeBps: feeBps };
+    // A sale (a token sold for SOL or a main stablecoin) pays the Aretia fee from what it gives, after the swap.
+    const sell = this.fee && feePlan?.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(q.minOut, 'solana', this.fee, request.from.address, request.to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const cut = sell?.state === 'ready' ? sell.fee : 0n;
+    if (cut > 0n && this.fee) q.aretiaSellFeeBps = BigInt(this.fee.policy.rateBps);
     const fetchedAt = this.now();
     const venues = q.routes.length > 0 ? q.routes : ['Jupiter'];
     return {
@@ -88,12 +95,12 @@ export class SolanaJupiterProvider implements DexProvider {
       providerId: this.id,
       request,
       inAmount: q.inAmount,
-      expectedOut: q.outAmount,
-      minOut: q.minOut,
+      expectedOut: q.outAmount - cut,
+      minOut: q.minOut - cut,
       // Jupiter's own impact figure is meaningless for tokens it has no reference price for, so it is not used.
       priceImpactBps: null,
       route: { legs: venues.map((venue) => ({ venue, from: request.from, to: request.to, shareBps: Math.floor(10_000 / venues.length) })) },
-      costs: { network: null, provider: null, aretiaFee: taken > 0n ? { amount: taken, asset: request.from } : { amount: 0n, asset: null } },
+      costs: { network: null, provider: null, aretiaFee: taken > 0n ? { amount: taken, asset: request.from } : cut > 0n ? { amount: cut, asset: request.to } : { amount: 0n, asset: null } },
       fetchedAt,
       expiresAt: fetchedAt + JUPITER_QUOTE_TTL_MS,
       raw: q,
@@ -119,6 +126,7 @@ export class SolanaJupiterProvider implements DexProvider {
       slippageBps: request.slippageBps,
       quote: quote.raw as JupiterQuote,
       feeBps: (quote.raw as JupiterQuote).aretiaFeeBps ?? 0n,
+      sellFeeBps: (quote.raw as JupiterQuote).aretiaSellFeeBps ?? 0n,
     });
     const warnings: string[] = [];
     if (plan.opensOutputAccount) warnings.push(`This swap opens a ${toInfo.symbol} account in your wallet, which costs a small amount of SOL.`);

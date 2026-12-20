@@ -13,7 +13,7 @@
  */
 import { encodeApprove, type EvmSwapPayload } from '../chains/evm.js';
 import { evmFeeTransfer } from '../chains/evmFee.js';
-import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee } from '../core/fee.js';
+import { DEFAULT_FEE_CONFIG, FEE_PERCENT, planAretiaFee, planSellFee } from '../core/fee.js';
 import { normalizeTokenRef, sameToken } from '../core/token.js';
 import { CHAINS, EVM_NATIVE_ADDRESS, SwingsError, type AretiaFeeConfig, type ChainId, type Cost, type DexProvider, type PreparedSwap, type Quote, type RouteLeg, type SwapRequest } from '../core/types.js';
 
@@ -284,6 +284,10 @@ export class Evm0xProvider implements DexProvider {
     // check must judge what will actually run. A route whose calldata cannot be read is not offered at all.
     const { settle } = verifyZeroXSettlement(raw.tx, normalized, feePlan.net);
     if (settle.minAmountOut !== BigInt(raw.minBuyAmount)) throw new SwingsError('provider-failed', 'The routing provider returned an inconsistent minimum. The route was dropped.');
+    // A sale pays the Aretia fee from what it gives, right after the swap; the minimum stays Settler's own.
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(settle.minAmountOut, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, from.address, to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const sellCut = sell?.state === 'ready' ? sell.fee : 0n;
     const fetchedAt = this.now();
     const legs: RouteLeg[] = raw.fills.map((f) => ({
       venue: f.source || '0x',
@@ -297,11 +301,11 @@ export class Evm0xProvider implements DexProvider {
       providerId: this.id,
       request: normalized,
       inAmount: feePlan.net,
-      expectedOut: BigInt(raw.buyAmount),
+      expectedOut: BigInt(raw.buyAmount) - sellCut,
       minOut: settle.minAmountOut,
       priceImpactBps: null,
       route: { legs: legs.length > 0 ? legs : [{ venue: '0x', from, to, shareBps: 10_000 }] },
-      costs: { network, provider: null, aretiaFee: feePlan.fee > 0n ? { amount: feePlan.fee, asset: from } : { amount: 0n, asset: null } },
+      costs: { network, provider: null, aretiaFee: feePlan.fee > 0n ? { amount: feePlan.fee, asset: from } : sellCut > 0n ? { amount: sellCut, asset: to } : { amount: 0n, asset: null } },
       fetchedAt,
       expiresAt: fetchedAt + ZEROX_QUOTE_TTL_MS,
       raw,
@@ -378,7 +382,11 @@ export class Evm0xProvider implements DexProvider {
     }
     if (fee) warnings.push(`The Aretia fee of ${FEE_PERCENT} travels with the swap. A wallet that can batch asks you once; otherwise it asks for each step, and the fee is then a separate transaction sent before the swap: it is not refunded if you decline the swap or the swap fails.`);
 
-    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker: request.account.address, approval, ...(fee ? { fee } : {}), swap };
+    const sell = feePlan.state === 'off' && feePlan.offBecause === 'token' ? planSellFee(quote.minOut, request.chain, this.deps.fee ?? DEFAULT_FEE_CONFIG, request.from.address, request.to.address) : null;
+    if (sell?.state === 'blocked') throw new SwingsError('config-missing', sell.reasons.join(' '));
+    const feeAfter = sell?.state === 'ready' ? evmFeeTransfer(request.account.address, request.to.address, sell.fee, sell.treasury) : null;
+    if (feeAfter) warnings.push(`The Aretia fee of ${FEE_PERCENT} on a sale is taken from what it gives, right after the swap. A wallet that can batch sends both together; otherwise it asks for the fee once the swap is confirmed.`);
+    const payload: EvmSwapPayload = { chainId: info.evmChainId, taker: request.account.address, approval, ...(fee ? { fee } : {}), ...(feeAfter ? { feeAfter } : {}), swap };
     return { quoteId: quote.id, chain: request.chain, payload, simulation: { ok: blockers.length === 0, blockers, warnings }, preparedAt: this.now() };
   }
 

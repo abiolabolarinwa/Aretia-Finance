@@ -244,3 +244,16 @@ describe('income at the fee wallets', () => {
     expect(out.notes.join(' ')).toContain('Solana income could not be read');
   });
 });
+
+describe('swap speed counters', () => {
+  it('stores only a band, by network, for the whole time and the part outside the wallet', async () => {
+    const { bumpsFor, speedBand } = await import('./_adminStats');
+    expect(bumpsFor({ k: 'speed', chain: 'solana', total: 4200, wallet: 3100 }, null)).toEqual([
+      { kind: 'speed', key: 'solana:whole:3-5s' },
+      { kind: 'speed', key: 'solana:app:0-3s' },
+    ]);
+    expect(bumpsFor({ k: 'speed', chain: 'nope', total: 1 }, null)).toEqual([]);
+    expect(bumpsFor({ k: 'speed', chain: 'bnb', total: -1 }, null)).toEqual([]);
+    expect(speedBand(25_000)).toBe('over 20s');
+  });
+});

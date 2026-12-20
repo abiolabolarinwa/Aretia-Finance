@@ -62,7 +62,7 @@ export function cleanLabel(v: unknown, max = 24): string | null {
 }
 
 export interface Bump {
-  kind: 'visit' | 'country' | 'wallet' | 'chain' | 'coin' | 'issue';
+  kind: 'visit' | 'country' | 'wallet' | 'chain' | 'coin' | 'issue' | 'speed';
   key: string;
 }
 
@@ -88,6 +88,16 @@ export function bumpsFor(raw: unknown, country: string | null): Bump[] {
     for (const sym of [cleanLabel(e.from, 12), cleanLabel(e.to, 12)]) if (sym) out.push({ kind: 'coin', key: `${chain}:${sym}` });
     return out;
   }
+  // How long a confirmed swap took from pressing the button to confirmed, by network, in bands: the whole time, and the part that was
+  // not the wallet (what Aretia can cut). Only the band is stored, never the exact time.
+  if (e.k === 'speed' && chain) {
+    const total = typeof e.total === 'number' && Number.isFinite(e.total) && e.total >= 0 && e.total < 3_600_000 ? e.total : null;
+    const wallet = typeof e.wallet === 'number' && Number.isFinite(e.wallet) && e.wallet >= 0 && total !== null && e.wallet <= total ? e.wallet : null;
+    if (total === null) return [];
+    const out: Bump[] = [{ kind: 'speed', key: `${chain}:whole:${speedBand(total)}` }];
+    if (wallet !== null) out.push({ kind: 'speed', key: `${chain}:app:${speedBand(total - wallet)}` });
+    return out;
+  }
   if (e.k === 'issue') {
     const area = typeof e.area === 'string' && ISSUE_AREAS.includes(e.area) ? e.area : null;
     if (!area) return [];
@@ -96,6 +106,15 @@ export function bumpsFor(raw: unknown, country: string | null): Bump[] {
     return [{ kind: 'issue', key: detail ? `${area}:${detail}`.slice(0, 48) : area }];
   }
   return [];
+}
+
+/** A time band for the speed counters. */
+export function speedBand(ms: number): string {
+  if (ms <= 3_000) return '0-3s';
+  if (ms <= 5_000) return '3-5s';
+  if (ms <= 10_000) return '5-10s';
+  if (ms <= 20_000) return '10-20s';
+  return 'over 20s';
 }
 
 export interface BeaconInput {
@@ -165,7 +184,7 @@ export function tally(rows: { key: string; n: number }[], top = 20): Tally[] {
 
 interface CounterRow { day: string; kind: string; key: string; n: number }
 
-export function summariseCounters(rows: CounterRow[]): { visits: number; visitsByDay: Tally[]; countries: Tally[]; wallets: Tally[]; chains: Tally[]; coins: Tally[]; issues: Tally[] } {
+export function summariseCounters(rows: CounterRow[]): { visits: number; visitsByDay: Tally[]; countries: Tally[]; wallets: Tally[]; chains: Tally[]; coins: Tally[]; issues: Tally[]; speed: Tally[] } {
   const of = (kind: string): CounterRow[] => rows.filter((r) => r.kind === kind);
   const visits = of('visit');
   return {
@@ -176,6 +195,8 @@ export function summariseCounters(rows: CounterRow[]): { visits: number; visitsB
     chains: tally(of('chain')),
     coins: tally(of('coin')),
     issues: tally(of('issue')),
+    // By network, band order: 'solana:whole:0-3s' and so on.
+    speed: tally(of('speed'), 200).sort((a, b) => a.key.localeCompare(b.key)),
   };
 }
 

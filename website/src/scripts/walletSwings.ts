@@ -10,6 +10,7 @@
  * Aretia's RPC proxy. EVM quotes go to Aretia's /api/swings-0x (which calls 0x); EVM reads go to the
  * chain's public node. Token lists call Aretia's /api/swings-tokens. History stays in this browser.
  */
+import { trackSwapTime } from './siteBeacon.js';
 import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletReferrals';
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
@@ -1225,6 +1226,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       if (execution.status === 'confirmed' && swapPressedAt) {
         const total = Date.now() - swapPressedAt;
         timingNote = `Whole swap ${seconds(total)}, of which ${seconds(walletMs)} in your wallet.`;
+        trackSwapTime({ chain: quote.request.chain, totalMs: total, walletMs });
       }
       swapPressedAt = 0;
       // What is held has changed: read it again for the percentage buttons.

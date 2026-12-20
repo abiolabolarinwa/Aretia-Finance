@@ -35,13 +35,19 @@ let seq = 0;
 let ready: Promise<boolean> | null = null;
 
 function prepare(p: LocalNotificationsPlugin): Promise<boolean> {
+  // Only a yes is kept: a no is asked again next time, so allowing notifications later (in the alerts card or the phone's
+  // settings) works at once, without closing the app.
   ready ??= (async () => {
     try {
       const perm = await Promise.resolve(p.checkPermissions());
-      if (perm?.display !== 'granted') return false;
+      if (perm?.display !== 'granted') {
+        ready = null;
+        return false;
+      }
       await Promise.resolve(p.createChannel?.({ id: CHANNEL, name: 'Price alerts', description: 'Price moves and alerts for the tokens you follow', importance: 4, visibility: 1, vibration: true })).catch(() => undefined);
       return true;
     } catch {
+      ready = null;
       return false;
     }
   })();

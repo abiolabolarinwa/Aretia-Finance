@@ -8,7 +8,6 @@
 import { isOriginAllowed, overLimit } from './_rpcProxy.js';
 import { DEXSCREENER_CHAIN } from '../src/swings/charts/pool.js';
 import type { TokensInput, TokensOutput } from './_swingsTokens.js';
-import { handleMarketPairs } from './_swingsMarketPairs.js';
 
 const FRESH_MS = 30_000;
 const STALE_MS = 10 * 60_000;
@@ -43,10 +42,9 @@ export async function handlePoolFind(input: TokensInput): Promise<TokensOutput> 
   if (hit && input.now - hit.at < FRESH_MS) return ok(hit.body);
   if (overLimit(`poolfind:${input.ip}`, input.now, 60)) return hit ? ok(hit.body) : json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '30' });
   try {
-    // Aretia's own Market Indexer, answered in DexScreener's shape; no outside service is asked.
-    const res = await handleMarketPairs({ ...input, method: 'GET', query: { src: 'pairs', chain, addresses: token } });
-    if (res.status !== 200) throw new Error(String(res.status));
-    const body = res.body;
+    const res = await input.fetchImpl(`https://api.dexscreener.com/tokens/v1/${chain}/${encodeURIComponent(token)}`, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(String(res.status));
+    const body = await res.text();
     JSON.parse(body);
     if (cache.size >= MAX_ENTRIES) cache.delete(cache.keys().next().value!);
     cache.set(key, { at: input.now, body });

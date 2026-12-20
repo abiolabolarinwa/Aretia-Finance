@@ -28,9 +28,6 @@ function getBars(feed: ReturnType<typeof createPoolDatafeed>, resolution: string
   });
 }
 
-/** Tests drive the datafeed's paging against GeckoTerminal's shape; production passes no outside source. */
-const OUTSIDE = { base: 'https://api.geckoterminal.com/api/v2', dexBase: 'https://api.dexscreener.com' };
-
 describe('parseBars', () => {
   it('turns the newest-first list into oldest-first bars with times in milliseconds', () => {
     const bars = parseBars(body(LIST));
@@ -74,7 +71,7 @@ describe('priceScaleFor', () => {
 describe('the datafeed', () => {
   it('asks GeckoTerminal for the right network, pool, interval and side', async () => {
     const f = reply(body(LIST));
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: POOL, label: 'TART / USD', token: 'quote' }, { ...OUTSIDE, fetchImpl: f });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: POOL, label: 'TART / USD', token: 'quote' }, { fetchImpl: f });
     await getBars(feed, '240', { from: 0, to: 1_700_002_000, countBack: 300, firstDataRequest: true });
     const url = new URL(String((f as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]));
     expect(url.origin + url.pathname).toBe(`https://api.geckoterminal.com/api/v2/networks/bsc/pools/${POOL}/ohlcv/hour`);
@@ -93,7 +90,7 @@ describe('the datafeed', () => {
       const wanted = side === 'quote';
       return new Response(JSON.stringify({ ...(body(wanted ? [[1_700_001_800, 650, 655, 649, 654, 30]] : [[1_700_001_800, 1, 1, 1, 1, 30]]) as object), meta: { base: { address: USDT }, quote: { address: WBNB } } }), { status: 200 });
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae', label: 'BNB / USD', token: 'base', target: WBNB }, { ...OUTSIDE, fetchImpl: f });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae', label: 'BNB / USD', token: 'base', target: WBNB }, { fetchImpl: f });
     const r = await getBars(feed, '15', { from: 0, to: 1_700_002_000, countBack: 300, firstDataRequest: true });
     const sides = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => new URL(String(c[0])).searchParams.get('token'));
     expect(sides).toEqual(['base', 'quote']);
@@ -102,7 +99,7 @@ describe('the datafeed', () => {
 
   it('never asks for more than the service allows, and for at least a screenful', async () => {
     const f = reply(body(LIST));
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f });
     await getBars(feed, '15', { from: 0, to: 1_700_002_000, countBack: 5000, firstDataRequest: true });
     await getBars(feed, '5', { from: 0, to: 1_700_002_000, countBack: 3, firstDataRequest: true });
     const calls = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => new URL(String(c[0])).searchParams.get('limit'));
@@ -110,7 +107,7 @@ describe('the datafeed', () => {
   });
 
   it('includes the live candle on the first request and pages strictly backwards after that', async () => {
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: reply(body(LIST)) });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: reply(body(LIST)) });
     const first = await getBars(feed, '15', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     expect('bars' in first && first.bars.map((b) => b.time / 1000)).toEqual([1_700_000_000, 1_700_000_900, 1_700_001_800]);
     // The chart already has everything from 1_700_000_900 onwards, so only older bars come back.
@@ -121,7 +118,7 @@ describe('the datafeed', () => {
   it('stops asking for older candles once a short answer shows the pool has no more history', async () => {
     const f = reply(body(LIST));
     let clock = 0;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, now: () => clock });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, now: () => clock });
     const first = await getBars(feed, '15', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     expect('bars' in first && first.bars).toHaveLength(3);
     // 3 candles came back for 300 asked for, so the chart's follow-up request for older ones costs nothing.
@@ -137,14 +134,14 @@ describe('the datafeed', () => {
   it('keeps paging while answers come back full', async () => {
     const full = Array.from({ length: 200 }, (_, i) => [1_700_000_000 + i * 900, 1, 2, 0.5, 1.5, 1]).reverse();
     const f = reply(body(full));
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f });
     await getBars(feed, '15', { from: 0, to: 1_700_000_000 + 200 * 900, countBack: 200, firstDataRequest: true });
     await getBars(feed, '15', { from: 0, to: 1_700_000_000, countBack: 200, firstDataRequest: false });
     expect(f).toHaveBeenCalledTimes(2);
   });
 
   it('reports no data when a pool has no candles (new or unknown)', async () => {
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: reply({}, 404) });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: reply({}, 404) });
     expect(await getBars(feed, '15', { from: 0, to: 1_700_002_000, firstDataRequest: true })).toEqual({ bars: [], noData: true });
   });
 
@@ -152,7 +149,7 @@ describe('the datafeed', () => {
     const sleep = vi.fn(async () => undefined);
     // The chart is told "no data" (an error would leave red warning icons on it) and the page is told why, to show it in the chart's area.
     const why: string[] = [];
-    const run = (f: typeof fetch) => getBars(createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, sleep, tradesFallback: false, onStatus: (s) => why.push(s.message ?? s.kind) }), '15', { from: 0, to: 1, firstDataRequest: true });
+    const run = (f: typeof fetch) => getBars(createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, sleep, tradesFallback: false, onStatus: (s) => why.push(s.message ?? s.kind) }), '15', { from: 0, to: 1, firstDataRequest: true });
     expect(await run(reply({}, 429))).toEqual({ bars: [], noData: true });
     expect(await run(reply({}, 503))).toEqual({ bars: [], noData: true });
     const offline = vi.fn(async () => { throw new Error('offline'); }) as unknown as typeof fetch;
@@ -170,7 +167,7 @@ describe('the datafeed', () => {
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce(new Response('{}', { status: 429 }))
       .mockResolvedValue(new Response(JSON.stringify(body(LIST))));
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: POOL, label: 'ARK / USD' }, { ...OUTSIDE, fetchImpl: f as unknown as typeof fetch, sleep });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: POOL, label: 'ARK / USD' }, { fetchImpl: f as unknown as typeof fetch, sleep });
     const r = await getBars(feed, '60', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     expect('bars' in r && r.bars).toHaveLength(3);
     expect(f).toHaveBeenCalledTimes(3);
@@ -181,14 +178,14 @@ describe('the datafeed', () => {
   it('does not retry a missing pool, and live polls do not retry at all', async () => {
     const sleep = vi.fn(async () => undefined);
     const f404 = reply({}, 404);
-    expect(await getBars(createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f404, sleep }), '15', { from: 0, to: 1, firstDataRequest: true })).toEqual({ bars: [], noData: true });
+    expect(await getBars(createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f404, sleep }), '15', { from: 0, to: 1, firstDataRequest: true })).toEqual({ bars: [], noData: true });
     expect(f404).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
   });
 
   it("asks Aretia's shared endpoint first, so the visitor's own allowance is not spent", async () => {
     const f = reply(body(LIST));
-    const feed = createPoolDatafeed({ chain: 'polygon', pool: POOL, label: 'AIPF / USD', token: 'quote' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false });
+    const feed = createPoolDatafeed({ chain: 'polygon', pool: POOL, label: 'AIPF / USD', token: 'quote' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false });
     const r = await getBars(feed, '60', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     expect('bars' in r && r.bars).toHaveLength(3);
     const all = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
@@ -211,7 +208,7 @@ describe('the datafeed', () => {
         }
         return new Response(JSON.stringify(body(LIST)));
       }) as unknown as typeof fetch;
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined });
       const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, firstDataRequest: true });
       expect('bars' in r && r.bars).toHaveLength(3);
       const hosts = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]).slice(0, 12));
@@ -227,7 +224,7 @@ describe('the datafeed', () => {
       if (String(url).startsWith('/api/swings-ohlcv')) return ++serverCalls === 1 ? new Response('{}', { status: 503 }) : new Response(JSON.stringify(body(LIST)));
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, serverRetryMs: 0, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, serverRetryMs: 0, tradesFallback: false });
     const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, firstDataRequest: true });
     expect('bars' in r && r.bars).toHaveLength(3);
     expect(serverCalls).toBe(2);
@@ -236,7 +233,7 @@ describe('the datafeed', () => {
   it('stops asking a failing shared endpoint for a minute and goes straight to GeckoTerminal, then tries the endpoint again', async () => {
     let clock = 1_700_000_000_000;
     const f = vi.fn(async (url: unknown) => (String(url).startsWith('/api/swings-ohlcv') ? new Response('{}', { status: 502 }) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => clock, sleep: async () => undefined, livePriceMs: 0 });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => clock, sleep: async () => undefined, livePriceMs: 0 });
     const serverCalls = () => (f as unknown as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).startsWith('/api/swings-ohlcv') && !String(c[0]).includes('source=aretia')).length;
     // A fresh load each time: the interval changes, so nothing comes from the short-lived cache.
     await getBars(feed, '5', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
@@ -254,7 +251,7 @@ describe('the datafeed', () => {
 
   it('tells its owner when the first load of candles fails for good, so the chart can be started again, and not otherwise', async () => {
     const failures: string[] = [];
-    const make = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, sleep: async () => undefined, livePriceMs: 0, onLoadFailed: (m) => failures.push(m) });
+    const make = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, sleep: async () => undefined, livePriceMs: 0, onLoadFailed: (m) => failures.push(m) });
     const down = vi.fn(async () => new Response('{}', { status: 503 })) as unknown as typeof fetch;
     const first = { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true };
     await getBars(make(down), '15', first);
@@ -270,7 +267,7 @@ describe('the datafeed', () => {
 
   it('names Aretia beside the symbol in the legend unless told otherwise', async () => {
     const resolve = (o: Partial<Parameters<typeof createPoolDatafeed>[0]> = {}) => {
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD', ...o }, { ...OUTSIDE, fetchImpl: reply(body(LIST)) });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD', ...o }, { fetchImpl: reply(body(LIST)) });
       return new Promise<{ exchange: string; listed_exchange: string }>((r) => feed.resolveSymbol('x', r, () => undefined));
     };
     expect(await resolve()).toMatchObject({ exchange: 'aretiafinance.com', listed_exchange: 'aretiafinance.com' });
@@ -281,7 +278,7 @@ describe('the datafeed', () => {
     const currencyOf = async (currency: 'usd' | 'token' | undefined, viaServer?: string) => {
       resetCandleStore();
       const f = reply(body(LIST));
-      const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X', ...(currency ? { currency } : {}) }, { ...OUTSIDE, fetchImpl: f, ...(viaServer ? { viaServer } : {}) });
+      const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X', ...(currency ? { currency } : {}) }, { fetchImpl: f, ...(viaServer ? { viaServer } : {}) });
       await getBars(feed, '15', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
       return new URL(String((f as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]), 'https://x.test').searchParams.get('currency');
     };
@@ -293,17 +290,17 @@ describe('the datafeed', () => {
 
   it('sizes the price scale from a real candle when prices are in the other token', async () => {
     const tiny = [[1_700_001_800, 0.00000012, 0.00000013, 0.00000011, 0.00000012, 5]];
-    const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token', priceHint: 3000 }, { ...OUTSIDE, fetchImpl: reply(body(tiny)), now: () => 1_700_001_900_000, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token', priceHint: 3000 }, { fetchImpl: reply(body(tiny)), now: () => 1_700_001_900_000, sleep: async () => undefined });
     const info = await new Promise<{ pricescale: number }>((r) => feed.resolveSymbol('x', r, () => undefined));
     expect(info.pricescale).toBe(1e10);
     // If the candle cannot be read the chart still starts, on the default scale.
-    const broken = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token' }, { ...OUTSIDE, fetchImpl: reply({}, 503), sleep: async () => undefined });
+    const broken = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token' }, { fetchImpl: reply({}, 503), sleep: async () => undefined });
     expect((await new Promise<{ pricescale: number }>((r) => broken.resolveSymbol('x', r, () => undefined))).pricescale).toBe(1e6);
   });
 
   it('reads the first page once for both the symbol lookup and the first request, since a second request right behind the first is turned away', async () => {
     const f = reply(body(LIST));
-    const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token' }, { ...OUTSIDE, fetchImpl: f, now: () => 1_700_002_000_000 });
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: POOL, label: 'X / ETH', currency: 'token' }, { fetchImpl: f, now: () => 1_700_002_000_000 });
     const info = await new Promise<Parameters<Parameters<typeof feed.resolveSymbol>[1]>[0]>((r) => feed.resolveSymbol('x', r, () => undefined));
     // The chart asks for a different number of candles (and a time a few seconds off) than the lookup did.
     const r = await getBars(feed, '15', { from: 0, to: 1_700_002_003, countBack: 329, firstDataRequest: true });
@@ -315,7 +312,7 @@ describe('the datafeed', () => {
   it('serves only the newest candles asked for from a longer answer it already holds', async () => {
     const many = Array.from({ length: 50 }, (_, i) => [1_700_000_000 + i * 900, 1, 2, 0.5, 1.5, 1]).reverse();
     const f = reply(body(many));
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, now: () => 1_700_045_000_000 });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, now: () => 1_700_045_000_000 });
     // Asks for 1000 first, so a later ask for fewer is answered from it, and one for more is not.
     await getBars(feed, '15', { from: 0, to: 1_700_045_000, countBack: 1000, firstDataRequest: true });
     const fewer = await getBars(feed, '15', { from: 0, to: 1_700_045_000, countBack: 200, firstDataRequest: true });
@@ -326,7 +323,7 @@ describe('the datafeed', () => {
   describe('speed: reading candles early, and not waiting on a slow endpoint', () => {
     const isServer = (u: unknown): boolean => String(u).startsWith('/api/swings-ohlcv');
     const make = (f: typeof fetch, extra: Partial<Parameters<typeof createPoolDatafeed>[1]> = {}) =>
-      createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 0, ...extra });
+      createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 0, ...extra });
     const first = { from: 0, to: 1_700_001_800, countBack: 330, firstDataRequest: true };
     const okBody = () => new Response(JSON.stringify(body(LIST)));
     const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -422,7 +419,7 @@ describe('the datafeed', () => {
       const f = vi.fn(async (u: unknown) => (isServer(u) ? new Response('{}', { status: 502 }) : okBody())) as unknown as typeof fetch;
       // A read for another token holds the line while this one waits; the chart is closed in the meantime.
       const at = { now: () => 1_700_001_805_000 };
-      const ahead = createPoolDatafeed({ chain: 'solana', pool: 'OtherPool'.padEnd(44, 'x'), label: 'O' }, { ...OUTSIDE, fetchImpl: f, livePriceMs: 0, ...at });
+      const ahead = createPoolDatafeed({ chain: 'solana', pool: 'OtherPool'.padEnd(44, 'x'), label: 'O' }, { fetchImpl: f, livePriceMs: 0, ...at });
       void ahead.warm?.('15');
       const feed = make(f, { ...at, cancelled: () => closed });
       const result = getBars(feed, '15', first);
@@ -440,7 +437,7 @@ describe('the datafeed', () => {
         const aligned = [[1_700_001_900, 3, 4, 2, 3.5, 30]];
         const f = vi.fn(async () => new Response(JSON.stringify(body(aligned)))) as unknown as typeof fetch;
         const clock = (1_700_001_900 + 100) * 1000;
-        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, now: () => clock, pollMs: 1000, livePriceMs: 0, sleep: async () => undefined });
+        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, now: () => clock, pollMs: 1000, livePriceMs: 0, sleep: async () => undefined });
         await getBars(feed, '15', { from: 0, to: 1_700_001_900 + 100, countBack: 300, firstDataRequest: true });
         const before = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.length;
         feed.subscribeBars({} as never, '15', () => undefined, 'poll');
@@ -502,7 +499,7 @@ describe('the datafeed', () => {
           return new Response(JSON.stringify(body(aligned)));
         });
         let clock = (slotSec + 100) * 1000;
-        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f as unknown as typeof fetch, now: () => clock, pollMs: 20_000, livePriceMs: 1000 });
+        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f as unknown as typeof fetch, now: () => clock, pollMs: 20_000, livePriceMs: 1000 });
         // The chart loads its candles first; the newest of them is where live readings start from.
         await getBars(feed, '15', { from: 0, to: slotSec + 100, countBack: 300, firstDataRequest: true });
         const ticks: TvBar[] = [];
@@ -525,7 +522,7 @@ describe('the datafeed', () => {
       vi.useFakeTimers();
       try {
         const f = vi.fn(async () => new Response(JSON.stringify(body(LIST)))) as unknown as typeof fetch;
-        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, livePriceMs: 0, pollMs: 50_000 });
+        const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, livePriceMs: 0, pollMs: 50_000 });
         feed.subscribeBars({} as never, '15', () => undefined, 'u2');
         await vi.advanceTimersByTimeAsync(10_000);
         expect(f).not.toHaveBeenCalled();
@@ -537,13 +534,13 @@ describe('the datafeed', () => {
   });
 
   it('refuses an interval the service cannot serve', async () => {
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: reply(body(LIST)) });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: reply(body(LIST)) });
     expect(await getBars(feed, '3', { from: 0, to: 1, firstDataRequest: true })).toEqual({ error: 'The 3 interval is not available.' });
     expect(Object.keys(RESOLUTIONS)).toEqual(['1', '5', '15', '60', '240', '1D']);
   });
 
   it('resolves the one symbol it serves, 24 hours a day', async () => {
-    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xabc', label: 'PEPE / USD', priceHint: 0.00001, exchange: 'Uniswap' }, { ...OUTSIDE, fetchImpl: reply(body(LIST)) });
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xabc', label: 'PEPE / USD', priceHint: 0.00001, exchange: 'Uniswap' }, { fetchImpl: reply(body(LIST)) });
     const info = await new Promise<Parameters<Parameters<typeof feed.resolveSymbol>[1]>[0]>((resolve) => feed.resolveSymbol('x', resolve, () => undefined));
     expect(info).toMatchObject({ name: 'PEPE / USD', ticker: 'eth:0xabc', session: '24x7', timezone: 'Etc/UTC', pricescale: 1e8, exchange: 'Uniswap' });
   });
@@ -555,7 +552,7 @@ describe('the datafeed', () => {
         .mockResolvedValueOnce(new Response(JSON.stringify(body([[200, 1, 2, 1, 1.5, 1], [100, 1, 2, 1, 1.2, 1]]))))
         .mockResolvedValueOnce(new Response(JSON.stringify(body([[100, 1, 2, 1, 1.1, 1]]))))
         .mockResolvedValue(new Response(JSON.stringify(body([]))));
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f as unknown as typeof fetch, pollMs: 1000, now: () => 0, livePriceMs: 0 });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f as unknown as typeof fetch, pollMs: 1000, now: () => 0, livePriceMs: 0 });
       const ticks: number[] = [];
       feed.subscribeBars({} as never, '1', (b) => ticks.push(b.time / 1000), 'uid');
       await vi.advanceTimersByTimeAsync(1000);
@@ -579,7 +576,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
       urls.push(String(url));
       return new Response(JSON.stringify(body(LIST)), { status: 200 });
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x' + 'c3'.repeat(20), label: 'MEME / USDT', source: 'aretia' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0 });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x' + 'c3'.repeat(20), label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0 });
     const r = await getBars(feed, '15', { from: 1_699_990_000, to: 1_700_002_000, countBack: 300, firstDataRequest: true });
     expect('bars' in r && r.bars.length).toBe(3);
     expect(urls.length).toBeGreaterThan(0);
@@ -596,7 +593,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('reads the usual sources when the index holds no candle for the pool, so the chart is not empty for a market that has candles', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response(JSON.stringify(body([]))) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool, label: 'USPR / USD', source: 'aretia' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'solana', pool, label: 'USPR / USD', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     const r = await getBars(feed, '15', first);
     expect('bars' in r && r.bars).toHaveLength(3);
     const calls = (f as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
@@ -606,7 +603,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('also reads the usual sources when the index cannot be reached', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response('{}', { status: 502 }) : new Response(JSON.stringify(body(LIST))))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     const r = await getBars(feed, '15', first);
     expect('bars' in r && r.bars).toHaveLength(3);
   });
@@ -620,7 +617,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
       }
       return new Response(JSON.stringify(body(String(u).includes('before=1700002') || String(u).includes('before=17000') ? LIST : [])));
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined });
     await getBars(feed, '15', first);
     expect(asked).toBe(0);
     await getBars(feed, '15', { from: 0, to: 1_600_000_000, countBack: 300, firstDataRequest: false });
@@ -629,7 +626,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 
   it('reports no candles when neither the index nor the outside services have any', async () => {
     const f = vi.fn(async () => new Response('{}', { status: 502 })) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool, label: 'MEME / USDT', source: 'aretia' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, livePriceMs: 0, sleep: async () => undefined, tradesFallback: false });
     const r = await getBars(feed, '15', first);
     expect(r).toEqual({ bars: [], noData: true });
   });
@@ -638,7 +635,7 @@ describe('a pool followed by Aretia\'s own Market Indexer', () => {
 describe("Aretia's own index first", () => {
   const first = { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true };
   const isIndex = (u: unknown): boolean => String(u).includes('source=aretia');
-  const feedWith = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
+  const feedWith = (f: typeof fetch) => createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
 
   it('uses the stored trades of a pool the index follows, and never reads an outside service', async () => {
     const f = vi.fn(async (u: unknown) => (isIndex(u) ? new Response(JSON.stringify(body(LIST))) : new Response('{}', { status: 500 }))) as unknown as typeof fetch;
@@ -675,7 +672,7 @@ describe('when no price service has candles', () => {
   it('builds candles from the trades table as the last resort and says so, with no error shown on the chart', async () => {
     const statuses: import('./tvDatafeed.js').ChartStatus[] = [];
     const trades = [trade(1_700_001_000_000, { priceUsd: 0.1 }), trade(1_700_001_100_000, { priceUsd: 0.3, usd: 30 }), trade(1_700_001_200_000, { priceUsd: 0.2, usd: 20 })];
-    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: async () => trades, onStatus: (s) => statuses.push(s) });
+    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: async () => trades, onStatus: (s) => statuses.push(s) });
     const r = await getBars(feed, '15', first);
     expect('bars' in r && r.bars).toEqual([{ time: 1_700_000_100_000, open: 0.1, high: 0.3, low: 0.1, close: 0.2, volume: 60 }].map((b) => ({ ...b, time: Math.floor(1_700_001_000 / 900) * 900 * 1000 })));
     expect(statuses[0]).toMatchObject({ kind: 'ok', source: 'trades', wideRange: false });
@@ -684,7 +681,7 @@ describe('when no price service has candles', () => {
 
   it('tells the chart there is nothing yet (a pool minutes old), never an error', async () => {
     const statuses: import('./tvDatafeed.js').ChartStatus[] = [];
-    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: reply({}, 404), now: () => NOW, tradesImpl: async () => [], onStatus: (s) => statuses.push(s) });
+    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { fetchImpl: reply({}, 404), now: () => NOW, tradesImpl: async () => [], onStatus: (s) => statuses.push(s) });
     expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
     expect(statuses).toHaveLength(1);
     expect(statuses[0]!.kind).toBe('empty');
@@ -694,7 +691,7 @@ describe('when no price service has candles', () => {
   it('still reports a failed load, with the reason, when the trades cannot make candles either', async () => {
     const statuses: import('./tvDatafeed.js').ChartStatus[] = [];
     const failures: string[] = [];
-    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: async () => { throw new Error('down'); }, onStatus: (s) => statuses.push(s), onLoadFailed: (m) => failures.push(m) });
+    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: async () => { throw new Error('down'); }, onStatus: (s) => statuses.push(s), onLoadFailed: (m) => failures.push(m) });
     expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
     expect(statuses[0]).toMatchObject({ kind: 'failed' });
     expect(failures).toHaveLength(1);
@@ -702,9 +699,9 @@ describe('when no price service has candles', () => {
 
   it('does not use trades for an older window, or a pool that only the index serves', async () => {
     const tradesImpl = vi.fn(async () => [trade(1_700_001_000_000)]);
-    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: tradesImpl as never });
+    const feed = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD' }, { fetchImpl: refused, now: () => NOW, sleep: async () => undefined, tradesImpl: tradesImpl as never });
     expect(await getBars(feed, '15', { from: 0, to: 1_600_000_000, countBack: 300, firstDataRequest: false })).toEqual({ error: 'The price service is busy. Try again in a minute.' });
-    const indexOnly = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD', source: 'aretia' }, { ...OUTSIDE, fetchImpl: reply({}, 502), viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => NOW, tradesImpl: tradesImpl as never });
+    const indexOnly = createPoolDatafeed({ chain: 'base', pool: POOL, label: 'X / USD', source: 'aretia' }, { fetchImpl: reply({}, 502), viaServer: '/api/swings-ohlcv', fillOlder: false, now: () => NOW, tradesImpl: tradesImpl as never });
     await getBars(indexOnly, '15', first);
     expect(tradesImpl).not.toHaveBeenCalled();
   });
@@ -772,7 +769,7 @@ describe('live price pushed by the stream', () => {
       const stopped = vi.fn();
       let t = 1_700_001_800_000;
       const dex = vi.fn(async () => new Response(JSON.stringify({ pairs: [{ priceUsd: '9', priceNative: '1' }] }))) as unknown as typeof fetch;
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: dex, now: () => t, pollMs: 1e9, livePriceMs: 1000, liveSource: (cb) => { push = cb; return stopped; } });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: dex, now: () => t, pollMs: 1e9, livePriceMs: 1000, liveSource: (cb) => { push = cb; return stopped; } });
       const ticks: TvBar[] = [];
       feed.subscribeBars({} as never, '15', (b) => ticks.push(b), 'u1');
       push(2);
@@ -798,7 +795,7 @@ describe('a chart nobody can see', () => {
     try {
       let shown = false;
       const dex = vi.fn(async () => new Response(JSON.stringify({ pairs: [{ priceUsd: '9', priceNative: '1' }] }))) as unknown as typeof fetch;
-      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { ...OUTSIDE, fetchImpl: dex, now: () => 1_700_001_800_000, pollMs: 1e9, livePriceMs: 1000, visible: () => shown });
+      const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'X / USD' }, { fetchImpl: dex, now: () => 1_700_001_800_000, pollMs: 1e9, livePriceMs: 1000, visible: () => shown });
       feed.subscribeBars({} as never, '15', () => undefined, 'u2');
       await vi.advanceTimersByTimeAsync(3000);
       expect(dex).not.toHaveBeenCalled();
@@ -826,7 +823,7 @@ describe('a pool the index does not know', () => {
       if (u.includes('source=aretia')) return new Response('{}', { status: 404 });
       return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 1, 1, 1, 1, 1]] } } }));
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', label: 'PEPE / USD', target: '0x6982508145454ce325ddbe47a25d4ec3d2311933' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false });
+    const feed = createPoolDatafeed({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', label: 'PEPE / USD', target: '0x6982508145454ce325ddbe47a25d4ec3d2311933' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false });
     await new Promise<void>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, () => resolve(), () => resolve()));
     expect(posts).toHaveLength(1);
     expect(JSON.parse(posts[0])).toMatchObject({ chain: 'ethereum', pool: '0xa43fe16908251ee70ef74718545e4fe6c5ccec9f', token: '0x6982508145454ce325ddbe47a25d4ec3d2311933' });
@@ -844,7 +841,7 @@ describe('no dollar candles in the index', () => {
       if (u.includes('source=aretia') && u.includes('currency=token')) return new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [[1_700_000_000, 0.003, 0.003, 0.003, 0.003, 1]] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WBNB' }));
       return new Response('{}', { status: 429 });
     }) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x0ed7e52944161450477ee417de9cd3a859b14fd0', label: 'CAKE / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false, livePriceMs: 0, onStatus: (s) => statuses.push(s) });
+    const feed = createPoolDatafeed({ chain: 'bnb', pool: '0x0ed7e52944161450477ee417de9cd3a859b14fd0', label: 'CAKE / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', fillOlder: false, sleep: async () => undefined, tradesFallback: false, livePriceMs: 0, onStatus: (s) => statuses.push(s) });
     const bars = await new Promise<unknown[]>((resolve) => feed.getBars({} as never, '60', { from: 0, to: 1_700_003_600, firstDataRequest: true, countBack: 10 } as never, (b: unknown[]) => resolve(b), () => resolve([])));
     expect(bars).toHaveLength(1);
     expect(statuses.at(-1)).toMatchObject({ kind: 'ok', badge: 'Price in WBNB' });
@@ -856,7 +853,7 @@ describe('a pool whose index history is short', () => {
     const recent = [[1_700_001_800, 9, 9, 9, 9, 1]];
     const older = [[1_700_000_900, 2, 3, 1, 2.5, 20], [1_700_000_000, 1, 2, 0.5, 1.5, 10], [1_700_001_800, 3, 4, 2, 3.5, 30]];
     const f = vi.fn(async (u: unknown) => new Response(JSON.stringify(body(String(u).includes('source=aretia') ? recent : older)))) as unknown as typeof fetch;
-    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'ORCA / USD' }, { ...OUTSIDE, fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
+    const feed = createPoolDatafeed({ chain: 'solana', pool: POOL, label: 'ORCA / USD' }, { fetchImpl: f, viaServer: '/api/swings-ohlcv', sleep: async () => undefined, livePriceMs: 0, indexerHeadStartMs: 200 });
     const r = await getBars(feed, '15', { from: 0, to: 1_700_001_800, countBack: 300, firstDataRequest: true });
     const bars = 'bars' in r ? r.bars : [];
     expect(bars.map((b) => b.time / 1000)).toEqual([1_700_000_000, 1_700_000_900, 1_700_001_800]);

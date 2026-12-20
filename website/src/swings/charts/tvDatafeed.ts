@@ -422,7 +422,7 @@ export function createPoolDatafeed(
   } = {},
 ): TvDatafeed {
   const fetchImpl = deps.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
-  const base = deps.base ?? '';
+  const base = deps.base ?? 'https://api.geckoterminal.com/api/v2';
   const now = deps.now ?? Date.now;
   const pollMs = deps.pollMs ?? LIVE_POLL_MS;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -455,8 +455,6 @@ export function createPoolDatafeed(
 
   /** The pool's price right now, from DexScreener's pair service (it updates within seconds and allows plenty of requests). Null on any failure. */
   async function fetchLivePrice(): Promise<number | null> {
-    // The live price comes from Aretia's own stream (liveSource); DexScreener is no longer asked.
-    if (deps.dexBase === undefined) return null;
     try {
       const response = await fetchImpl(`${dexBase}/latest/dex/pairs/${DEXSCREENER_CHAIN[o.chain]}/${encodeURIComponent(o.pool)}`, { headers: { accept: 'application/json' } });
       return response.ok ? livePriceFrom(await response.json(), side, currency) : null;
@@ -618,14 +616,7 @@ export function createPoolDatafeed(
 
   /** Aretia's shared GeckoTerminal route, hedged with a direct read if it is slow or refuses. */
   async function usualSources(res: Resolution, beforeSec: number, limit: number, attempts: number): Promise<Read> {
-    // No outside source is read from the browser: the "direct" read is Aretia's route asked once more.
-    // A test may hand in its own source (deps.base); production never does.
-    const direct = async (): Promise<Read> => {
-      if (deps.base !== undefined) return readDirect(res, beforeSec, limit, attempts);
-      const r = await fromServer(res, beforeSec, limit, true, 0, true);
-      if (r) return r;
-      throw new Error('The chart could not be loaded.');
-    };
+    const direct = (): Promise<Read> => readDirect(res, beforeSec, limit, attempts);
     const server = fromServer(res, beforeSec, limit, true);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<'late'>((resolve) => {

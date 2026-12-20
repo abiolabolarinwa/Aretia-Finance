@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import modulePreload from './scripts/modulePreload.mjs';
 
 export default defineConfig({
   site: 'https://aretiafinance.com',
@@ -8,4 +9,6 @@ export default defineConfig({
   trailingSlash: 'never',
   // Pages load before the click: a link's page is fetched when the pointer rests on it or it is tapped.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
+  // Every file a page's scripts import is fetched at once, not in waves (scripts/modulePreload.mjs).
+  integrations: [modulePreload()],
 });

@@ -38,7 +38,7 @@ Constructor: (network's Circle USDC, 1 USDC minimum, ${(MAX / 1e6).toLocaleStrin
 <h2>Cloudflare settings</h2><p>When every network you want shows an address, press Copy and paste the lines to Claude. They are kept in this browser, so closing the page loses nothing.</p><pre id="env"></pre><button id="copy">Copy lines</button>
 <script>
 const OPTS = ${JSON.stringify(opts)};
-const SAVE = 'aretia-giftcard-deploy-' + (OPTS[0].chainId === 5042 ? 'mainnet-arc' : 'test');
+const SAVE = 'aretia-giftcard-deploy-' + (OPTS[0].chainId === 5042 ? 'mainnet-arc' : 'test') + '-max';
 const done = JSON.parse(localStorage.getItem(SAVE) || '{}');
 const eth = () => { if (!window.ethereum) throw new Error('No browser wallet found.'); return window.ethereum; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

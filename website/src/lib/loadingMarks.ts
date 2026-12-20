@@ -25,7 +25,15 @@ const INLINE = new Set(['BUTTON', 'A', 'SPAN', 'SMALL', 'LABEL', 'LI', 'TD']);
 const MARK = 'aretia-mark';
 
 function enhance(el: Element): void {
-  if (SKIP.has(el.tagName.toUpperCase()) || el.closest('[data-no-loader], .aretia-loading--block')) return;
+  if (SKIP.has(el.tagName.toUpperCase())) return;
+  // Fast path (2026-12-20, speed): a market table adds thousands of cells at once. One that does not read as a loading message and
+  // carries no mark or skeleton from before has nothing to do, so the costlier checks below are skipped for it.
+  if (!el.classList.contains('aretia-loading') && !el.classList.contains(SKEL)) {
+    let own = '';
+    for (const n of el.childNodes) if (n.nodeType === Node.TEXT_NODE) own += n.textContent ?? '';
+    if (!isLoadingText(own)) return;
+  }
+  if (el.closest('[data-no-loader], .aretia-loading--block')) return;
   const mark = el.querySelector(`:scope > .${MARK}`);
   const others = [...el.children].filter((c) => c !== mark);
   // Only a message that stands alone: an element with other elements inside is a layout, not a loading line.
@@ -64,7 +72,7 @@ function scan(root: Node): void {
   const el = root as Element;
   enhance(el);
   // Only the elements that directly hold text can be a message.
-  for (const d of el.querySelectorAll('*')) if (d.childElementCount === 0 || d.querySelector(`:scope > .${MARK}`)) enhance(d);
+  for (const d of el.querySelectorAll('*')) if (d.childElementCount === 0 || d.classList.contains('aretia-loading')) enhance(d);
 }
 
 let started = false;

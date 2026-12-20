@@ -483,26 +483,36 @@ export function marketBoard(o: BoardOptions): HTMLElement {
 }
 
 const tickTimers = new WeakMap<Element, ReturnType<typeof setTimeout>>();
-function flash(e: Element, dir: 'up' | 'down'): void {
-  e.classList.remove('is-tick-up', 'is-tick-down');
-  void (e as HTMLElement).offsetWidth;
-  e.classList.add(`is-tick-${dir}`);
-  clearTimeout(tickTimers.get(e));
-  tickTimers.set(e, setTimeout(() => e.classList.remove('is-tick-up', 'is-tick-down'), 700));
+/**
+ * Flashes every moved price at once. The flash restarts by taking its class off, letting the page lay out, and putting it back; done for
+ * all the cards together, the page is laid out once, not once per card (2026-12-20, speed).
+ */
+function flashAll(list: readonly [Element, 'up' | 'down'][]): void {
+  if (list.length === 0) return;
+  for (const [e] of list) e.classList.remove('is-tick-up', 'is-tick-down');
+  void (list[0]![0] as HTMLElement).offsetWidth;
+  for (const [e, dir] of list) {
+    e.classList.add(`is-tick-${dir}`);
+    clearTimeout(tickTimers.get(e));
+    tickTimers.set(e, setTimeout(() => e.classList.remove('is-tick-up', 'is-tick-down'), 700));
+  }
 }
 
 /** Writes fresh numbers (from the live stream) into the cards already on screen, with a brief green or red flash on a price that moved. */
 export function updateBoardCards(board: ParentNode, rows: readonly MarketRow[], before?: ReadonlyMap<string, MarketRow>): void {
+  const byKey = new Map<string, HTMLElement>();
+  for (const card of board.querySelectorAll<HTMLElement>('.wapp-bd__card[data-k]')) byKey.set(card.dataset.k!, card);
+  const flashes: [Element, 'up' | 'down'][] = [];
   for (const r of rows) {
     const k = tableRowKey(r);
-    const c = board.querySelector<HTMLElement>(`.wapp-bd__card[data-k="${CSS.escape(k)}"]`);
+    const c = byKey.get(k);
     if (!c) continue;
     const prev = before?.get(k);
     const price = c.querySelector('.wapp-bd__big');
     const next = formatPrice(r.priceUsd);
     if (price && price.textContent !== next) {
       price.textContent = next;
-      if (prev && prev.priceUsd !== null && r.priceUsd !== null && r.priceUsd !== prev.priceUsd) flash(price, r.priceUsd > prev.priceUsd ? 'up' : 'down');
+      if (prev && prev.priceUsd !== null && r.priceUsd !== null && r.priceUsd !== prev.priceUsd) flashes.push([price, r.priceUsd > prev.priceUsd ? 'up' : 'down']);
     }
     const cap = c.querySelector('.wapp-bd__cap');
     const capNow = r.capUsd ?? knownCap(r)?.capUsd ?? null;
@@ -521,6 +531,7 @@ export function updateBoardCards(board: ParentNode, rows: readonly MarketRow[], 
       c.classList.add(`is-${tone}`);
     }
   }
+  flashAll(flashes);
 }
 
 /**

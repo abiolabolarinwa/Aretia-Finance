@@ -205,11 +205,16 @@ function liveCells(r: MarketRow): HTMLElement[] {
  * replaced, and a price or change that moved up or down flashes briefly, so the eye finds what just happened.
  */
 export function updateLiveCells(table: ParentNode, rows: readonly MarketRow[], before?: ReadonlyMap<string, MarketRow>): void {
+  // Each row is found once (one pass over the table), not with a search of the whole table per row.
+  const byKey = new Map<string, HTMLElement>();
+  for (const tr of table.querySelectorAll<HTMLElement>('.wapp-mt__row[data-k]')) byKey.set(tr.dataset.k!, tr);
   for (const r of rows) {
     const k = tableRowKey(r);
-    const tr = table.querySelector<HTMLElement>(`.wapp-mt__row[data-k="${CSS.escape(k)}"]`);
+    const tr = byKey.get(k);
     if (!tr) continue;
     const prev = before?.get(k);
+    // Nothing that these cells show has moved: no new cells are built for the row (2026-12-20, speed).
+    if (prev && liveSignature(prev) === liveSignature(r)) continue;
     liveCells(r).forEach((fresh, i) => {
       const old = tr.querySelector<HTMLElement>(`[data-live="${i}"]`);
       if (!old || (old.textContent === fresh.textContent && old.className === fresh.className)) return;
@@ -218,6 +223,12 @@ export function updateLiveCells(table: ParentNode, rows: readonly MarketRow[], b
       old.replaceWith(fresh);
     });
   }
+}
+
+/** Everything the moving cells of a row are drawn from, as one string, so an unchanged row can be passed over. */
+export function liveSignature(r: MarketRow): string {
+  const c = r.change;
+  return [r.capUsd, r.capIsFdv, r.priceUsd, r.priceFromReserves, r.txns24h, r.txnsCapped, r.volume24hUsd, r.traders24h, c.m5, c.h1, c.h6, c.h24, r.liquidityUsd, r.lockedPct, r.lockInfo?.kind, r.risk ? JSON.stringify(r.risk) : ''].join('|');
 }
 
 /**

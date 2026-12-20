@@ -71,6 +71,7 @@ import { BULLISH_TEXT, isBullish } from '../swings/market/bullish.js';
 import { blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto } from '../swings/market/marketStats.js';
 import { AlertStore, evaluateMoves, PCT_CHOICES, watchKey } from '../swings/account/priceAlerts.js';
 import { createToaster } from './walletToast.js';
+import { isNativeApp } from '../lib/nativeApp.js';
 import { featuredForMarkets } from './walletFeatured';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
@@ -289,7 +290,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const up = a.movePct > 0;
       const note = { title: `${a.symbol} ${up ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`, detail: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}`, tone: up ? 'up' : 'down', icon: a.icon } as const;
       const token = { chain: a.chain, address: a.address, symbol: a.symbol, name: favourites.list().find((f) => f.chain === a.chain && f.address === a.address)?.name ?? a.symbol };
-      if (i < 5) toaster.show({ ...note, onTap: () => openTokenChart(token, a.icon) });
+      if (i < 5 && !isNativeApp()) toaster.show({ ...note, onTap: () => openTokenChart(token, a.icon) });
       // Every alert goes to the bell; a burst rings once, for the biggest move.
       notify({ ...note, token }, { quiet: i > 0 });
     });
@@ -304,7 +305,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   /** A notification from the system (outside the page), for when the person is looking at another tab or window. Asked for when the first order is set. */
   function systemNotify(title: string, body: string, icon: string | null, open?: () => void): void {
     try {
-      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      // In the phone app the phone's own notifications carry alerts (owner 2026-12-20: one set only).
+      if (isNativeApp() || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       if (!document.hidden && document.hasFocus()) return;
       const n = new Notification(title, { body, ...(icon ? { icon } : {}), tag: `aretia-order-${title}` });
       n.onclick = () => {
@@ -324,7 +326,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       orders.markHit(order.id, price);
       const note = { title: `${order.symbol} reached ${formatPrice(order.targetUsd)}`, detail: `Your ${order.side} price. Now ${formatPrice(price)}. Open it to swap.`, tone: 'info', icon: order.icon } as const;
       const token = { chain: order.chain, address: order.address, symbol: order.symbol, name: order.name };
-      if (i < 5) toaster.show({ ...note, onTap: () => openTokenChart(token, order.icon) });
+      if (i < 5 && !isNativeApp()) toaster.show({ ...note, onTap: () => openTokenChart(token, order.icon) });
       notify({ ...note, token }, { quiet: i > 0 });
       if (i < 3) systemNotify(note.title, note.detail, order.icon, () => openTokenChart(token, order.icon));
     });

@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AddressBook, BOOK_MAX, cleanLabel } from './addressBook.js';
-import type { Finding, Subject, Verdict } from './types.js';
+
 import type { StorageLike } from '../history.js';
 
 const memory = (): StorageLike & { data: Map<string, string> } => {
   const data = new Map<string, string>();
   return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
 };
-const subject: Subject = { kind: 'solana-token', chain: 'solana', value: 'Tok3nTok3nTok3nTok3nTok3nTok3nTok3nTok3nTok3', label: 'ABC', icon: null };
-const f = (id: string, severity: Finding['severity']): Finding => ({ id, severity, title: `title ${id}`, detail: 'd' });
 
 describe('the address book', () => {
   const A = 'GkXn6PUubyYHHE1h7tVd9bGswwSKoLaGBdBr4eDUdaWa';

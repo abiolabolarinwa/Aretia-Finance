@@ -265,6 +265,18 @@ function hasUsername(sg: Signer): boolean {
  * Asks for a username once a wallet is connected and the person has none yet on this device. Checks every few seconds, so it also
  * catches a wallet connected later; never while the sign-in screen is up, and not again after "Not now" until the app is reopened.
  */
+/** Wallets whose background sign-in was tried on this page load (a refusal in the wallet is never asked again here). */
+const sessionTried = new Set<string>();
+/**
+ * Owner, 2026-12-20: once someone is signed in to Aretia, GiftCard must not ask them to continue again. A person who already has a
+ * username gets the Aretia session right after sign-in, in the background, with the same free message the username step uses.
+ */
+function ensureSession(sg: Signer): void {
+  if (ownSession(sg) || sessionTried.has(sg.address)) return;
+  sessionTried.add(sg.address);
+  void sessionFor(sg).catch(() => undefined);
+}
+
 export function initOnboarding(): void {
   let asked = false;
   let wasConnected = false;
@@ -286,7 +298,8 @@ export function initOnboarding(): void {
     // Not while the sign-in screen or a sign-in sheet is open (the welcome screen is always on the page, shown only by html[data-signin]).
     if (document.documentElement.hasAttribute('data-signin') || document.querySelector('.aem, .aes')) return;
     const sg = signerFn();
-    if (!sg || hasUsername(sg)) return;
+    if (!sg) return;
+    if (hasUsername(sg)) return ensureSession(sg);
     asked = true;
     void askUsername(true).then(() => (asked = false));
   };

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { noteArrivals, type Seen } from './walletDepositArrival';
 
 const mem = (): Pick<Storage, 'getItem' | 'setItem'> => {
@@ -11,7 +11,7 @@ describe('noteArrivals', () => {
   it('stays quiet on the first sighting, then reports what rose', () => {
     const s = mem();
     expect(noteArrivals('w1', [usdc(10)], s)).toEqual([]);
-    expect(noteArrivals('w1', [usdc(60)], s)).toEqual([{ id: 'usdc', symbol: 'USDC', amount: 50, usd: 50, icon: null }]);
+    expect(noteArrivals('w1', [usdc(60)], s)).toEqual([{ id: 'usdc', symbol: 'USDC', amount: 50, usd: 50, icon: null, total: 60 }]);
     expect(noteArrivals('w1', [usdc(20)], s)).toEqual([]);
     expect(noteArrivals('w2', [usdc(100)], s)).toEqual([]);
   });

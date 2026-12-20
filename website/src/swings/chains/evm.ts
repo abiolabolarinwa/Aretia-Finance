@@ -21,6 +21,8 @@ export interface EvmSwapPayload {
   /** The Aretia fee on a sale: a transfer, in the asset received, to the fee address, sent right after the swap (core/fee.ts `planSellFee`). */
   feeAfter?: { tx: EvmTxRequest; token: string; amount: bigint; recipient: string } | null;
   swap: EvmTxRequest;
+  /** True when the Aretia fee is taken inside `swap` itself (0x's integrator fee): the swap's hash is then the fee's record. */
+  feeInSwap?: boolean;
   /**
    * A second swap that follows this one, for a route that has to go through a middle token (for example ETH to VIRTUAL, then
    * VIRTUAL to an agent token). It is built only after this swap is confirmed, from what actually arrived, so it never guesses
@@ -236,6 +238,9 @@ export class EvmChainAdapter implements ChainAdapter {
         this.sent.delete(quoteId);
       }
     }
+    // One transaction, nothing else asked (owner 2026-12-20): a separate Aretia fee step is sent only inside a single confirmation.
+    // A wallet that cannot send steps together is never asked for a fee on its own.
+    if (p.fee || p.feeAfter) throw new SwingsError('invalid', 'This token is only routed through a venue that needs your wallet to send the swap and the Aretia fee together in one confirmation, and your wallet cannot do that. Try a wallet such as MetaMask, or a different token.');
     if (p.approval) {
       // Approval first, exact amount, and only continue once it is mined: the swap is never sent on a guess.
       const hash = await this.send(p.approval.tx, p.taker);
@@ -247,32 +252,11 @@ export class EvmChainAdapter implements ChainAdapter {
       const status = await this.waitForReceipt(hash);
       if (status !== 'confirmed') throw new SwingsError('failed', status === 'failed' ? 'The second approval transaction failed. The swap was not sent.' : 'The second approval is still pending. The swap was not sent; check your wallet, then get a new quote.');
     }
-    if (p.fee && feeKey && feeDue) {
-      // Paid on its own, the fee cannot be taken back if the swap then fails. So the swap is tried on the node first, as it stands now
-      // (after any approval above, and however long the person took to confirm): if it would fail, nothing more is sent, fee included.
-      await this.swapWouldSucceed(p.swap);
-      // The fee is its own transaction, confirmed before the swap is sent, and never sent twice for one quote.
-      const hash = await this.send(p.fee.tx, p.taker);
-      noteFeeTx(this.chain, hash);
-      const status = await this.waitForReceipt(hash);
-      if (status !== 'confirmed') throw new SwingsError('failed', status === 'failed' ? 'The fee transaction failed. The swap was not sent.' : 'The fee transaction is still pending. The swap was not sent; check your wallet, then get a new quote.');
-      this.setFeePaid(feeKey, true);
-      // Time has passed while the fee was confirmed: the swap is tried again before the wallet is asked for it. If it would now fail,
-      // the fee stays recorded as paid, so trying the same swap again does not charge it twice.
-      await this.swapWouldSucceed(p.swap);
-    }
     this.sent.add(quoteId);
     try {
       const hash = await this.send(p.swap, p.taker);
       if (feeKey) this.clearFeeWhenConfirmed(feeKey, hash);
-      if (p.feeAfter) {
-        // One at a time: the fee on a sale is sent only once the swap is confirmed, from what it gave.
-        const status = await this.waitForReceipt(hash);
-        if (status === 'confirmed') {
-          const feeHash = await this.send(p.feeAfter.tx, p.taker);
-          noteFeeTx(this.chain, feeHash);
-        }
-      }
+      if (p.feeInSwap) noteFeeTx(this.chain, hash);
       return hash;
     } catch (e) {
       if (e instanceof SwingsError && e.code === 'rejected') this.sent.delete(quoteId);

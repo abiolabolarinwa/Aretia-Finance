@@ -77,7 +77,17 @@ export async function handleZeroX(input: ZeroXInput): Promise<ZeroXOutput> {
   if (!key) return fail(503, 'not-configured', 'EVM swaps are not configured on this server yet.', headers);
   if (overLimit(`0x:${input.ip}`, input.now)) return fail(429, 'rate-limit', 'Too many requests. Try again in a minute.', { ...headers, 'retry-after': '60' });
 
-  const query = new URLSearchParams({ chainId: String(chainId), sellToken, buyToken, sellAmount, taker, slippageBps: String(slippageBps) });
+  // The Aretia fee, taken by 0x inside the same swap transaction (owner 2026-12-20: one transaction, nothing else asked): in the token
+  // sold on a buy, in the token bought on a sale. Optional, and only to one recipient, at most 1%, in one of the swap's two tokens.
+  const { swapFeeBps, swapFeeRecipient, swapFeeToken } = p;
+  const feeParams: Record<string, string> = {};
+  if (swapFeeBps !== undefined) {
+    if (typeof swapFeeBps !== 'number' || !Number.isInteger(swapFeeBps) || swapFeeBps < 1 || swapFeeBps > 100) return fail(400, 'fee', 'Invalid fee.', headers);
+    if (typeof swapFeeRecipient !== 'string' || !EVM_ADDRESS.test(swapFeeRecipient)) return fail(400, 'fee', 'Invalid fee recipient.', headers);
+    if (typeof swapFeeToken !== 'string' || (swapFeeToken.toLowerCase() !== sellToken.toLowerCase() && swapFeeToken.toLowerCase() !== buyToken.toLowerCase())) return fail(400, 'fee', 'Invalid fee token.', headers);
+    Object.assign(feeParams, { swapFeeBps: String(swapFeeBps), swapFeeRecipient, swapFeeToken });
+  }
+  const query = new URLSearchParams({ chainId: String(chainId), sellToken, buyToken, sellAmount, taker, slippageBps: String(slippageBps), ...feeParams });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   try {

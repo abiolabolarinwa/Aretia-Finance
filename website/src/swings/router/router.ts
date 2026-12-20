@@ -338,8 +338,13 @@ export class AretiaRouter {
    * for swaps Aretia cannot route, or when its route cannot be built. Each group keeps its own best-first order. Pure.
    */
   static preferOwn(routes: readonly Quote[]): Quote[] {
-    const own = routes.filter((q) => q.providerId.startsWith('aretia'));
-    return [...own, ...routes.filter((q) => !q.providerId.startsWith('aretia'))];
+    // One transaction, nothing else asked (owner 2026-12-20): Aretia's own EVM router cannot take the Aretia fee inside its swap, so a
+    // route of it that carries the fee goes after any route that takes the fee inside the swap (0x). It stays as the last choice, for
+    // tokens nothing else routes; it is then sent only by a wallet that sends all its steps in one confirmation (chains/evm.ts).
+    const needsSeparateFee = (q: Quote): boolean => q.providerId === 'aretia' && q.costs.aretiaFee.amount > 0n;
+    const own = routes.filter((q) => q.providerId.startsWith('aretia') && !needsSeparateFee(q));
+    const others = routes.filter((q) => !q.providerId.startsWith('aretia'));
+    return [...own, ...others, ...routes.filter(needsSeparateFee)];
   }
 
   /**

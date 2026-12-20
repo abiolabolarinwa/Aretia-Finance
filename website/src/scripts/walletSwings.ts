@@ -1212,7 +1212,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         s.execution = null;
         s.phase = 'review';
         s.error = null;
-        s.notice = `${execution.error ?? 'Your wallet did not send this.'} You can try again, or send it one step at a time: your wallet then asks you to confirm each step on its own (the approval, then the Aretia fee, then the swap). The fee is then a separate transaction, paid before the swap, and it is not refunded if you decline the swap or it fails.`;
+        s.notice = `${execution.error ?? 'Your wallet did not send this.'} You can try again, or send it one step at a time: your wallet then asks you to confirm the approval, then the swap. The Aretia fee is always inside the swap itself.`;
         s.stepByStep = isEvm(quote.request.chain) && !!evm.adapter;
         return render();
       }

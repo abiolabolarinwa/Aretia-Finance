@@ -61,18 +61,18 @@ describe('one confirmation for approval, fee and swap', () => {
     expect(w.batches[0]!.map((c) => c.data)).toEqual(['0xapprove', '0xfee', '0xswap']);
   });
 
-  it('goes one at a time when the wallet cannot batch, and when it says it can but then cannot', async () => {
+  it('never asks a wallet that cannot batch for a separate fee: such a route is refused (owner 2026-12-20)', async () => {
     const plain = wallet();
-    await new EvmChainAdapter('ethereum', plain, { pollMs: 1 }).signAndSubmit(prepared());
-    expect(plain.singles.map((c) => c.data)).toEqual(['0xapprove', '0xfee', '0xswap']);
+    await expect(new EvmChainAdapter('ethereum', plain, { pollMs: 1 }).signAndSubmit(prepared())).rejects.toMatchObject({ code: 'invalid' });
+    expect(plain.singles).toHaveLength(0);
     const liar = wallet({
       supportsBatch: async () => true,
       sendBatch: async () => {
         throw new SwingsError('not-enabled', 'no');
       },
     });
-    await new EvmChainAdapter('ethereum', liar, { pollMs: 1 }).signAndSubmit(prepared());
-    expect(liar.singles.map((c) => c.data)).toEqual(['0xapprove', '0xfee', '0xswap']);
+    await expect(new EvmChainAdapter('ethereum', liar, { pollMs: 1 }).signAndSubmit(prepared())).rejects.toMatchObject({ code: 'invalid' });
+    expect(liar.singles).toHaveLength(0);
   });
 
   it('does not ask again when the person declines the batch, and lets them try again', async () => {

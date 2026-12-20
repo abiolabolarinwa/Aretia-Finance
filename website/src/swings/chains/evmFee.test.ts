@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { EvmChainAdapter } from './evm.js';
 import { encodeTransfer, evmFeeTransfer } from './evmFee.js';
+import type { EvmWalletAdapter } from './evmWallet.js';
 import { DirectEvmProvider } from '../dex/directEvm.js';
 import { EVM_V2_DEXES } from '../dex/entries.js';
 import { Evm0xProvider, ZEROX_SETTLER_REGISTRY } from '../providers/evm0x.js';
@@ -10,11 +12,12 @@ import { AretiaDexRegistry } from '../engine/registry.js';
 import { selector, decodeUintArray } from '../engine/abi.js';
 import { inspectV2Swap } from '../execution/evmV2Builder.js';
 import { getAmountOut } from '../engine/amm.js';
-import { EVM_NATIVE_ADDRESS, type SwapRequest } from '../core/types.js';
+import { EVM_NATIVE_ADDRESS, SwingsError, type PreparedSwap, type SwapRequest } from '../core/types.js';
 
 const USER = '0x' + '1'.repeat(40);
 const FEE_ADDRESS = '0x' + '9'.repeat(40);
 const USDC = '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913';
+const HASH = '0x' + 'ab'.repeat(32);
 
 describe('the EVM fee transfer', () => {
   it('encodes an ERC-20 transfer exactly', () => {
@@ -38,6 +41,180 @@ describe('the EVM fee transfer', () => {
     expect(evmFeeTransfer(USER, USDC, 0n, FEE_ADDRESS)).toBeNull();
     expect(() => evmFeeTransfer('0x12', USDC, 1n, FEE_ADDRESS)).toThrow(/Invalid address/);
     expect(() => evmFeeTransfer(USER, USDC, 1n, 'nope')).toThrow(/Invalid address/);
+  });
+});
+
+describe('sending the fee before the swap', () => {
+  const wallet = (over: Partial<EvmWalletAdapter> = {}): EvmWalletAdapter & { sends: { to: string; data?: string }[] } => {
+    const w = {
+      sends: [] as { to: string; data?: string }[],
+      connect: async () => [USER],
+      disconnect: async () => {},
+      getAccounts: async () => [USER],
+      getChainId: async () => 1,
+      switchChain: vi.fn(async () => {}),
+      signTransaction: async () => '0x',
+      sendTransaction: async (tx: { to: string; data?: string }) => {
+        w.sends.push(tx);
+        return HASH;
+      },
+      signMessage: async () => '0x',
+      request: async (m: string) => (m === 'eth_getTransactionReceipt' ? { status: '0x1' } : '0x'),
+      ...over,
+    };
+    return w as never;
+  };
+  const prepared = (quoteId = 'q'): PreparedSwap => ({
+    quoteId,
+    chain: 'ethereum',
+    simulation: { ok: true, blockers: [], warnings: [] },
+    preparedAt: 0,
+    payload: {
+      chainId: 1,
+      taker: USER,
+      approval: { tx: { from: USER, to: USDC, data: '0xapprove' }, token: USDC, spender: '0x' + '2'.repeat(40), amount: 1n },
+      fee: evmFeeTransfer(USER, USDC, 29n, FEE_ADDRESS),
+      swap: { from: USER, to: '0x' + '3'.repeat(40), data: '0xswap', value: '0x0' },
+    },
+  });
+
+  it('sends the approval, then the fee, then the swap, each confirmed before the next', async () => {
+    const w = wallet();
+    await new EvmChainAdapter('ethereum', w, { pollMs: 1 }).signAndSubmit(prepared());
+    expect(w.sends.map((s) => s.data?.slice(0, 10))).toEqual(['0xapprove', '0xa9059cbb', '0xswap']);
+  });
+
+  it('does not send the swap if the fee transaction fails or stays pending', async () => {
+    let n = 0;
+    const failsOnFee = wallet({ request: async () => ({ status: ++n >= 2 ? '0x0' : '0x1' }) });
+    await expect(new EvmChainAdapter('ethereum', failsOnFee, { pollMs: 1 }).signAndSubmit(prepared())).rejects.toMatchObject({ code: 'failed' });
+    expect(failsOnFee.sends.map((s) => s.data?.slice(0, 10))).toEqual(['0xapprove', '0xa9059cbb']);
+  });
+
+  it('checks the swap on the node before the fee, and sends neither when the swap would now fail', async () => {
+    const w = wallet();
+    const calls: string[] = [];
+    const read = async (method: string, params: unknown[]) => {
+      if (method === 'eth_getTransactionReceipt') return { status: '0x1' };
+      if (method === 'eth_call') {
+        calls.push((params[0] as { data: string }).data);
+        throw new Error('execution reverted: INSUFFICIENT_OUTPUT_AMOUNT');
+      }
+      return '0x';
+    };
+    await expect(new EvmChainAdapter('ethereum', w, { pollMs: 1, read }).signAndSubmit(prepared())).rejects.toMatchObject({ code: 'simulation-failed' });
+    // The approval went out; the fee and the swap did not.
+    expect(w.sends.map((s) => s.data?.slice(0, 10))).toEqual(['0xapprove']);
+    expect(calls).toEqual(['0xswap', '0xswap', '0xswap']);
+
+    const ok = wallet();
+    const fine = async (method: string) => (method === 'eth_getTransactionReceipt' ? { status: '0x1' } : '0x');
+    await new EvmChainAdapter('ethereum', ok, { pollMs: 1, read: fine }).signAndSubmit(prepared());
+    expect(ok.sends.map((s) => s.data?.slice(0, 10))).toEqual(['0xapprove', '0xa9059cbb', '0xswap']);
+  });
+
+  it('never pays the fee twice for one quote, even when the swap was declined and tried again', async () => {
+    let declined = true;
+    const w = wallet();
+    const send = w.sendTransaction.bind(w);
+    w.sendTransaction = async (tx) => {
+      if (tx.data === '0xswap' && declined) {
+        declined = false;
+        throw Object.assign(new Error('rejected'), { code: 'rejected' });
+      }
+      return send(tx);
+    };
+    const a = new EvmChainAdapter('ethereum', w, { pollMs: 1 });
+    await a.signAndSubmit(prepared()).catch(() => undefined);
+    await a.signAndSubmit(prepared()).catch(() => undefined);
+    expect(w.sends.filter((s) => s.data?.startsWith('0xa9059cbb'))).toHaveLength(1);
+  });
+});
+
+describe('L-2: a fee paid on its own is not charged again, and the swap is checked after it', () => {
+  const wallet = (sends: { to: string; data?: string }[], declineSwap: () => boolean): EvmWalletAdapter =>
+    ({
+      connect: async () => [USER],
+      disconnect: async () => {},
+      getAccounts: async () => [USER],
+      getChainId: async () => 1,
+      switchChain: async () => {},
+      signTransaction: async () => '0x',
+      sendTransaction: async (tx: { to: string; data?: string }) => {
+        if (tx.data === '0xswap' && declineSwap()) throw new SwingsError('rejected', 'declined');
+        sends.push(tx);
+        return HASH;
+      },
+      signMessage: async () => '0x',
+      request: async (m: string) => (m === 'eth_getTransactionReceipt' ? { status: '0x1' } : '0x'),
+    }) as never;
+  const prepared = (quoteId: string, amount = 29n): PreparedSwap => ({
+    quoteId,
+    chain: 'ethereum',
+    simulation: { ok: true, blockers: [], warnings: [] },
+    preparedAt: 0,
+    payload: { chainId: 1, taker: USER, approval: null, fee: evmFeeTransfer(USER, USDC, amount, FEE_ADDRESS), swap: { from: USER, to: '0x' + '3'.repeat(40), data: '0xswap', value: '0x0' } },
+  });
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v) };
+  };
+  const fees = (sends: { data?: string }[]) => sends.filter((x) => x.data?.startsWith('0xa9059cbb')).length;
+
+  it('a retry with a new quote, even from a new page, does not pay the same fee again within the window', async () => {
+    const store = memory();
+    let clock = 1_000;
+    const sends: { to: string; data?: string }[] = [];
+    let decline = true;
+    const make = () => new EvmChainAdapter('ethereum', wallet(sends, () => decline), { pollMs: 1, feeStore: store, now: () => clock });
+    await expect(make().signAndSubmit(prepared('q1'))).rejects.toMatchObject({ code: 'rejected' });
+    decline = false;
+    await make().signAndSubmit(prepared('q2'));
+    expect(fees(sends)).toBe(1);
+    // Used by that swap: the next swap pays its own fee.
+    await make().signAndSubmit(prepared('q3'));
+    expect(fees(sends)).toBe(2);
+    // A different amount is a different fee; and after the window an unused one no longer counts.
+    decline = true;
+    await make().signAndSubmit(prepared('q4', 30n)).catch(() => undefined);
+    clock += 11 * 60_000;
+    decline = false;
+    await make().signAndSubmit(prepared('q5', 30n));
+    expect(fees(sends)).toBe(4);
+  });
+
+  it('keeps the fee recorded when the swap is sent but fails on-chain, so the retry is not charged again (re-audit)', async () => {
+    const store = memory();
+    const sends: { to: string; data?: string }[] = [];
+    let swapFails = true;
+    // Receipts: the fee confirms; the first swap reverts on-chain, the retry confirms.
+    const w = (): EvmWalletAdapter => ({ ...(wallet(sends, () => false) as object), request: async (m: string, params?: unknown[]) => {
+      if (m !== 'eth_getTransactionReceipt') return '0x';
+      const last = sends[sends.length - 1];
+      return { status: last?.data === '0xswap' && swapFails ? '0x0' : '0x1', params };
+    } }) as never;
+    await new EvmChainAdapter('ethereum', w(), { pollMs: 1, feeStore: store }).signAndSubmit(prepared('q1'));
+    await new Promise((r) => setTimeout(r, 20));
+    swapFails = false;
+    await new EvmChainAdapter('ethereum', w(), { pollMs: 1, feeStore: store }).signAndSubmit(prepared('q2'));
+    expect(fees(sends)).toBe(1);
+  });
+
+  it('simulates the swap again after the fee is confirmed, and keeps the fee recorded when the swap would now fail', async () => {
+    const store = memory();
+    const sends: { to: string; data?: string }[] = [];
+    let n = 0;
+    // The first check (before the fee) passes; the one after the fee fails three times.
+    const read = async (method: string) => {
+      if (method === 'eth_getTransactionReceipt') return { status: '0x1' };
+      if (method === 'eth_call' && ++n > 1 && n <= 4) throw new Error('execution reverted');
+      return '0x';
+    };
+    const a = new EvmChainAdapter('ethereum', wallet(sends, () => false), { pollMs: 1, read, feeStore: store });
+    await expect(a.signAndSubmit(prepared('q1'))).rejects.toMatchObject({ code: 'simulation-failed' });
+    expect(sends.map((x) => x.data?.slice(0, 10))).toEqual(['0xa9059cbb']);
+    await new EvmChainAdapter('ethereum', wallet(sends, () => false), { pollMs: 1, read, feeStore: store }).signAndSubmit(prepared('q2'));
+    expect(sends.map((x) => x.data?.slice(0, 10))).toEqual(['0xa9059cbb', '0xswap']);
   });
 });
 

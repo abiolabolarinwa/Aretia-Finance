@@ -636,7 +636,7 @@ export function createEvmAretiaPool(host: PoolEvmHost): { draw(card: HTMLElement
       if (!chain) {
         // No deployed contract on this network: say so and offer nothing. This is every network until the contract is deployed.
         const name = chainByKey(chainKey)?.name ?? 'this network';
-        section.append(h('p', 'wapp__banner wapp__banner--warn', `Not live on ${name}. Aretia Pool is built and tested, but it has not been independently audited and is not deployed here, so this page does not send anything.`));
+        section.append(h('p', 'wapp__banner wapp__banner--warn', `Not live on ${name}. Aretia Pool is built and tested, but it is not deployed here, so this page does not send anything.`));
         card.append(section);
         return;
       }

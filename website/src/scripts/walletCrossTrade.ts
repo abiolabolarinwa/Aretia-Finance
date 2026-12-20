@@ -475,7 +475,7 @@ export function initCrossTrade(root: HTMLElement, rt: CrossChainRuntime, router:
     }
     for (const w of r.quote.warnings) card.append(banner('info', w));
     card.append(el('p', { class: 'wapp__fine', text: `Time: about ${r.quote.totalSeconds === null ? 'a few minutes, depending on the networks' : durationText(r.quote.totalSeconds)}. Your wallet signs about ${r.quote.signatures} times, one step at a time, and each step starts only when you press its button. Network fees are paid in each network's own coin, so you need a little of it on both networks. One trade may move at most ${formatUnits(MOVE_CAP_RAW, 6)} USDC while this is new.` }));
-    card.append(el('p', { class: 'wapp__fine', text: 'The later steps are priced again from what really arrives. If you stop part way, what you hold at that point (for example the USDC) stays in your own wallet. Cross-chain trading is new: no real trade across networks has been run through it yet, and the swap router is not yet independently audited.' }));
+    card.append(el('p', { class: 'wapp__fine', text: 'The later steps are priced again from what really arrives. If you stop part way, what you hold at that point (for example the USDC) stays in your own wallet. Cross-chain trading is new: no real trade across networks has been run through it yet.' }));
     const go = el('button', { class: 'wapp__btn wapp__btn--primary', text: s.busy ? 'Working…' : 'Start the trade', attrs: { type: 'button' } });
     go.disabled = s.busy;
     go.addEventListener('click', () => void start());

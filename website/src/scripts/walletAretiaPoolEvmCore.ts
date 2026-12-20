@@ -411,7 +411,6 @@ export function evmPoolPreview(form: Pick<EvmPoolForm, 'tokenAmount' | 'startPri
 export type PoolDisclosureKind = 'create' | 'buy' | 'sell' | 'add' | 'remove' | 'claim' | 'lock';
 
 export function evmPoolDisclosures(kind: PoolDisclosureKind, symbol: string): { severity: 'info' | 'caution'; text: string }[] {
-  const unaudited = { severity: 'caution' as const, text: 'The Aretia Pool contract is new and has not been independently audited. Do not put in more than you can lose entirely.' };
   const fees = { severity: 'info' as const, text: 'Every trade pays the pool’s fee. 20% of it is owed to Aretia (kept in the contract and paid to Aretia’s fee address separately, so it can never hold up your trade), and 80% goes to the people providing liquidity. Nothing else is taken.' };
   switch (kind) {
     case 'create':
@@ -420,20 +419,19 @@ export function evmPoolDisclosures(kind: PoolDisclosureKind, symbol: string): { 
         { severity: 'info', text: 'Your liquidity is locked for good. Nobody, including you and Aretia, can ever take it out. You can still claim the trading fees it earns, as often as you like, and point them at another wallet.' },
         { severity: 'caution', text: 'Aretia charges a flat creation fee in the same transaction (owed to Aretia and paid out separately). Other apps and routers do not know this pool, so nobody can find or trade it through them yet.' },
         fees,
-        unaudited,
       ];
     case 'buy':
-      return [{ severity: 'info', text: `You pay the ${symbol} amount above and the pool sends tokens to your wallet. The page shows the least you will accept.` }, fees, unaudited];
+      return [{ severity: 'info', text: `You pay the ${symbol} amount above and the pool sends tokens to your wallet. The page shows the least you will accept.` }, fees];
     case 'sell':
-      return [{ severity: 'info', text: 'Two transactions: first you approve exactly the tokens you are selling, then the pool takes them and pays you its current price, less the fee. The page shows the least you will accept.' }, fees, unaudited];
+      return [{ severity: 'info', text: 'Two transactions: first you approve exactly the tokens you are selling, then the pool takes them and pays you its current price, less the fee. The page shows the least you will accept.' }, fees];
     case 'add':
-      return [{ severity: 'info', text: `You deposit tokens and ${symbol} in the pool’s current proportion. The page shows the most you will pay. Your share of the fees starts now.` }, { severity: 'caution', text: 'Liquidity you add is not locked unless you lock it afterwards, and leaving can return a different mix of tokens and coin than you put in.' }, unaudited];
+      return [{ severity: 'info', text: `You deposit tokens and ${symbol} in the pool’s current proportion. The page shows the most you will pay. Your share of the fees starts now.` }, { severity: 'caution', text: 'Liquidity you add is not locked unless you lock it afterwards, and leaving can return a different mix of tokens and coin than you put in.' }];
     case 'remove':
-      return [{ severity: 'info', text: 'You take back your unlocked share of the pool, in tokens and coin at the pool’s current proportion. Locked liquidity cannot be taken out by anyone.' }, unaudited];
+      return [{ severity: 'info', text: 'You take back your unlocked share of the pool, in tokens and coin at the pool’s current proportion. Locked liquidity cannot be taken out by anyone.' }];
     case 'claim':
-      return [{ severity: 'info', text: 'This pays the trading fees your position has earned. It works on locked liquidity. Aretia takes nothing when you claim.' }, unaudited];
+      return [{ severity: 'info', text: 'This pays the trading fees your position has earned. It works on locked liquidity. Aretia takes nothing when you claim.' }];
     case 'lock':
-      return [{ severity: 'caution', text: 'Locking is permanent. Nothing, by anyone, ever, can take that liquidity out. The fees it earns stay claimable.' }, unaudited];
+      return [{ severity: 'caution', text: 'Locking is permanent. Nothing, by anyone, ever, can take that liquidity out. The fees it earns stay claimable.' }];
   }
 }
 

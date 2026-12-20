@@ -1,5 +1,5 @@
 /**
- * The loading state of the whole site: the Aretia Finance mark, whose mouth opens and shuts while
+ * The loading state of the whole site: the Aretia Finance logo, breathing gently while
  * something loads. The mark is /assets/logo-mark.svg. The styles are in styles/global.css (.aretia-mark).
  *
  * Two ways in:
@@ -8,24 +8,13 @@
  *    message the pages already show, so every loading state looks the same without each one being rewritten.
  */
 
-/**
- * The mark on a 320-unit square: the outlined square behind, the navy tile in front, and the round shape in two jaws that open and
- * shut. The jaws are the two halves of a disc split along its middle, each turned about the disc's centre (180, 171).
- */
-export const MARK_PIECES: readonly { id: 'back' | 'top' | 'bottom'; el: string; attrs: string }[] = [
-  { id: 'back', el: 'rect', attrs: 'x="4" y="4" width="296" height="296"' },
-  { id: 'top', el: 'path', attrs: 'd="M98 171A82 82 0 0 1 262 171Z"' },
-  { id: 'bottom', el: 'path', attrs: 'd="M262 171A82 82 0 0 1 98 171Z"' },
-];
+/** The current Aretia logo (the blue round mark, PR 798). The loader used to draw the old navy tile; it now shows this file. */
+export const MARK_SRC = '/assets/logo-mark.svg';
 
-/** The mark as SVG markup. `size` is in pixels, or any CSS length when a string. */
+/** The logo as markup for a loader, breathing gently (styles in global.css). `size` is in pixels, or any CSS length when a string. */
 export function markSvg(size: number | string = 40): string {
-  const s = typeof size === 'number' ? `${size}` : size;
-  const piece = (id: string): string => {
-    const p = MARK_PIECES.find((x) => x.id === id)!;
-    return `<${p.el} class="aretia-mark__${p.id}" ${p.attrs}/>`;
-  };
-  return `<svg class="aretia-mark" viewBox="0 0 320 320" width="${s}" height="${s}" aria-hidden="true" focusable="false">${piece('back')}<rect class="aretia-mark__tile" x="26" y="26" width="290" height="290"/>${piece('top')}${piece('bottom')}</svg>`;
+  const s = typeof size === 'number' ? `${size}px` : size;
+  return `<img class="aretia-mark" src="${MARK_SRC}" alt="" aria-hidden="true" draggable="false" style="width:${s};height:${s}">`;
 }
 
 /**

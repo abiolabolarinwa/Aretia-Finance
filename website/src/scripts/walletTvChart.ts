@@ -581,7 +581,7 @@ export function mountTvChart(
           autosize: true,
           loading_screen: { backgroundColor: PALETTE[currentTheme()].bg, foregroundColor: '#3b82f6' },
           // Geist, as in the rest of the app (the library falls back to its own font where it cannot use it).
-          custom_font_family: "'Geist Variable', -apple-system, system-ui, sans-serif",
+          custom_font_family: "'Inter Variable', 'Inter', -apple-system, system-ui, sans-serif",
           // Prices on the axis and in the legend: a tiny one is 0.0₅3264, not 3.264e-6.
           custom_formatters: { priceFormatterFactory: (info: { format?: string } | null) => (info?.format === 'price' || !info ? { format: (price: number) => formatAxisPrice(price) } : null) },
           // Quick timeframe buttons and the candle-style picker in the top bar, as on TradingView (owner 2026-12-13).

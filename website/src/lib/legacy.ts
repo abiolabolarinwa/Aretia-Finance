@@ -27,8 +27,8 @@ const THEME_VARS = `
   --border: #d2d2d7; --border-soft: #ebebed;
   --black: #1d1d1f; --black-hover: #3a3a3c;
   --brand: #19191c; --brand-hover: #151518; --brand-soft: rgba(25, 25, 28, 0.06);
-  --font-sans: 'Geist Variable', system-ui, sans-serif;
-  --font-serif: 'Geist Variable', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-serif: 'Space Grotesk Variable', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, monospace;
   background: transparent; color: var(--ink);
 `;

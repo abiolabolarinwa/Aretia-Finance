@@ -1,4 +1,4 @@
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/space-grotesk';
 @import '@fontsource-variable/geist-mono';
 @import '@fontsource-variable/inter';
 @import './tokens.css';
@@ -43,8 +43,9 @@ button, input, select, textarea { font: inherit; }
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1;
 }
-/* The large balance uses the number font (Inter) with fixed-width figures, so it does not jump. */
-.wapp__total, .nav-balance__value { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+/* The large balance is a prominent figure (Space Grotesk), fixed-width so it does not jump; the top bar's balance stays Inter. */
+.wapp__total { font-family: var(--font-figures); font-weight: 600; font-variant-numeric: tabular-nums; }
+.nav-balance__value { font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
 .is-up { color: var(--color-up); }
 .is-down { color: var(--color-down); }
 @media (prefers-reduced-motion: reduce) {

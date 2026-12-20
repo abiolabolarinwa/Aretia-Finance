@@ -39,3 +39,4 @@
 /search /wallet 200
 /swap /wallet 200
 /swap/* /wallet 200
+/carboncredit /home 301

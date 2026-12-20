@@ -1,11 +1,10 @@
-export type ProductKey = 'wallet' | 'swap' | 'pay' | 'market' | 'carbon' | 'marketplace';
+export type ProductKey = 'wallet' | 'swap' | 'pay' | 'market' | 'marketplace';
 
 export const PRODUCT_NAMES: Record<ProductKey, string> = {
   wallet: 'Aretia Wallet',
   swap: 'Aretia Swap',
   pay: 'Aretia Pay',
   market: 'Aretia Market',
-  carbon: 'Aretia Carbon Credit',
   marketplace: 'Aretia Marketplace',
 };
 
@@ -32,12 +31,6 @@ export const GLYPHS: Record<ProductKey, string> = {
   // A shield with a check: held and checked before it moves.
   // Three sticks rising: a market.
   market: s('M18 48V37') + s('M32 48V25', ACCENT) + s('M46 48V14'),
-  // Two leaves, the larger with a vein, the smaller tucked in front of it: carbon credits.
-  carbon:
-    `<path d="M26 10C38 21 42 36 28 51C19 50 12 42 13 32C14 24 20 17 26 10Z" fill="${WHITE}"/>` +
-    `<path d="M26 19L28 40" fill="none" stroke="${TILE}" stroke-width="2.2" stroke-linecap="round"/>` +
-    `<path d="M53 28C53 42 44 51 30 50C29 41 37 30 53 28Z" fill="${ACCENT}" stroke="${TILE}" stroke-width="2.4" stroke-linejoin="round"/>` +
-    `<path d="M50 31L36 46" fill="none" stroke="${TILE}" stroke-width="1.8" stroke-linecap="round"/>`,
   // Candlesticks across a baseline: a marketplace. Alternating highs and lows, as in the supplied mark.
   marketplace:
     `<path d="M8 32h48" fill="none" stroke="${ACCENT}" stroke-width="1.8" stroke-linecap="round"/>` +
@@ -53,6 +46,5 @@ export const BARE: Record<ProductKey, { main: string; accent: string }> = {
   swap: { main: '#111114', accent: '#2563eb' },
   pay: { main: '#111114', accent: '#2563eb' },
   market: { main: '#111114', accent: '#2563eb' },
-  carbon: { main: '#16a34a', accent: '#65a30d' },
   marketplace: { main: '#111114', accent: '#2563eb' },
 };

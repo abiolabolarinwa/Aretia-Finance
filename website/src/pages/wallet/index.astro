@@ -3721,8 +3721,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp:is([data-view='swings'], [data-view='favourites'], [data-view='launchbox']) { background: var(--color-bg) !important; }
     .wapp-bd__col { background: transparent; border: 0; border-radius: 0; }
 
-    /* Type. The system face first (San Francisco on an iPhone), Geist elsewhere; smoothing on; numbers line up. */
-    html:root { --font-body: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, 'Segoe UI', sans-serif; --font-display: -apple-system, BlinkMacSystemFont, 'Geist Variable', system-ui, sans-serif; }
+    /* Type (owner 2026-12-20): Inter for text, Space Grotesk for headings, on phones and in the app as on computers (tokens.css). */
     body { font-family: var(--font-body); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; letter-spacing: -0.006em; }
     .wapp .wapp__h2 { font-size: 22px; font-weight: 700; line-height: 1.18; letter-spacing: -0.022em; }
     .wapp .wapp__fine, .wapp .wapp-sub { font-size: 13px; line-height: 1.38; letter-spacing: -0.004em; color: var(--color-muted); }

@@ -7,12 +7,13 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const a = JSON.parse(readFileSync(new URL('./AretiaGiftCard.artifact.json', import.meta.url)));
 const MAIN = process.argv[2] === 'mainnet';
 // Circle's native USDC on each mainnet (https://developers.circle.com/stablecoins/usdc-contract-addresses); same as website/src/giftcard/networks.ts.
+// Owner, 2026-12-20: GiftCard moves to Circle's Arc only (USDC is the gas token there; the ERC-20 at 0x3600... has 6 decimals).
+const ARC_ADD = { chainName: 'Arc', nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: ['https://rpc.mainnet.arc.io'], blockExplorerUrls: ['https://explorer.arc.io'] };
 const MAINNETS = [
-  ['Ethereum', 1, '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 'ETHEREUM', 'https://etherscan.io/address/'],
-  ['Base', 8453, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'BASE', 'https://basescan.org/address/'],
-  ['Polygon', 137, '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', 'POLYGON', 'https://polygonscan.com/address/'],
+  ['Arc', 5042, '0x3600000000000000000000000000000000000000', 'ARC', 'https://explorer.arc.io/address/', ARC_ADD],
 ];
 const TESTNETS = [
+  ['Arc Testnet', 5042002, '0x3600000000000000000000000000000000000000', 'ARC', 'https://explorer.testnet.arc.io/address/', { chainName: 'Arc Testnet', nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: ['https://rpc.testnet.arc.io'], blockExplorerUrls: ['https://explorer.testnet.arc.io'] }],
   ['Sepolia', 11155111, '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', 'ETHEREUM', 'https://sepolia.etherscan.io/address/'],
   ['Base Sepolia', 84532, '0x036CbD53842c5426634e7929541eC2318f3dCF7e', 'BASE', 'https://sepolia.basescan.org/address/'],
   ['Polygon Amoy', 80002, '0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582', 'POLYGON', 'https://amoy.polygonscan.com/address/'],
@@ -22,7 +23,7 @@ const NETS = MAIN ? MAINNETS : TESTNETS;
 const MAX = MAIN ? 100_000_000 : 10_000_000_000; // 100 USDC on mainnet until the audit; 10,000 on test networks
 const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');
 const data = (usdc) => '0x' + a.gift.bytecode.replace(/^0x/, '') + pad(usdc) + pad((1_000_000).toString(16)) + pad(MAX.toString(16)) + pad(FEE_WALLET);
-const opts = NETS.map(([name, chainId, usdc, key, explorer]) => ({ name, chainId, usdc, key, explorer, data: data(usdc) }));
+const opts = NETS.map(([name, chainId, usdc, key, explorer, add]) => ({ name, chainId, usdc, key, explorer, add: add ?? null, data: data(usdc) }));
 const OUT = MAIN ? './deploy-giftcard-mainnet.html' : './deploy-giftcard.html';
 const TITLE = MAIN ? 'Deploy Aretia GiftCard — MAINNET (real USDC)' : 'Deploy Aretia GiftCard — test networks only';
 const WARN = MAIN
@@ -37,7 +38,7 @@ Constructor: (network's Circle USDC, 1 USDC minimum, ${(MAX / 1e6).toLocaleStrin
 <h2>Cloudflare settings</h2><p>When every network you want shows an address, press Copy and paste the lines to Claude. They are kept in this browser, so closing the page loses nothing.</p><pre id="env"></pre><button id="copy">Copy lines</button>
 <script>
 const OPTS = ${JSON.stringify(opts)};
-const SAVE = 'aretia-giftcard-deploy-' + (OPTS[0].chainId === 1 ? 'mainnet' : 'test');
+const SAVE = 'aretia-giftcard-deploy-' + (OPTS[0].chainId === 5042 ? 'mainnet-arc' : 'test');
 const done = JSON.parse(localStorage.getItem(SAVE) || '{}');
 const eth = () => { if (!window.ethereum) throw new Error('No browser wallet found.'); return window.ethereum; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,7 +54,11 @@ OPTS.forEach((o) => {
       const [from] = await w.request({ method: 'eth_requestAccounts' });
       const hex = '0x' + o.chainId.toString(16);
       try { await w.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] }); }
-      catch { throw new Error('Add ' + o.name + ' to your wallet, then try again.'); }
+      catch (e) {
+        if (!o.add) throw new Error('Add ' + o.name + ' to your wallet, then try again.');
+        await w.request({ method: 'wallet_addEthereumChain', params: [Object.assign({ chainId: hex }, o.add)] });
+        await w.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] });
+      }
       if ((await w.request({ method: 'eth_chainId' })).toLowerCase() !== hex) throw new Error('Wallet is not on ' + o.name + '.');
       out.textContent = 'Approve in your wallet…';
       const hash = await w.request({ method: 'eth_sendTransaction', params: [{ from, data: o.data }] });

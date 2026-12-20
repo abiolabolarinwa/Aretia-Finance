@@ -42,7 +42,9 @@ self.addEventListener('push', (event) => {
       if (messages.length === 0) messages.push({ title: 'Aretia alert', body: 'Open Aretia to see what moved.', url: '/wallet#/favourites' });
       for (const m of messages.slice(0, 6)) {
         const url = sameOriginPath(m.url);
-        await self.registration.showNotification(String(m.title || 'Aretia alert').slice(0, 120), { body: String(m.body || '').slice(0, 300), icon: '/assets/logo-mark.png', badge: '/assets/logo-mark.png', tag: `aretia-${url}-${String(m.title).slice(0, 40)}`, data: { url } });
+        // The token's picture (https only) takes the icon's place, so it shows large beside the text; the Aretia mark stays as the badge.
+        const picture = typeof m.image === 'string' && m.image.length <= 500 && m.image.startsWith('https://') ? m.image : null;
+        await self.registration.showNotification(String(m.title || 'Aretia alert').slice(0, 120), { body: String(m.body || '').slice(0, 300), icon: picture || '/assets/logo-mark.png', badge: '/assets/logo-mark.png', tag: `aretia-${url}-${String(m.title).slice(0, 40)}`, data: { url } });
       }
     })(),
   );

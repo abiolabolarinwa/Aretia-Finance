@@ -1146,6 +1146,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (swapBusy || document.hidden || s.phase !== 'review' || !s.prepared) return;
     if (Date.now() - s.preparedAt > LOCK_MS - 15_000) void getQuote(true);
   }, 5_000);
+  // Renewal pauses while the tab is hidden; coming back to a ready swap renews it at once, so the first press after switching back
+  // does not wait for a fresh price and build.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || swapBusy || s.phase !== 'review' || !s.prepared) return;
+    if (Date.now() - s.preparedAt > LOCK_MS - 15_000) void getQuote(true);
+  });
 
   /** The coin a gas-free Solana trade pays its network fee back in (sponsor.ts), or null when the wallet pays the fee itself in SOL. */
   function gasFreeFeeCoin(): { symbol: string } | null {

@@ -4,7 +4,7 @@
  * for it (GIFTCARD_CONTRACT_<KEY>), and BNB Chain is never usable (Circle issues no USDC there). Check every address against
  * https://developers.circle.com/stablecoins/usdc-contract-addresses before deploying.
  */
-export type GiftNetworkKey = 'solana' | 'ethereum' | 'base' | 'bnb' | 'polygon' | 'arbitrum' | 'optimism' | 'avalanche';
+export type GiftNetworkKey = 'arc' | 'solana' | 'ethereum' | 'base' | 'bnb' | 'polygon' | 'arbitrum' | 'optimism' | 'avalanche';
 export type Family = 'evm' | 'solana';
 
 export interface GiftNetwork {
@@ -20,9 +20,15 @@ export interface GiftNetwork {
   rpc: string[];
   /** Never enabled, whatever is configured, with the reason. */
   blocked?: string;
+  /** For a network wallets may not know yet: what wallet_addEthereumChain needs. */
+  addParams?: { chainName: string; nativeCurrency: { name: string; symbol: string; decimals: number }; rpcUrls: string[]; blockExplorerUrls: string[] };
 }
 
+/** Circle's Arc: USDC is the gas token (18 decimals natively; the ERC-20 at 0x3600... has 6). */
+const arcAdd = (name: string, rpc: string, explorer: string) => ({ chainName: name, nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 }, rpcUrls: [rpc], blockExplorerUrls: [explorer] });
+
 const MAINNET: GiftNetwork[] = [
+  { key: 'arc', name: 'Arc', family: 'evm', chainId: 5042, usdc: '0x3600000000000000000000000000000000000000', explorerTx: 'https://explorer.arc.io/tx/', explorerAddress: 'https://explorer.arc.io/address/', confirmations: 1, rpc: ['https://rpc.mainnet.arc.io'], addParams: arcAdd('Arc', 'https://rpc.mainnet.arc.io', 'https://explorer.arc.io') },
   { key: 'solana', name: 'Solana', family: 'solana', chainId: null, usdc: 'EPjFWdd5AufqSSxqm1ZhUCdNJGkZE9v5MGQmHQqRRPKH', explorerTx: 'https://solscan.io/tx/', explorerAddress: 'https://solscan.io/account/', confirmations: 0, rpc: ['https://solana-rpc.publicnode.com', 'https://api.mainnet-beta.solana.com'] },
   { key: 'ethereum', name: 'Ethereum', family: 'evm', chainId: 1, usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', explorerTx: 'https://etherscan.io/tx/', explorerAddress: 'https://etherscan.io/address/', confirmations: 3, rpc: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'] },
   { key: 'base', name: 'Base', family: 'evm', chainId: 8453, usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', explorerTx: 'https://basescan.org/tx/', explorerAddress: 'https://basescan.org/address/', confirmations: 10, rpc: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'] },
@@ -35,6 +41,7 @@ const MAINNET: GiftNetwork[] = [
 
 /** Test networks (GIFTCARD_TESTNET=1): Circle's testnet USDC. */
 const TESTNET: GiftNetwork[] = [
+  { key: 'arc', name: 'Arc Testnet', family: 'evm', chainId: 5042002, usdc: '0x3600000000000000000000000000000000000000', explorerTx: 'https://explorer.testnet.arc.io/tx/', explorerAddress: 'https://explorer.testnet.arc.io/address/', confirmations: 1, rpc: ['https://rpc.testnet.arc.io'], addParams: arcAdd('Arc Testnet', 'https://rpc.testnet.arc.io', 'https://explorer.testnet.arc.io') },
   { key: 'solana', name: 'Solana Devnet', family: 'solana', chainId: null, usdc: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', explorerTx: 'https://solscan.io/tx/', explorerAddress: 'https://solscan.io/account/', confirmations: 0, rpc: ['https://api.devnet.solana.com'] },
   { key: 'ethereum', name: 'Sepolia', family: 'evm', chainId: 11155111, usdc: '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238', explorerTx: 'https://sepolia.etherscan.io/tx/', explorerAddress: 'https://sepolia.etherscan.io/address/', confirmations: 3, rpc: ['https://ethereum-sepolia-rpc.publicnode.com'] },
   { key: 'base', name: 'Base Sepolia', family: 'evm', chainId: 84532, usdc: '0x036CbD53842c5426634e7929541eC2318f3dCF7e', explorerTx: 'https://sepolia.basescan.org/tx/', explorerAddress: 'https://sepolia.basescan.org/address/', confirmations: 5, rpc: ['https://base-sepolia-rpc.publicnode.com'] },
@@ -45,7 +52,7 @@ const TESTNET: GiftNetwork[] = [
   { key: 'avalanche', name: 'Avalanche Fuji', family: 'evm', chainId: 43113, usdc: '0x5425890298aed601595a70AB815c96711a31Bc65', explorerTx: 'https://testnet.snowtrace.io/tx/', explorerAddress: 'https://testnet.snowtrace.io/address/', confirmations: 3, rpc: ['https://avalanche-fuji-c-chain-rpc.publicnode.com'] },
 ];
 
-export const NETWORK_KEYS: GiftNetworkKey[] = ['solana', 'ethereum', 'base', 'bnb', 'polygon', 'arbitrum', 'optimism', 'avalanche'];
+export const NETWORK_KEYS: GiftNetworkKey[] = ['arc', 'solana', 'ethereum', 'base', 'bnb', 'polygon', 'arbitrum', 'optimism', 'avalanche'];
 
 export function networkTable(testnet: boolean): GiftNetwork[] {
   return testnet ? TESTNET : MAINNET;
@@ -53,6 +60,8 @@ export function networkTable(testnet: boolean): GiftNetwork[] {
 
 /** Not offered (owner, 2026-12-10): Arbitrum, Optimism and Avalanche are left out of the page and the deploy page. */
 export const HIDDEN_KEYS: GiftNetworkKey[] = ['arbitrum', 'optimism', 'avalanche'];
+/** Owner, 2026-12-20: GiftCard lives on Circle's Arc only. Once Arc has a contract, every other network is left out. */
+export const ONLY_NETWORK: GiftNetworkKey = 'arc';
 export const isNetworkKey = (v: unknown): v is GiftNetworkKey => typeof v === 'string' && (NETWORK_KEYS as string[]).includes(v);
 
 /** What the page is told about a network. `contract` is null when GiftCard is not deployed there, and then it cannot be chosen. */
@@ -72,6 +81,8 @@ export interface NetworkView {
   rpc: string;
   /** The largest gift allowed now, in USDC units (capUnits). */
   maxUnits: string;
+  /** Set for a network wallets may not know yet (Arc), so the page can add it. */
+  addParams?: GiftNetwork['addParams'];
 }
 
 export const MIN_UNITS = 1_000_000n; // 1 USDC

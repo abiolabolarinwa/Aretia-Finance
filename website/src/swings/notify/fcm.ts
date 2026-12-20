@@ -6,6 +6,7 @@
  * registration token. A message carries only a title, a line and a link back to the site, as every other alert does.
  */
 import { b64uEncode } from './vapid.js';
+import { notificationImage } from './plan.js';
 
 export interface ServiceAccount {
   projectId: string;
@@ -83,6 +84,8 @@ export interface PhoneMessage {
   body: string;
   /** A path on this site; the app opens it when the notification is tapped. */
   url: string;
+  /** The token's picture (https), shown large on the right of the notification, as other trading apps do. */
+  image?: string | null;
 }
 
 /**
@@ -92,17 +95,19 @@ export interface PhoneMessage {
 export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, deviceToken: string, m: PhoneMessage, now: number): Promise<number> {
   const token = await accessToken(sa, fetchImpl, now);
   if (!token) return 401;
+  const image = notificationImage(m.image);
   const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${sa.projectId}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({
       message: {
         token: deviceToken,
-        notification: { title: m.title.slice(0, 120), body: m.body.slice(0, 240) },
-        data: { url: m.url },
-        // 'alerts' is the channel the app creates when phone alerts are turned on (walletAppPush.ts).
-        android: { priority: 'HIGH', notification: { channel_id: 'alerts', default_sound: true, color: '#1e40af' } },
-        apns: { payload: { aps: { sound: 'default' } } },
+        notification: { title: m.title.slice(0, 120), body: m.body.slice(0, 240), ...(image ? { image } : {}) },
+        data: { url: m.url, ...(image ? { image } : {}) },
+        // 'alerts' is the channel the app creates when phone alerts are turned on (walletAppPush.ts). The small icon is the
+        // white Aretia mark (ic_stat_aretia) tinted blue; the token's picture shows on the right.
+        android: { priority: 'HIGH', notification: { channel_id: 'alerts', icon: 'ic_stat_aretia', default_sound: true, color: '#2563eb', ...(image ? { image } : {}) } },
+        apns: { payload: { aps: { sound: 'default', ...(image ? { 'mutable-content': 1 } : {}) } }, ...(image ? { fcm_options: { image } } : {}) },
       },
     }),
   });

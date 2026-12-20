@@ -134,7 +134,7 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
     if (ch.kind === 'fcm') {
       const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
       if (!sa) return false;
-      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url }, now);
+      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url, image: m.image ?? null }, now);
       // The app was removed, or the phone's registration changed: forget it.
       if (status === 404) {
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });

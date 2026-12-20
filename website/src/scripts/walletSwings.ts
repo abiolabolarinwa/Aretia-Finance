@@ -1766,7 +1766,22 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   const evmResume = { tried: false };
 
+  /** Not signed in at all (owner 2026-12-20): one short line and one button that opens the site's Sign in, not a list of wallets. */
+  const signedOut = (): boolean => document.querySelector('header.nav .aw-connect-btn')?.getAttribute('data-connected') !== 'true' && !host.getAddress() && !evm.account;
+  function signInPrompt(): HTMLElement {
+    const box = el('div', { class: 'wapp__stack' });
+    const go = el('button', { class: 'wapp__btn wapp__btn--primary', text: 'Sign in or Join', attrs: { type: 'button' } });
+    go.addEventListener('click', () => {
+      const nav = document.querySelector<HTMLElement>('header.nav .aw-connect-btn');
+      if (nav) nav.click();
+      else document.querySelector<HTMLButtonElement>('[data-aretia-wallet-mount] button')?.click();
+    });
+    box.append(banner('info', 'Sign in or Join to trade.'), go);
+    return box;
+  }
+
   function evmConnect(): HTMLElement {
+    if (signedOut()) return signInPrompt();
     const box = el('div', { class: 'wapp__stack' });
     if (evm.account) {
       // The wallet name and address line is not shown (owner 2026-12-15).
@@ -1977,7 +1992,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (swapEmbedded && embedToken) card.append(sideTabs());
     if (isEvm(s.chain)) card.append(evmConnect());
     if (!address) {
-      if (!isEvm(s.chain)) {
+      if (!isEvm(s.chain) && signedOut()) card.append(signInPrompt());
+      else if (!isEvm(s.chain)) {
         const connect = el('button', { class: 'wapp__btn wapp__btn--primary', text: 'Connect wallet', attrs: { type: 'button' } });
         connect.addEventListener('click', () => document.querySelector<HTMLButtonElement>('[data-aretia-wallet-mount] button')?.click());
         card.append(banner('info', 'Connect a Solana wallet to get a quote. Aretia never holds your keys.'), connect);

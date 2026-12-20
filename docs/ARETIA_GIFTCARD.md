@@ -260,3 +260,10 @@ no mainnet transaction has ever been made.
 **2026-12-10:** Pages switched to mainnet: `GIFTCARD_TESTNET`, `GIFTCARD_CONTRACT_ETHEREUM` (Sepolia) and `GIFTCARD_CONTRACT_SOLANA` (devnet)
 deleted; `GIFTCARD_CONTRACT_POLYGON` set. Base and Ethereum deploys failed in Phantom ("Unexpected error": no ETH for gas on Base;
 too little ETH on Ethereum). Solana mainnet not deployed. No real gift made yet.
+
+## Arc testnet (Circle's chain), 2026-12-20
+
+- Contract: `0x94aaafe735eefb3d858b98c8fb804e6f3a910fe8` on Arc Testnet (chain 5042002, RPC https://rpc.testnet.arc.io), USDC `0x3600000000000000000000000000000000000000` (6 decimals), 1 to 10,000 USDC, 1% fee to `0xeb87...0945`.
+- Same contract code as Sepolia and Polygon. On Arc, USDC is also the gas token, so nobody needs ETH.
+- Live test `GIFTCARD_NET=arc GIFTCARD_CONTRACT=0x94aa... life-evm.mjs run`: 17/17 passed. Gift 4 waits for `refund-later` after 2026-12-21 15:28 UTC.
+- Not on the website yet, not audited. Arc mainnet status and wallet support still to be checked before any switch.

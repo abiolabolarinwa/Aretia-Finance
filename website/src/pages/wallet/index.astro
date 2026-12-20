@@ -6665,6 +6665,10 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     html.has-topnav header.nav .nav__bar > .nav-cash { order: 8; border-left: 1px solid rgba(255, 255, 255, 0.28); }
     html.has-topnav header.nav .nav__bar > .theme-toggle { order: 6; }
   }
+  /* Signed in, Assets takes Sign in's place and look: the same lighter-blue round pill inside the blue More card (owner 2026-12-20). */
+  html.has-topnav header.nav .nav__bar > .nav-cash { border-left: 0 !important; }
+  html.has-topnav header.nav .nav-cash .nav-assets__btn { background: #3b82f6 !important; border-radius: 999px !important; padding: 0 18px !important; font-weight: 700; }
+  html.has-topnav header.nav .nav-cash .nav-assets__btn:hover { background: #60a5fa !important; border-radius: 999px !important; }
   .wapp-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 6px; font-size: 12.5px; color: var(--color-faint); }
   .wapp-legal__link { color: var(--color-faint); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: none; }
   .wapp-legal__link:hover { color: var(--color-strong); text-decoration: underline; }

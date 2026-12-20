@@ -407,9 +407,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'carbon' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard' | 'social';
-const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'carbon', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard', 'social'];
-const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', carbon: 'Carbon Credit', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', social: 'Social', giftcard: 'GiftCard' };
+type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard' | 'social';
+const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard', 'social'];
+const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', social: 'Social', giftcard: 'GiftCard' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one

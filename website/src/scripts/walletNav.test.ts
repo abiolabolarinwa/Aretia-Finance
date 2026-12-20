@@ -8,7 +8,7 @@ describe('sidebarItemFor', () => {
   });
 
   it('leaves every other view as it is', () => {
-    for (const view of ['dashboard', 'swings', 'favourites', 'send', 'launch', 'carbon', 'activity', 'shield']) {
+    for (const view of ['dashboard', 'swings', 'favourites', 'send', 'launch', 'activity', 'shield']) {
       expect(sidebarItemFor(view)).toBe(view);
     }
   });

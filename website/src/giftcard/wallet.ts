@@ -82,6 +82,21 @@ export async function evmFeeWei(net: NetworkView, gasUnits: bigint): Promise<big
   }
 }
 
+/** Switches the wallet to the gift's network; for one it does not know yet (Arc), asks it to add the network first. */
+async function switchOrAdd(a: { switchChain(id: number): Promise<void>; request(method: string, params?: unknown[]): Promise<unknown>; getChainId(): Promise<number> }, net: NetworkView): Promise<void> {
+  try {
+    await a.switchChain(net.chainId!);
+  } catch (e) {
+    if (!net.addParams || /reject|denied|cancel/i.test(String((e as Error)?.message ?? e))) throw e;
+    try {
+      await a.request('wallet_addEthereumChain', [{ chainId: '0x' + net.chainId!.toString(16), ...net.addParams }]);
+    } catch {
+      throw new Error(`Your wallet could not add ${net.name}. Add it in the wallet and try again.`);
+    }
+    if ((await a.getChainId()) !== net.chainId) await a.switchChain(net.chainId!);
+  }
+}
+
 /** Puts the wallet on the right network, checks the account is the one reviewed, and has the wallet send. Returns the hash. */
 export async function evmSend(net: NetworkView, tx: EvmTx): Promise<string> {
   const s = await session();
@@ -89,7 +104,7 @@ export async function evmSend(net: NetworkView, tx: EvmTx): Promise<string> {
   if (!a) throw new Error('Connect your wallet first.');
   const account = (await a.getAccounts())[0];
   if (!account || account.toLowerCase() !== tx.from.toLowerCase()) throw new Error('The account selected in your wallet changed. Review the gift again.');
-  if ((await a.getChainId()) !== net.chainId) await a.switchChain(net.chainId!);
+  if ((await a.getChainId()) !== net.chainId) await switchOrAdd(a, net);
   if ((await a.getChainId()) !== net.chainId) throw new Error(`Switch your wallet to ${net.name} and try again.`);
   return whenReady(() => a.sendTransaction(tx));
 }

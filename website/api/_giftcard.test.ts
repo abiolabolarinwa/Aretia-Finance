@@ -341,3 +341,24 @@ describe('Solana', () => {
     expect((await gift(ada.token, { op: 'funding', giftId: d2.data.giftId, address: pda2 })).data.gift.status).toBe('failed');
   });
 });
+
+describe('GiftCard on Arc only', async () => {
+  const { networkViews } = await import('./_giftcard.js');
+  const POLY = '0x8bed6801fef794922922326a805fbe0c9b4fd15a', ARC = '0x94aaafe735eefb3d858b98c8fb804e6f3a910fe8';
+  it('keeps Polygon while Arc has no contract', () => {
+    const v = networkViews({ GIFTCARD_CONTRACT_POLYGON: POLY } as never);
+    expect(v.find((n) => n.key === 'polygon')?.enabled).toBe(true);
+    expect(v.find((n) => n.key === 'arc')?.enabled).toBe(false);
+  });
+  it('offers Arc alone once it has a contract, with what a wallet needs to add it', () => {
+    const v = networkViews({ GIFTCARD_CONTRACT_POLYGON: POLY, GIFTCARD_CONTRACT_ARC: ARC } as never);
+    expect(v.map((n) => n.key)).toEqual(['arc']);
+    expect(v[0]).toMatchObject({ chainId: 5042, usdc: '0x3600000000000000000000000000000000000000', enabled: true, maxUnits: '100000000' });
+    expect(v[0]!.addParams?.nativeCurrency.symbol).toBe('USDC');
+  });
+  it('uses Arc Testnet on test settings', () => {
+    const v = networkViews({ GIFTCARD_TESTNET: '1', GIFTCARD_CONTRACT_ARC: ARC } as never);
+    expect(v).toHaveLength(1);
+    expect(v[0]!.chainId).toBe(5042002);
+  });
+});

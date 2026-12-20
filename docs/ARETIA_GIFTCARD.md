@@ -267,3 +267,10 @@ too little ETH on Ethereum). Solana mainnet not deployed. No real gift made yet.
 - Same contract code as Sepolia and Polygon. On Arc, USDC is also the gas token, so nobody needs ETH.
 - Live test `GIFTCARD_NET=arc GIFTCARD_CONTRACT=0x94aa... life-evm.mjs run`: 17/17 passed. Gift 4 waits for `refund-later` after 2026-12-21 15:28 UTC.
 - Not on the website yet, not audited. Arc mainnet status and wallet support still to be checked before any switch.
+
+## Moving to Arc mainnet only (owner, 2026-12-20)
+
+- Arc mainnet: chain 5042, RPC https://rpc.mainnet.arc.io, explorer https://explorer.arc.io, USDC `0x3600000000000000000000000000000000000000` (checked on chain: 6 decimals, symbol USDC).
+- The deploy page `/giftcard-deploy` now deploys on Arc only (100 USDC max per gift, fee wallet 0xeb87...0945). It adds Arc to the wallet if needed. Gas is paid in USDC on Arc.
+- When `GIFTCARD_CONTRACT_ARC` is set in Cloudflare, the page offers Arc alone and every other network (Polygon included) disappears. Until then Polygon stays.
+- Wallets that cannot add custom networks (Phantom's EVM side) cannot use Arc; MetaMask, Rabby and the email wallet can be asked to add it. Not yet tried with a real wallet.

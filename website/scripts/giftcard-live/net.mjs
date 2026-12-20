@@ -1,5 +1,6 @@
 // Which test network the live GiftCard scripts talk to: GIFTCARD_NET=sepolia (default) or arc (Circle's Arc testnet).
 // On Arc, USDC is also the gas token: the ERC-20 at 0x3600... (6 decimals) and the native balance (18 decimals) are the same money.
+import process from 'node:process';
 import { defineChain } from 'viem';
 import { sepolia } from 'viem/chains';
 const arcTestnet = defineChain({

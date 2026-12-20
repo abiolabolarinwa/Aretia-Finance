@@ -82,7 +82,7 @@ if (cmd === 'run') {
   if ((await pub.getBalance({ address: B.address })) < parseEther(NET.recipientGas) / 2n) { await wal(A).sendTransaction({ to: B.address, value: parseEther(NET.recipientGas) }).then((h) => pub.waitForTransactionReceipt({ hash: h })); console.log('topped up recipient gas'); }
 
   // 1. send -> accept
-  let a0 = await usdc(A.address), b0 = await usdc(B.address);
+  let a0, b0 = await usdc(B.address);
   const g1 = await create(U, 2 * 86_400);
   ok('create gift 1 (1 USDC)', g1.ok && (await statusIs(g1.id, 'pending')), `id ${g1.id} tx ${g1.hash}`);
   ok('sender paid exactly 1 USDC + 1% fee into escrow', paid(g1.r, CONTRACT) === U + F);

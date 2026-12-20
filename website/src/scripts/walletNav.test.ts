@@ -58,7 +58,7 @@ describe('opening the wallet where the person left off', () => {
     expect(viewToResume(store('swings'), '/wallet/solana/So11111111111111111111111111111111111111112', '')).toBeNull();
   });
   it('never goes back to the dashboard, the game or anything unknown, and survives blocked storage', () => {
-    for (const v of ['dashboard', 'ultimate-city-search', 'shield', '', 'nonsense']) expect(viewToResume(store(v), '/wallet', '')).toBeNull();
+    for (const v of ['dashboard', 'shield', '', 'nonsense']) expect(viewToResume(store(v), '/wallet', '')).toBeNull();
     expect(viewToResume(null, '/wallet', '')).toBeNull();
     expect(viewToResume({ getItem: () => { throw new Error('blocked'); }, setItem: () => undefined }, '/wallet', '')).toBeNull();
   });

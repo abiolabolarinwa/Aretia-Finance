@@ -406,9 +406,9 @@ function avatar(h: { icon: string | null; symbol: string }): HTMLElement {
 
 // ---------------------------------------------------------------- app
 
-type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'ultimate-city-search' | 'perps' | 'trades' | 'settings' | 'giftcard' | 'social';
-const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'swings', 'favourites', 'activity', 'referrals', 'ultimate-city-search', 'perps', 'trades', 'settings', 'giftcard', 'social'];
-const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', 'ultimate-city-search': 'Ultimate City Search', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', social: 'Social', giftcard: 'GiftCard' };
+type View = 'search' | 'dashboard' | 'send' | 'swap' | 'launch' | 'launchbox' | 'swings' | 'favourites' | 'activity' | 'referrals' | 'perps' | 'trades' | 'settings' | 'giftcard' | 'social';
+const VIEWS: View[] = ['search', 'dashboard', 'send', 'swap', 'launch', 'launchbox', 'swings', 'favourites', 'activity', 'referrals', 'perps', 'trades', 'settings', 'giftcard', 'social'];
+const TITLES: Record<View, string> = { search: 'Search', dashboard: 'Dashboard', send: 'Pay', swap: 'Buy / Sell', launch: 'Launch', launchbox: 'Launch Box', swings: 'Markets', favourites: 'Watchlist', activity: 'Transactions', referrals: 'Invite friends', perps: 'Perpetual Market', trades: 'Trades', settings: 'Settings', social: 'Social', giftcard: 'GiftCard' };
 
 /**
  * The sidebar can be folded down to an icon strip. The choice is remembered on this device. The width is one
@@ -581,12 +581,6 @@ export function initWalletApp(): void {
     return (await import('./walletReferrals')).initReferrals(root);
   });
   const referrals = { onShow: (): void => void referralsLoad.run((r) => r.onShow()) };
-  // Ultimate City Search is its own module, downloaded only when its page is opened.
-  const gameLoad = lazyApi<{ onShow(): void }>(async () => {
-    const host = document.querySelector<HTMLElement>('[data-game-root]');
-    if (!host) return { onShow() {} };
-    return (await import('../game/panel')).initGame(host);
-  }, false);
   // Aretia GiftCard is its own module too, downloaded only when its page is opened (or, for the home card, when the home is shown).
   const giftLoad = lazyApi<{ onShow(hash: string): void }>(async () => {
     const host = document.querySelector<HTMLElement>('[data-giftcard-root]');
@@ -651,8 +645,6 @@ export function initWalletApp(): void {
     const raw = appHash().replace(/^#\/?/, '').split('/')[0] ?? '';
     // Trade was folded into Swap, which covers more networks; old links still land somewhere useful.
     const h = (raw === 'trade' ? 'swap' : raw) as View;
-    // The game page exists only on a build made with PUBLIC_GAME_ENABLED=1 (the page then marks the root data-game=1).
-    if (h === 'ultimate-city-search' && root.dataset.game !== '1') return 'dashboard';
     // Computers start on Discover (Markets): Home is no longer in their sidebar. Phones keep Home.
     return VIEWS.includes(h) ? h : window.matchMedia('(min-width: 721px)').matches ? 'swings' : 'dashboard';
   };
@@ -1805,7 +1797,6 @@ export function initWalletApp(): void {
     const view = currentView();
     if (view === 'swings' || view === 'swap' || view === 'favourites') swings.onShow(view);
     if (view === 'referrals') referrals.onShow();
-    if (view === 'ultimate-city-search') void gameLoad.run((g) => g.onShow());
     if (view === 'giftcard') void giftLoad.run((g) => g.onShow(appHash()));
     if (view === 'social')
       void socialLoad.run((g) => g.onShow()).catch((e: unknown) => {

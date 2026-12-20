@@ -43,6 +43,11 @@ export function trackSwap(input: { id: string; chain: string; from: string; to: 
   sendBeacon({ k: 'swap', chain: input.chain, from: input.from, to: input.to, wallet: input.wallet, status: input.status });
 }
 
+/** How long a confirmed swap took, from pressing the button to confirmed, and how much of that was the wallet. Only a band is stored. */
+export function trackSwapTime(input: { chain: string; totalMs: number; walletMs: number }): void {
+  sendBeacon({ k: 'speed', chain: input.chain, total: Math.round(input.totalMs), wallet: Math.round(input.walletMs) });
+}
+
 /** One visit per browser tab session, plus the listeners that count script errors. Safe to call twice. */
 export function startSiteBeacon(): void {
   if (started) return;

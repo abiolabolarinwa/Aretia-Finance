@@ -18,7 +18,7 @@ interface Holding { chain: string; asset: string; amount: number | null; usd: nu
 interface Stats {
   generatedAt: string;
   days: number;
-  counters: Section<{ visits: number; visitsByDay: Tally[]; countries: Tally[]; wallets: Tally[]; chains: Tally[]; coins: Tally[]; issues: Tally[] }>;
+  counters: Section<{ visits: number; visitsByDay: Tally[]; countries: Tally[]; wallets: Tally[]; chains: Tally[]; coins: Tally[]; issues: Tally[]; speed?: Tally[] }>;
   saved: Section<{ traders: number; byFamily: Tally[]; coins: Tally[]; failed: number; confirmed: number }>;
   events: Section<{ swaps: Tally[]; problems: Tally[] }>;
   launch: Section<{ tokensCreated: number }>;
@@ -393,6 +393,12 @@ function render(stats: Stats, ctl: Controls, extras: Panel[] = []): void {
   relayGrid.append(relay);
   revenue.box.insertBefore(relayGrid, revenue.box.children[2] ?? null);
   revenue.box.insertBefore(el('h3', 'Relay Balance', 'oa-section-title'), relayGrid);
+
+  // Swap speed: press to confirmed, by network. "whole" is the full time; "app" is the part outside the wallet (what Aretia can cut).
+  const speedBox = section('oa-speed', 'Swap speed');
+  const speed = card('Press to confirmed, by network', '"whole" is the full time; "app" leaves out the time in the wallet. Target: under 5 seconds.');
+  withSection(speed, stats.counters, (c) => speed.append(barList(c.speed ?? [], 'No timed swaps yet.')));
+  speedBox.grid.append(speed);
 
   // Issues.
   const issues = section('oa-issues', 'Issues users are hitting');

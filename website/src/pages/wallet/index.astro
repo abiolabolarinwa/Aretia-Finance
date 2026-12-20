@@ -7,8 +7,6 @@ const walletJsVersion = process.env.CF_PAGES_COMMIT_SHA ?? String(Date.now());
 // Aretia's own bonding curve stays out of the page until the site is built with PUBLIC_CURVE_ENABLED=1, and does nothing on mainnet even then
 // until it has an audited, deployed program (see docs/BONDING_CURVE.md).
 const curveOn = import.meta.env.PUBLIC_CURVE_ENABLED === '1';
-// Ultimate City Search (docs/ULTIMATE_CITY_SEARCH_PLAN.md) stays out of the page until the site is built with PUBLIC_GAME_ENABLED=1.
-const gameOn = import.meta.env.PUBLIC_GAME_ENABLED === '1';
 // Aretia GiftCard (docs/ARETIA_GIFTCARD.md) stays out of the page until the site is built with PUBLIC_GIFTCARD_ENABLED=1. Unaudited.
 const giftOn = import.meta.env.PUBLIC_GIFTCARD_ENABLED !== '0';
 
@@ -103,7 +101,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   <script is:inline>if (window.matchMedia && window.matchMedia('(min-width: 1081px)').matches) document.documentElement.classList.add('pre-topnav');
   // A token address (/wallet/<network>/<token>): keep Discover's list hidden until the token page opens, so a refresh never flashes it.
   if (/^\/wallet\/[a-z]+\/[A-Za-z0-9]{32,}\/?$/.test(location.pathname)) { document.documentElement.classList.add('pre-token'); setTimeout(function () { document.documentElement.classList.remove('pre-token'); }, 8000); }</script>
-  <div class="wapp" data-wapp data-connected="false" data-view="dashboard" data-game={gameOn ? '1' : '0'}>
+  <div class="wapp" data-wapp data-connected="false" data-view="dashboard">
     <!-- Computers open on Discover (walletApp.ts currentView): set it before the first paint, so the wallet's old "Connect your
          wallet" box never shows for the seconds the app takes to start (review 2026-12-17). -->
     <script is:inline>(function () { try { const p = location.pathname.replace(/\/+$/, ''); if ((p === '/wallet' || p === '/discover') && !location.hash && window.matchMedia('(min-width: 721px)').matches) document.currentScript.parentElement.setAttribute('data-view', 'swings'); } catch { /* as before */ } })();</script>
@@ -467,11 +465,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
       {giftOn && (
         <div data-pane="giftcard" class="wapp__pane" hidden>
           <div data-giftcard-root></div>
-        </div>
-      )}
-      {gameOn && (
-        <div data-pane="ultimate-city-search" class="wapp__pane" hidden>
-          <div data-game-root></div>
         </div>
       )}
       <div data-pane="activity" class="wapp__pane" hidden>
@@ -1908,9 +1901,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   @media (min-width: 961px) { .wapp-pay [data-pay-panel='send'] .wapp__grid--trade { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
   /* The panes that are mostly text and one form keep to a readable width too. Dashboard, Markets and Shield have their own layouts. */
   .wapp__pane[data-pane='referrals'] { width: 100%; max-width: 760px; justify-self: center; }
-  /* The game uses the full width: five cities fit on a row. */
-  .wapp__pane[data-pane='ultimate-city-search'] { width: 100%; max-width: 1280px; justify-self: center; }
-  .wapp[data-view='ultimate-city-search'] .wapp__gate, .wapp[data-view='ultimate-city-search'] [data-refresh] { display: none; }
   .wapp__pane[data-pane='activity'] { width: 100%; max-width: 1080px; justify-self: center; }
   .wapp__pane:is([data-pane='launch']) { width: 100%; max-width: 1120px; justify-self: start; }
   .wapp__pane[data-pane='launchbox'] { width: 100%; min-width: 0; justify-self: start; }

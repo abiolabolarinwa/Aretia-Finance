@@ -28,6 +28,7 @@ import {
   type PoolMark,
 } from '../src/swings/notify/market.js';
 import type { PlannedMessage } from '../src/swings/notify/plan.js';
+import { pickTrending, trendRows, type TrendRow } from '../src/swings/notify/trending.js';
 import type { Rest } from './_swingsAccount.js';
 
 export interface MarketAlertsEnv {
@@ -48,6 +49,43 @@ export interface MarketRunInput {
   favourites(owner: string): readonly { chain: string; address: string; symbol: string }[];
   /** Hands one message to every channel of the owner; true when at least one took it. */
   send(owner: string, m: PlannedMessage): Promise<boolean>;
+  /** Where the ranked trending list is read (Aretia's own index, public and cached). */
+  trendingUrl?: string;
+}
+
+export const TRENDING_URL = 'https://aretiafinance.com/api/v1/pools/trending?limit=10';
+const DAY_MS = 24 * 3_600_000;
+
+/** Trending tokens for everyone with alerts on: at most one per person every few hours, each token once a day (trending.ts). */
+async function sendTrending(input: MarketRunInput, stats: MarketRunStats): Promise<void> {
+  const { db, now } = input;
+  let rows: TrendRow[] = [];
+  try {
+    const res = await input.fetchImpl(input.trendingUrl ?? TRENDING_URL, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(INDEX_DEADLINE_MS) });
+    if (res.ok) rows = trendRows(await res.json());
+  } catch {
+    return;
+  }
+  if (rows.length === 0) return;
+  const sentRows = (await db.call(`notify_market_sent?key=like.trend:*&at=gte.${now - DAY_MS}&select=owner,key,at&limit=20000`)) as { owner: string; key: string; at: number }[];
+  const sent = new Map<string, { keys: Set<string>; last: number }>();
+  for (const r of sentRows) {
+    const s = sent.get(r.owner) ?? { keys: new Set<string>(), last: 0 };
+    s.keys.add(r.key);
+    s.last = Math.max(s.last, Number(r.at));
+    sent.set(r.owner, s);
+  }
+  for (const owner of input.owners) {
+    const mine = sent.get(owner);
+    const pick = pickTrending(rows, mine?.keys ?? new Set(), mine ? mine.last : null, now);
+    if (!pick) continue;
+    if (!(await input.send(owner, pick.message))) {
+      stats.marketFailed++;
+      continue;
+    }
+    stats.trendSent++;
+    await db.call('notify_market_sent?on_conflict=owner,key', { method: 'POST', headers: { prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ owner, key: pick.key, at: now, msg: false }]) });
+  }
 }
 
 export interface MarketRunStats {
@@ -57,6 +95,7 @@ export interface MarketRunStats {
   buys: number;
   marketSent: number;
   marketFailed: number;
+  trendSent: number;
 }
 
 /** Favourite tokens whose pools are read per run, shared fairly between people (round-robin, rotating). */
@@ -96,7 +135,7 @@ export function fairFavourites(owners: readonly string[], keysOf: (owner: string
 }
 
 export async function runMarketAlerts(input: MarketRunInput): Promise<MarketRunStats> {
-  const stats: MarketRunStats = { marketOwners: 0, launches: 0, pools: 0, buys: 0, marketSent: 0, marketFailed: 0 };
+  const stats: MarketRunStats = { marketOwners: 0, launches: 0, pools: 0, buys: 0, marketSent: 0, marketFailed: 0, trendSent: 0 };
   const { db, now } = input;
   if (input.owners.length === 0) return stats;
   const wanted = new Set(input.owners);
@@ -109,6 +148,7 @@ export async function runMarketAlerts(input: MarketRunInput): Promise<MarketRunS
   }
   // Rows older than two days are of no further use; cheap with its index, and harmless when it fails.
   await db.call(`notify_market_sent?at=lt.${now - SENT_KEEP_MS}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } }).catch(() => undefined);
+  await sendTrending(input, stats).catch(() => undefined);
   stats.marketOwners = prefs.size;
   if (prefs.size === 0) return stats;
 

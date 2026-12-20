@@ -36,11 +36,24 @@ export interface OwnerWatch {
 }
 
 export interface PlannedMessage {
-  kind: 'move' | 'order' | 'launch' | 'buy' | 'liquidity' | 'gift';
+  kind: 'move' | 'order' | 'launch' | 'buy' | 'liquidity' | 'gift' | 'trending';
   title: string;
   body: string;
   /** A path on this site that opens the token's page. */
   url: string;
+  /** The token's picture (https only), shown large on the right of a phone notification. */
+  image?: string | null;
+}
+
+/** A picture address a notification may show: https, plain, not too long. Anything else is dropped. */
+export function notificationImage(u: unknown): string | null {
+  if (typeof u !== 'string' || u.length > 500 || !u.startsWith('https://')) return null;
+  try {
+    const parsed = new URL(u);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface OwnerPlan {
@@ -61,7 +74,7 @@ export function planForOwner(w: OwnerWatch, prices: Readonly<Record<string, numb
   const hits = evaluateOrders(w.orders, prices);
 
   const all: PlannedMessage[] = [
-    ...hits.map(({ order, price }): PlannedMessage => ({ kind: 'order', title: `${messageSymbol(order.symbol)} reached ${formatPrice(order.targetUsd)}`, body: `Your ${order.side} price. Now ${formatPrice(price)}.`, url: `/wallet/${order.chain}/${order.address}` })),
+    ...hits.map(({ order, price }): PlannedMessage => ({ kind: 'order', title: `${messageSymbol(order.symbol)} reached ${formatPrice(order.targetUsd)}`, body: `Your ${order.side} price. Now ${formatPrice(price)}.`, url: `/wallet/${order.chain}/${order.address}`, image: notificationImage(order.icon) })),
     ...moves.alerts.map((a): PlannedMessage => {
       const bought = boughtKeys.has(watchKey(a.chain, a.address));
       return {
@@ -69,6 +82,7 @@ export function planForOwner(w: OwnerWatch, prices: Readonly<Record<string, numb
         title: `${messageSymbol(a.symbol)} ${a.movePct > 0 ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`,
         body: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}${bought ? ' · you bought this' : ''}`,
         url: `/wallet/${a.chain}/${a.address}`,
+        image: notificationImage(a.icon),
       };
     }),
   ];

@@ -156,21 +156,13 @@ html.motion-ok [data-reveal='scale'] { transform: scale(0.96); }
 .split-line { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
 
 
-/* ---- Loading: the Aretia Finance mark, its mouth opening and shutting (see lib/loader.ts) ---- */
-.aretia-mark { flex: none; display: inline-block; vertical-align: -0.2em; overflow: visible; }
-.aretia-mark__back { fill: none; stroke: #1b9ad6; stroke-width: 6; animation: aretia-nudge 1.2s ease-in-out infinite; }
-.aretia-mark__tile { fill: #0f2943; }
-.aretia-mark__top, .aretia-mark__bottom { fill: #fff; transform-origin: 180px 171px; }
-.aretia-mark__top { transform: rotate(-38deg); animation: aretia-chomp-top 1.2s ease-in-out infinite; }
-.aretia-mark__bottom { transform: rotate(38deg); animation: aretia-chomp-bottom 1.2s ease-in-out infinite; }
-@keyframes aretia-chomp-top { 0%, 100% { transform: rotate(-38deg); } 45%, 55% { transform: rotate(0deg); } }
-@keyframes aretia-chomp-bottom { 0%, 100% { transform: rotate(38deg); } 45%, 55% { transform: rotate(0deg); } }
-@keyframes aretia-nudge { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(-6px, -6px); } }
+/* ---- Loading: the Aretia Finance logo (the blue round mark), breathing gently (see lib/loader.ts) ---- */
+.aretia-mark { flex: none; display: inline-block; vertical-align: -0.2em; object-fit: contain; user-select: none; pointer-events: none; animation: aretia-breathe 1.2s ease-in-out infinite; }
+@keyframes aretia-breathe { 0%, 100% { transform: scale(0.88); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
 @keyframes aretia-fade { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-/* Someone who asks for less motion still sees that something is happening: the mark stays open and fades in and out. */
+/* Someone who asks for less motion still sees that something is happening: the logo keeps its size and only fades in and out. */
 @media (prefers-reduced-motion: reduce) {
-  .aretia-mark__back { animation: none !important; }
-  .aretia-mark__top, .aretia-mark__bottom { animation: aretia-fade 1.6s ease-in-out infinite !important; }
+  .aretia-mark { animation: aretia-fade 1.6s ease-in-out infinite !important; }
 }
 .aretia-loading--block { display: grid; justify-items: center; gap: 12px; padding: 36px 16px; text-align: center; color: var(--color-muted, #6b6b73); font-size: 0.875rem; }
 .aretia-loading--block .aretia-mark { vertical-align: baseline; }

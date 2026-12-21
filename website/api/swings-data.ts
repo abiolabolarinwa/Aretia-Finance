@@ -32,6 +32,7 @@ import { handleProfiles } from './_tokenProfiles.js';
 import { handleChecks } from './_tokenChecks.js';
 import { handleTransak } from './_transak.js';
 import { handleCardBuy } from './_cardBuy.js';
+import { handleArcOnramp } from './_arcOnramp.js';
 import { handleReferrals } from './_swingsReferrals.js';
 import { handleLaunchbox, handleLaunchboxRun } from './_launchbox.js';
 import { handleMarket } from './_swingsMarket.js';
@@ -101,6 +102,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   else if (route === 'checks') out = await handleChecks({ ...common, body });
   else if (route === 'transak') out = await handleTransak({ ...common, body });
   else if (route === 'card-buy') out = await handleCardBuy({ method: common.method, origin: common.origin, ip: common.ip, contentType: one(req.headers['content-type']), body: rawBody, env: common.env, fetchImpl: common.fetchImpl, now: common.now });
+  else if (route === 'arc-onramp') out = await handleArcOnramp({ method: common.method, origin: common.origin, ip: common.ip, contentType: one(req.headers['content-type']), body: rawBody, env: common.env, fetchImpl: common.fetchImpl, now: common.now });
   else if (route === 'mi') out = await handleMi({ ...common, query, body });
   else if (route === 'mi-run') out = await handleMiRun({ ...common, query });
   else if (route === 'mi-admin') out = await handleMiAdmin({ ...common, body });

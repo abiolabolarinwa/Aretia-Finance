@@ -111,6 +111,33 @@ export function openDeposit(o: DepositOptions): void {
     })
     .catch(() => undefined);
 
+  // Circle's card window (USDC on Arc). Null unless it is switched on, and in its sandbox only in a browser that asked for the test.
+  let arcOn: Awaited<ReturnType<typeof import('./walletArcOnramp').arcOnrampConfig>> = null;
+  let leaveArc: () => void = () => undefined;
+  void import('./walletArcOnramp')
+    .then((c) => c.arcOnrampConfig())
+    .then((cfg) => {
+      arcOn = cfg;
+      if (arcOn && root.dataset.screen === 'menu') menu();
+    })
+    .catch(() => undefined);
+
+  function arcCard(): void {
+    const wallet = receiveSources()?.evm() ?? null;
+    if (!arcOn || !wallet) return menu();
+    const cfg = arcOn;
+    setInsightTitle(cfg.mode === 'sandbox' ? 'Buy USDC (test)' : 'Buy USDC');
+    root.dataset.screen = 'arc';
+    const host = el('div');
+    root.replaceChildren(backTo('Back', menu), host);
+    void import('./walletArcOnramp').then((c) => {
+      if (!host.isConnected) return;
+      const panel = c.arcOnrampPanel({ wallet, cfg, onArrived: () => window.dispatchEvent(new CustomEvent('aretia:wallet-refresh')) });
+      leaveArc = panel.close;
+      host.replaceWith(panel.el);
+    });
+  }
+
   function card(): void {
     const account = receiveSources()?.evm() ?? null;
     const provider = evmProvider();
@@ -163,10 +190,14 @@ export function openDeposit(o: DepositOptions): void {
   }
 
   function menu(): void {
+    leaveArc();
+    leaveArc = () => undefined;
     setInsightTitle('Deposit with');
     root.dataset.screen = 'menu';
     const canCard = !!cardOn && !!receiveSources()?.evm() && !!evmProvider();
+    const canArc = !!arcOn && !!receiveSources()?.evm();
     root.replaceChildren(
+      ...(canArc ? [option(ICONS.card, arcOn!.mode === 'sandbox' ? 'Card or Apple Pay (test)' : 'Debit card or Apple Pay', arcOn!.mode === 'sandbox' ? 'Test mode: no real money, test USDC only' : 'Buy USDC on Arc, sent to your wallet', arcCard)] : []),
       ...(canCard ? [option(ICONS.card, 'Card or Apple Pay', 'USDC in your wallet in minutes, from your bank card', card)] : []),
       option(ICONS.crypto, 'Crypto', 'Receive USDC from any wallet, on 7 networks', crypto),
       ...(canCard

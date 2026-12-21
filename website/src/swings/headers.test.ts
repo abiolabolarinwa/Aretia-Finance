@@ -32,9 +32,18 @@ describe('security headers', () => {
     expect(directive(p, 'connect-src')).toContain('https://iris-api.circle.com');
     expect(directive(p, 'frame-src')).toContain('https://buy.moonpay.com');
     expect(directive(p, 'frame-src')).toContain('https://auth.privy.io');
+    // Circle's card window (walletArcOnramp.ts), which also needs the camera for its photo check.
+    for (const host of ['https://onramp.arc.io', 'https://onramp-sandbox.arc.io']) {
+      expect(directive(p, 'frame-src')).toContain(host);
+      expect(header('Permissions-Policy')).toContain(`"${host}"`);
+    }
     expect(directive(p, 'connect-src')).toContain('https://auth.privy.io');
     // The admin page reads Aretia's fees waiting at Relay (ownerAdminRelay.ts).
     expect(directive(p, 'connect-src')).toContain('https://api.relay.link');
+  });
+
+  it('fit in the 2,000 characters Cloudflare allows a header line; a longer one is left out without a word', () => {
+    for (const h of cfg.headers.flatMap((x) => x.headers)) expect(`  ${h.key}: ${h.value}`.length, h.key).toBeLessThan(2000);
   });
 
   it('also send X-Frame-Options for browsers that ignore frame-ancestors', () => {

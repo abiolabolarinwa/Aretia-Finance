@@ -12,7 +12,7 @@ const REWRITES: Record<string, { name: string; query: Record<string, string> }> 
       ['swings-candles', 'candles'], ['swings-ohlcv', 'ohlcv'], ['swings-trades', 'trades'], ['swings-pools', 'pools'], ['swings-market', 'market'],
       ['swings-account', 'account'], ['swings-referrals', 'referrals'], ['swings-notify', 'notify'],
       ['swings-alerts-run', 'alerts-run'], ['swings-beacon', 'beacon'], ['swings-admin', 'admin'], ['owner-convert', 'owner-convert'], ['swings-upload', 'upload'], ['swings-meta', 'meta'],
-      ['swings-profiles', 'profiles'], ['swings-checks', 'checks'], ['swings-transak', 'transak'], ['card-buy', 'card-buy'], ['mi-run', 'mi-run'],
+      ['swings-profiles', 'profiles'], ['swings-checks', 'checks'], ['swings-transak', 'transak'], ['card-buy', 'card-buy'], ['arc-onramp', 'arc-onramp'], ['mi-run', 'mi-run'],
       ['swings-mi-admin', 'mi-admin'], ['launchbox', 'launchbox'], ['launchbox-run', 'launchbox-run'],
     ] as const
   ).map(([path, route]) => [`/api/${path}`, { name: 'swings-data', query: { route } }]),

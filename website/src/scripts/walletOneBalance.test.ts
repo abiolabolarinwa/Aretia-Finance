@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HeldRow } from '../swings/balance/payWith';
 import { MOVE_SOURCES } from '../swings/perps/relayMove';
-import { coinDollars, coinToLeave, dollarUnits, gasNeed, moneyFor, secondLook, SOLANA, splitBuy } from './walletOneBalance';
+import { coinDollars, coinToLeave, dollarUnits, gasNeed, moneyFor, nothingToSpend, secondLook, SOLANA, splitBuy } from './walletOneBalance';
 
 const usdc = (chain: string, id: number, value: number): HeldRow => ({ chain, address: id === 42161 ? '0xaf88d065e77c8cc2239327c5edb3a432268e5831' : MOVE_SOURCES.find((m) => m.chainId === id)!.usdc, symbol: 'USDC', decimals: 6, value });
 const sol = (value: number): HeldRow => ({ chain: 'solana', address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', symbol: 'USDC', decimals: 6, value });
@@ -86,4 +86,17 @@ it('reads dollars in the coin’s decimals', () => {
 
 it('reads Polygon from an address that still answers (polygon-rpc.com was shut off in 2026-12)', () => {
   expect(MOVE_SOURCES.find((m) => m.chainId === 137)!.rpc).toBe('https://polygon-bor-rpc.publicnode.com');
+});
+
+describe('nothing to spend yet', () => {
+  const say = (held: HeldRow[] | null, wallet = true): string => nothingToSpend(held, 'DYPE', wallet, 'an Ethereum');
+  it('asks for USDC on any network, never on the token’s own', () => {
+    expect(say([sol(0.01)])).toBe('You have $0.01. Add USDC on any network to buy DYPE. You need no other coin.');
+    expect(say([])).toBe('Add USDC on any network to buy DYPE. You need no other coin.');
+  });
+  it('says when it is still reading, when the money is in other coins, and when a wallet is missing', () => {
+    expect(say(null)).toMatch(/Reading/);
+    expect(say([{ chain: 'solana', address: null, symbol: 'SOL', decimals: 9, value: 30 }])).toMatch(/30.00 is in other coins/);
+    expect(say([sol(50)], false)).toMatch(/Connect an Ethereum wallet/);
+  });
 });

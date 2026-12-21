@@ -445,6 +445,30 @@ export async function priceBuy(t: Trader, held: readonly HeldRow[], dollars: num
   return Promise.all(parts.map((m, i) => priceOrder(t, m, to, all, i === carrier ? coinToLeave(to.dest, m.usd) : 0)));
 }
 
+/** The dollars held that can pay, on every network together, however small each is. Pure. */
+export function dollarsHeld(held: readonly HeldRow[]): number {
+  return held.reduce((t, r) => {
+    const src = PAY_SOURCES.find((m) => m.chainId === CHAIN_KEY[r.chain]);
+    const pays = !!r.address && (r.chain === 'solana' ? !!SOLANA_STABLES[r.address] : !!src && r.address.toLowerCase() === src.usdc);
+    return pays && r.value > 0 ? t + r.value : t;
+  }, 0);
+}
+
+/**
+ * What the Buy box says when there is nothing it can spend yet. It never asks for money on the token's own network, nor for that network's
+ * coin: any network will do (owner 2026-12-21). `held` is null while the balances are still being read. Pure.
+ */
+export function nothingToSpend(held: readonly HeldRow[] | null, symbol: string, hasWallet: boolean, walletKind: string): string {
+  if (held === null) return 'Reading your balance…';
+  const usd = (v: number): string => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  const dollars = dollarsHeld(held);
+  if (dollars >= MIN_USD && !hasWallet) return `You have ${usd(dollars)} to spend. Connect ${walletKind} wallet too, so ${symbol} has somewhere to arrive.`;
+  if (dollars >= MIN_USD) return `You have ${usd(dollars)}, but a buy needs at least $${MIN_USD} on one network. Add a little more USDC on any network to buy ${symbol}.`;
+  const others = held.reduce((t, r) => t + (r.value > 0 ? r.value : 0), 0) - dollars;
+  if (others >= MIN_USD) return `Your ${usd(others)} is in other coins. Swap some of it to USDC, on any network, then buy ${symbol} with it.`;
+  return `${dollars >= 0.01 ? `You have ${usd(dollars)}. ` : ''}Add USDC on any network to buy ${symbol}. You need no other coin.`;
+}
+
 /** Why a trade deserves a second look before it is sent, or null. Pure. */
 export function secondLook(f: { usd: number; costUsd: number | null; risk: string | null }): string | null {
   if (f.risk) return f.risk;

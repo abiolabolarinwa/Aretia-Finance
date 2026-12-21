@@ -84,11 +84,11 @@ import { avatar, createChartPanel } from './walletChart';
 import { createTokenPage } from './walletTokenPage';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
-import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/balance/payWith.js';
+import { bestPayWith, totalOf, type HeldRow } from '../swings/balance/payWith.js';
 import { oneTap } from './walletOneTap.js';
 import { EMAIL_WALLET_NAME } from './walletEmailCore.js';
 import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
-import type { LocalOrder } from './walletOneBalance.js';
+import { nothingToSpend, type LocalOrder } from './walletOneBalance.js';
 import { crossBuyAvailable } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
@@ -1323,6 +1323,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
   // Money that arrives while the card says there is none (a deposit) turns it into the Buy box by itself, with the token still chosen.
   let emptyTotal = -1;
+  /** The box was drawn before the balances were read: the first reading draws it again, whatever it finds. */
+  const UNREAD = -2;
   let depositUntil = 0;
   window.setInterval(() => {
     if (Date.now() < depositUntil && !document.hidden && swapPanel.querySelector('.wapp__swap-empty')) window.dispatchEvent(new Event('aretia:holdings-refresh'));
@@ -1330,7 +1332,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   window.addEventListener('aretia:holdings', () => {
     if (swapPanel.isConnected && swapPanel.querySelector('.wapp__swap-empty') && s.phase === 'idle') {
       const total = totalOf(heldRows());
-      const grew = emptyTotal >= 0 && total > emptyTotal + 0.01;
+      const grew = emptyTotal === UNREAD || (emptyTotal >= 0 && total > emptyTotal + 0.01);
       emptyTotal = total;
       if (grew) {
         s.balance = { key: '', raw: null };
@@ -1530,14 +1532,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         swapPanel.setAttribute('data-onebox', '');
         return row;
       }
-      // Say where the money is, not what is missing: "Your $10.99 is on Solana".
-      const where = richestChain(held);
-      const whereName = where ? (CHAINS as Record<string, { name: string }>)[where.chain]?.name ?? where.chain : null;
-      const text = where && where.chain !== s.chain && whereName
-        ? `Your ${where.value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })} is on ${whereName}. Add money on ${CHAINS[s.chain].name} to buy this token.`
-        : `Add money to buy this token.`;
+      const known = !!(window as unknown as { AretiaHoldings?: unknown }).AretiaHoldings;
+      const text = nothingToSpend(known && crossKnown ? held : null, s.to?.symbol ?? 'this token', isEvm(s.chain) ? !!evm.account : !!host.getAddress(), isEvm(s.chain) ? 'an Ethereum' : 'a Solana');
       add.textContent = 'Add money';
-      row.append(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text }), add]));
+      // What was known when this was drawn: anything more that is read afterwards draws the box again (see 'aretia:holdings').
+      emptyTotal = known ? totalOf(held) : UNREAD;
+      // Not "Balance 0 USDC", which is only this network's.
+      row.replaceChildren(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text }), add]));
       return row;
     }
     const chips = el('div', { class: 'wapp__swap-shares', attrs: { role: 'group', 'aria-label': 'Fill in part of your balance' } });

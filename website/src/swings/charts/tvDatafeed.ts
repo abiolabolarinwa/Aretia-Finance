@@ -391,6 +391,8 @@ export function createPoolDatafeed(
     /** Fill the time before the index's first candle from the usual source (default on). */
     fillOlder?: boolean;
     viaServer?: string;
+    /** Tests and tools only: also read GeckoTerminal from the browser when Aretia's route fails. The site never sets it. */
+    directBackup?: boolean;
     /** How often the pool's live price is read to move the last candle, in milliseconds; 0 turns it off. */
     livePriceMs?: number;
     dexBase?: string;
@@ -616,7 +618,9 @@ export function createPoolDatafeed(
 
   /** Aretia's shared GeckoTerminal route, hedged with a direct read if it is slow or refuses. */
   async function usualSources(res: Resolution, beforeSec: number, limit: number, attempts: number): Promise<Read> {
-    const direct = (): Promise<Read> => readDirect(res, beforeSec, limit, attempts);
+    // On the site the browser never asks an outside price service itself (owner 2026-12-07): only Aretia's own route is read, and asked
+    // once more below if it fails. Reading direct is left only where there is no such route (tests, tools).
+    const direct = (): Promise<Read> => (deps.viaServer && !deps.directBackup ? Promise.reject(new Error('The chart could not be loaded right now. It will try again shortly.')) : readDirect(res, beforeSec, limit, attempts));
     const server = fromServer(res, beforeSec, limit, true);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<'late'>((resolve) => {

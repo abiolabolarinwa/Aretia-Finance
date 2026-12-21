@@ -66,6 +66,71 @@ async function withSlot<T>(url: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Most reads one bundle carries: a public node answered 50 in about a second, so 25 keeps well inside its limits. */
+export const MAX_BATCH = 25;
+/** How long a read waits for others to share its bundle. Reads started together (a quote asks dozens at once) go as one request. */
+const BATCH_WAIT_MS = 4;
+
+interface Pending {
+  method: string;
+  params: unknown[];
+  resolve: (v: unknown) => void;
+  reject: (e: unknown) => void;
+}
+/** Reads waiting to go to one node, per node and per fetch (tests pass their own). */
+const queues = new WeakMap<typeof fetch, Map<string, Pending[]>>();
+
+/** The answer to one read of a bundle: its result, or the node's own error for that read. */
+type Answer = { result?: unknown; error?: { message?: string } };
+
+/**
+ * Sends reads to one node as a JSON-RPC batch. A request the node refuses, drops or answers without a list fails every read in it,
+ * and the caller then tries the reads one at a time (and the backup nodes) as before. Batches go through the same slots as single reads.
+ */
+async function sendBatch(fetchImpl: typeof fetch, url: string, list: Pending[]): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8_000);
+  try {
+    const body = JSON.stringify(list.map((r, i) => ({ jsonrpc: '2.0', id: i, method: r.method, params: r.params })));
+    const res = await withSlot(url, () => fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: controller.signal }));
+    if (!res.ok) throw new NodeRefused(res.status);
+    const answers = (await res.json()) as unknown;
+    if (!Array.isArray(answers)) throw new Error('The node did not answer as a batch.');
+    const byId = new Map<number, Answer>();
+    for (const a of answers as (Answer & { id?: unknown })[]) if (typeof a?.id === 'number') byId.set(a.id, a);
+    list.forEach((r, i) => {
+      const a = byId.get(i);
+      if (!a) r.reject(new Error('The node left a read unanswered.'));
+      else if (a.error) r.reject(new SwingsError('provider-failed', (a.error.message ?? 'The network node rejected the request.').slice(0, 200)));
+      else r.resolve(a.result);
+    });
+  } catch (e) {
+    for (const r of list) r.reject(e);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One read, bundled with the others started within a few milliseconds to the same node. */
+function batched(fetchImpl: typeof fetch, url: string, method: string, params: unknown[]): Promise<unknown> {
+  let byUrl = queues.get(fetchImpl);
+  if (!byUrl) queues.set(fetchImpl, (byUrl = new Map()));
+  const map = byUrl;
+  return new Promise((resolve, reject) => {
+    let list = map.get(url);
+    if (!list) {
+      list = [];
+      map.set(url, list);
+      setTimeout(() => {
+        const all = map.get(url) ?? [];
+        map.delete(url);
+        for (let i = 0; i < all.length; i += MAX_BATCH) void sendBatch(fetchImpl, url, all.slice(i, i + MAX_BATCH));
+      }, BATCH_WAIT_MS);
+    }
+    list.push({ method, params, resolve, reject });
+  });
+}
+
 export function publicRead(chain: ChainId, fetchImpl: typeof fetch = fetch): EvmRead {
   if (chain === 'solana') throw new SwingsError('invalid', 'Solana has no EVM RPC.');
   const urls = [PUBLIC_EVM_RPC[chain], ...(BACKUP_EVM_RPC[chain] ?? [])];
@@ -87,6 +152,13 @@ export function publicRead(chain: ChainId, fetchImpl: typeof fetch = fetch): Evm
   // request with an error of its own (a revert, a bad parameter) is not asked again: another node would say the same.
   // Writes never use this function: the wallet sends them.
   return async (method, params) => {
+    // First, bundled with the reads started alongside it: a quote makes dozens at once, and one by one they took longer than its
+    // time limit on BNB Chain. A read the node itself rejected is final; anything else is tried again below, one read at a time.
+    try {
+      return await batched(fetchImpl, urls[0]!, method, params);
+    } catch (e) {
+      if (e instanceof SwingsError) throw e;
+    }
     let refused: NodeRefused | null = null;
     let dropped = false;
     for (const url of urls) {

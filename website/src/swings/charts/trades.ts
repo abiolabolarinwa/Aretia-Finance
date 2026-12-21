@@ -94,7 +94,7 @@ export function parseTrades(body: unknown, side: TradeSide = 'base'): Trade[] {
  * GeckoTerminal is asked directly only if that route fails (it does not exist in local development). Throws a message fit
  * to show when neither answers.
  */
-export async function fetchTrades(chain: ChainId, pool: string, side: TradeSide = 'base', fetchImpl: typeof fetch = (...args) => fetch(...args), signal?: AbortSignal, now: () => number = Date.now): Promise<Trade[]> {
+export async function fetchTrades(chain: ChainId, pool: string, side: TradeSide = 'base', fetchImpl: typeof fetch = (...args) => fetch(...args), signal?: AbortSignal, now: () => number = Date.now, direct = false): Promise<Trade[]> {
   // A route that failed in the last minute is skipped, so each check does not wait on a refusal before going to the fallback.
   if (!routeIsDown(ROUTE, now())) {
     try {
@@ -112,8 +112,8 @@ export async function fetchTrades(chain: ChainId, pool: string, side: TradeSide 
       markRouteDown(ROUTE, now());
     }
   }
-  // Reading GeckoTerminal directly spends this visitor's own small allowance, and the chart's candles need it too. So the
-  // table does it at most once every 15 seconds per pool; in between it keeps showing what it has.
+  // The browser never asks an outside service itself (owner 2026-12-07): when Aretia's own route fails, the table keeps what it shows.
+  if (!direct) throw new Error('The trades could not be loaded right now. They will refresh shortly.');
   if (!allowEvery(`trades-direct:${chain}:${pool}`, DIRECT_GAP_MS, now())) throw new Error('The trades will refresh shortly.');
   let res: Response;
   try {

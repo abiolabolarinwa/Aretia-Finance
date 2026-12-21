@@ -3,6 +3,8 @@
  * See walletEmail.ts for how they are used.
  */
 
+import { evmRefusal, SignRefused } from '../swings/wallet/signGuard';
+
 export const EMAIL_WALLET_NAME = 'Aretia';
 export const EMAIL_WALLET_RDNS = 'com.aretiafinance.email';
 /** Set while a Privy session may exist on this device, so a returning visitor's wallet is restored without loading Privy for everyone. */
@@ -78,6 +80,15 @@ export function signatureBytes(sig: string | Uint8Array): Uint8Array {
   return /^[1-9A-HJ-NP-Za-km-z]+$/.test(sig) && !/[+/=]/.test(sig) && sig.length > 80 ? base58Decode(sig) : fromBase64(sig);
 }
 
+/** True for text a person could read. A transaction dressed up as a "message" always carries control bytes, and is not. */
+export function isPlainText(bytes: Uint8Array): boolean {
+  try {
+    return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  } catch {
+    return false;
+  }
+}
+
 export interface Eip1193 {
   request(a: { method: string; params?: unknown }): Promise<unknown>;
   on?(ev: string, fn: (...a: unknown[]) => void): unknown;
@@ -92,6 +103,9 @@ export function wrapEvmProvider(inner: Eip1193, address: string): Eip1193 {
   return {
     async request(a) {
       if (a.method === 'eth_requestAccounts' || a.method === 'eth_accounts') return [address];
+      // It signs without a pop-up, so the few requests that hand over the wallet are refused here (signGuard.ts).
+      const why = evmRefusal(a.method, a.params);
+      if (why) throw new SignRefused(why);
       return inner.request(a);
     },
     on: (ev, fn) => inner.on?.(ev, fn),

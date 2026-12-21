@@ -10,6 +10,7 @@
  * This file only draws. The swap itself (quotes, signing, tracking) stays in walletSwings.ts, which describes where the swap
  * stands as a SheetModel and says what each button does.
  */
+import { EMAIL_WALLET_NAME } from './walletEmailCore';
 import { loadingBlock } from '../lib/loader';
 import './walletSwapSheet.css';
 
@@ -98,6 +99,9 @@ const TITLES: Record<SheetStage, [string, string]> = {
   failed: ['Order failed', 'Nothing was bought or sold'],
   unconfirmed: ['Not confirmed yet', 'Check the transaction before trying again'],
 };
+
+/** The email / Google wallet signs without a pop-up, so there is nothing to confirm elsewhere. */
+const silent = (m: SheetModel): boolean => m.walletName === EMAIL_WALLET_NAME;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
@@ -197,7 +201,7 @@ export function mountSwapSheet(actions: SheetActions, doc: Document = document):
 
     const head = el('div', 'wapp-ssh__head');
     const titles = el('div', 'wapp-ssh__titles');
-    const [base, sub] = TITLES[m.stage];
+    const [base, sub] = m.stage === 'signing' && silent(m) ? ['Sending your order', 'This takes a moment'] : TITLES[m.stage];
     const title = m.stage === 'review' ? `Confirm ${verb.word.toLowerCase()} ${verb.symbol}`.trim() : m.stage === 'done' ? `${verb.word === 'Buy' ? 'Bought' : 'Sold'} ${verb.symbol}`.trim() : base;
     const h = el('h2', 'wapp-ssh__title', title);
     h.id = 'wapp-ssh-title';
@@ -284,10 +288,10 @@ export function mountSwapSheet(actions: SheetActions, doc: Document = document):
       const veil = el('div', 'wapp-ssh__veil');
       veil.setAttribute('role', 'status');
       veil.append(el('div', 'wapp-ssh__glow'));
-      const status = loadingBlock(m.stage === 'signing' ? `Confirm in ${m.walletName ?? 'your wallet'}…` : 'Waiting for the network…', 56);
+      const status = loadingBlock(m.stage === 'signing' ? silent(m) ? 'Sending your order…' : `Confirm in ${m.walletName ?? 'your wallet'}…` : 'Waiting for the network…', 56);
       status.classList.add('wapp-ssh__status');
       const note = el('p', 'wapp-ssh__fine');
-      if (m.stage === 'signing') note.textContent = 'Nothing is sent until you approve.';
+      if (m.stage === 'signing') note.textContent = silent(m) ? '' : 'Nothing is sent until you approve.';
       else {
         note.append(document.createTextNode('Do not send it again. You can close this window; it finishes by itself. '));
         const t = el('span');

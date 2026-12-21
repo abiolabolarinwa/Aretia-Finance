@@ -2,6 +2,9 @@
  * The page's side of one-step buys across networks (api/_crossBuy.ts through /api/sponsor): get a built buy for an amount in dollars,
  * have the Solana wallet sign it, send it, and wait until the token has arrived. The person only ever sees "$X -> N tokens".
  */
+import { crossBuyProblem } from './crossCheck.js';
+import { arrivalWait } from '../../scripts/walletOneTap.js';
+
 export interface CrossQuote {
   tx: string;
   ticket: string;
@@ -39,9 +42,12 @@ export const crossQuote = (q: { user: string; recipient: string; chain: string; 
 
 type SignTx = (tx: unknown) => Promise<unknown>;
 /** Signs the built buy in the Solana wallet and sends it; returns Relay's request id to follow. */
-export async function crossSend(quote: CrossQuote, signTransaction: SignTx): Promise<string> {
+export async function crossSend(quote: CrossQuote, signTransaction: SignTx, want: { user: string; mint: string; units: bigint }): Promise<string> {
   const web3 = await import('@solana/web3.js');
   const tx = web3.VersionedTransaction.deserialize(Uint8Array.from(atob(quote.tx), (c) => c.charCodeAt(0)));
+  // Checked here, not taken on trust: only Aretia's fee and Relay's deposit, for no more than was typed.
+  const problem = crossBuyProblem(web3, tx, want);
+  if (problem) throw new Error(`This order was stopped to protect your money: ${problem}. Nothing was spent.`);
   const signed = (await signTransaction(tx)) as InstanceType<typeof web3.VersionedTransaction>;
   const wire = btoa(String.fromCharCode(...signed.serialize()));
   const out = await post<{ signature: string; requestId: string }>({ op: 'crossbuy-send', tx: wire, ticket: quote.ticket });
@@ -50,8 +56,9 @@ export async function crossSend(quote: CrossQuote, signTransaction: SignTx): Pro
 
 /** Waits for the token to arrive: 'done', 'failed', or 'slow' after about three minutes. */
 export async function crossWait(requestId: string): Promise<'done' | 'failed' | 'slow'> {
-  for (let i = 0; i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 3000));
+  const from = Date.now();
+  while (Date.now() - from < 180_000) {
+    await new Promise((r) => setTimeout(r, arrivalWait(Date.now() - from)));
     const s = await post<{ status: string }>({ op: 'crossbuy-status', requestId }).catch(() => ({ status: 'pending' }));
     if (s.status === 'done') return 'done';
     if (s.status === 'failed') return 'failed';

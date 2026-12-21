@@ -1880,7 +1880,7 @@ export function initWalletApp(): void {
   let quietBusy = false;
   let lastQuiet = Date.now();
   let lastEvmQuiet = Date.now();
-  const quietRefresh = async (): Promise<void> => {
+  const quietRefresh = async (everywhere = false): Promise<void> => {
     if (!address || quietBusy || holdings === null || document.hidden) return;
     quietBusy = true;
     lastQuiet = Date.now();
@@ -1894,7 +1894,7 @@ export function initWalletApp(): void {
       keepBalances(browserStorage(), 'sol', a, rows);
       renderDashboard();
       renderSendAssets();
-      if (evmAccount && Date.now() - lastEvmQuiet >= LIVE_EVM_MS) {
+      if (evmAccount && (everywhere || Date.now() - lastEvmQuiet >= LIVE_EVM_MS)) {
         lastEvmQuiet = Date.now();
         void loadEvm(evmAccount);
       }
@@ -1905,6 +1905,8 @@ export function initWalletApp(): void {
     }
   };
   window.setInterval(() => void quietRefresh(), LIVE_MS);
+  // A trade that has just finished, or a deposit being waited for: read every network now.
+  window.addEventListener('aretia:holdings-refresh', () => void quietRefresh(true));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && Date.now() - lastQuiet > 10_000) void quietRefresh();
   });

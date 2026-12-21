@@ -84,6 +84,8 @@ import { createTokenPage } from './walletTokenPage';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/balance/payWith.js';
+import { oneTap } from './walletOneTap.js';
+import { EMAIL_WALLET_NAME } from './walletEmailCore.js';
 import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
 import { CROSS_CHAINS, SOLANA_STABLES, crossBuyAvailable, crossQuote, crossSend, crossWait, dollarsToUnits, shortTokens, type CrossQuote } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
@@ -981,7 +983,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
 
   /** Starts reading the price shortly after the person stops changing something, so nobody has to ask for one. */
+  /** When the person last changed the trade: its price is renewed more often while they are still at it. */
+  let touchedAt = 0;
   function scheduleAuto(): void {
+    touchedAt = Date.now();
     clearTimeout(autoTimer);
     autoTimer = setTimeout(() => {
       autoTimer = undefined;
@@ -1171,9 +1176,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   // Speed (owner 2026-12-19): while a ready swap is on screen, its price and checked transaction are renewed quietly before they go
   // stale, so pressing the button goes straight to the wallet instead of fetching and building again first.
+  // On Solana, where a token can move in seconds, every 15 s for the first two minutes, so the order goes out at a price that still holds.
+  const renewAfter = (): number => (s.chain === 'solana' && Date.now() - touchedAt < 120_000 ? 15_000 : LOCK_MS - 15_000);
   setInterval(() => {
     if (swapBusy || document.hidden || s.phase !== 'review' || !s.prepared) return;
-    if (Date.now() - s.preparedAt > LOCK_MS - 15_000) void getQuote(true);
+    if (Date.now() - s.preparedAt > renewAfter()) void getQuote(true);
   }, 5_000);
   // Renewal pauses while the tab is hidden; coming back to a ready swap renews it at once, so the first press after switching back
   // does not wait for a fresh price and build.
@@ -1222,6 +1229,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (!s.quote || !s.prepared || s.extraBlockers.length > 0) return;
     if (!swapPressedAt) swapPressedAt = Date.now();
     const quote = s.quote;
+    // A quiet renewal still under way must not replace the order being signed.
+    s.seq++;
     s.phase = 'signing';
     s.error = null;
     s.notice = null;
@@ -1310,7 +1319,22 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     void pick('from', { mint, symbol: best.symbol, name: held?.name ?? best.symbol, decimals: best.decimals, icon: held?.icon ?? null, verified: true });
     return true;
   }
+  // Money that arrives while the card says there is none (a deposit) turns it into the Buy box by itself, with the token still chosen.
+  let emptyTotal = -1;
+  let depositUntil = 0;
+  window.setInterval(() => {
+    if (Date.now() < depositUntil && !document.hidden && swapPanel.querySelector('.wapp__swap-empty')) window.dispatchEvent(new Event('aretia:holdings-refresh'));
+  }, 10_000);
   window.addEventListener('aretia:holdings', () => {
+    if (swapPanel.isConnected && swapPanel.querySelector('.wapp__swap-empty') && s.phase === 'idle') {
+      const total = totalOf(heldRows());
+      const grew = emptyTotal >= 0 && total > emptyTotal + 0.01;
+      emptyTotal = total;
+      if (grew) {
+        s.balance = { key: '', raw: null };
+        return render();
+      }
+    } else emptyTotal = -1;
     if (s.from && currentBalance() === 0n && autoPayWith()) return;
   });
 
@@ -1426,7 +1450,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       cross.note = '';
       draw();
       void (async (): Promise<void> => {
-        const id = await crossSend(q, signTransaction);
+        const id = await crossSend(q, signTransaction, { user: solUser, mint, units: dollarsToUnits(cross.text) ?? 0n });
         cross.busy = 'buying';
         draw();
         const end = await crossWait(id);
@@ -1512,7 +1536,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
       const okChain = s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId);
       const one = tok && okChain
-        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: tok.mint, symbol: tok.symbol, decimals: tok.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, mode: embedToken ? embedSide : undefined, provider: evm.provider as unknown as Eip1193Request })
+        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: tok.mint, symbol: tok.symbol, decimals: tok.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, silent: evm.walletName === EMAIL_WALLET_NAME, mode: embedToken ? embedSide : undefined, provider: evm.provider as unknown as Eip1193Request })
         : null;
       if (one) {
         row.append(one);
@@ -1542,6 +1566,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           location.hash = '#/send';
           window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pay-tab="${tab}"]`)?.click(), 60);
         };
+        depositUntil = Date.now() + 10 * 60_000;
+        emptyTotal = totalOf(heldRows());
         void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
       });
       // One-step buy: the money is USDC/USDT on Solana and the token is on an Ethereum-style network. "$X -> N tokens", one signature.
@@ -1555,7 +1581,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       // And for a token on Ethereum, BNB Chain, Base or Polygon, with the USDC on one of the others.
       const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
       const toSol = s.to && evm.account && (s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId))
-        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, provider: evm.provider as unknown as Eip1193Request })
+        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, silent: evm.walletName === EMAIL_WALLET_NAME, provider: evm.provider as unknown as Eip1193Request })
         : null;
       if (toSol) {
         row.append(toSol);
@@ -2413,6 +2439,32 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     else sheet.hide();
   }
 
+  /** The email / Google wallet, which signs without a pop-up. */
+  const silentWallet = (): boolean => (isEvm(s.chain) ? evm.walletName : host.getWalletName()) === EMAIL_WALLET_NAME;
+
+  /** What is being paid, in dollars: a dollar coin counts as itself, anything else from the value of what is held of it. */
+  function payUsd(): number | null {
+    const from = s.from;
+    const units = rawAmount();
+    if (!from || units === null) return null;
+    if (essentialTokens(s.chain).stables.some((t) => t.mint.toLowerCase() === from.mint.toLowerCase())) return Number(fromSmallestUnit(units, from.decimals));
+    const bal = currentBalance();
+    const native = from.mint === EVM_NATIVE_ADDRESS || from.mint === SOL_MINT;
+    const row = heldRows().find((r) => r.chain === s.chain && (r.address === null ? native : r.address.toLowerCase() === from.mint.toLowerCase()));
+    if (!bal || !row || !(row.value > 0)) return null;
+    return row.value * (Number(units) / Number(bal));
+  }
+
+  function tapSends(): boolean {
+    return oneTap({
+      payUsd: payUsd(),
+      impactBps: s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000),
+      notes: (s.quote?.notes?.length ?? 0) + (s.notice ? 1 : 0),
+      // While the token's check is still being read there is nothing to point out yet, so the review is kept.
+      needsAck: safetyNeedsAck() || s.safety.loading,
+    });
+  }
+
   function updateActions(): void {
     syncSheet();
     const actions = swapPanel.querySelector<HTMLElement>('[data-sw-actions]');
@@ -2436,7 +2488,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       );
       return;
     }
-    if (s.phase === 'signing') return void actions.append(btn('Confirm in your wallet…', () => undefined, true));
+    if (s.phase === 'signing') return void actions.append(btn(silentWallet() ? `${side().word === 'Sell' ? 'Selling' : 'Buying'} ${side().symbol}…` : 'Confirm in your wallet…', () => undefined, true));
     if (s.phase === 'tracking') return void actions.append(btn('Waiting for the network…', () => undefined, true));
     if (s.phase === 'quoted' && s.error) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' && s.error && amountIn !== null && s.from && s.to) return void actions.append(btn('Try again', () => void getQuote()));
@@ -2449,6 +2501,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const ok = s.prepared?.simulation.ok === true && s.extraBlockers.length === 0 && !safetyNeedsAck();
     actions.append(btn(safetyNeedsAck() ? 'Tick the box above to continue' : `${side().word} ${side().symbol}`, () => {
       setSheetVerb(side().word, side().symbol);
+      // One tap for an ordinary trade; the review stays for the ones worth a second look (walletOneTap.ts).
+      if (tapSends()) void swapNow();
       sheetOpen = true;
       syncSheet();
     }, !ok));

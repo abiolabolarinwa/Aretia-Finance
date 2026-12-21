@@ -20,13 +20,13 @@ const getRinger = (): ReturnType<typeof createRinger> => (ringer ??= createRinge
 
 /**
  * Records a notification and, unless `quiet`, rings once. Several arriving together should be passed as separate calls with
- * `quiet` on all but the first, so a burst makes one ring and not a chorus.
+ * `quiet` on all but the first, so a burst makes one ring and not a chorus. `bellOnly` keeps it off the phone's own notifications.
  */
-export function notify(n: NewNotification, o: { quiet?: boolean } = {}): void {
+export function notify(n: NewNotification, o: { quiet?: boolean; bellOnly?: boolean } = {}): void {
   getStore().add(n);
   refresh();
   // In the app, every alert also goes to the phone's notification shade, so it is there after the app is put away.
-  toShade({ title: n.title, ...(n.detail ? { body: n.detail } : {}), ...(n.token ? { token: n.token } : {}) });
+  if (!o.bellOnly) toShade({ title: n.title, ...(n.detail ? { body: n.detail } : {}), ...(n.token ? { token: n.token } : {}) });
   if (!o.quiet && getStore().soundOn()) void getRinger().play(n.tone ?? 'info', loadStyle(browserStorage()));
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shadeId, shadePath } from './walletShade';
+import { serverAlertsHere, shadeId, shadePath } from './walletShade';
 
 describe('alerts in the phone notification shade', () => {
   it('gives each notification an id the phone accepts, different each time', () => {
@@ -10,6 +10,13 @@ describe('alerts in the phone notification shade', () => {
       expect(id).toBeGreaterThan(0);
       expect(id).toBeLessThan(2_147_483_647);
     }
+  });
+
+  it('knows when the server already alerts this phone', () => {
+    expect(serverAlertsHere('{"wallet":12}')).toBe(true);
+    expect(serverAlertsHere('{}')).toBe(false);
+    expect(serverAlertsHere(null)).toBe(false);
+    expect(serverAlertsHere('broken')).toBe(false);
   });
 
   it('opens the token page when tapped, and nothing for a bad token', () => {

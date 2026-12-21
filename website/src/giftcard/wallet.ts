@@ -122,9 +122,10 @@ export async function evmWait(net: NetworkView, hash: string, timeoutMs = 180_00
  * The wallet the person is already signed in to Aretia with, as a signer: the sidebar Solana wallet first, else the connected
  * Ethereum-style one (an email sign-in's wallet is one of these). Null when nothing is connected. No wallet is searched for.
  */
-export function connectedSigner(): { family: 'evm' | 'solana'; address: string; sign(m: string): Promise<string> } | null {
-  const sol = solanaSigner();
+export function connectedSigner(family?: 'evm' | 'solana'): { family: 'evm' | 'solana'; address: string; sign(m: string): Promise<string> } | null {
+  const sol = family === 'evm' ? null : solanaSigner();
   if (sol) return { family: 'solana', ...sol };
+  if (family === 'solana') return null;
   const s = evmSession;
   const account = s?.account;
   if (account && s.adapter) {

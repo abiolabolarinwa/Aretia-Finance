@@ -4,6 +4,7 @@
  * to copy. Above all of it sits Aretia's own check of the token, so the rating is in front of the person before they
  * choose to trade. Only numbers the sources actually report are shown; a figure a source does not give is a dash.
  */
+import { appHash, viewTitle } from './walletRoute';
 import { LINK_ICONS, linkKind } from './walletLinkIcons.js';
 import { CHAINS, type ChainId, type TokenRisk } from '../swings/core/types.js';
 import { fetchPairDetail, WINDOWS, type PairDetail, type Win } from '../swings/charts/pairDetail.js';
@@ -423,7 +424,7 @@ export function createMarketPanel(o: MarketPanelOptions) {
   const baseTitle = document.title;
   function applyTitle(): void {
     if (!row || !root.isConnected || root.offsetParent === null) {
-      document.title = baseTitle;
+      document.title = viewTitle(appHash()) ?? baseTitle;
       return;
     }
     document.title = tokenTitle({ symbol: detail?.baseSymbol ?? row.symbol, name: detail?.name || row.name, quoteSymbol: detail?.quoteSymbol ?? row.quoteSymbol, chainName: CHAINS[row.chain].name, dex: detail?.dex ?? null, priceUsd: detail?.priceUsd ?? row.priceUsd }, 'Aretia Finance');

@@ -13,6 +13,7 @@ import { keepBalances, keptBalances } from './walletBalanceCache';
 import { forgetLook, readLook, saveLook, type LastLook } from './walletLastLook';
 import { FACES } from './walletBalanceMood';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
+import { isOfficialDollar } from '../swings/balance/payWith.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { HISTORY_SYNCED_EVENT, swapTokens } from './walletSwapTokens';
 import { airdropExplanation, airdropReasons, isMine, loadMine, markMine, looksLikeAirdrop } from './walletAirdrop';
@@ -751,7 +752,8 @@ export function initWalletApp(): void {
       row.evm = { chain: e.chain, address: e.address };
       // Only tokens found from a list of names can be sent without being chosen; those swapped through Aretia, or claimed by the person, never are.
       const key = `${e.chain}:${e.address.toLowerCase()}`;
-      if (e.named && !tradedHere.has(key) && !isMine(mineTokens, e.chain, e.address)) {
+      // An official dollar coin is the money the one balance spends, deposited before anything was ever sent: always counted.
+      if (e.named && !tradedHere.has(key) && !isMine(mineTokens, e.chain, e.address) && !isOfficialDollar(e.chain, e.address)) {
         const check = { chain: e.chain, address: e.address, symbol: e.symbol, name: e.name, amount: e.amount, raw: e.raw, decimals: e.decimals, thin: e.thin || e.price === null };
         if (e.sentAny === false) {
           row.suspect = `This address has never sent a transaction on ${CHAINS[e.chain as ChainId].name}, so it did not buy this token: someone else sent it here. It is not counted in your total.`;

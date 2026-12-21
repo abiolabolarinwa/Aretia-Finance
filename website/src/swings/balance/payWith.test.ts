@@ -19,3 +19,13 @@ describe('pay with your balance', () => {
   });
   it('finds where the money is', () => expect(richestChain(rows)).toEqual({ chain: 'solana', value: 40 }));
 });
+
+describe('official dollar coins', () => {
+  it('knows USDC on each network and USDG on Robinhood Chain, whatever the letter case, and nothing else', async () => {
+    const { isOfficialDollar } = await import('./payWith.js');
+    expect(isOfficialDollar('bnb', '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d')).toBe(true);
+    expect(isOfficialDollar('robinhood', '0x5fc5360d0400a0fd4f2af552add042d716f1d168')).toBe(true);
+    expect(isOfficialDollar('ethereum', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d')).toBe(false);
+    expect(isOfficialDollar('bnb', '0x' + '1'.repeat(40))).toBe(false);
+  });
+});

@@ -221,6 +221,9 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
                 <span class="wapp__eyebrow">Portfolio value</span>
                 <div class="wapp__total" data-total>—</div>
                 <div class="wapp__sub" data-total-sub></div>
+                <!-- The total from last time, in the first frame: before the app has loaded or the wallet has reconnected (walletLastLook.ts has
+                     the same rules; walletApp.ts takes over and replaces it with fresh figures). -->
+                <script is:inline>(function () { try { const l = localStorage; if (!(l.getItem('aretia-email-session') === '1' || l.getItem('aretia:lastWalletName') || l.getItem('aretia-evm-wallet'))) return; const v = JSON.parse(l.getItem('aretia-last-look-v1') || 'null'); if (!v || !(v.sol || v.evm) || typeof v.at !== 'number' || Date.now() - v.at > 2592000000 || (v.sol && l.getItem('aretia-lock-v1:' + v.sol)) || !/^\$[\d,.]+(e-\d+)?$/.test(v.total)) return; document.querySelector('[data-total]').textContent = l.getItem('aretia:hideBalance') === '1' ? '••••' : v.total; const w = document.querySelector('[data-wapp]'); w.dataset.balanceKept = ''; w.dataset.connected = 'true'; } catch { /* storage blocked: the balance comes with the wallet */ } })();</script>
               </div>
               <button type="button" class="wapp__icon" data-hide aria-label="Hide amounts" aria-pressed="false">
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>

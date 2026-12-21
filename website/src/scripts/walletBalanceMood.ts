@@ -197,7 +197,8 @@ export function initBalanceMood(): void {
     const store = read();
     let samples = store[address] ?? [];
     const now = Date.now();
-    if (usd !== null) {
+    // The total kept from last time is on screen while the fresh one is read: it is not a new reading, so it is not noted.
+    if (usd !== null && !('balanceKept' in root.dataset)) {
       samples = addSample(samples, usd, now);
       store[address] = samples;
       write(store);

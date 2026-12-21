@@ -10,6 +10,7 @@ import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } fr
 import { mountAddressBook } from './walletAddressBook';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
+import { forgetLook, readLook, saveLook, type LastLook } from './walletLastLook';
 import { FACES } from './walletBalanceMood';
 import { cachedLogo, ensureLogos } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
@@ -559,10 +560,39 @@ export function initWalletApp(): void {
   let evmWalletName: string | null = null;
   /** The Ethereum-style holdings have been read once for the current account (so an empty list means empty, not loading). */
   let evmLoaded = false;
+  // ---- the balance is there at once (owner 2026-12-21)
+  /** This device's localStorage, or null when it is blocked. */
+  const lookStore = ((): Storage | null => {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  })();
+  /**
+   * Whose balance was on screen last time. Until that wallet has reconnected (a wallet app takes a moment to announce itself, an email
+   * session longer), the page shows its kept lists. It is only for showing: nothing is signed, sent or received with these addresses.
+   */
+  let ghost: LastLook | null = readLook(lookStore);
+  /** The figures on screen are the kept ones; the fresh ones are still being read. */
+  let kept = false;
+  /** The last read of the Solana holdings failed, so the kept figures stay for now. */
+  let keptFailed = false;
+  const GHOST_MS = 10_000;
+  /** The Ethereum-style account to show: the connected one, or the one from last time while it is coming back. */
+  const evmShown = (): string | null => evmAccount ?? ghost?.evm ?? null;
   let activity: ActivityItem[] | null = null;
   /** What the wallet bought and sold in those transactions, read from the chain; null while it is being read. */
   let trades: TradeRow[] | null = null;
-  let amountsHidden = false;
+  let amountsHidden = ((): boolean => {
+    try {
+      return localStorage.getItem('aretia:hideBalance') === '1';
+    } catch {
+      return false;
+    }
+  })();
+  // The switch says so from the start, so a hidden balance is never drawn for a moment.
+  if (amountsHidden) $('[data-hide]')?.setAttribute('aria-pressed', 'true');
   // Tokens with no price (mostly airdropped spam) are hidden from the table unless this is on. Remembered on this device.
   const UNPRICED_PREF_KEY = 'aretia.wallet.showUnpriced';
   const readShowUnpriced = (): boolean => {
@@ -654,7 +684,9 @@ export function initWalletApp(): void {
     const view = currentView();
     rememberView(browserStorage(), view);
     // A Solana wallet or an Ethereum-style one (MetaMask) connected from the picker: either opens the wallet.
-    root!.dataset.connected = address || evmAccount ? 'true' : 'false';
+    // So does the one from last time, for the moment it takes to come back: Home stays as it was instead of going blank.
+    root!.toggleAttribute('data-coming-back', !address && !evmAccount && !!ghost);
+    root!.dataset.connected = address || evmAccount || ghost ? 'true' : 'false';
     // The balance's trend (walletBalanceMood.ts) keeps its history per wallet: the Solana address, or the Ethereum-style account alone.
     if (evmAccount) root!.dataset.evmAccount = evmAccount.toLowerCase();
     else delete root!.dataset.evmAccount;
@@ -689,7 +721,9 @@ export function initWalletApp(): void {
         chip.append(userMark(address ?? evmAccount, 34));
         chip.append(el('div', {}, [el('strong', { text: who ? `@${who}` : ((address ? walletName : evmWalletName) ?? 'Wallet') }), el('span', { text: 'Account' })]));
       }
-      if (!address && !evmAccount) chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
+      const back = !address && !evmAccount && ghost ? (usernameOn(ghost.sol) ?? usernameOn(ghost.evm)) : null;
+      if (!address && !evmAccount && ghost) chip.append(userMark(ghost.sol ?? ghost.evm, 34), el('div', {}, [el('strong', { text: back ? `@${back}` : 'Wallet' }), el('span', { text: 'Account' })]));
+      else if (!address && !evmAccount) chip.append(el('div', {}, [el('strong', { text: 'Not connected' }), el('span', { text: 'Connect a wallet to begin' })]));
     }
     const refresh = $<HTMLElement>('[data-refresh]');
     if (refresh) refresh.hidden = !(address && (view === 'dashboard' || view === 'activity'));
@@ -744,27 +778,42 @@ export function initWalletApp(): void {
   async function loadEvm(account: string | null): Promise<void> {
     const mine = ++evmToken;
     const same = !!account && account.toLowerCase() === evmAccount?.toLowerCase() && evmLoaded && evmHoldings.length > 0;
+    const changed = account?.toLowerCase() !== evmAccount?.toLowerCase();
     evmAccount = account;
     if (!account) {
+      // The one from last time may still be on its way back (an email session is slower than a wallet app): its tokens stay until then.
+      if (address && ghost?.evm) return;
+      if (!address) {
+        ghost = null;
+        forgetLook(lookStore);
+      }
       evmLoaded = false;
       evmHoldings = [];
       renderSendAssets();
       renderTradesPage();
       return renderDashboard();
     }
+    if (changed) {
+      showKeptPerps(account);
+      void readPerpsValue();
+    }
     // What is already on screen for this account (a quiet re-read), or the list kept on this device from last time, is shown at once;
     // the fresh list then replaces it in one go, so the total does not dip while the searches run.
-    const kept = same ? { rows: evmHoldings } : keptBalances<EvmHolding>(browserStorage(), 'evm', account);
-    if (kept && kept.rows.length > 0) {
-      evmHoldings = kept.rows;
+    const before = same ? { rows: evmHoldings } : keptBalances<EvmHolding>(browserStorage(), 'evm', account);
+    if (before && before.rows.length > 0) {
+      evmHoldings = before.rows;
       evmLoaded = true;
       if (!same) {
         renderDashboard();
         renderTradesPage();
         renderSendAssets();
       }
-    } else evmLoaded = false;
-    const steady = !!kept && kept.rows.length > 0;
+    } else {
+      // Never another account's tokens while this one's are read.
+      evmLoaded = false;
+      evmHoldings = [];
+    }
+    const steady = !!before && before.rows.length > 0;
     let drawn = steady;
     try {
       // The tokens this wallet has swapped through Aretia are looked for too, so one just bought shows here.
@@ -782,6 +831,8 @@ export function initWalletApp(): void {
         keepBalances(browserStorage(), 'evm', account, rows);
         evmLoaded = true;
         drawn = true;
+        // On its own (MetaMask without a Solana wallet) this list is the whole balance, so what is on screen is fresh now.
+        if (!address && !ghost?.sol) kept = false;
         renderDashboard();
         renderTradesPage();
         renderSendAssets();
@@ -984,9 +1035,18 @@ export function initWalletApp(): void {
    */
   let perpsValue: number | null = null;
   let perpsFor: string | null = null;
+  /** The perps account as it was last time, so the total is whole from the start; read again at once. */
+  function showKeptPerps(who: string | null): void {
+    if (!who || perpsFor?.toLowerCase() === who.toLowerCase()) return;
+    const last = keptBalances<{ value: number | null; arb: number | null }>(browserStorage(), 'perps', who)?.rows[0];
+    perpsValue = last?.value ?? null;
+    arbValue = last?.arb ?? null;
+    perpsFor = last ? who : null;
+  }
   async function readPerpsValue(): Promise<void> {
     const who = evmAccount;
     if (!who) {
+      if (ghost?.evm) return;
       if (perpsValue !== null) {
         perpsValue = null;
         renderDashboard();
@@ -1009,6 +1069,7 @@ export function initWalletApp(): void {
       const v = Number(perp.marginSummary?.accountValue ?? 0) + (spot.balances ?? []).filter((b) => b.coin === 'USDC').reduce((t, b) => t + Number(b.total ?? 0), 0);
       if (who !== evmAccount || !Number.isFinite(v)) return;
       const next = v >= 0.01 ? Math.round(v * 100) / 100 : null;
+      keepBalances(browserStorage(), 'perps', who, [{ value: next, arb: arbNext }]);
       if (next !== perpsValue || perpsFor !== who || arbNext !== arbValue) {
         arbValue = arbNext;
         perpsValue = next;
@@ -1032,7 +1093,7 @@ export function initWalletApp(): void {
     if (!total || !sub || !body) return;
     body.textContent = '';
     renderAllocation(null, 0);
-    if (!address && !evmAccount) {
+    if (!address && !evmAccount && !ghost) {
       publishAssets(null);
       return;
     }
@@ -1061,10 +1122,12 @@ export function initWalletApp(): void {
     const relevant = (h: Holding): boolean => isNativeMint(h.mint) || /^[a-z]+:native$/.test(h.mint) || (h.value !== null && h.value >= 0.01);
     const shown = pricing ? all : phone ? split.shown.filter(relevant) : split.shown;
     const hiddenUnpriced = pricing ? [] : split.hiddenUnpriced;
-    const perps = evmAccount && perpsFor === evmAccount ? perpsValue : null;
-    const arbUsdc = evmAccount && perpsFor === evmAccount ? arbValue : null;
+    const perpsMine = perpsFor !== null && perpsFor.toLowerCase() === evmShown()?.toLowerCase();
+    const perps = perpsMine ? perpsValue : null;
+    const arbUsdc = perpsMine ? arbValue : null;
     // Anything received (a token up since last seen on this device) pops up; USDC offers Move to Perps (walletDepositArrival.ts).
-    if (!pricing) {
+    // Kept figures are last time's, not a new sighting.
+    if (!pricing && !kept && (address || evmAccount)) {
       const who = document.querySelector('[data-address]')?.textContent?.trim() || (evmAccount ? `evm:${evmAccount}` : '');
       const seen = all.map((h) => ({ id: h.mint, symbol: h.symbol, amount: Number(h.amount) || 0, value: h.value, icon: typeof h.icon === 'string' ? h.icon : null }));
       if (who)
@@ -1106,9 +1169,13 @@ export function initWalletApp(): void {
     ]);
     // How many tokens the toggle governs: those with no price, other than the native coin.
     const unpricedCount = priced.length > 0 ? all.filter((h) => h.value === null && !isNativeMint(h.mint)).length : 0;
-    total.textContent = pricing ? '…' : amountsHidden ? '••••' : formatUsd((counted > 0 ? sum : 0) + (perps ?? 0) + (arbUsdc ?? 0));
+    const worth = formatUsd((counted > 0 ? sum : 0) + (perps ?? 0) + (arbUsdc ?? 0));
+    if (kept) root!.dataset.balanceKept = '';
+    else delete root!.dataset.balanceKept;
+    total.textContent = pricing ? '…' : amountsHidden ? '••••' : worth;
+    if (!pricing && !kept && (address || evmAccount)) saveLook(lookStore, { sol: address ?? ghost?.sol ?? null, evm: evmShown(), total: worth });
     renderAllocation(pricing ? null : all, sum);
-    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
+    sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : keptFailed ? 'Could not update just now: this is your last balance.' : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
             // Plain words: only say something when part of the wallet is left out of the total.
             const left = all.length - priced.length + thinLeftOut;
             return left > 0 ? `${left} small or unpriced token${left === 1 ? '' : 's'} not counted` : '';
@@ -1302,8 +1369,14 @@ export function initWalletApp(): void {
   // ---- loading
   async function refresh(): Promise<void> {
     const mine = ++loadToken;
-    holdings = null;
-    pricing = false;
+    // The list seen last time on this device is on screen at once, total included, while the fresh one is read; it is replaced as a whole
+    // when the fresh list is priced, so the total does not drop and climb back on the way.
+    const last = address ? keptBalances<Holding>(browserStorage(), 'sol', address) : null;
+    holdings = last?.rows ?? null;
+    // A list kept without a single price has no total to show yet.
+    pricing = !!last && last.rows.length > 0 && !last.rows.some((h) => h.value !== null);
+    kept = !!last;
+    keptFailed = false;
     holdingsFailed = false;
     activity = null;
     trades = null;
@@ -1322,20 +1395,11 @@ export function initWalletApp(): void {
             return loadEvm(acc);
           })
           .catch(() => undefined));
-    // The list seen last time on this device is on screen at once, total included, while the fresh one is read; it is replaced as a whole
-    // when the fresh list is priced, so the total does not drop and climb back on the way.
-    const kept = keptBalances<Holding>(browserStorage(), 'sol', a);
-    if (kept && kept.rows.length > 0) {
-      holdings = kept.rows;
-      pricing = true;
-      renderDashboard();
-      renderSendAssets();
-    }
     // The balance does not wait for the activity list: each is drawn as soon as it is in.
     const actRead = loadActivity(a);
     const h = await loadHoldings(a, (rows) => {
       // Balances first, so the list is usable while prices are still being fetched.
-      if (mine !== loadToken || kept) return;
+      if (mine !== loadToken || last) return;
       // The first list may be the SOL balance alone; the full one replaces it.
       if (holdings && rows.length < holdings.length) return;
       holdings = rows;
@@ -1348,12 +1412,15 @@ export function initWalletApp(): void {
     );
     if (mine !== loadToken) return; // the wallet changed while this was loading
     pricing = false;
+    kept = false;
     if (h.status === 'fulfilled') {
       holdings = h.value;
       keepBalances(browserStorage(), 'sol', a, h.value);
       renderDashboard();
-    } else if (kept) {
-      // The fresh read failed: the kept list stays, as it is.
+    } else if (last) {
+      // The fresh read failed: the kept list stays, and the page says so.
+      kept = true;
+      keptFailed = true;
       renderDashboard();
     } else {
       holdingsFailed = true;
@@ -1891,6 +1958,9 @@ export function initWalletApp(): void {
       if (mine !== loadToken || a !== address) return;
       holdings = rows;
       holdingsFailed = false;
+      kept = false;
+      keptFailed = false;
+      pricing = false;
       keepBalances(browserStorage(), 'sol', a, rows);
       renderDashboard();
       renderSendAssets();
@@ -2114,6 +2184,12 @@ export function initWalletApp(): void {
     const next = state.account?.address ?? null;
     walletName = state.walletName;
     if (next === address) return void renderChrome();
+    // Signed out, or another wallet than last time: nothing of the one before stays on screen.
+    if (address || (next && ghost?.sol !== next)) {
+      if (!next || ghost?.sol !== next) ghost = null;
+      evmHoldings = evmAccount ? evmHoldings : [];
+      if (!next && !evmAccount) forgetLook(lookStore);
+    }
     address = next;
     // A wallet that has set up a lock is locked before anything of it is drawn; one that has not is left alone.
     lock.onWallet(next);
@@ -2145,6 +2221,60 @@ export function initWalletApp(): void {
   const startLazy = () => lazyStarters.forEach((f) => f());
   if ('requestIdleCallback' in window) window.requestIdleCallback(startLazy, { timeout: 2000 });
   else setTimeout(startLazy, 800);
+  // Last time's balance, before anything has reconnected.
+  if (ghost && !address && !evmAccount) {
+    const g = ghost;
+    const sol = g.sol ? keptBalances<Holding>(browserStorage(), 'sol', g.sol)?.rows : [];
+    const evm = g.evm ? keptBalances<EvmHolding>(browserStorage(), 'evm', g.evm)?.rows : [];
+    kept = true;
+    showKeptPerps(g.evm);
+    // Without the lists the total written by the page stays; the tokens come with the wallet.
+    if (sol && evm) {
+      holdings = sol;
+      evmHoldings = evm;
+      evmLoaded = true;
+      renderDashboard();
+    }
+    renderChrome();
+    // Home's buttons need the wallet: a tap in this moment is done as soon as it is back.
+    const tapped: { b: HTMLElement | null } = { b: null };
+    const hold = (e: Event): void => {
+      if (address || evmAccount || !ghost) return;
+      const b = (e.target as Element | null)?.closest<HTMLElement>('[data-dash-deposit], [data-dash-withdraw], [data-dash-move], [data-dash-buy], .nav-balance__deposit, .nav-balance__withdraw');
+      if (!b) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      tapped.b = b;
+    };
+    document.addEventListener('click', hold, true);
+    const until = Date.now() + GHOST_MS;
+    const watch = window.setInterval(() => {
+      if (!address && !evmAccount && ghost && Date.now() < until) return;
+      window.clearInterval(watch);
+      document.removeEventListener('click', hold, true);
+      if (address || evmAccount) {
+        tapped.b?.click();
+        // A wallet that came back without its other half: stop showing that half.
+        window.setTimeout(() => {
+          if (!ghost) return;
+          ghost = null;
+          if (!address && evmAccount) holdings = null;
+          if (!evmAccount) evmHoldings = [];
+          kept = kept && !!address;
+          renderDashboard();
+        }, GHOST_MS);
+        return;
+      }
+      // It did not come back: the sign-in shows, as for anyone signed out.
+      ghost = null;
+      holdings = null;
+      evmHoldings = [];
+      evmLoaded = false;
+      kept = false;
+      renderDashboard();
+      renderChrome();
+    }, 100);
+  }
   if (!wire()) {
     // wallet.js loads just before this script; wait briefly if it is a tick behind.
     let tries = 0;

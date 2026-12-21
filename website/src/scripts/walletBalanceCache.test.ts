@@ -7,7 +7,7 @@ const mem = (): Pick<Storage, 'getItem' | 'setItem'> => {
 };
 
 describe('kept wallet balances', () => {
-  it('keeps the most valuable rows per wallet and shows them for a day', () => {
+  it('keeps the most valuable rows per wallet and shows them for a month', () => {
     const s = mem();
     const rows = Array.from({ length: KEEP_ROWS + 5 }, (_, i) => ({ mint: String(i), value: i === 3 ? null : i }));
     keepBalances(s, 'evm', '0xABC', rows, 1000);

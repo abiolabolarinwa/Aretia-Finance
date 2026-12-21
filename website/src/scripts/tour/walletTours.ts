@@ -155,7 +155,8 @@ export function initWalletTours(): TourEngine | null {
       if (engine.running || menu || currentView() !== 'dashboard' || walletBlocked()) return;
       // Content first: someone who has not connected yet sees the app, not a tour over it. The welcome tour waits until they connect,
       // and "Take a tour" is always there for anyone who wants it.
-      if (root()?.dataset.connected !== 'true') return;
+      // Last time's balance shown while the wallet reconnects is not a connected wallet yet.
+      if (root()?.dataset.connected !== 'true' || root()?.hasAttribute('data-coming-back')) return;
       if (engine.isFresh(WALLET_WELCOME_ID)) void engine.start(WALLET_WELCOME_ID, { auto: true });
     }, 1800);
   };

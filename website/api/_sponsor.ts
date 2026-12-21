@@ -339,7 +339,7 @@ async function crossBuy(input: SponsorInput, web3: typeof Web3, payer: Web3.Keyp
     if (!STABLE_MINTS.includes(str('mint')) || !/^0x[0-9a-fA-F]{40}$/.test(str('recipient')) || !/^0x[0-9a-fA-F]{40}$/.test(token)) return json(400, { error: 'bad-request' });
     try {
       const out = await buildCrossBuy(
-        { user: str('user'), recipient: str('recipient'), chain: str('chain'), token, mint: str('mint'), units },
+        { user: str('user'), recipient: str('recipient'), chain: str('chain'), token, mint: str('mint'), units, coin: /^[0-9]{1,8}$/.test(str('coin')) ? BigInt(str('coin')) : 0n },
         { web3, payer, secret, relayKey, feeWallet: FEE_WALLET, feeBps: ARETIA_FEE_BPS, networkCharge: chargeFor(COST_LAMPORTS, usd), rpc: (m, p) => rpc(input.fetchImpl, url, m, p), fetchImpl: input.fetchImpl, now: input.now },
       );
       return out.ok ? json(200, out) : json(out.status, { error: 'quote', message: out.message });

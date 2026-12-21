@@ -34,6 +34,8 @@ const REQUEST_ID = /^0x[0-9a-fA-F]{64}$/;
 const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** USDC on Solana straight into the perps balance on Hyperliquid (Relay's ids). */
 export const RELAY_SOLANA = { chainId: 792703809, usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' } as const;
+/** The most of the destination network's own coin that may be asked for with a buy, in dollars with 6 decimals. */
+export const MAX_COIN = 5_000_000n;
 /** Aretia's 0.58% on buys of a Solana token with another network's USDC (owner 2026-12-18), to the EVM fee wallet, collected by Relay. */
 export const ARETIA_APP_FEE = { recipient: '0xeb8725e16e504036c2166aa47804d88ecc4d0945', fee: '58' } as const;
 export const RELAY_PERPS = { chainId: 1337, currency: '0x00000000000000000000000000000000' } as const;
@@ -157,6 +159,9 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     if (!toSolana && solanaRecipient.toLowerCase() !== user.toLowerCase()) return fail(400, 'recipient', 'Tokens go to your own wallet.', headers);
     if (typeof mint !== 'string' || !addr.test(mint)) return fail(400, 'token', 'Invalid token.', headers);
     if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    // One balance (owner 2026-12-21): some of the amount may arrive as that network's coin, so the token can be sold again later.
+    const coin = p.coin;
+    if (coin !== undefined && (toSolana || dest === originChainId || typeof coin !== 'string' || !/^[0-9]{1,8}$/.test(coin) || BigInt(coin) <= 0n || BigInt(coin) > MAX_COIN)) return fail(400, 'coin', 'Invalid amount for network fees.', headers);
     url = RELAY_QUOTE_URL;
     init = {
       method: 'POST',
@@ -171,8 +176,22 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         amount,
         tradeType: 'EXACT_INPUT',
         appFees: [ARETIA_APP_FEE],
+        ...(coin !== undefined ? { topupGas: true, topupGasAmount: coin } : {}),
         ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
       }),
+    };
+  } else if (p.action === 'pool') {
+    // The first half of a buy on a network whose coin the wallet does not have (owner 2026-12-21, one balance): USDC to the same wallet's
+    // USDC on Arbitrum, by signature. No Aretia fee here: the buy that follows from Arbitrum carries it once.
+    const { originChainId, amount, user } = p;
+    if (typeof originChainId !== 'number' || !RELAY_SOURCES[originChainId]) return fail(400, 'chain', 'Unsupported network.', headers);
+    if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
+    if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
+    url = RELAY_QUOTE_URL;
+    init = {
+      method: 'POST',
+      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({ user, recipient: user, originChainId, destinationChainId: 42161, originCurrency: RELAY_SOURCES[originChainId], destinationCurrency: ARB_USDC, amount, tradeType: 'EXACT_INPUT', usePermit: true }),
     };
   } else if (p.action === 'sell-token') {
     // Sell (owner 2026-12-18): a token on Ethereum, BNB Chain, Base or Polygon becomes that network's USDC, paid to the same wallet,

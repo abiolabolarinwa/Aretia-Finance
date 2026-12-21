@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain JS build helper
 import { lockPage, pagePolicy } from './pageCsp.mjs';
 
 const h = (s: string): string => `'sha256-${createHash('sha256').update(s).digest('base64')}'`;

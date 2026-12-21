@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertRowsToUsd, findReferencePool, loadQuoteReference, MAX_REFERENCE_AGE_S, referencePriceAt } from './quoteReference.js';
+import { convertRowsToUsd, fillReferenceGaps, findReferencePool, loadQuoteReference, MAX_REFERENCE_AGE_S, referencePriceAt } from './quoteReference.js';
 import { InMemoryMiStore } from './store.js';
 import { chainConfig } from './chains.js';
 import type { MiPool, MiTrade } from './types.js';
@@ -73,6 +73,19 @@ describe('the quote token reference price', () => {
     expect(await loadQuoteReference(await seeded({ refTrades: false }), 'base', WETH, T0, T0 + 1800)).toBeNull();
   });
 
+  it('fills a candle the first read did not reach with the reference pool’s last trade before it', async () => {
+    const store = await seeded();
+    const ref = await loadQuoteReference(store, 'base', WETH, T0, T0 + 1800);
+    // A candle a day later, long after the trades read for the window: priced from the reference pool's last trade before it.
+    const later = T0 + 86_400;
+    await store.putTrades('uniswap-v2-base', [trade(ETH_POOL, 9, later - 600, '2200.000000000000000000', '2200000000')]);
+    expect(referencePriceAt(ref!.points, later)).toBeNull();
+    const filled = await fillReferenceGaps(store, 'base', ref!, [later]);
+    expect(referencePriceAt(filled.points, later)).toBe(2200);
+    // Nothing to fill: the same reference back.
+    expect(await fillReferenceGaps(store, 'base', filled, [later])).toBe(filled);
+  });
+
   it('uses the next dollar pool when the deepest one has no kept trades', async () => {
     const store = await seeded({ refTrades: false });
     const DEEP = '0x' + 'de'.repeat(20);
@@ -99,6 +112,19 @@ describe('dollar candles for a WETH-quoted pool (the chart asking the index)', (
     const first = list[1]!;
     expect(first[4]).toBeCloseTo(1e-6 * 2000, 12);
     expect(list[0]![4]).toBeCloseTo(2e-6 * 2100, 12);
+  });
+
+  it('shows a quiet market’s last trades, and says since when, instead of nothing', async () => {
+    const later = T0 + 5 * 86_400;
+    const quiet = async (q: Record<string, string>) =>
+      miOhlcv({ query: { chain: 'base', pool: SPACEX_POOL, tf: 'minute', agg: '15', before: String(later), limit: '300', currency: 'token', ...q }, env, fetchImpl: (async () => new Response('{}', { status: 500 })) as unknown as typeof fetch, now: later * 1000, ip: '4.4.4.5' }, await seeded());
+    const out = JSON.parse((await quiet({})).body);
+    expect(out.data.attributes.ohlcv_list.length).toBeGreaterThan(0);
+    expect(out.lastTradeAt).toBeLessThan(T0 + 1800);
+    // An older window that is empty stays empty: only the newest one is filled in.
+    const old = JSON.parse((await quiet({ before: String(T0 - 86_400) })).body);
+    expect(old.data.attributes.ohlcv_list).toEqual([]);
+    expect(old.lastTradeAt).toBeUndefined();
   });
 
   it('answers in the quote token as before, and an empty dollar list without a reference (never an invented rate)', async () => {

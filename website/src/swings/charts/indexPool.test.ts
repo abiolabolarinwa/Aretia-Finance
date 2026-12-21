@@ -39,3 +39,12 @@ describe('a token page finds its pool in Aretia’s own index', () => {
     await expect(invalid.find('bnb', COIN_ADDRESS)).rejects.toMatchObject({ code: 'invalid' });
   });
 });
+
+describe('the chart note for a quiet market', () => {
+  it('says since when there have been no trades', async () => {
+    const { metaFromBody } = await import('./tvDatafeed.js');
+    const meta = metaFromBody({ source: 'aretia-index', lastTradeAt: Date.UTC(2026, 11, 18) / 1000 }, 'aretia-index');
+    expect(meta.note).toMatch(/^No trades since 18 Dec: the chart shows the last ones\./);
+    expect(metaFromBody({ source: 'aretia-index' }, 'aretia-index').note).not.toMatch(/No trades/);
+  });
+});

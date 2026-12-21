@@ -5928,6 +5928,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-xbuy__get { min-height: 20px; margin: 0; font-size: 15px; font-weight: 600; color: var(--color-strong); }
   .wapp-xbuy__get.is-bad { color: #f59e0b; }
   .wapp-xbuy__go { width: 100%; min-height: 48px; font-size: 16px; }
+  /* Not enough money: a plain grey button that says so, never the blue Buy (owner 2026-12-21). */
+  .wapp-xbuy__go.is-short, .wapp__btn.is-short { background: rgba(127, 127, 127, 0.16); color: inherit; opacity: 0.85; border-color: transparent; }
   .wapp-xbuy__note { margin: 0; font-size: 13px; color: var(--color-muted); }
   .wapp-xbuy__note:empty { display: none; }
 

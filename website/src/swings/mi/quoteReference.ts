@@ -22,6 +22,8 @@ export interface QuoteReference {
   points: [number, number][];
   /** Dollar price of the newest reference trade used, and when it happened. */
   latest: { price: number; at: number };
+  /** True when the reference pool's price is dollars per quote token inverted (the dollar coin is its first token). */
+  inverted?: boolean;
 }
 
 /** The reference pool for a quote token: the most liquid followed pool pairing it with a dollar stablecoin. Null when there is none. */
@@ -105,7 +107,33 @@ async function referenceFrom(store: MiStore, chain: MiChain, ref: { pool: MiPool
   points.sort((a, b) => a[0] - b[0]);
   const last = points[points.length - 1];
   if (!last) return null;
-  return { pool: ref.pool.address, label: ref.label, points, latest: { price: last[1], at: last[0] } };
+  return { pool: ref.pool.address, label: ref.label, points, latest: { price: last[1], at: last[0] }, inverted: ref.inverted };
+}
+
+/** Most extra reads one chart request may make to fill gaps (one per candle without a reference price). */
+export const MAX_GAP_READS = 120;
+
+/**
+ * A busy reference pool (WBNB / USDT, WETH / USDC) trades thousands of times an hour, so the trades read for a long window cover only its
+ * first hours, and later candles had no dollar price: daily or 4-hour charts of a pool quoted in WBNB or WETH came out empty. Each candle
+ * still without a price gets the reference pool's last trade before it, read on its own (newest candles first, at most MAX_GAP_READS).
+ */
+export async function fillReferenceGaps(store: MiStore, chain: MiChain, ref: QuoteReference, at: readonly number[]): Promise<QuoteReference> {
+  const missing = [...new Set(at)].filter((t) => referencePriceAt(ref.points, t) === null).sort((a, b) => b - a).slice(0, MAX_GAP_READS);
+  if (missing.length === 0) return ref;
+  const found: [number, number][] = [];
+  for (let i = 0; i < missing.length; i += 8) {
+    const got = await Promise.all(missing.slice(i, i + 8).map((t) => store.lastTradeBefore(chain, ref.pool, t + 1).catch(() => null)));
+    for (const tr of got) {
+      if (!tr) continue;
+      const p = toNumber(tr.price);
+      const usd = ref.inverted ? 1 / p : p;
+      if (Number.isFinite(usd) && usd > 0) found.push([tr.time, usd]);
+    }
+  }
+  if (found.length === 0) return ref;
+  const points = [...ref.points, ...found].sort((a, b) => a[0] - b[0]);
+  return { ...ref, points };
 }
 
 /** The reference price in force at `timeSec`: the newest reference trade at or before it, if not older than the maximum age. */

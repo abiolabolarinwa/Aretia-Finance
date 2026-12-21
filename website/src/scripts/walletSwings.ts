@@ -866,7 +866,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (isEvm(s.chain)) return null; // checked against the chain when the quote is requested
     const held = (host.getHoldings() ?? []).find((h) => h.mint === s.from?.mint);
     if (!held?.raw) return null; // unknown here; the simulation will catch a real shortfall
-    return BigInt(held.raw.split('.')[0]!) < amountIn ? `You hold less ${s.from!.symbol} than that.` : null;
+    return BigInt(held.raw.split('.')[0]!) < amountIn ? 'Insufficient balance' : null;
   }
 
   /**
@@ -878,6 +878,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   let swapBusy = false;
   let autoTimer: ReturnType<typeof setTimeout> | undefined;
   let detailsOpen = false;
+  /** True while the card knows the person has nothing to pay with: the main button says "Insufficient balance" (owner 2026-12-21). */
+  let shortOfMoney = false;
 
   /** What is held of the token being paid, in its smallest unit, or null while it is not known yet. */
   function currentBalance(): bigint | null {
@@ -1482,6 +1484,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   }
   function shareRow(): HTMLElement {
     const row = el('div', { class: 'wapp__swap-quick' });
+    shortOfMoney = false;
     if (!s.from) return row;
     const held = heldRows();
     const total = totalOf(held);
@@ -1537,6 +1540,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       add.textContent = 'Add money';
       // What was known when this was drawn: anything more that is read afterwards draws the box again (see 'aretia:holdings').
       emptyTotal = known ? totalOf(held) : UNREAD;
+      shortOfMoney = known && crossKnown;
       // Not "Balance 0 USDC", which is only this network's.
       row.replaceChildren(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text }), add]));
       return row;
@@ -2436,8 +2440,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (s.phase === 'quoted' && s.error) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' && s.error && amountIn !== null && s.from && s.to) return void actions.append(btn('Try again', () => void getQuote()));
     if (s.phase === 'idle' || s.phase === 'quoting' || s.phase === 'preparing') {
-      const label = !s.from || !s.to ? 'Choose the tokens' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : swapEmbedded && embedToken && embedSide === 'sell' && s.from ? `Sell ${s.from.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
-      actions.append(btn(label, () => undefined, true));
+      const label = !s.from || !s.to ? 'Choose the tokens' : shortOfMoney ? 'Insufficient balance' : amountIn === null ? (s.amount.trim() ? 'Enter a valid amount' : simpleBuy() ? `Buy ${s.to.symbol}` : swapEmbedded && embedToken && embedSide === 'sell' && s.from ? `Sell ${s.from.symbol}` : 'Enter an amount') : problem ? problem : 'Getting the best price…';
+      const b = btn(label, () => undefined, true);
+      b.classList.toggle('is-short', label === 'Insufficient balance');
+      actions.append(b);
       return;
     }
     // A price is on screen and its transaction has been checked: one button.

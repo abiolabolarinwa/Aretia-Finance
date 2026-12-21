@@ -139,13 +139,75 @@ export class DexScreenerPoolFinder implements PoolFinder {
 }
 
 /** The token page's finder: asks Aretia's server first (shared, cached answers), and DexScreener directly only when the server cannot answer. */
+/**
+ * Aretia's own Market Indexer (GET /api/v1/tokens/{chain}/{address}): the token's deepest pool there. It knows pools DexScreener has not
+ * listed (new and small tokens shown in Discover from the index), so a token page opened from Discover always has a chart.
+ */
+export class IndexPoolFinder implements PoolFinder {
+  constructor(private readonly fetchImpl: typeof fetch = (...a) => fetch(...a)) {}
+
+  async find(chain: ChainId, address: string, signal?: AbortSignal): Promise<PoolInfo> {
+    const ref = chain === 'solana' ? address : address.toLowerCase();
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`/api/v1/tokens/${chain}/${encodeURIComponent(ref)}`, { headers: { accept: 'application/json' }, ...(signal ? { signal } : {}) });
+    } catch {
+      throw new SwingsError('provider-failed', 'Aretia’s market index could not be reached.');
+    }
+    if (res.status === 404) throw new SwingsError('no-route', 'No trading pool was found for this token.');
+    if (!res.ok) throw new SwingsError('provider-failed', `Aretia’s market index answered ${res.status}.`);
+    const body = (await res.json().catch(() => null)) as { data?: { markets?: unknown[] } } | null;
+    type Side = { address?: unknown; symbol?: unknown };
+    const m = (body?.data?.markets ?? []).find((x): x is { address: string; base: Side; quote: Side } => {
+      const r = x as { address?: unknown; base?: Side; quote?: Side; state?: unknown };
+      return typeof r?.address === 'string' && !!r.base && !!r.quote && r.state !== 'paused';
+    });
+    if (!m) throw new SwingsError('no-route', 'No trading pool was found for this token.');
+    const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+    const baseAddress = str(m.base.address);
+    const baseSymbol = str(m.base.symbol);
+    const quoteSymbol = str(m.quote.symbol);
+    const quoteAddress = str(m.quote.address);
+    return {
+      network: chain,
+      pool: m.address,
+      poolName: `${baseSymbol ?? '?'} / ${quoteSymbol ?? '?'}`,
+      priceUsd: null,
+      change24h: null,
+      volume24hUsd: null,
+      liquidityUsd: null,
+      trades24h: null,
+      ...(baseSymbol ? { baseSymbol } : {}),
+      ...(quoteSymbol ? { quoteSymbol } : {}),
+      ...(baseAddress ? { baseAddress } : {}),
+      ...(quoteAddress ? { quoteAddress } : {}),
+      targetIsBase: (baseAddress ?? '').toLowerCase() === ref.toLowerCase(),
+    };
+  }
+}
+
 export class AretiaPoolFinder implements PoolFinder {
   constructor(
     private readonly server: PoolFinder = new DexScreenerPoolFinder(undefined, '/api/swings-poolfind'),
     private readonly direct: PoolFinder = new DexScreenerPoolFinder(),
+    private readonly index: PoolFinder = new IndexPoolFinder(),
   ) {}
 
   async find(chain: ChainId, address: string, signal?: AbortSignal, fresh = false): Promise<PoolInfo> {
+    try {
+      return await this.fromDexScreener(chain, address, signal, fresh);
+    } catch (e) {
+      // DexScreener has no pool (or could not answer): Aretia's own index may know one. Its answer stands only when it has one.
+      if (signal?.aborted || (e instanceof SwingsError && e.code === 'invalid')) throw e;
+      try {
+        return await this.index.find(chain, address, signal, fresh);
+      } catch {
+        throw e;
+      }
+    }
+  }
+
+  private async fromDexScreener(chain: ChainId, address: string, signal?: AbortSignal, fresh = false): Promise<PoolInfo> {
     try {
       return await this.server.find(chain, address, signal, fresh);
     } catch (e) {

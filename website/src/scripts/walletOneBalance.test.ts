@@ -83,3 +83,7 @@ it('reads dollars in the coin’s decimals', () => {
   expect(dollarUnits('$1,000.50', 6)).toBe(1_000_500_000n);
   expect(dollarUnits('0', 6)).toBeNull();
 });
+
+it('reads Polygon from an address that still answers (polygon-rpc.com was shut off in 2026-12)', () => {
+  expect(MOVE_SOURCES.find((m) => m.chainId === 137)!.rpc).toBe('https://polygon-bor-rpc.publicnode.com');
+});

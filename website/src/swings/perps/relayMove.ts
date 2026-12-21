@@ -25,7 +25,7 @@ export const MOVE_SOURCES: readonly MoveSource[] = [
   { chainId: 56, name: 'BNB Chain', usdc: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', decimals: 18, rpc: 'https://bsc-dataseed.binance.org', explorer: 'https://bscscan.com/tx/', native: 'BNB', permit: false },
   { chainId: 1, name: 'Ethereum', usdc: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', decimals: 6, rpc: 'https://ethereum-rpc.publicnode.com', explorer: 'https://etherscan.io/tx/', native: 'ETH', permit: true },
   { chainId: 8453, name: 'Base', usdc: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', decimals: 6, rpc: 'https://mainnet.base.org', explorer: 'https://basescan.org/tx/', native: 'ETH', permit: true },
-  { chainId: 137, name: 'Polygon', usdc: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', decimals: 6, rpc: 'https://polygon-rpc.com', explorer: 'https://polygonscan.com/tx/', native: 'POL', permit: true },
+  { chainId: 137, name: 'Polygon', usdc: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359', decimals: 6, rpc: 'https://polygon-bor-rpc.publicnode.com', explorer: 'https://polygonscan.com/tx/', native: 'POL', permit: true },
 ];
 
 /** Arbitrum USDC into perps through Relay, by signature only: no ETH needed (owner 2026-12-19; Relay supportsPermit, read 2026-12-18). */

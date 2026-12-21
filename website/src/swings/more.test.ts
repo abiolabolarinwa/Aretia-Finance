@@ -333,9 +333,11 @@ describe('proxied EVM tokens are analysed through their implementation', () => {
       return url.includes('publicnode') ? new Response('{"error":{"message":"Archive requests require a personal token"}}', { status: 403 }) : new Response(JSON.stringify({ result: null }));
     }) as unknown as typeof fetch;
     expect(await publicRead('bnb', refuses)('eth_getTransactionReceipt', ['0x01'])).toBeNull();
-    expect(urls).toHaveLength(2);
+    // The bundle first, then the read alone on the same node, then the backup node.
+    expect(urls).toHaveLength(3);
     expect(urls[0]).toContain('publicnode');
-    expect(urls[1]).not.toContain('publicnode');
+    expect(urls[1]).toContain('publicnode');
+    expect(urls[2]).not.toContain('publicnode');
   });
   it('says the node refused only when every node did', async () => {
     const all403 = (async () => new Response('', { status: 403 })) as unknown as typeof fetch;
@@ -348,6 +350,7 @@ describe('proxied EVM tokens are analysed through their implementation', () => {
       return new Response(JSON.stringify({ result: '0x1' }));
     }) as unknown as typeof fetch;
     expect(await publicRead('base', flaky)('eth_chainId', [])).toBe('0x1');
+    // The bundle is dropped, then the read alone gets through.
     expect(calls).toBe(2);
     let errCalls = 0;
     const erroring = (async () => {
@@ -355,7 +358,8 @@ describe('proxied EVM tokens are analysed through their implementation', () => {
       return new Response(JSON.stringify({ error: { message: 'bad' } }));
     }) as unknown as typeof fetch;
     await expect(publicRead('base', erroring)('x', [])).rejects.toThrow('bad');
-    expect(errCalls).toBe(1);
+    // A node that answers a bundle with one error is asked once more, alone; its own error for that read is then final.
+    expect(errCalls).toBe(2);
   });
 });
 

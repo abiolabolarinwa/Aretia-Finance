@@ -136,7 +136,20 @@ describe('formatting', () => {
   });
 });
 
+/** fetchTrades with the outside service allowed, as the tools use it; the site never allows it. */
+const direct = (...a: Parameters<typeof fetchTrades>): ReturnType<typeof fetchTrades> => fetchTrades(a[0], a[1], a[2], a[3], a[4], a[5] ?? Date.now, true);
+
 describe('fetchTrades', () => {
+  it('on the site never asks GeckoTerminal itself, even when Aretia’s route fails', async () => {
+    const asked: string[] = [];
+    const f = (async (u: string) => {
+      asked.push(String(u));
+      return new Response('{}', { status: 502 });
+    }) as unknown as typeof fetch;
+    await expect(fetchTrades('polygon', '0x1111111111111111111111111111111111111111', 'base', f)).rejects.toThrow(/refresh shortly/);
+    expect(asked.some((u) => u.includes('geckoterminal'))).toBe(false);
+  });
+
   beforeEach(() => {
     resetUpstreamHealth();
     setGeckoGap(0);
@@ -146,7 +159,7 @@ describe('fetchTrades', () => {
 
   it("asks Aretia's own route first, so the visitor's allowance is not spent", async () => {
     const f = vi.fn(async () => ok({ trades: [serverRow], stale: false })) as unknown as typeof fetch;
-    const rows = await fetchTrades('polygon', POOL, 'quote', f);
+    const rows = await direct('polygon', POOL, 'quote', f);
     expect(rows).toEqual([serverRow]);
     expect(f).toHaveBeenCalledTimes(1);
     const u = new URL(String((f as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]), 'https://x.test');
@@ -158,7 +171,7 @@ describe('fetchTrades', () => {
     for (const broken of [() => ok({}, 404), () => ok({}, 502), () => { throw new Error('offline'); }, () => ok({ nope: true })]) {
       resetUpstreamHealth();
       const f = vi.fn(async (url: unknown) => (String(url).startsWith('/api/swings-trades') ? broken() : ok(body(raw())))) as unknown as typeof fetch;
-      const rows = await fetchTrades('polygon', POOL, 'base', f);
+      const rows = await direct('polygon', POOL, 'base', f);
       expect(rows).toHaveLength(1);
       const last = String((f as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0]);
       expect(last).toBe(`https://api.geckoterminal.com/api/v2/networks/polygon_pos/pools/${POOL}/trades`);
@@ -168,13 +181,13 @@ describe('fetchTrades', () => {
   it('says plainly when nothing can be loaded, and treats an unknown pool as an empty list', async () => {
     const down = (status: number) => vi.fn(async () => ok({}, status)) as unknown as typeof fetch;
     // Each case is a fresh visit, so the earlier ones' rationing does not carry over.
-    await expect(fetchTrades('solana', POOL, 'base', down(503))).rejects.toThrow('The trades could not be loaded.');
+    await expect(direct('solana', POOL, 'base', down(503))).rejects.toThrow('The trades could not be loaded.');
     resetUpstreamHealth();
-    await expect(fetchTrades('solana', POOL, 'base', down(429))).rejects.toThrow(/busy/);
+    await expect(direct('solana', POOL, 'base', down(429))).rejects.toThrow(/busy/);
     resetUpstreamHealth();
-    await expect(fetchTrades('solana', POOL, 'base', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).rejects.toThrow('The trades could not be loaded.');
+    await expect(direct('solana', POOL, 'base', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).rejects.toThrow('The trades could not be loaded.');
     resetUpstreamHealth();
-    expect(await fetchTrades('solana', POOL, 'base', down(404))).toEqual([]);
+    expect(await direct('solana', POOL, 'base', down(404))).toEqual([]);
   });
 
   describe('when the route is failing', () => {
@@ -185,17 +198,17 @@ describe('fetchTrades', () => {
     it('stops asking the route for a minute after it fails, and asks again once the minute is up', async () => {
       let clock = 1_000_000;
       const f = route((u) => (u.startsWith('/api/swings-trades') ? ok({}, 502) : ok(body(raw()))));
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(serverCalls(f)).toBe(1);
       // Later checks go straight to the fallback without waiting on the route.
       clock += 20_000;
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       clock += 20_000;
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(serverCalls(f)).toBe(1);
       // After a minute it gets another chance.
       clock += 30_000;
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(serverCalls(f)).toBe(2);
     });
 
@@ -203,33 +216,33 @@ describe('fetchTrades', () => {
       let clock = 5_000_000;
       let healthy = false;
       const f = route((u) => (u.startsWith('/api/swings-trades') ? (healthy ? ok({ trades: [serverRow] }) : ok({}, 502)) : ok(body(raw()))));
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       healthy = true;
       clock += 61_000;
-      expect(await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock)).toEqual([serverRow]);
+      expect(await direct('polygon', POOL, 'base', f, undefined, () => clock)).toEqual([serverRow]);
       // And it stays in use: the next check asks it again, not the fallback.
       clock += 1_000;
       const before = directCalls(f);
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(directCalls(f)).toBe(before);
     });
 
     it("rations reads of GeckoTerminal itself to one every 15 seconds per pool, so the table cannot use up the visitor's allowance", async () => {
       let clock = 9_000_000;
       const f = route((u) => (u.startsWith('/api/swings-trades') ? ok({}, 502) : ok(body(raw()))));
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(directCalls(f)).toBe(1);
       // The table checks every second; nothing more is read until 15 seconds have passed.
       for (let i = 0; i < 10; i++) {
         clock += 1_000;
-        await expect(fetchTrades('polygon', POOL, 'base', f, undefined, () => clock)).rejects.toThrow('The trades will refresh shortly.');
+        await expect(direct('polygon', POOL, 'base', f, undefined, () => clock)).rejects.toThrow('The trades will refresh shortly.');
       }
       expect(directCalls(f)).toBe(1);
       clock += 6_000;
-      await fetchTrades('polygon', POOL, 'base', f, undefined, () => clock);
+      await direct('polygon', POOL, 'base', f, undefined, () => clock);
       expect(directCalls(f)).toBe(2);
       // Another pool has its own allowance.
-      await fetchTrades('polygon', '0x9999999999999999999999999999999999999999', 'base', f, undefined, () => clock);
+      await direct('polygon', '0x9999999999999999999999999999999999999999', 'base', f, undefined, () => clock);
       expect(directCalls(f)).toBe(3);
     });
   });
@@ -238,6 +251,6 @@ describe('fetchTrades', () => {
     const ctl = new AbortController();
     ctl.abort();
     const f = vi.fn(async () => { throw new DOMException('aborted', 'AbortError'); }) as unknown as typeof fetch;
-    await expect(fetchTrades('solana', POOL, 'base', f, ctl.signal)).rejects.toThrow('cancelled');
+    await expect(direct('solana', POOL, 'base', f, ctl.signal)).rejects.toThrow('cancelled');
   });
 });

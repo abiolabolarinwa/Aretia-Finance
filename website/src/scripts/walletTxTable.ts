@@ -15,6 +15,8 @@ import { fetchIndexedTrades } from '../swings/mi/clientRows.js';
 import { renderCharts } from './walletTxCharts.js';
 
 const REFRESH_MS = 1_000;
+/** How often the trades themselves are read again. Every second made hundreds of requests while a page stayed open. */
+const LOAD_EVERY_MS = 5_000;
 
 export interface TradesOptions {
   chain: ChainId;
@@ -61,6 +63,8 @@ export function mountTrades(host: HTMLElement, o: TradesOptions, deps: { fetchIm
   /** Consecutive failed reads, and the time before which the next read is not tried. */
   let failures = 0;
   let retryAt = 0;
+  /** When the last read started. */
+  let loadedAt = 0;
   /** Cancels a read still under way when the table is closed. */
   const active = new AbortController();
 
@@ -171,6 +175,7 @@ export function mountTrades(host: HTMLElement, o: TradesOptions, deps: { fetchIm
   async function load(): Promise<void> {
     if (loading) return;
     loading = true;
+    loadedAt = now();
     try {
       const next = o.source === 'aretia' ? await fetchIndexedTrades(o.chain, o.pool, o.quoteIsDollar === true, deps.fetchImpl, active.signal) : await fetchTrades(o.chain, o.pool, side, deps.fetchImpl, active.signal, now);
       if (disposed) return;
@@ -203,7 +208,7 @@ export function mountTrades(host: HTMLElement, o: TradesOptions, deps: { fetchIm
     // Stop when the table is gone from the page or the tab is in the background.
     if (disposed || !root.isConnected || document.hidden) return;
     // A read still in flight, or a source being given a rest after failing, is left alone; meanwhile the times keep moving.
-    if (loading || now() < retryAt) updateTimes();
+    if (loading || now() < retryAt || now() - loadedAt < LOAD_EVERY_MS) updateTimes();
     else void load();
   }, REFRESH_MS);
 

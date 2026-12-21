@@ -53,3 +53,10 @@
 .wdep__friend { gap: 6px; }
 .wdep__big { font-size: 22px; }
 .wdep__perps { margin-top: 6px; padding: 10px 14px; }
+
+/* Circle's card window: the frame fills this box, so it needs a height of its own. */
+.wdep__card { display: grid; gap: 8px; }
+.wdep__frame { width: 100%; height: min(720px, 78dvh); border-radius: 14px; overflow: hidden; background: var(--wdep-fill); }
+.wdep__frame iframe { display: block; border: 0; }
+.wdep__test { color: #7a4b00; background: #fff3d6; }
+:root[data-theme='dark'] .wdep__test { color: #ffd98a; background: #3a2c0c; }

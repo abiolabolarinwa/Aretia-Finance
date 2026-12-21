@@ -13,6 +13,21 @@ export interface HeldRow {
   value: number;
 }
 
+/**
+ * The official dollar coins the one balance spends, by network: Circle's USDC, and Paxos's USDG on Robinhood Chain. Money arrives
+ * in these by deposit, often before the address has ever sent anything there, so they are never treated as an unasked-for airdrop. Each
+ * is one exact contract, so a look-alike token does not match.
+ */
+export const OFFICIAL_DOLLARS: Readonly<Record<string, string>> = {
+  ethereum: '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
+  bnb: '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d',
+  polygon: '0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',
+  base: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  arbitrum: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+  robinhood: '0x5fc5360d0400a0fd4f2af552add042d716f1d168',
+};
+export const isOfficialDollar = (chain: string, address: string): boolean => OFFICIAL_DOLLARS[chain] === address.toLowerCase();
+
 const STABLE = /^(USDC|USDT|USDC\.E|USDT0|DAI|PYUSD|FDUSD|USD1)$/i;
 /** Below this a holding is dust: not worth choosing to pay with. */
 export const DUST_USD = 0.5;

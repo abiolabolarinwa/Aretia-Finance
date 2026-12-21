@@ -235,6 +235,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   /** One automatic attempt per visit with the wallet Aretia is already signed in with; a button after that. */
   let autoTried = false;
   let profileWatch = false;
+  /** Wallets already added automatically once this visit (a refusal shows a button instead of asking again). */
+  const linkTried = new Set<string>();
   async function signInBox(): Promise<HTMLElement> {
     const box = el('div', { class: 'gc-wallets' });
     const w = await import('./wallet.js');
@@ -596,13 +598,23 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const settle = async (address: string): Promise<void> => {
       const norm = n.family === 'evm' ? address.toLowerCase() : address;
       if (!mineOnFamily.includes(norm)) {
-        wallet.replaceChildren(el('p', { class: 'gc-muted', text: `${short(address)} is not on your Aretia profile yet.` }), btn('Add this wallet to my profile', 'gc-btn gc-btn--line', async () => {
+        // Owner, 2026-12-20: a wallet the person is signed in with is added to their profile without a button. Its own signer is used
+        // (the Solana one used to be picked first, so an Ethereum-style wallet was refused). A button shows only if the wallet refused.
+        const link = async (): Promise<void> => {
           const w = await import('./wallet.js');
-          const signer = w.connectedSigner();
-          if (!signer || signer.address.toLowerCase() !== address.toLowerCase()) return fail(new Error('Sign in to Aretia with this wallet first.'));
+          const signer = w.connectedSigner(n.family);
+          const same = signer && (n.family === 'evm' ? signer.address.toLowerCase() === norm : signer.address === norm);
+          if (!signer || !same) return fail(new Error(`Connect ${short(address)} in your wallet, then try again.`));
           await signInWith(async () => signer, true);
-          go({ kind: 'send', step: 3 });
-        }));
+          if (session && (session.profile.wallets ?? []).some((x) => (n.family === 'evm' ? x.address.toLowerCase() : x.address) === norm)) go({ kind: 'send', step: 3 });
+        };
+        if (!linkTried.has(norm)) {
+          linkTried.add(norm);
+          wallet.replaceChildren(el('p', { class: 'gc-muted', text: `Adding ${short(address)} to your Aretia profile…` }));
+          void link();
+          return;
+        }
+        wallet.replaceChildren(el('p', { class: 'gc-muted', text: `${short(address)} is not on your Aretia profile yet.` }), btn('Try again', 'gc-btn gc-btn--line', () => void link()));
         return;
       }
       draft.senderAddress = address;

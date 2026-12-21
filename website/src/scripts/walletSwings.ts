@@ -1492,7 +1492,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // One Buy / Sell box on a token page (owner 2026-12-18), on every network where Relay can do it: USDC on this network or another
     // buys the token; the token sells for this network's USDC. Elsewhere, and where it cannot, the full card below.
     if (swapEmbedded) {
-      const one = oneBox(held, embedMint ? (s.to?.mint === embedMint ? s.to : null) : s.from, embedToken ? embedSide : undefined);
+      const one = oneBox(held, embedMint ? (s.to && s.to.mint.toLowerCase() === embedMint.toLowerCase() ? s.to : null) : s.from, embedToken ? embedSide : undefined);
       if (one) {
         row.append(one);
         swapPanel.setAttribute('data-onebox', '');

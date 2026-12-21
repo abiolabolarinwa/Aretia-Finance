@@ -73,7 +73,15 @@ function loadPrivy(): Promise<{ mod: PrivyMod; privy: PrivyClient }> {
     const privy = new mod.default({
       appId,
       storage: new mod.LocalStorage(),
-      supportedChains: [chains.arbitrum, chains.mainnet, chains.base, chains.bsc, chains.polygon],
+      supportedChains: [
+        chains.arbitrum,
+        chains.mainnet,
+        chains.base,
+        chains.bsc,
+        chains.polygon,
+        // Robinhood Chain through a public node: Privy may not run one for it.
+        { ...chains.robinhood, rpcUrls: { ...chains.robinhood.rpcUrls, privyWalletOverride: { http: ['https://robinhood-rpc.publicnode.com'] } } },
+      ],
     });
     const frame = document.createElement('iframe');
     frame.src = privy.embeddedWallet.getURL();

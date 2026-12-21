@@ -6,12 +6,13 @@
  *  - USDC on Ethereum, Base, Polygon or Arbitrum crosses to another network by a signature alone (Relay pays the gas from the amount).
  *  - A buy on the same network is a normal transaction and needs that network's coin. When there is none the money goes by way of Arbitrum:
  *    two signatures, no coin.
+ *  - Robinhood Chain has no USDC; its dollar coin is USDG, which works the same way.
  *  - Binance's USDC needs a one-time approval, so a little BNB: bought from the other money, or sent by Aretia (/api/bnb-gas) where that is on.
  *  - USDC and USDT on Solana: Aretia's fee payer covers the network (/api/sponsor), or the Solana router for a token on Solana itself.
  *  - A buy on an Ethereum-style network also leaves a little of its coin in the wallet, so the token can be sold again without looking for any.
  */
 import type { HeldRow } from '../swings/balance/payWith.js';
-import { ARB_TO_PERPS, checkMove, MOVE_SOURCES, moveState, PERMIT2, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
+import { ARB_TO_PERPS, checkMove, MOVE_SOURCES, moveState, PERMIT2, ROBINHOOD, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { crossQuote, crossSend, crossWait, SOLANA_STABLES } from '../swings/solana/crossBuy.js';
 import { arrivalWait } from './walletOneTap.js';
 
@@ -20,11 +21,13 @@ export interface Eip1193Request {
 }
 
 /** The app's network names for Relay's network numbers. */
-export const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137, arbitrum: 42161 };
+export const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137, arbitrum: 42161, robinhood: 4663 };
 export const SOLANA = 792703809;
 const BNB = 56;
 const ARB: MoveSource = ARB_TO_PERPS;
-export const PAY_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ARB];
+export const PAY_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ARB, ROBINHOOD];
+/** Where a token can be sold in the box: every paying network but Arbitrum, which only carries money. */
+export const TRADE_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ROBINHOOD];
 /** The network's own coin, as Relay names it. */
 export const COIN = '0x0000000000000000000000000000000000000000';
 export const MIN_USD = 2;
@@ -404,7 +407,7 @@ async function priceOrder(t: Trader, m: Money, to: Target, money: readonly Money
   }
 
   const src = m.src!;
-  const refunded = `The part from ${src.name} did not go through. That USDC is back in your balance.`;
+  const refunded = `The part from ${src.name} did not go through. That money is back in your balance.`;
   if (m.via) {
     const hop = await quotePool(t, src, unitsOf(m.usd, src.decimals));
     const first = await quoteBuy(t, ARB, hop.minOut, to, coin);
@@ -415,7 +418,7 @@ async function priceOrder(t: Trader, m: Money, to: Target, money: readonly Money
       if (why) throw new Error(why);
       // Priced again now that the money is there: the first price was read before the move.
       const now = await quoteBuy(t, ARB, hop.minOut, to, coin);
-      if (now.minOut < (first.minOut * 97n) / 100n) throw new Error('The price moved while your order was on its way, so it was stopped. Your USDC is safe in your balance. Press again to buy at the new price.');
+      if (now.minOut < (first.minOut * 97n) / 100n) throw new Error('The price moved while your order was on its way, so it was stopped. Your money is safe in your balance. Press again to buy at the new price.');
       const id = await sendMove(t, now, ARB, say, 'buy');
       return () => relayWait(id, refunded);
     };
@@ -440,6 +443,30 @@ export async function priceBuy(t: Trader, held: readonly HeldRow[], dollars: num
   // One part leaves the coin for selling: the first that crosses to the token's network. Not when the wallet already has enough.
   const carrier = evm && home && !home.ready ? parts.findIndex((m) => coinToLeave(to.dest, m.usd) > 0 && (m.kind === 'solana' || m.via || m.src!.chainId !== to.dest)) : -1;
   return Promise.all(parts.map((m, i) => priceOrder(t, m, to, all, i === carrier ? coinToLeave(to.dest, m.usd) : 0)));
+}
+
+/** The dollars held that can pay, on every network together, however small each is. Pure. */
+export function dollarsHeld(held: readonly HeldRow[]): number {
+  return held.reduce((t, r) => {
+    const src = PAY_SOURCES.find((m) => m.chainId === CHAIN_KEY[r.chain]);
+    const pays = !!r.address && (r.chain === 'solana' ? !!SOLANA_STABLES[r.address] : !!src && r.address.toLowerCase() === src.usdc);
+    return pays && r.value > 0 ? t + r.value : t;
+  }, 0);
+}
+
+/**
+ * What the Buy box says when there is nothing it can spend yet. It never asks for money on the token's own network, nor for that network's
+ * coin: any network will do (owner 2026-12-21). `held` is null while the balances are still being read. Pure.
+ */
+export function nothingToSpend(held: readonly HeldRow[] | null, symbol: string, hasWallet: boolean, walletKind: string): string {
+  if (held === null) return 'Reading your balance…';
+  const usd = (v: number): string => v.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+  const dollars = dollarsHeld(held);
+  if (dollars >= MIN_USD && !hasWallet) return `You have ${usd(dollars)} to spend. Connect ${walletKind} wallet too, so ${symbol} has somewhere to arrive.`;
+  if (dollars >= MIN_USD) return `You have ${usd(dollars)}, but a buy needs at least $${MIN_USD} on one network. Add a little more USDC on any network to buy ${symbol}.`;
+  const others = held.reduce((t, r) => t + (r.value > 0 ? r.value : 0), 0) - dollars;
+  if (others >= MIN_USD) return `Your ${usd(others)} is in other coins. Swap some of it to USDC, on any network, then buy ${symbol} with it.`;
+  return `${dollars >= 0.01 ? `You have ${usd(dollars)}. ` : ''}Add USDC on any network to buy ${symbol}. You need no other coin.`;
 }
 
 /** Why a trade deserves a second look before it is sent, or null. Pure. */

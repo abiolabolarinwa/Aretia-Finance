@@ -17,7 +17,7 @@ export const RELAY_API = 'https://api.relay.link';
 /** Relay's Solana depositor program: the only program besides compute budget and the token transfer that a built buy may call. */
 export const RELAY_PROGRAM = '99vQwtBwYtrqqD9YSXbdum3KBdxPAVxYTaQ3cfnJSrN2';
 export const RELAY_SOLANA_ID = 792703809;
-export const DEST_CHAINS: Record<string, number> = { ethereum: 1, bnb: 56, polygon: 137, base: 8453 };
+export const DEST_CHAINS: Record<string, number> = { ethereum: 1, bnb: 56, polygon: 137, base: 8453, robinhood: 4663 };
 export const NATIVE_EVM = '0x0000000000000000000000000000000000000000';
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const ATA_PROGRAM = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL';

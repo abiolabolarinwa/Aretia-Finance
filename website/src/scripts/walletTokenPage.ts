@@ -3,6 +3,7 @@
  * its own timeframe and drawing toolbars) filling the width, and beside it the numbers that matter: price, liquidity,
  * value, the 5M to 24H changes, buys and sells, volume, the pool's age and the project's own links. No advertising.
  */
+import { appHash, viewTitle } from './walletRoute';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { AretiaPoolFinder, type PoolFinder } from '../swings/charts/dexscreener.js';
 import { watchChainPrice } from '../swings/charts/chainWatch.js';
@@ -573,7 +574,7 @@ export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
   }
   function close(): void {
     tabSym = '';
-    document.title = pageTitle;
+    document.title = viewTitle(appHash()) ?? pageTitle;
     seq++;
     clearInterval(liveTimer);
     stopChain?.();

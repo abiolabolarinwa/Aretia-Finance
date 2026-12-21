@@ -10,6 +10,7 @@
  * Aretia's RPC proxy. EVM quotes go to Aretia's /api/swings-0x (which calls 0x); EVM reads go to the
  * chain's public node. Token lists call Aretia's /api/swings-tokens. History stays in this browser.
  */
+import { extrasStrip, joinCell, onSignInChange, type ExtrasStrip } from './walletDiscoverExtras';
 import { trackSwapTime } from './siteBeacon.js';
 import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletReferrals';
 import { registerProfileSigner } from '../profile/onboard';
@@ -3277,6 +3278,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let statsHost: HTMLElement | null = null;
     let islandSlotEl: HTMLElement | null = null;
     let statsTimer: ReturnType<typeof setInterval> | undefined;
+    /** The strip at the right of the filters on computers: live movers and the person's currency (walletDiscoverExtras.ts). */
+    let extras: ExtrasStrip | null = null;
+    /** The rows the movers were last picked from: the All list, kept while another list shows. */
+    let moverRows: MarketRow[] = [];
+    const wideScreen = (): boolean => window.matchMedia('(min-width: 1081px)').matches;
+    let watchingSignIn = false;
     function renderStats(): void {
       const host = statsHost;
       if (!host) return;
@@ -3300,6 +3307,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         window.dispatchEvent(new Event('aretia:island-place'));
       }
       host.append(cell('24H TXNS', s ? `${s.txns24h.toLocaleString('en-US')}${s.cappedPools > 0 ? '+' : ''}` : '–', `Buys plus sells in the last 24 hours ${scope}`));
+      if (wideScreen()) host.append(joinCell());
+      extras?.update(moverRows);
     }
     async function loadStats(): Promise<void> {
       const got = await fetchMarketStats();
@@ -3310,6 +3319,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     /** Starts the bar's own refresh: every 20 seconds while this page is on screen, and it stops by itself when the page has gone. */
     function startStats(): void {
       if (statsTimer !== undefined) return;
+      if (!watchingSignIn) {
+        watchingSignIn = true;
+        onSignInChange(renderStats);
+      }
       void loadStats();
       statsTimer = setInterval(() => {
         if (!target.isConnected) {
@@ -3551,6 +3564,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       }
       card.append(bar);
       const shownRows = visible();
+      if (wideScreen() && m.asset === 'tokens' && m.kind !== 'favourites') {
+        if (m.kind === 'liquidity' || moverRows.length === 0) moverRows = shownRows;
+        extras ??= extrasStrip(userPick);
+        extras.update(moverRows);
+        bar.append(extras.element);
+      }
       // The overview band sits above the list's own controls (mood, rising or falling, busiest venues from the market intelligence engine, and three short lists from the rows shown).
       // Only the all-networks view (the Aretia mark) has it; each single network keeps the plain table.
       if (m.chain === '' && rows !== null && !error && !gathering && m.kind !== 'favourites') {

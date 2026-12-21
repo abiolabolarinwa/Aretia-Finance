@@ -6621,6 +6621,28 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   html.has-topnav header.nav .nav__bar > .nav-cash { border-left: 0 !important; }
   html.has-topnav header.nav .nav-cash .nav-assets__btn { background: #3b82f6 !important; border-radius: 999px !important; padding: 0 18px !important; font-weight: 700; }
   html.has-topnav header.nav .nav-cash .nav-assets__btn:hover { background: #60a5fa !important; border-radius: 999px !important; }
+  /* Signed in, the box that held Sign in is empty: no blue sliver beside Assets (2026-12-21). */
+  @media (min-width: 1081px) { html.has-topnav header.nav .nav__connect:has(.aw-connect-btn[data-connected='true']) { padding: 0 !important; background: none !important; } }
+  /* Discover's free spaces on computers (walletDiscoverExtras.ts): the join cell, and movers + currency at the right of the filters. */
+  .wapp-mt__stat.wapp-dx__join { flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: 8px; padding: 5px 6px 5px 14px; }
+  .wapp-dx__words { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .wapp-dx__words .wapp__fine { overflow: hidden; text-overflow: ellipsis; }
+  .wapp-dx__btn { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 999px; background: transparent; color: var(--color-strong); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .wapp-dx__btn:hover { border-color: #2563eb; }
+  .wapp-dx__btn--main { border-color: transparent; background: #2563eb; color: #fff; }
+  .wapp-dx__btn--main:hover { background: #1d4ed8; }
+  .wapp-dx { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  /* A pill that does not fit wraps onto a second line, which is clipped, so none is ever cut in half. */
+  .wapp-dx__movers { flex: 1 1 0; min-width: 0; height: 30px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; overflow: hidden; }
+  .wapp-mt__bar button.wapp-dx__mover { display: inline-flex; align-items: center; gap: 6px; height: 30px; max-width: 260px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg); color: var(--color-strong); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .wapp-mt__bar button.wapp-dx__mover:hover { border-color: #2563eb; }
+  .wapp-dx__mover strong { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+  .wapp-dx__mover .wapp__fine, .wapp-dx__cur .wapp__fine { margin: 0; font-size: 12px; }
+  .wapp-dx__pic { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+  .wapp-dx__up { color: #1b8a4b; font-weight: 600; }
+  html[data-theme='dark'] .wapp-dx__up { color: #3ecf8e; }
+  .wapp-dx__cur { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  @media (max-width: 1080px) { .wapp-dx, .wapp-dx__join { display: none !important; } }
   .wapp-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 6px; font-size: 12.5px; color: var(--color-faint); }
   .wapp-legal__link { color: var(--color-faint); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: none; }
   .wapp-legal__link:hover { color: var(--color-strong); text-decoration: underline; }

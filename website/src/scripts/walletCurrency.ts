@@ -18,6 +18,7 @@ export const CURRENCIES: ReadonlyArray<readonly [code: string, name: string]> = 
   ['CNY', 'Chinese yuan'],
   ['AED', 'UAE dirham'],
   ['BRL', 'Brazilian real'],
+  ['MXN', 'Mexican peso'],
 ];
 
 const KEY = 'aretia:currency';
@@ -34,6 +35,24 @@ export function currency(): string {
   } catch {
     return 'USD';
   }
+}
+
+const REGION_CURRENCY: Record<string, string> = { BR: 'BRL', CA: 'CAD', MX: 'MXN', GB: 'GBP', NG: 'NGN', GH: 'GHS', KE: 'KES', ZA: 'ZAR', AU: 'AUD', IN: 'INR', JP: 'JPY', CN: 'CNY', AE: 'AED', DE: 'EUR', FR: 'EUR', ES: 'EUR', IT: 'EUR', NL: 'EUR', PT: 'EUR', IE: 'EUR', BE: 'EUR', AT: 'EUR', FI: 'EUR', GR: 'EUR' };
+const ZONE_REGION: [RegExp, string][] = [
+  [/^America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Manaus|Belem|Cuiaba|Campo_Grande|Maceio|Porto_Velho|Rio_Branco|Boa_Vista|Araguaina|Santarem|Noronha)$/, 'BR'],
+  [/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Moncton|Montreal|Whitehorse|Yellowknife|Iqaluit)$/, 'CA'],
+  [/^America\/(Mexico_City|Monterrey|Tijuana|Cancun|Merida|Chihuahua|Hermosillo)$/, 'MX'],
+  [/^Africa\/Lagos$/, 'NG'],
+  [/^Africa\/Accra$/, 'GH'],
+  [/^Africa\/Nairobi$/, 'KE'],
+  [/^Africa\/Johannesburg$/, 'ZA'],
+  [/^Europe\/London$/, 'GB'],
+];
+
+/** The currency this device's time zone, then its language, points to; US dollars when neither says. Only a hint: it never changes the setting. */
+export function guessCurrency(zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '', language = typeof navigator === 'undefined' ? '' : navigator.language): string {
+  const region = ZONE_REGION.find(([re]) => re.test(zone))?.[1] ?? /-([A-Z]{2})\b/.exec(language)?.[1] ?? '';
+  return REGION_CURRENCY[region] ?? 'USD';
 }
 
 export function setCurrency(c: string): void {

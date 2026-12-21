@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatFiat, parseUsd } from './walletCurrency';
+import { formatFiat, guessCurrency, parseUsd } from './walletCurrency';
 
 describe('the balance currency', () => {
   it('reads shown dollar amounts', () => {
@@ -13,5 +13,16 @@ describe('the balance currency', () => {
     expect(formatFiat(10, 'EUR', null)).toBeNull();
     expect(formatFiat(10, 'USD', null)).toContain('10.00');
     expect(formatFiat(2000, 'NGN', { NGN: 1500 })).toContain('3,000,000');
+  });
+});
+
+describe('guessCurrency', () => {
+  it('reads the time zone first, then the language, and falls back to dollars', () => {
+    expect(guessCurrency('America/Sao_Paulo', 'en-US')).toBe('BRL');
+    expect(guessCurrency('America/Toronto', 'en-US')).toBe('CAD');
+    expect(guessCurrency('America/New_York', 'en-US')).toBe('USD');
+    expect(guessCurrency('America/Halifax', 'fr')).toBe('CAD');
+    expect(guessCurrency('', 'pt-BR')).toBe('BRL');
+    expect(guessCurrency('', '')).toBe('USD');
   });
 });

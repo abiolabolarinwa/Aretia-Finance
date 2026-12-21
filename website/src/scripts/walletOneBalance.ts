@@ -80,7 +80,11 @@ export function moneyFor(held: readonly HeldRow[], dest: number, gas: { home?: G
     const payer = out.find((m) => m.src?.permit && !m.via && !m.needsCoin && m.usd >= MIN_USD + COIN_USD);
     if (payer) payer.usd = Math.round((payer.usd - COIN_USD) * 100) / 100;
   }
-  return out.map(({ rank: _rank, ...m }) => m);
+  return out.map((m) => {
+    const money: Money & { rank?: number } = { ...m };
+    delete money.rank;
+    return money;
+  });
 }
 
 /**

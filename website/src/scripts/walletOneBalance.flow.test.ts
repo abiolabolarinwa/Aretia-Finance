@@ -17,7 +17,7 @@ function world(opts: { coin: Record<number, bigint>; refund?: boolean }) {
   const orders = new Map<string, Record<string, unknown>>();
   let n = 0;
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    const b = JSON.parse(String(init.body)) as Record<string, any>;
+    const b = JSON.parse(String(init.body)) as { jsonrpc?: string; method?: string; action?: string; requestId: string; amount: string; coin?: string; token?: string; originChainId: number; destinationChainId: number };
     const reply = (v: unknown): Response => new Response(JSON.stringify(v));
     if (b.jsonrpc) {
       const src = PAY_SOURCES.find((m) => m.rpc === url)!;

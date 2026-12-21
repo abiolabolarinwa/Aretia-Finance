@@ -83,6 +83,7 @@ export function signatureBytes(sig: string | Uint8Array): Uint8Array {
 /** True for text a person could read. A transaction dressed up as a "message" always carries control bytes, and is not. */
 export function isPlainText(bytes: Uint8Array): boolean {
   try {
+    // eslint-disable-next-line no-control-regex -- control characters are exactly what is being looked for
     return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     return false;

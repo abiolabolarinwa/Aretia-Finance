@@ -73,6 +73,7 @@ import { blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto
 import { AlertStore, evaluateMoves, PCT_CHOICES, watchKey } from '../swings/account/priceAlerts.js';
 import { createToaster } from './walletToast.js';
 import { isNativeApp } from '../lib/nativeApp.js';
+import { serverAlertsHere } from './walletShade.js';
 import { featuredForMarkets } from './walletFeatured';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
@@ -295,8 +296,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const note = { title: `${a.symbol} ${up ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`, detail: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}`, tone: up ? 'up' : 'down', icon: a.icon } as const;
       const token = { chain: a.chain, address: a.address, symbol: a.symbol, name: favourites.list().find((f) => f.chain === a.chain && f.address === a.address)?.name ?? a.symbol };
       if (i < 5 && !isNativeApp()) toaster.show({ ...note, onTap: () => openTokenChart(token, a.icon) });
-      // Every alert goes to the bell; a burst rings once, for the biggest move.
-      notify({ ...note, token }, { quiet: i > 0 });
+      // Every alert goes to the bell; a burst rings once, for the biggest move. In the app, a phone the server already alerts is not told twice.
+      notify({ ...note, token }, { quiet: i > 0, bellOnly: isNativeApp() && serverAlertsHere() });
     });
     if (res.alerts.length > 0) alertsChanged();
   }

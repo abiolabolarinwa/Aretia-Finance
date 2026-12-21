@@ -31,6 +31,28 @@ export function shadePath(token?: { chain: string; address: string } | null): st
   return `/wallet/${token.chain}/${token.address}`;
 }
 
+/** Whether alerts can go to the phone's own notifications here (the app, with the plugin). */
+export const hasShade = (): boolean => plugin() !== null;
+
+/**
+ * Whether Aretia's server already sends this phone its price moves ("This phone" is on in the alerts card, walletAlerts.ts). The app then
+ * leaves moves it works out itself to the bell: the same move would show twice.
+ */
+export function serverAlertsHere(raw: string | null = readChannels()): boolean {
+  try {
+    return Object.keys(JSON.parse(raw ?? '{}') as Record<string, number>).length > 0;
+  } catch {
+    return false;
+  }
+}
+function readChannels(): string | null {
+  try {
+    return localStorage.getItem('aretia-push-channel-v1');
+  } catch {
+    return null;
+  }
+}
+
 let seq = 0;
 let ready: Promise<boolean> | null = null;
 

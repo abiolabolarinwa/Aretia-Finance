@@ -123,7 +123,7 @@ interface RelayIx {
 export interface RelayQuote {
   requestId?: string;
   steps?: { id?: string; items?: { data?: { instructions?: RelayIx[]; addressLookupTableAddresses?: string[] } }[] }[];
-  details?: { currencyOut?: { amount?: string; amountFormatted?: string; amountUsd?: string; currency?: { symbol?: string; decimals?: number } }; timeEstimate?: number };
+  details?: { currencyGasTopup?: { amountUsd?: string }; currencyOut?: { minimumAmount?: string; amount?: string; amountFormatted?: string; amountUsd?: string; currency?: { symbol?: string; decimals?: number } }; timeEstimate?: number };
 }
 
 /** Relay's deposit must be only Relay's program, must not touch the fee payer, and must have the person as its one signer. Pure. */
@@ -148,7 +148,11 @@ export interface QuoteIn {
   token: string;
   mint: string;
   units: bigint;
+  /** Dollars (6 decimals) of the amount to deliver as the token network's own coin, so the token can be sold later. */
+  coin?: bigint;
 }
+/** The coin asked for with a buy, when it is a small share of it; else none. Pure. */
+export const coinShare = (coin: bigint, net: bigint): bigint => (coin > 0n && coin <= 5_000_000n && coin * 4n <= net ? coin : 0n);
 export interface Deps {
   web3: typeof Web3;
   payer: Web3.Keypair;
@@ -164,7 +168,7 @@ export interface Deps {
 }
 
 /** Builds the buy. Returns the unsigned transaction, its ticket and what the person receives, or a plain reason it cannot. */
-export async function buildCrossBuy(q: QuoteIn, d: Deps): Promise<{ ok: true; tx: string; ticket: string; receive: { amount: string; formatted: string; symbol: string; usd: string | null }; seconds: number | null } | { ok: false; status: number; message: string }> {
+export async function buildCrossBuy(q: QuoteIn, d: Deps): Promise<{ ok: true; tx: string; ticket: string; receive: { amount: string; min: string | null; formatted: string; symbol: string; usd: string | null }; coinUsd: number; seconds: number | null } | { ok: false; status: number; message: string }> {
   const { web3 } = d;
   const destId = DEST_CHAINS[q.chain];
   if (!destId) return { ok: false, status: 400, message: 'That network is not available for one-step buys.' };
@@ -180,10 +184,11 @@ export async function buildCrossBuy(q: QuoteIn, d: Deps): Promise<{ ok: true; tx
   } catch {
     return { ok: false, status: 400, message: 'bad request' };
   }
+  const coin = coinShare(q.coin ?? 0n, split.net);
   const res = await d.fetchImpl(`${RELAY_API}/quote`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(d.relayKey ? { 'x-api-key': d.relayKey } : {}) },
-    body: JSON.stringify({ user: q.user, recipient: q.recipient, originChainId: RELAY_SOLANA_ID, destinationChainId: destId, originCurrency: q.mint, destinationCurrency: q.token, amount: split.net.toString(), tradeType: 'EXACT_INPUT' }),
+    body: JSON.stringify({ user: q.user, recipient: q.recipient, originChainId: RELAY_SOLANA_ID, destinationChainId: destId, originCurrency: q.mint, destinationCurrency: q.token, amount: split.net.toString(), tradeType: 'EXACT_INPUT', ...(coin > 0n ? { topupGas: true, topupGasAmount: coin.toString() } : {}) }),
     signal: AbortSignal.timeout(15_000),
   });
   const quote = (await res.json().catch(() => ({}))) as RelayQuote & { message?: string };
@@ -216,7 +221,8 @@ export async function buildCrossBuy(q: QuoteIn, d: Deps): Promise<{ ok: true; tx
     ok: true,
     tx: b64(tx.serialize()),
     ticket,
-    receive: { amount: out?.amount ?? '0', formatted: out?.amountFormatted ?? '0', symbol: out?.currency?.symbol ?? '', usd: out?.amountUsd ?? null },
+    receive: { amount: out?.amount ?? '0', min: out?.minimumAmount ?? null, formatted: out?.amountFormatted ?? '0', symbol: out?.currency?.symbol ?? '', usd: out?.amountUsd ?? null },
+    coinUsd: Number(quote.details?.currencyGasTopup?.amountUsd) || 0,
     seconds: typeof quote.details?.timeEstimate === 'number' ? quote.details.timeEstimate : null,
   };
 }

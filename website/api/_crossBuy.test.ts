@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkRelayInstructions, makeTicket, readTicket, relayData, RELAY_PROGRAM, splitAmount } from './_crossBuy.js';
+import { checkRelayInstructions, coinShare, makeTicket, readTicket, relayData, RELAY_PROGRAM, splitAmount } from './_crossBuy.js';
 
 const user = 'User1111111111111111111111111111111111111111';
 const payer = 'Payer111111111111111111111111111111111111111';
@@ -26,6 +26,9 @@ describe('one-step buys', () => {
     expect(await readTicket('s', t, 2_000)).toBeNull();
     expect(await readTicket('other', t, 500)).toBeNull();
     expect(await readTicket('s', t.replace(/.$/, (c) => (c === '0' ? '1' : '0')), 500)).toBeNull();
+  });
+  it('delivers coin only as a small share of the buy', () => {
+    expect([coinShare(500_000n, 25_000_000n), coinShare(500_000n, 1_900_000n), coinShare(6_000_000n, 900_000_000n), coinShare(0n, 9n)]).toEqual([500_000n, 0n, 0n, 0n]);
   });
   it('reads Relay’s hex instruction data', () => expect([...relayData('0b9c80')]).toEqual([11, 156, 128]));
 });

@@ -7,6 +7,7 @@
 import { isNativeApp } from '../lib/nativeApp';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications';
 import { createToaster } from './walletToast';
+import { hasShade } from './walletShade';
 
 interface Listener {
   remove(): Promise<void> | void;
@@ -100,7 +101,9 @@ export function initAppPushTaps(): void {
       const symbol = title.split(/\s|:/)[0] || 'Token';
       const token = at ? { ...at, symbol, name: symbol } : undefined;
       notify({ title, detail, tone, ...(token ? { token } : {}) });
-      // While the app is open the alert also pops up; tapping it opens the token's chart (or the page it links to).
+      // notify() has put it in the phone's own notifications, with the Aretia mark: that is the one the owner wants, and the only one
+      // (2026-12-21). Only an older app build that cannot do that shows a card inside the app instead.
+      if (hasShade()) return;
       const open = token ? () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { ...token, icon: null } })) : path ? () => (window.location.href = path) : undefined;
       (toaster ??= createToaster()).show({ title, detail, tone, ...(open ? { onTap: open } : {}) });
     })).catch(() => undefined);

@@ -73,6 +73,7 @@ import { blocksFor, CHAIN_SHORT, fetchMarketStats, statsFor, type MarketStatsDto
 import { AlertStore, evaluateMoves, PCT_CHOICES, watchKey } from '../swings/account/priceAlerts.js';
 import { createToaster } from './walletToast.js';
 import { isNativeApp } from '../lib/nativeApp.js';
+import { serverAlertsHere } from './walletShade.js';
 import { featuredForMarkets } from './walletFeatured';
 import { searchTokens as searchEverywhere, type SearchHit } from '../swings/tokens/globalSearch.js';
 import { viewStatus } from '../swings/crosschain/view.js';
@@ -87,7 +88,8 @@ import { bestPayWith, richestChain, totalOf, type HeldRow } from '../swings/bala
 import { oneTap } from './walletOneTap.js';
 import { EMAIL_WALLET_NAME } from './walletEmailCore.js';
 import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
-import { CROSS_CHAINS, SOLANA_STABLES, crossBuyAvailable, crossQuote, crossSend, crossWait, dollarsToUnits, shortTokens, type CrossQuote } from '../swings/solana/crossBuy.js';
+import type { LocalOrder } from './walletOneBalance.js';
+import { crossBuyAvailable } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
 import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
@@ -294,8 +296,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const note = { title: `${a.symbol} ${up ? '▲ +' : '▼ '}${a.movePct.toFixed(1)}%`, detail: `${formatPrice(a.price)}, was ${formatPrice(a.baseline)}`, tone: up ? 'up' : 'down', icon: a.icon } as const;
       const token = { chain: a.chain, address: a.address, symbol: a.symbol, name: favourites.list().find((f) => f.chain === a.chain && f.address === a.address)?.name ?? a.symbol };
       if (i < 5 && !isNativeApp()) toaster.show({ ...note, onTap: () => openTokenChart(token, a.icon) });
-      // Every alert goes to the bell; a burst rings once, for the biggest move.
-      notify({ ...note, token }, { quiet: i > 0 });
+      // Every alert goes to the bell; a burst rings once, for the biggest move. In the app, a phone the server already alerts is not told twice.
+      notify({ ...note, token }, { quiet: i > 0, bellOnly: isNativeApp() && serverAlertsHere() });
     });
     if (res.alerts.length > 0) alertsChanged();
   }
@@ -1369,111 +1371,67 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       crossKnown = true;
       render();
     });
-  /** Kept across redraws so typing is not lost: the amount, the latest price and what is happening. */
-  const cross = { text: '', quote: null as CrossQuote | null, busy: '' as '' | 'pricing' | 'signing' | 'buying', note: '', timer: 0, seq: 0 };
-  /**
-   * "Buy with your balance" when the money is on Solana: an amount in dollars, what it buys, one button. Everything it costs (Aretia's
-   * fee, the network fees, the cross-network fee) comes out of that amount; none of it is shown as a separate step.
-   */
-  function crossPanel(held: HeldRow[]): HTMLElement | null {
-    const to = s.to;
-    const evmTo = evm.account;
-    const solUser = host.getAddress();
-    const signTransaction = (window as unknown as { AretiaWallet?: { getWalletContextState(): { signTransaction?: (tx: unknown) => Promise<unknown> } } }).AretiaWallet?.getWalletContextState().signTransaction;
-    if (!crossOn || !to || !evmTo || !solUser || !signTransaction || !(CROSS_CHAINS as readonly string[]).includes(s.chain) || !/^0x[0-9a-fA-F]{40}$/.test(to.mint)) return null;
-    const stables = held.filter((r) => r.chain === 'solana' && r.address && SOLANA_STABLES[r.address] && r.value >= 2).sort((a, b) => b.value - a.value);
-    const from = stables[0];
-    if (!from?.address) return null;
-    const mint = from.address;
-    const maxUsd = Math.floor(from.value * 100) / 100;
-    const box = el('div', { class: 'wapp-xbuy' });
-    const amount = el('label', { class: 'wapp-xbuy__amount' });
-    const input = el('input', { class: 'wapp-xbuy__input', attrs: { inputmode: 'decimal', autocomplete: 'off', placeholder: '0', 'aria-label': 'Amount in dollars' } }) as HTMLInputElement;
-    input.value = cross.text;
-    const max = el('button', { class: 'wapp__chip wapp__chip--btn', text: `Max $${maxUsd.toFixed(2)}`, attrs: { type: 'button' } });
-    amount.append(el('span', { text: '$' }), input, max);
-    const get = el('p', { class: 'wapp-xbuy__get' });
-    const buy = el('button', { class: 'wapp__btn wapp__btn--primary wapp-xbuy__go', attrs: { type: 'button' } });
-    const note = el('p', { class: 'wapp-xbuy__note', attrs: { role: 'status' } });
-    const draw = (): void => {
-      const units = dollarsToUnits(cross.text);
-      const over = units !== null && Number(units) / 1e6 > from.value;
-      const q = cross.quote;
-      get.textContent = over ? `You have $${maxUsd.toFixed(2)}` : cross.busy === 'pricing' ? 'Getting the price…' : q ? `You get ≈ ${shortTokens(q.receive.formatted)} ${q.receive.symbol || to.symbol}` : '';
-      get.classList.toggle('is-bad', over);
-      buy.textContent = cross.busy === 'signing' ? 'Confirm in your wallet…' : cross.busy === 'buying' ? 'Buying…' : `Buy ${to.symbol}`;
-      buy.disabled = !q || over || cross.busy !== '';
-      note.textContent = cross.note;
+  /** Signs a Solana transaction in the connected wallet, or undefined when there is none. */
+  const solanaSigner = (): ((tx: unknown) => Promise<unknown>) | undefined =>
+    (window as unknown as { AretiaWallet?: { getWalletContextState(): { signTransaction?: (tx: unknown) => Promise<unknown> } } }).AretiaWallet?.getWalletContextState().signTransaction;
+  /** A buy on Solana with Solana money through Aretia's own router, for the part of a joined buy that is there. */
+  async function solanaPart(account: string, to: TokenInfo, mint: string, units: bigint): Promise<LocalOrder> {
+    const router = await getRouter();
+    const price = async (): Promise<{ quote: Quote; prepared: PreparedSwap }> => {
+      const search = await router.findRoutes({ chain: 'solana', from: { chain: 'solana', address: mint }, to: { chain: 'solana', address: to.mint }, amountIn: units, slippageBps: s.slippageBps, account: { chain: 'solana', address: account } });
+      const quote = AretiaRouter.preferOwn(search.routes)[0];
+      if (!quote) throw new Error(explainNoRoute(search.failures, providerLabel, search.rejected));
+      const prepared = await router.buildTransaction(quote);
+      if (!prepared.simulation.ok) throw new Error('The part of this buy that is on Solana did not pass its check, so nothing was sent. Try a smaller amount.');
+      return { quote, prepared };
     };
-    const price = (): void => {
-      window.clearTimeout(cross.timer);
-      cross.quote = null;
-      cross.note = '';
-      const units = dollarsToUnits(cross.text);
-      if (!units || units < 2_000_000n || Number(units) / 1e6 > from.value) {
-        cross.busy = '';
-        if (units && units < 2_000_000n) cross.note = 'The smallest buy is $2.';
-        return draw();
-      }
-      cross.busy = 'pricing';
-      draw();
-      const mine = ++cross.seq;
-      cross.timer = window.setTimeout(() => {
-        void crossQuote({ user: solUser, recipient: evmTo, chain: s.chain, token: to.mint, mint, units })
-          .then((q) => {
-            if (mine !== cross.seq) return;
-            cross.quote = q;
-          })
-          .catch((e: unknown) => {
-            if (mine === cross.seq) cross.note = e instanceof Error ? e.message : 'No price right now.';
-          })
-          .finally(() => {
-            if (mine !== cross.seq) return;
-            cross.busy = '';
-            draw();
-          });
-      }, 450);
+    const first = await price();
+    const at = Date.now();
+    return {
+      out: first.quote.expectedOut,
+      min: first.quote.minOut,
+      costUsd: first.quote.priceImpactBps === null ? null : (Number(units) / 1e6) * (Math.max(0, first.quote.priceImpactBps) / 10_000 + 0.0058),
+      send: async () => {
+        const use = Date.now() - at > LOCK_MS ? await price() : first;
+        if (use.quote.minOut < (first.quote.minOut * 99n) / 100n) return 'The price on Solana moved, so that part was not sent.';
+        use.quote.expiresAt = Math.max(use.quote.expiresAt, Date.now() + LOCK_MS);
+        const ex = await router.executeRoute(use.prepared, use.quote, { quoteId: use.quote.id, confirmed: true });
+        if (ex.status === 'rejected') throw new Error('The part from Solana was cancelled.');
+        if (ex.notSent) return ex.error ?? 'The part from Solana was not sent.';
+        const end = ex.status === 'failed' ? ex : await router.trackExecution(ex);
+        return end.status === 'confirmed' ? null : end.status === 'failed' ? 'The part from Solana did not go through. That money is still in your balance.' : 'The part from Solana is still on its way.';
+      },
     };
-    input.addEventListener('input', () => {
-      cross.text = input.value;
-      price();
+  }
+  /** What the token check says that the person should see before buying, for the one-box card (its second press is the acknowledgement). */
+  function buyRisk(token: string): string | null {
+    if (s.safety.key !== `${s.chain}:${token}`) return null;
+    if (s.safety.loading) return 'Aretia is still checking this token.';
+    const v = describeSafety(s.safety.risk);
+    return v.needsAcknowledgement ? [v.headline, v.concerns[0]?.text].filter(Boolean).join(' ') : null;
+  }
+  /** The one Buy / Sell box over every dollar the person holds, or null when it cannot do this token. */
+  function oneBox(held: HeldRow[], tok: TokenInfo | null, mode?: 'buy' | 'sell'): HTMLElement | null {
+    const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
+    const solanaUser = host.getAddress() ?? '';
+    if (!tok || !evm.account || !(s.chain === 'solana' ? !!solanaUser : [1, 56, 137, 8453].includes(destId))) return null;
+    const sign = solanaUser ? solanaSigner() : undefined;
+    return evmToSolanaPanel({
+      held,
+      destChainId: destId,
+      destName: CHAINS[s.chain].name,
+      mint: tok.mint,
+      symbol: tok.symbol,
+      decimals: tok.decimals,
+      solanaUser,
+      evmUser: evm.account,
+      provider: evm.provider as unknown as Eip1193Request,
+      silent: evm.walletName === EMAIL_WALLET_NAME,
+      ...(mode ? { mode } : {}),
+      ...(crossOn && sign ? { signSolana: sign } : {}),
+      ...(s.chain === 'solana' && sign ? { local: (mint: string, units: bigint) => solanaPart(solanaUser, tok, mint, units) } : {}),
+      risk: () => buyRisk(tok.mint),
     });
-    max.addEventListener('click', () => {
-      cross.text = maxUsd.toFixed(2);
-      input.value = cross.text;
-      price();
-    });
-    buy.addEventListener('click', () => {
-      const q = cross.quote;
-      if (!q || cross.busy) return;
-      cross.busy = 'signing';
-      cross.note = '';
-      draw();
-      void (async (): Promise<void> => {
-        const id = await crossSend(q, signTransaction, { user: solUser, mint, units: dollarsToUnits(cross.text) ?? 0n });
-        cross.busy = 'buying';
-        draw();
-        const end = await crossWait(id);
-        const got = `${shortTokens(q.receive.formatted)} ${q.receive.symbol || to.symbol}`;
-        cross.note = end === 'done' ? `Done. ${got} is in your wallet.` : end === 'failed' ? 'The buy did not go through. Your money is returned to your balance.' : `Almost there. ${got} will show in your wallet shortly.`;
-        if (end === 'done') {
-          cross.text = '';
-          cross.quote = null;
-          input.value = '';
-        }
-      })()
-        .catch((e: unknown) => {
-          const m = e instanceof Error ? e.message : '';
-          cross.note = /reject|denied|cancel/i.test(m) ? 'Cancelled. Nothing was spent.' : m || 'Something went wrong. Nothing was spent.';
-        })
-        .finally(() => {
-          cross.busy = '';
-          draw();
-        });
-    });
-    draw();
-    box.append(amount, get, buy, note);
-    return box;
   }
 
   /** Under "You pay": what is held, and 10% / 50% / Max buttons for filling the amount in one tap. */
@@ -1531,13 +1489,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (held.length > 0 && !onPage) row.append(el('span', { class: 'wapp__swap-total', text: `Pay with: Your balance ${total.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}` }));
     // One Buy / Sell box on a token page (owner 2026-12-18), on every network where Relay can do it: USDC on this network or another
     // buys the token; the token sells for this network's USDC. Elsewhere, and where it cannot, the full card below.
-    if (swapEmbedded && evm.account) {
-      const tok = embedMint ? (s.to?.mint === embedMint ? s.to : null) : s.from;
-      const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
-      const okChain = s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId);
-      const one = tok && okChain
-        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: tok.mint, symbol: tok.symbol, decimals: tok.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, silent: evm.walletName === EMAIL_WALLET_NAME, mode: embedToken ? embedSide : undefined, provider: evm.provider as unknown as Eip1193Request })
-        : null;
+    if (swapEmbedded) {
+      const one = oneBox(held, embedMint ? (s.to?.mint === embedMint ? s.to : null) : s.from, embedToken ? embedSide : undefined);
       if (one) {
         row.append(one);
         swapPanel.setAttribute('data-onebox', '');
@@ -1570,21 +1523,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         emptyTotal = totalOf(heldRows());
         void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
       });
-      // One-step buy: the money is USDC/USDT on Solana and the token is on an Ethereum-style network. "$X -> N tokens", one signature.
-      const cross = crossPanel(held);
-      if (cross) {
-        row.append(cross);
-        swapPanel.setAttribute('data-onebox', '');
-        return row;
-      }
-      // The other way round (owner 2026-12-18): USDC on BNB Chain, Ethereum, Base or Polygon buys this Solana token, no SOL needed.
-      // And for a token on Ethereum, BNB Chain, Base or Polygon, with the USDC on one of the others.
-      const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
-      const toSol = s.to && evm.account && (s.chain === 'solana' ? !!host.getAddress() : [1, 56, 137, 8453].includes(destId))
-        ? evmToSolanaPanel({ held, destChainId: destId, destName: CHAINS[s.chain].name, mint: s.to.mint, symbol: s.to.symbol, decimals: s.to.decimals, solanaUser: host.getAddress() ?? '', evmUser: evm.account, silent: evm.walletName === EMAIL_WALLET_NAME, provider: evm.provider as unknown as Eip1193Request })
-        : null;
-      if (toSol) {
-        row.append(toSol);
+      // The money is on other networks: one box over all of it, no coin of any network needed.
+      const one = oneBox(held, s.to);
+      if (one) {
+        row.append(one);
         swapPanel.setAttribute('data-onebox', '');
         return row;
       }

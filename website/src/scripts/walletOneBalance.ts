@@ -6,12 +6,13 @@
  *  - USDC on Ethereum, Base, Polygon or Arbitrum crosses to another network by a signature alone (Relay pays the gas from the amount).
  *  - A buy on the same network is a normal transaction and needs that network's coin. When there is none the money goes by way of Arbitrum:
  *    two signatures, no coin.
+ *  - Robinhood Chain has no USDC; its dollar coin is USDG, which works the same way.
  *  - Binance's USDC needs a one-time approval, so a little BNB: bought from the other money, or sent by Aretia (/api/bnb-gas) where that is on.
  *  - USDC and USDT on Solana: Aretia's fee payer covers the network (/api/sponsor), or the Solana router for a token on Solana itself.
  *  - A buy on an Ethereum-style network also leaves a little of its coin in the wallet, so the token can be sold again without looking for any.
  */
 import type { HeldRow } from '../swings/balance/payWith.js';
-import { ARB_TO_PERPS, checkMove, MOVE_SOURCES, moveState, PERMIT2, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
+import { ARB_TO_PERPS, checkMove, MOVE_SOURCES, moveState, PERMIT2, ROBINHOOD, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { crossQuote, crossSend, crossWait, SOLANA_STABLES } from '../swings/solana/crossBuy.js';
 import { arrivalWait } from './walletOneTap.js';
 
@@ -20,11 +21,13 @@ export interface Eip1193Request {
 }
 
 /** The app's network names for Relay's network numbers. */
-export const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137, arbitrum: 42161 };
+export const CHAIN_KEY: Record<string, number> = { bnb: 56, ethereum: 1, base: 8453, polygon: 137, arbitrum: 42161, robinhood: 4663 };
 export const SOLANA = 792703809;
 const BNB = 56;
 const ARB: MoveSource = ARB_TO_PERPS;
-export const PAY_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ARB];
+export const PAY_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ARB, ROBINHOOD];
+/** Where a token can be sold in the box: every paying network but Arbitrum, which only carries money. */
+export const TRADE_SOURCES: readonly MoveSource[] = [...MOVE_SOURCES, ROBINHOOD];
 /** The network's own coin, as Relay names it. */
 export const COIN = '0x0000000000000000000000000000000000000000';
 export const MIN_USD = 2;
@@ -404,7 +407,7 @@ async function priceOrder(t: Trader, m: Money, to: Target, money: readonly Money
   }
 
   const src = m.src!;
-  const refunded = `The part from ${src.name} did not go through. That USDC is back in your balance.`;
+  const refunded = `The part from ${src.name} did not go through. That money is back in your balance.`;
   if (m.via) {
     const hop = await quotePool(t, src, unitsOf(m.usd, src.decimals));
     const first = await quoteBuy(t, ARB, hop.minOut, to, coin);
@@ -415,7 +418,7 @@ async function priceOrder(t: Trader, m: Money, to: Target, money: readonly Money
       if (why) throw new Error(why);
       // Priced again now that the money is there: the first price was read before the move.
       const now = await quoteBuy(t, ARB, hop.minOut, to, coin);
-      if (now.minOut < (first.minOut * 97n) / 100n) throw new Error('The price moved while your order was on its way, so it was stopped. Your USDC is safe in your balance. Press again to buy at the new price.');
+      if (now.minOut < (first.minOut * 97n) / 100n) throw new Error('The price moved while your order was on its way, so it was stopped. Your money is safe in your balance. Press again to buy at the new price.');
       const id = await sendMove(t, now, ARB, say, 'buy');
       return () => relayWait(id, refunded);
     };

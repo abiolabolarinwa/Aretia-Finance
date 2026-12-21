@@ -6,8 +6,8 @@
 import type { HeldRow } from '../swings/balance/payWith.js';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import type { ChainId } from '../swings/core/types.js';
-import { checkMove, formatUnits, MOVE_SOURCES, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
-import { CHAIN_KEY, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
+import { checkMove, formatUnits, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
+import { CHAIN_KEY, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, TRADE_SOURCES, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
 
 export type { Eip1193Request } from './walletOneBalance.js';
 
@@ -76,7 +76,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const money = moneyFor(o.held, dest).filter((m) => m.kind === 'relay' || (toSol ? !!o.local : !!o.signSolana));
   // A Solana token paid with Solana money alone keeps the full card, which can also spend SOL and other tokens.
   const canBuy = toSol ? money.some((m) => m.kind === 'relay') : money.length > 0;
-  const home = MOVE_SOURCES.find((m) => m.chainId === dest) ?? null;
+  const home = TRADE_SOURCES.find((m) => m.chainId === dest) ?? null;
   const sellUsd = home && /^0x[0-9a-fA-F]{40}$/.test(o.mint) && o.mint.toLowerCase() !== home.usdc ? heldTokenUsd(o.held, dest, o.mint) : 0;
   const canSell = !!home && sellUsd >= MIN_USD;
   if (!canBuy && !canSell) return null;
@@ -89,6 +89,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   if (!canSell) state.mode = 'buy';
   const sell = state.mode === 'sell';
   const src: MoveSource | null = home;
+  const dollar = home?.dollar ?? 'USDC';
   const maxUsd = Math.floor((sell ? sellUsd : money.reduce((t, x) => t + x.usd, 0)) * 100) / 100;
   const balKey = `${dest}:${o.mint}:${o.evmUser}`;
   if (sell && state.balKey !== balKey) {
@@ -171,7 +172,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       : state.busy === 'pricing'
         ? 'Getting the price…'
         : q
-          ? `You get ≈ $${formatUnits(q.expectedOut, src!.decimals, 2)} USDC`
+          ? `You get ≈ $${formatUnits(q.expectedOut, src!.decimals, 2)} ${dollar}`
           : p
             ? `You get ≈ ${formatUnits(sum(p, (x) => x.out), o.decimals, 2)} ${o.symbol}`
             : '';
@@ -186,7 +187,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     note.textContent = state.note || short + (coin > 0 && state.busy === '' ? `Keeps about $${coin.toFixed(2)} of it as ${native} in your wallet, for the network fee when you sell.` : '');
     const cost = p ? costOf(p) : null;
     get.title = q
-      ? `Sold for USDC on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`
+      ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`
       : p
         ? `Paid from your balance: ${p.map((x) => `$${x.usd.toFixed(2)} on ${x.name}`).join(', ')}. At least ${formatUnits(sum(p, (x) => x.min), o.decimals, 4)} ${o.symbol}${cost !== null ? `, costs about $${cost.toFixed(2)} with Aretia’s 0.58%` : ''}, to your ${destName} wallet.`
         : '';
@@ -275,7 +276,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       const account = toSol ? o.solanaUser : o.evmUser;
       const usdc = toSol ? 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' : home!.usdc;
       if (!chain || !account) return;
-      new SwapHistory(browserStorage()).save({ id: `relay:${id}`, at: Date.now(), account, chain, provider: 'relay', fromSymbol: sell ? o.symbol : 'USDC', toSymbol: sell ? 'USDC' : o.symbol, amountIn, expectedOut: out, txId: /^0x/.test(id) ? id : null, status: 'confirmed', fromAddress: sell ? o.mint : usdc, toAddress: sell ? usdc : o.mint });
+      new SwapHistory(browserStorage()).save({ id: `relay:${id}`, at: Date.now(), account, chain, provider: 'relay', fromSymbol: sell ? o.symbol : dollar, toSymbol: sell ? dollar : o.symbol, amountIn, expectedOut: out, txId: /^0x/.test(id) ? id : null, status: 'confirmed', fromAddress: sell ? o.mint : usdc, toAddress: sell ? usdc : o.mint });
     } catch {
       // the history is a nicety
     }
@@ -304,11 +305,11 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const sold = plain(units() ?? 0n, o.decimals);
     const id = await sendMove(trader, q, src!, say, 'sale');
     state.busy = 'moving';
-    state.note = `Sent. Selling your ${o.symbol} for USDC…`;
+    state.note = `Sent. Selling your ${o.symbol} for ${dollar}…`;
     paint();
     const why = await relayWait(id, `The sale did not go through, so you still have your ${o.symbol}.`);
     if (why) throw new Error(why);
-    state.note = 'Done. The USDC is in your balance.';
+    state.note = `Done. The ${dollar} is in your balance.`;
     remember(id, sold, plain(q.expectedOut, src!.decimals));
   };
 

@@ -1414,7 +1414,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   function oneBox(held: HeldRow[], tok: TokenInfo | null, mode?: 'buy' | 'sell'): HTMLElement | null {
     const destId = s.chain === 'solana' ? 792703809 : (CHAINS[s.chain].evmChainId ?? 0);
     const solanaUser = host.getAddress() ?? '';
-    if (!tok || !evm.account || !(s.chain === 'solana' ? !!solanaUser : [1, 56, 137, 8453].includes(destId))) return null;
+    if (!tok || !evm.account || !(s.chain === 'solana' ? !!solanaUser : [1, 56, 137, 8453, 4663].includes(destId))) return null;
     const sign = solanaUser ? solanaSigner() : undefined;
     return evmToSolanaPanel({
       held,

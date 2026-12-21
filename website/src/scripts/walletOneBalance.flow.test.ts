@@ -85,6 +85,14 @@ describe('buying with one balance', () => {
     await expect(plan[0]!.send(() => undefined)).rejects.toThrow(/back in your balance/);
     expect(w.signed).toHaveLength(1);
   }, 15_000);
+  it('works on Robinhood Chain with only its dollar coin, USDG', async () => {
+    const w = world({ coin: {} });
+    const held = [{ ...usdc('robinhood', 4663, 50), symbol: 'USDG' }];
+    const plan = await priceBuy(w.trader, held, 50, { dest: 4663, token: TOKEN, symbol: 'T' });
+    expect(await (await plan[0]!.send(() => undefined))()).toBeNull();
+    expect(w.signed.map((x) => x.chainId)).toEqual([4663, 42161]);
+    expect(plan[0]!.coinUsd).toBe(0.5);
+  }, 15_000);
   it('joins several networks into one buy, and one of them leaves the coin', async () => {
     const w = world({ coin: {} });
     const plan = await priceBuy(w.trader, [usdc('ethereum', 1, 60), usdc('polygon', 137, 40)], 100, to);

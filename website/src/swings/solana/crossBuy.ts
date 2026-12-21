@@ -13,7 +13,7 @@ export interface CrossQuote {
   coinUsd?: number;
   seconds: number | null;
 }
-export const CROSS_CHAINS = ['ethereum', 'bnb', 'polygon', 'base'] as const;
+export const CROSS_CHAINS = ['ethereum', 'bnb', 'polygon', 'base', 'robinhood'] as const;
 export const SOLANA_STABLES: Record<string, string> = { EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'USDC', Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'USDT' };
 
 async function post<T>(body: unknown): Promise<T> {

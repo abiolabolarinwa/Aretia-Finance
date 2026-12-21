@@ -96,3 +96,28 @@ describe('one balance', () => {
     expect((await quote({ ...buy, originChainId: 8453, coin: '500000' })).status).toBe(400);
   });
 });
+
+describe('Robinhood Chain', () => {
+  const USDG = '0x5fc5360d0400a0fd4f2af552add042d716f1d168';
+  const T = '0x' + '2'.repeat(40);
+  const ask = async (body: Record<string, unknown>) => {
+    let sent: Record<string, unknown> = {};
+    const out = await run(body, undefined, async (_u, init) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response('{}');
+    });
+    return { status: out.status, sent };
+  };
+  it('buys there with USDC from elsewhere, and spends USDG elsewhere, with Aretia’s fee', async () => {
+    const there = await ask({ action: 'buy-token', originChainId: 8453, destinationChainId: 4663, amount: '5000000', user: ME, recipient: ME, token: T, coin: '500000' });
+    expect(there.sent).toMatchObject({ destinationChainId: 4663, topupGas: true });
+    expect(there.sent.appFees).toBeDefined();
+    expect((await ask({ action: 'buy-token', originChainId: 4663, destinationChainId: 137, amount: '5000000', user: ME, recipient: ME, token: T })).sent).toMatchObject({ originCurrency: USDG, usePermit: true });
+    expect((await ask({ action: 'pool', originChainId: 4663, amount: '5000000', user: ME })).sent).toMatchObject({ originCurrency: USDG, destinationChainId: 42161 });
+  });
+  it('sells there for USDG, and stays out of moves into perps', async () => {
+    expect((await ask({ action: 'sell-token', originChainId: 4663, amount: '1', user: ME, token: T })).sent).toMatchObject({ destinationCurrency: USDG, destinationChainId: 4663 });
+    expect((await ask({ action: 'sell-token', originChainId: 4663, amount: '1', user: ME, token: USDG })).status).toBe(400);
+    expect((await ask({ originChainId: 4663, amount: '1', user: ME })).status).toBe(400);
+  });
+});

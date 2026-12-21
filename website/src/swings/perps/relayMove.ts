@@ -19,6 +19,8 @@ export interface MoveSource {
   native: string;
   /** USDC here can be moved by a signature (EIP-3009), so no gas coin is needed (Relay's supportsPermit, read 2026-12-03). */
   permit: boolean;
+  /** The dollar coin's name, when it is not USDC. */
+  dollar?: string;
 }
 
 export const MOVE_SOURCES: readonly MoveSource[] = [
@@ -30,6 +32,8 @@ export const MOVE_SOURCES: readonly MoveSource[] = [
 
 /** Arbitrum USDC into perps through Relay, by signature only: no ETH needed (owner 2026-12-19; Relay supportsPermit, read 2026-12-18). */
 export const ARB_TO_PERPS: MoveSource = { chainId: 42161, name: 'Arbitrum', usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', decimals: 6, rpc: 'https://arb1.arbitrum.io/rpc', explorer: 'https://arbiscan.io/tx/', native: 'ETH', permit: true };
+/** Robinhood Chain in the Buy / Sell box (owner 2026-12-21): its one dollar coin is Paxos's USDG, moved by signature like USDC. Not offered for perps moves. */
+export const ROBINHOOD: MoveSource = { chainId: 4663, name: 'Robinhood Chain', usdc: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', decimals: 6, rpc: 'https://robinhood-rpc.publicnode.com', explorer: 'https://robinhoodchain.blockscout.com/tx/', native: 'ETH', permit: true, dollar: 'USDG' };
 export const MOVE_DESTINATION = { chainId: 42161, usdc: '0xaf88d065e77c8cc2239327c5edb3a432268e5831' } as const;
 /** BNB Chain moves land straight in the perps balance: Relay's Hyperliquid id and its perps USDC (8 decimals). */
 export const PERPS_DESTINATION = { chainId: 1337, usdc: '0x00000000000000000000000000000000' } as const;

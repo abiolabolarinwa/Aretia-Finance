@@ -227,6 +227,15 @@ export function sideFromMeta(body: unknown, target: string | undefined, asked: '
 }
 
 export function metaFromBody(body: unknown, fallback: CandleSource): CandleMeta {
+  const meta = metaOf(body, fallback);
+  // A quiet market: the index sent its last trades before the window asked for, and says when the last one was.
+  const last = (body as { lastTradeAt?: unknown } | null)?.lastTradeAt;
+  if (typeof last !== 'number' || !Number.isFinite(last)) return meta;
+  const when = new Date(last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return { ...meta, note: `No trades since ${when}: the chart shows the last ones.${meta.note ? ` ${meta.note}` : ''}` };
+}
+
+function metaOf(body: unknown, fallback: CandleSource): CandleMeta {
   const b = body as { source?: unknown; unit?: unknown; reference?: { label?: unknown; price?: unknown; at?: unknown } } | null;
   const source: CandleSource = b?.source === 'aretia-index' || b?.source === 'geckoterminal' || b?.source === 'geckoterminal-stale' ? b.source : fallback;
   const ref = b?.reference;

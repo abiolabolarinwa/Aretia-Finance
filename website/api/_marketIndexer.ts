@@ -25,7 +25,7 @@ import { trackEvmPool, type TrackResult } from '../src/swings/mi/track.js';
 import { trackSolanaPool } from '../src/swings/mi/solana/track.js';
 import { isOriginAllowed } from './_rpcProxy.js';
 import { nativeUsdReader } from '../src/swings/mi/reference.js';
-import { convertRowsToUsd, loadQuoteReference } from '../src/swings/mi/quoteReference.js';
+import { convertRowsToUsd, fillReferenceGaps, loadQuoteReference } from '../src/swings/mi/quoteReference.js';
 import { solUsdReader } from '../src/swings/mi/solana/engine.js';
 import type { MiStore } from '../src/swings/mi/store.js';
 import { MiMissingTableError, SupabaseMiStore } from '../src/swings/mi/supabaseStore.js';
@@ -279,7 +279,15 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
     const step = size.seconds * aggregate;
     const nowSec = Math.floor(input.now / 1000);
     const end = Math.min(Math.ceil(before / step) * step, Math.ceil(nowSec / step) * step + step);
-    const trades = (await store.tradesSince(chain, pool, end - limit * step, 10_000)).filter((t) => t.time < end);
+    let trades = (await store.tradesSince(chain, pool, end - limit * step, 10_000)).filter((t) => t.time < end);
+    // A quiet market (no trade in the newest window): its last trades before then, so the chart shows where it last traded instead of
+    // nothing, and says since when it has been quiet. Only for the newest window; an older window that is empty stays empty.
+    let quietSince: number | null = null;
+    if (trades.length === 0 && end >= nowSec) {
+      trades = (await store.recentTrades(chain, pool, 500, end)).reverse();
+      quietSince = trades[trades.length - 1]?.time ?? null;
+    }
+    const from = Math.min(end - limit * step, trades[0]?.time ?? Infinity);
     // `token=quote`: the chart's token is the pool's second token (MKR in a SKY / MKR pool). Its price is one over the pool's price, in units
     // of the pool's first token, and its volume is counted in that first token too.
     const flip = q.token === 'quote';
@@ -293,7 +301,8 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
     if (wantsUsd && quote?.role !== 'usd') {
       // A pool quoted in WETH, WBNB, WSOL or WMATIC: each candle is priced in dollars with the quote token's price at the time of that
       // candle, read from the indexer's own stored trades of that token's most liquid dollar pool. No reference, no dollar candle.
-      const ref = rows.length > 0 ? await loadQuoteReference(store, chain, unitToken, end - limit * step, end) : null;
+      const first = rows.length > 0 ? await loadQuoteReference(store, chain, unitToken, from, end) : null;
+      const ref = first ? await fillReferenceGaps(store, chain, first, rows.map((r) => r[0] + step - 1)) : null;
       rows = ref ? convertRowsToUsd(rows, step, ref.points) : [];
       if (ref && rows.length > 0) {
         unit = 'usd-converted';
@@ -301,7 +310,7 @@ export async function miOhlcv(input: { query: Record<string, string | undefined>
       }
     }
     const fresh = end > nowSec ? 5 : 60;
-    return json(200, { data: { attributes: { ohlcv_list: [...rows].reverse() } }, source: 'aretia-index', unit, ...(reference ? { reference } : {}), quoteSymbol: quote?.symbol ?? null, stale: false },{ 'cache-control': `public, s-maxage=${fresh}, stale-while-revalidate=${fresh * 4}` });
+    return json(200, { data: { attributes: { ohlcv_list: [...rows].reverse() } }, source: 'aretia-index', unit, ...(reference ? { reference } : {}), ...(quietSince !== null ? { lastTradeAt: quietSince } : {}), quoteSymbol: quote?.symbol ?? null, stale: false },{ 'cache-control': `public, s-maxage=${fresh}, stale-while-revalidate=${fresh * 4}` });
   } catch (e) {
     if (e instanceof MiMissingTableError) return MISSING();
     return json(500, { error: 'failed' });

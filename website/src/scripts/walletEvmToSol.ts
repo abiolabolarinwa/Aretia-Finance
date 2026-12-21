@@ -134,7 +134,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   quick.setAttribute('role', 'group');
   quick.setAttribute('aria-label', 'Fill in a round amount');
   for (const d of sell ? [] : [10, 25, 50, 100, 250]) {
-    if (d > maxUsd || quick.childElementCount >= 4) continue;
+    // Always the same round amounts (owner 2026-12-21, like FOMO): one more than is held says "Insufficient balance" on the button.
+    if (quick.childElementCount >= 4) continue;
     const b = el('button', 'wapp__chip wapp__chip--btn', `$${d}`);
     b.type = 'button';
     b.addEventListener('click', () => fill(String(d)));
@@ -179,12 +180,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const n = p?.reduce((t, x) => t + x.signatures, 0) ?? 1;
     const asked = ready && state.asked === keyNow();
     go.textContent = state.busy === 'signing' && !o.silent ? 'Confirm in your wallet…' : working() ? (sell ? 'Selling…' : 'Buying…') : `${asked ? 'Yes, ' : ''}${sell ? (asked ? 'sell' : 'Sell') : asked ? 'buy' : 'Buy'} ${o.symbol}${n > 1 && !o.silent ? ` · ${n} signatures` : ''}`;
+    // More than is held, or nothing held at all: the button says so plainly instead of a switched-off "Buy" (owner 2026-12-21).
+    const short = !working() && (over || (!sell && maxUsd < 0.005 && dollars() > 0));
+    if (short) go.textContent = 'Insufficient balance';
+    go.classList.toggle('is-short', short);
     go.disabled = !ready || over || state.busy !== '';
     const coin = p?.reduce((t, x) => t + x.coinUsd, 0) ?? 0;
     const native = home?.native ?? '';
     const used = p ? Math.round(p.reduce((t, x) => t + x.usd, 0) * 100) / 100 : 0;
-    const short = p && used < dollars() - 0.01 ? `Spends $${used.toFixed(2)}: the rest is kept for network fees or is too small to move. ` : '';
-    note.textContent = state.note || short + (coin > 0 && state.busy === '' ? `Keeps about $${coin.toFixed(2)} of it as ${native} in your wallet, for the network fee when you sell.` : '');
+    const spendsLess = p && used < dollars() - 0.01 ? `Spends $${used.toFixed(2)}: the rest is kept for network fees or is too small to move. ` : '';
+    note.textContent = state.note || spendsLess + (coin > 0 && state.busy === '' ? `Keeps about $${coin.toFixed(2)} of it as ${native} in your wallet, for the network fee when you sell.` : '');
     const cost = p ? costOf(p) : null;
     get.title = q
       ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`

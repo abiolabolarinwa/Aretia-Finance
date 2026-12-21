@@ -7,7 +7,7 @@ import { FAQS, SUPPORT_CATEGORIES } from '../data/help';
 
 <Base title="Support" description="Answers about Aretia Wallet, transactions, Pay and security.">
   <PageHero eyebrow="Support" title="Help &amp; support" lead="Search the questions people ask most, or browse by topic." align="center">
-    <form class="sbox" role="search" data-reveal onsubmit="return false">
+    <form class="sbox" role="search" data-reveal>
       <label for="faq-search" class="sr-only">Search support</label>
       <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="m14 14 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
       <input id="faq-search" type="search" placeholder="Search: fees, recovery phrase…" autocomplete="off" data-faq-search />
@@ -113,6 +113,7 @@ import { FAQS, SUPPORT_CATEGORIES } from '../data/help';
     }),
   );
   input.addEventListener('input', apply);
+  input.form?.addEventListener('submit', (e) => e.preventDefault());
 
   const q = new URLSearchParams(location.search).get('q');
   if (q) input.value = q;

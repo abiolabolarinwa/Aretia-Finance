@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import modulePreload from './scripts/modulePreload.mjs';
+import pageCsp from './scripts/pageCsp.mjs';
 
 export default defineConfig({
   site: 'https://aretiafinance.com',
@@ -10,5 +11,6 @@ export default defineConfig({
   // Pages load before the click: a link's page is fetched when the pointer rests on it or it is tapped.
   prefetch: { prefetchAll: true, defaultStrategy: 'hover' },
   // Every file a page's scripts import is fetched at once, not in waves (scripts/modulePreload.mjs).
-  integrations: [modulePreload()],
+  // Then every page is locked to its own scripts (scripts/pageCsp.mjs); last, so it sees the finished page.
+  integrations: [modulePreload(), pageCsp()],
 });

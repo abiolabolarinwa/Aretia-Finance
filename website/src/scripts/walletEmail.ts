@@ -21,10 +21,12 @@ import {
   looksLikeEmail,
   signatureBytes,
   toBase64,
+  isPlainText,
   wrapEvmProvider,
   isPrivyAppId,
   type Eip1193,
 } from './walletEmailCore';
+import { SignRefused, solanaRefusal } from '../swings/wallet/signGuard';
 import { CONNECT_EVM_EVENT, DISCONNECT_EVM_EVENT } from './walletEvmConnect';
 
 type PrivyMod = typeof import('@privy-io/js-sdk-core');
@@ -192,6 +194,15 @@ async function exposeWallets(mod: PrivyMod, privy: PrivyClient, user: User): Pro
           signTransaction: async (...inputs: { transaction: Uint8Array }[]) =>
             Promise.all(
               inputs.map(async (i) => {
+                // It signs without a pop-up, so a transaction that hands over the wallet is refused here (signGuard.ts).
+                const { VersionedTransaction } = await import('@solana/web3.js');
+                let why: string | null;
+                try {
+                  why = solanaRefusal(VersionedTransaction.deserialize(i.transaction));
+                } catch {
+                  why = 'the transaction cannot be read';
+                }
+                if (why) throw new SignRefused(why);
                 const r = (await provider.request({ method: 'signTransaction', params: { transaction: i.transaction } })) as { signedTransaction: Uint8Array };
                 return { signedTransaction: r.signedTransaction };
               }),
@@ -202,6 +213,7 @@ async function exposeWallets(mod: PrivyMod, privy: PrivyClient, user: User): Pro
           signMessage: async (...inputs: { message: Uint8Array }[]) =>
             Promise.all(
               inputs.map(async (i) => {
+                if (!isPlainText(i.message)) throw new SignRefused('it is not a readable message');
                 const r = (await provider.request({ method: 'signMessage', params: { message: toBase64(i.message) } })) as { signature: string };
                 return { signedMessage: i.message, signature: signatureBytes(r.signature) };
               }),

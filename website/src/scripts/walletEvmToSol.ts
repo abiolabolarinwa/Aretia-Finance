@@ -8,6 +8,7 @@
 import type { HeldRow } from '../swings/balance/payWith.js';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import type { ChainId } from '../swings/core/types.js';
+import { arrivalWait } from './walletOneTap.js';
 import { checkMove, formatUnits, moveState, MOVE_SOURCES, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 
 export interface Eip1193Request {
@@ -37,6 +38,8 @@ export interface ToSolOptions {
   solanaUser: string;
   evmUser: string;
   provider: Eip1193Request | null;
+  /** The email / Google wallet, which signs without a pop-up. */
+  silent?: boolean;
 }
 
 /**
@@ -151,7 +154,8 @@ async function onNetwork(provider: Eip1193Request, src: MoveSource): Promise<voi
 }
 
 async function mined(src: MoveSource, hash: string): Promise<boolean> {
-  for (let i = 0; i < 90; i++) {
+  const from = Date.now();
+  while (Date.now() - from < 180_000) {
     try {
       const res = await fetch(src.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [hash] }) });
       const r = ((await res.json()) as { result?: { status?: string } | null }).result;
@@ -159,13 +163,19 @@ async function mined(src: MoveSource, hash: string): Promise<boolean> {
     } catch {
       // try again
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, arrivalWait(Date.now() - from)));
   }
   return false;
 }
 
 // Kept across redraws of the swap card (it is rebuilt often).
-const state = { mode: 'buy' as 'buy' | 'sell', text: '', quote: null as CheckedMove | null, key: '', busy: '' as '' | 'pricing' | 'signing' | 'moving', note: '', timer: 0, seq: 0, bal: null as bigint | null, balKey: '', plan: null as { src: MoveSource; units: bigint; quote: CheckedMove }[] | null };
+const state = { mode: 'buy' as 'buy' | 'sell', text: '', quote: null as CheckedMove | null, key: '', busy: '' as '' | 'pricing' | 'signing' | 'moving', note: '', timer: 0, seq: 0, bal: null as bigint | null, balKey: '', plan: null as { src: MoveSource; units: bigint; quote: CheckedMove }[] | null, pricedAt: 0, askedAt: 0 };
+/** Relay's prices are renewed quietly at this age, so a press always sends a fresh one. */
+const FRESH_MS = 15_000;
+/** ... while the person is still at it; a box left open stops asking. */
+const AT_IT_MS = 180_000;
+/** Older than this at the press (the tab was away): price again first. */
+const STALE_MS = 25_000;
 
 /**
  * The one-box Buy / Sell card (owner 2026-12-18): a dollar amount, what you get, one button. Buy pays with USDC on the token's own network
@@ -235,6 +245,21 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const max = el('button', 'wapp__chip wapp__chip--btn', `Max $${maxUsd.toFixed(2)}`);
   max.type = 'button';
   amount.append(el('span', '', '$'), input, max);
+  // Round amounts, one tap each (a buy only): what is held decides which are offered.
+  const quick = el('div', 'wapp__swap-shares');
+  quick.setAttribute('role', 'group');
+  quick.setAttribute('aria-label', 'Fill in a round amount');
+  for (const d of sell ? [] : [10, 25, 50, 100, 250]) {
+    if (d > maxUsd || quick.childElementCount >= 4) continue;
+    const b = el('button', 'wapp__chip wapp__chip--btn', `$${d}`);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      if (state.busy === 'signing' || state.busy === 'moving') return;
+      state.text = input.value = String(d);
+      price();
+    });
+    quick.append(b);
+  }
   const get = el('p', 'wapp-xbuy__get');
   const go = el('button', 'wapp__btn wapp__btn--primary wapp-xbuy__go');
   go.type = 'button';
@@ -276,18 +301,52 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
             ? `You get ≈ ${formatUnits(outSum, o.decimals, 2)} ${o.symbol}`
             : '';
     const n = pl?.length ?? 1;
-    go.textContent = state.busy === 'signing' ? 'Confirm in your wallet…' : state.busy === 'moving' ? (sell ? 'Selling…' : 'Buying…') : `${sell ? 'Sell' : 'Buy'} ${o.symbol}${n > 1 ? ` · ${n} signatures` : ''}`;
+    go.textContent = state.busy === 'signing' && !o.silent ? 'Confirm in your wallet…' : state.busy === 'moving' || state.busy === 'signing' ? (sell ? 'Selling…' : 'Buying…') : `${sell ? 'Sell' : 'Buy'} ${o.symbol}${n > 1 && !o.silent ? ` · ${n} signatures` : ''}`;
     go.disabled = !ready || over || state.busy !== '';
     note.textContent = state.note;
     get.title = sell
       ? !q ? '' : `Sells about ${formatUnits(u ?? 0n, o.decimals, 4)} ${o.symbol} on ${src.name} for USDC to this wallet. At least $${formatUnits(q.minOut, src.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. A little ${src.native} pays the gas. Carried by Relay (relay.link).`
       : !pl ? '' : `Paid from your USDC on ${pl.map((x) => `${x.src.name} ($${formatUnits(x.units, 6, 2)})`).join(', ')}${pl.some((x) => !x.src.permit) ? '. A little gas coin is needed where USDC cannot be signed for' : ''}. At least ${formatUnits(minSum, o.decimals, 4)} ${o.symbol}${fee !== null ? `, costs about $${fee.toFixed(2)} with Aretia’s 0.58%` : ''}. Carried by Relay (relay.link) to your ${destName} wallet.`;
   };
+  const pieces = async (d: number): Promise<{ src: MoveSource; units: bigint; quote: CheckedMove }[]> => {
+    const parts = splitBuy(d, sources);
+    if (parts.length === 0) throw new Error('No USDC to pay with.');
+    return Promise.all(parts.map(async (x) => {
+      const pu = dollarUnits(x.usd.toFixed(2), x.src.decimals)!;
+      return { src: x.src, units: pu, quote: await quoteBuy(x.src, pu) };
+    }));
+  };
+  const quoteSell = async (u: bigint): Promise<CheckedMove> =>
+    checkMove(await relayPost({ action: 'sell-token', originChainId: src.chainId, amount: u.toString(), user: o.evmUser, token: o.mint }), src, u, o.evmUser, { chainId: src.chainId, currency: src.usdc, recipient: o.evmUser }, o.mint);
+  /** Reads the price on screen again without blanking it. Gives the new least amount over the old one (1 = the same), or null when it was not read. */
+  const renew = async (): Promise<number | null> => {
+    const mine = state.seq;
+    const ratio = (now: bigint, was: bigint): number => (was > 0n ? Number((now * 10_000n) / was) / 10_000 : 0);
+    if (sell) {
+      const u = units();
+      const was = state.quote;
+      if (!u || !was) return null;
+      const q = await quoteSell(u);
+      if (mine !== state.seq || state.quote !== was) return null;
+      state.quote = q;
+      state.pricedAt = Date.now();
+      return ratio(q.minOut, was.minOut);
+    }
+    const was = plan();
+    if (!was) return null;
+    const next = await pieces(dollars());
+    if (mine !== state.seq || state.plan !== was) return null;
+    state.plan = next;
+    state.pricedAt = Date.now();
+    const sum = (p: typeof next): bigint => p.reduce((t, x) => t + x.quote.minOut, 0n);
+    return ratio(sum(next), sum(was));
+  };
   const price = (): void => {
     window.clearTimeout(state.timer);
     state.quote = null;
     state.plan = null;
     state.note = '';
+    state.askedAt = Date.now();
     const u = units();
     const d = dollars();
     if (!u || d > maxUsd + 0.004 || d < MIN_USD) {
@@ -301,20 +360,17 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const mine = ++state.seq;
     state.timer = window.setTimeout(() => {
       const work = sell
-        ? relayPost({ action: 'sell-token', originChainId: src.chainId, amount: u.toString(), user: o.evmUser, token: o.mint }).then((data) => {
+        ? quoteSell(u).then((q) => {
             if (mine !== state.seq) return;
-            state.quote = checkMove(data, src, u, o.evmUser, { chainId: src.chainId, currency: src.usdc, recipient: o.evmUser }, o.mint);
+            state.quote = q;
+            state.pricedAt = Date.now();
             state.key = `${state.mode}:${src.chainId}:${o.mint}:${u}`;
           })
         : (async () => {
             const key = buyKey();
-            const pieces = splitBuy(d, sources);
-            if (pieces.length === 0) throw new Error('No USDC to pay with.');
-            const priced = await Promise.all(pieces.map(async (x) => {
-              const pu = dollarUnits(x.usd.toFixed(2), x.src.decimals)!;
-              return { src: x.src, units: pu, quote: await quoteBuy(x.src, pu) };
-            }));
+            const priced = await pieces(d);
             if (mine !== state.seq) return;
+            state.pricedAt = Date.now();
             state.plan = priced;
             state.key = key;
           })();
@@ -345,12 +401,12 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     for (const [i, st] of q.steps.entries()) {
       const of = q.steps.length > 1 ? ` (${i + 1} of ${q.steps.length})` : '';
       if (st.kind === 'sign') {
-        state.note = `${tag}Sign in your wallet${of}. This is not a transaction and costs no gas.`;
+        state.note = o.silent ? `${tag}Sending your order…` : `${tag}Sign in your wallet${of}. This is not a transaction and costs no gas.`;
         draw();
         const signature = String(await provider.request({ method: 'eth_signTypedData_v4', params: [o.evmUser, JSON.stringify(st.typed)] }));
         await relayPost({ action: 'permit', signature, body: st.post.body });
       } else {
-        state.note = `${tag}${st.label === 'Approve' ? `Approve ${sell ? o.symbol : 'USDC'}` : `Confirm the ${what}`} in your wallet${of}…`;
+        state.note = o.silent ? `${tag}${st.label === 'Approve' ? 'Getting ready' : 'Sending your order'}${of}…` : `${tag}${st.label === 'Approve' ? `Approve ${sell ? o.symbol : 'USDC'}` : `Confirm the ${what}`} in your wallet${of}…`;
         draw();
         const h = String(await provider.request({ method: 'eth_sendTransaction', params: [{ from: o.evmUser, to: st.to, data: st.data, value: '0x0' }] }));
         state.busy = 'moving';
@@ -363,8 +419,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     return q.requestId;
   };
   go.addEventListener('click', () => {
-    const pl = plan();
-    if (sell ? !state.quote : !pl) return;
+    let pl = plan();
+    if (state.busy !== '' || (sell ? !state.quote : !pl)) return;
     state.busy = 'signing';
     state.note = '';
     draw();
@@ -381,6 +437,14 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const usdOut = sell && state.quote ? plain(state.quote.expectedOut, src.decimals) : null;
     void (async (): Promise<void> => {
       const orders: { id: string; from: MoveSource }[] = [];
+      if (Date.now() - state.pricedAt > STALE_MS) {
+        const change = await renew();
+        if (change === null || change < 0.99) {
+          state.note = 'The price has moved. Check the new amount, then press again. Nothing was sent.';
+          return;
+        }
+        pl = plan();
+      }
       if (sell) orders.push({ id: await send(state.quote!, src, ''), from: src });
       else {
         for (const [i, x] of pl!.entries()) {
@@ -396,8 +460,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       draw();
       const open = new Set(orders.map((x) => x.id));
       const problems: string[] = [];
-      for (let i = 0; i < 150 && open.size > 0; i++) {
-        await new Promise((r) => setTimeout(r, 4000));
+      const since = Date.now();
+      while (open.size > 0 && Date.now() - since < 600_000) {
+        await new Promise((r) => setTimeout(r, arrivalWait(Date.now() - since) * orders.length));
         for (const x of orders) {
           if (!open.has(x.id)) continue;
           let st: ReturnType<typeof moveState> = 'pending';
@@ -439,6 +504,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
             toAddress: sell ? usdc : o.mint,
           });
           window.dispatchEvent(new Event('aretia:holdings-refresh'));
+          // Once more a moment later: the node that is read can be a few seconds behind.
+          window.setTimeout(() => window.dispatchEvent(new Event('aretia:holdings-refresh')), 4_000);
         }
       } catch {
         // the history is a nicety
@@ -468,6 +535,25 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     };
     wait(0);
   }
-  box.append(amount, get, go, note);
+  // Quiet renewal while the box is on screen with a price; it stops with the box.
+  let drawn = false;
+  let missed = 0;
+  let renewing = false;
+  const keep = window.setInterval(() => {
+    if (box.isConnected) drawn = true;
+    else if (drawn || ++missed > 6) return void window.clearInterval(keep);
+    if (!box.isConnected || document.hidden || renewing || state.busy !== '' || !(sell ? state.quote : plan()) || Date.now() - state.pricedAt < FRESH_MS || Date.now() - state.askedAt > AT_IT_MS) return;
+    renewing = true;
+    void renew()
+      .then(() => {
+        if (state.busy === '') draw();
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        renewing = false;
+      });
+  }, 5_000);
+  if (quick.childElementCount > 0) box.append(amount, quick, get, go, note);
+  else box.append(amount, get, go, note);
   return box;
 }

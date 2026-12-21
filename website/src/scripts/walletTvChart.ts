@@ -586,6 +586,8 @@ export function mountTvChart(
           custom_formatters: { priceFormatterFactory: (info: { format?: string } | null) => (info?.format === 'price' || !info ? { format: (price: number) => formatAxisPrice(price) } : null) },
           // Quick timeframe buttons and the candle-style picker in the top bar, as on TradingView (owner 2026-12-13).
           favorites: { chartTypes: ['Candles', 'Line', 'Area'] },
+          // The chart's frame comes from this site's own page, not a blob: one, so the page's script lock (scripts/pageCsp.mjs) does not stop it.
+          enabled_features: ['iframe_loading_same_origin'],
           disabled_features: [...DISABLED, ...(o.toolbar ? [] : ['left_toolbar']), ...(o.minimal ? MINIMAL_DISABLED : [])],
           overrides: { ...paneOverrides(currentTheme()), ...(o.minimal ? minimalOverrides() : {}), 'mainSeriesProperties.candleStyle.upColor': '#16c784', 'mainSeriesProperties.candleStyle.downColor': '#ea3943', 'mainSeriesProperties.candleStyle.borderUpColor': '#16c784', 'mainSeriesProperties.candleStyle.borderDownColor': '#ea3943', 'mainSeriesProperties.candleStyle.wickUpColor': '#16c784', 'mainSeriesProperties.candleStyle.wickDownColor': '#ea3943' },
         });

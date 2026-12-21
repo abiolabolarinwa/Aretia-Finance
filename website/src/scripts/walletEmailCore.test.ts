@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base58Decode, cleanCode, emailError, fromBase64, isPrivyAppId, looksLikeEmail, signatureBytes, toBase64, wrapEvmProvider } from './walletEmailCore';
+import { base58Decode, cleanCode, emailError, fromBase64, isPlainText, isPrivyAppId, looksLikeEmail, signatureBytes, toBase64, wrapEvmProvider } from './walletEmailCore';
 
 describe('email sign-in helpers', () => {
   it('is off unless the app id looks real', () => {
@@ -45,7 +45,15 @@ describe('email sign-in helpers', () => {
     const p = wrapEvmProvider(inner, '0xabc');
     expect(await p.request({ method: 'eth_requestAccounts' })).toEqual(['0xabc']);
     expect(inner.request).not.toHaveBeenCalled();
-    expect(await p.request({ method: 'eth_signTypedData_v4', params: ['0xabc', '{}'] })).toBe('0xsig');
+    expect(await p.request({ method: 'eth_signTypedData_v4', params: ['0xabc', '{"primaryType":"Agent"}'] })).toBe('0xsig');
     expect(inner.request).toHaveBeenCalledOnce();
+    // What hands over the wallet never reaches the signer.
+    await expect(p.request({ method: 'eth_sign', params: ['0xabc', '0x00'] })).rejects.toThrow(/protect your money/);
+    expect(inner.request).toHaveBeenCalledOnce();
+  });
+
+  it('tells readable messages from a transaction dressed up as one', () => {
+    expect(isPlainText(new TextEncoder().encode('Sign in to Aretia\nNonce: 12 é'))).toBe(true);
+    expect(isPlainText(Uint8Array.from([1, 0, 1, 3, 200, 7]))).toBe(false);
   });
 });

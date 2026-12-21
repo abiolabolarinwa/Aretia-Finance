@@ -8,7 +8,9 @@ import { arrivalWait } from '../../scripts/walletOneTap.js';
 export interface CrossQuote {
   tx: string;
   ticket: string;
-  receive: { amount: string; formatted: string; symbol: string; usd: string | null };
+  receive: { amount: string; min?: string | null; formatted: string; symbol: string; usd: string | null };
+  /** Dollars of the token network's own coin that come with it. */
+  coinUsd?: number;
   seconds: number | null;
 }
 export const CROSS_CHAINS = ['ethereum', 'bnb', 'polygon', 'base'] as const;
@@ -37,7 +39,7 @@ export function dollarsToUnits(text: string): bigint | null {
   return BigInt(m[1]!) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0') || '0');
 }
 
-export const crossQuote = (q: { user: string; recipient: string; chain: string; token: string; mint: string; units: bigint }): Promise<CrossQuote> =>
+export const crossQuote = (q: { user: string; recipient: string; chain: string; token: string; mint: string; units: bigint; coin?: string }): Promise<CrossQuote> =>
   post<CrossQuote>({ op: 'crossbuy-quote', ...q, units: q.units.toString() });
 
 type SignTx = (tx: unknown) => Promise<unknown>;

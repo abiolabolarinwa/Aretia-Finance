@@ -78,6 +78,8 @@ export interface CheckedMove {
   minOut: bigint;
   /** Relay's fees in US dollars, when it says. */
   feeUsd: number | null;
+  /** Dollars of the destination network's own coin that come with a buy (Relay's gas top-up). */
+  coinUsd?: number;
 }
 
 export function parseAmount(typed: string, decimals: number): bigint | null {
@@ -139,8 +141,13 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
     const inUsd = Number(rec(details?.currencyIn)?.amountUsd);
     const outUsd = Number(out?.amountUsd);
     if (!(inUsd > 0) || !(outUsd >= 0)) bad('Relay gave no dollar value to check the price against.');
-    if (outUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
-    return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd) };
+    // Some of the amount may arrive as the network's own coin, for selling later. It counts as value only on that network, as that coin.
+    const top = rec(details?.currencyGasTopup);
+    const topCur = rec(top?.currency);
+    const topUsd = Number(top?.amountUsd);
+    const coinUsd = Number(topCur?.chainId) === buy.chainId && lower(topCur?.address) === '0x0000000000000000000000000000000000000000' && topUsd > 0 && topUsd <= 5 ? topUsd : 0;
+    if (outUsd + coinUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
+    return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd - coinUsd), coinUsd };
   }
   // Every move lands in the perps balance (owner 2026-12-19).
   const toPerps = true;

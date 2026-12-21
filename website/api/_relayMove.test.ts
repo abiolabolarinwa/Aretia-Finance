@@ -69,3 +69,30 @@ describe('buy-solana', () => {
     expect(sent).toMatchObject({ user: ME, recipient: sol, destinationChainId: 792703809, destinationCurrency: mint, appFees: [{ recipient: '0xeb8725e16e504036c2166aa47804d88ecc4d0945', fee: '58' }] });
   });
 });
+
+describe('one balance', () => {
+  const quote = async (body: Record<string, unknown>) => {
+    let sent: Record<string, unknown> = {};
+    const out = await run(body, undefined, async (_u, init) => {
+      sent = JSON.parse(String(init?.body));
+      return new Response('{}');
+    });
+    return { status: out.status, sent };
+  };
+  it('moves USDC to the same wallet on Arbitrum by signature, with no Aretia fee', async () => {
+    const { status, sent } = await quote({ action: 'pool', originChainId: 8453, amount: '25000000', user: ME, recipient: '0x' + '9'.repeat(40) });
+    expect(status).toBe(200);
+    expect(sent).toMatchObject({ recipient: ME, originChainId: 8453, destinationChainId: 42161, destinationCurrency: '0xaf88d065e77c8cc2239327c5edb3a432268e5831', usePermit: true });
+    expect(sent.appFees).toBeUndefined();
+    expect((await quote({ action: 'pool', originChainId: 42161, amount: '1', user: ME })).status).toBe(400);
+  });
+  it('leaves a little of the network coin with a buy from another network, up to $5, and keeps Aretia’s fee', async () => {
+    const buy = { action: 'buy-token', originChainId: 42161, destinationChainId: 8453, amount: '25000000', user: ME, recipient: ME, token: '0x' + '2'.repeat(40) };
+    const { sent } = await quote({ ...buy, coin: '500000' });
+    expect(sent).toMatchObject({ topupGas: true, topupGasAmount: '500000' });
+    expect(sent.appFees).toBeDefined();
+    expect((await quote(buy)).sent.topupGas).toBeUndefined();
+    expect((await quote({ ...buy, coin: '5000001' })).status).toBe(400);
+    expect((await quote({ ...buy, originChainId: 8453, coin: '500000' })).status).toBe(400);
+  });
+});

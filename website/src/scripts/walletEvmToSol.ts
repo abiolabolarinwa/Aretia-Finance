@@ -13,6 +13,7 @@ import type { ChainId } from '../swings/core/types.js';
 import { checkMove, formatUnits, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { CHAIN_KEY, dollarsHeld, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, TRADE_SOURCES, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
 
+import { currentAssets } from './walletAssetsFeed.js';
 import { friendlyBlocker } from './walletFriendly.js';
 
 export type { Eip1193Request } from './walletOneBalance.js';
@@ -164,7 +165,10 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const maxUsd = Math.floor((sell ? sellUsd : money.reduce((t, x) => t + x.usd, 0)) * 100) / 100;
   // What is shown as the balance: every dollar held on every network, however small, plus this network's coin that can pay
   // (owner 2026-12-22). A buy itself still needs at least $2 in one place.
-  const shownRaw = dollarsHeld(o.held) + money.filter((m) => m.native).reduce((t, m) => t + m.usd, 0);
+  // Perps cash counts in what is shown (owner 2026-12-22). It cannot pay inside a buy (a Hyperliquid withdrawal takes minutes), so an
+  // amount that needs it asks for the Perps -> Spot move first.
+  const perpsUsd = (currentAssets() ?? []).reduce((t, a) => t + (a.where === 'Perps' && a.value !== null && Number.isFinite(a.value) ? a.value : 0), 0);
+  const shownRaw = dollarsHeld(o.held) + money.filter((m) => m.native).reduce((t, m) => t + m.usd, 0) + perpsUsd;
   // Cents, or up to six places under a dollar so a few cents never read as nothing.
   const shownText = shownRaw > 0 && shownRaw < 1 ? (Math.floor(shownRaw * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : (Math.floor(shownRaw * 100) / 100).toFixed(2);
   const balKey = `${dest}:${o.mint}:${o.evmUser}`;
@@ -279,6 +283,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const q = typed();
     return state.bal === null || !q || q <= 0n || q > state.bal ? null : q;
   };
+  const needsPerpsNow = (): boolean => !sell && perpsUsd > 0 && dollars() <= maxUsd + perpsUsd - 1 + 0.004;
   const tooMuch = (): boolean => (sell ? (typed() ?? 0n) > (state.bal ?? 0n) && state.bal !== null : dollars() > maxUsd + 0.004);
   const keyNow = (): string => (sell ? `sell:${dest}:${o.mint}:${o.evmUser}:${units() ?? ''}` : `buy:${dest}:${o.mint}:${o.evmUser}:${dollars().toFixed(2)}`);
   const quoteNow = (): CheckedMove | null => (sell && state.key === keyNow() ? state.quote : null);
@@ -301,7 +306,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const ready = sell ? !!q : !!p && p.length > 0;
     // The dollars in the wallet on both sides (owner 2026-12-22): what is held of the token is shown under the amount when selling.
     have.textContent = sell ? `${state.bal === null ? '…' : tokenAmount(unitsText(state.bal, o.decimals))} ${o.symbol}` : `${shownText} USD`;
-    have.classList.toggle('is-short', over);
+    have.classList.toggle('is-short', over && !needsPerpsNow());
+    have.title = perpsUsd > 0 ? `Includes ${usd(perpsUsd)} in Perps` : '';
     // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
     const u = sell ? units() : null;
     sub.textContent = sell && u ? `≈ ${usd(d)}` : '';
@@ -347,10 +353,13 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const since = secondsLabel(Date.now() - state.startedAt);
     const justDone = state.done && Date.now() - state.done.at < DONE_MS && !state.text;
     const short = !working() && (over || (sell ? sellUsd < MIN_USD && state.bal === 0n : maxUsd < MIN_USD));
+    // More than the spot money, but within it once the Perps cash is moved.
+    const needsPerps = !sell && !working() && perpsUsd > 0 && d > 0 && (over || maxUsd < MIN_USD) && d <= maxUsd + perpsUsd - 1 + 0.004;
     let label: string;
     if (state.busy === 'signing') label = o.silent ? `${sell ? 'Selling' : 'Buying'}… ${since}` : 'Confirm in your wallet…';
     else if (state.busy === 'moving') label = `${sell ? 'Selling' : 'Buying'}… ${since}`;
     else if (justDone) label = state.done!.text;
+    else if (needsPerps) label = 'Move from Perps first';
     else if (short) label = 'Insufficient balance';
     else if (sell ? sellUsd < MIN_USD && state.bal === 0n : maxUsd < MIN_USD) label = 'Insufficient balance';
     else if (!(d > 0)) label = 'Enter an amount';
@@ -358,10 +367,11 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     else if (state.busy === 'pricing' || !ready) label = `${verb} ${o.symbol}`;
     else label = `${asked ? 'Yes, ' : ''}${asked ? verb.toLowerCase() : verb} ${o.symbol}${n > 1 && !o.silent ? ` · ${n} signatures` : ''}`;
     go.textContent = label;
-    go.classList.toggle('is-short', short);
+    go.classList.toggle('is-short', short && !needsPerps);
     go.classList.toggle('is-working', working());
     go.classList.toggle('is-done', !!justDone && !working());
-    go.disabled = !ready || over || state.busy !== '';
+    go.disabled = (!ready || over || state.busy !== '') && !needsPerps;
+    go.classList.toggle('is-perps', needsPerps);
     go.setAttribute('aria-busy', String(working() || state.busy === 'pricing'));
 
     const coin = p?.reduce((t, x) => t + x.coinUsd, 0) ?? 0;
@@ -369,8 +379,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const spendsLess = p && used < d - 0.01 ? `Spends ${usd(used)}: the rest is kept for network fees or is too small to move. ` : '';
     const quiet = spendsLess + (coin > 0 && state.busy === '' ? `Keeps about ${usd(coin)} of it as ${home?.native ?? ''} for the network fee when you sell.` : '');
     const nothing = !working() && (sell ? sellUsd < MIN_USD && state.bal !== null && state.bal === 0n : maxUsd < MIN_USD);
-    note.textContent = state.note || quiet || (nothing ? (sell ? `You don't own any ${o.symbol} yet. Switch to Buy to get some.` : 'Insufficient balance. Tap + above to add funds.') : '');
-    const poor = !state.note && !quiet && nothing;
+    const perpsNote = !sell && perpsUsd > 0 && maxUsd < MIN_USD + 0.004 ? `${usd(perpsUsd)} of your balance is in Perps. Moving it to Spot takes 3–5 minutes and costs $1; then it buys at once.` : '';
+    note.textContent = state.note || quiet || perpsNote || (nothing ? (sell ? `You don't own any ${o.symbol} yet. Switch to Buy to get some.` : 'Insufficient balance. Tap + above to add funds.') : '');
+    const poor = !state.note && !quiet && !perpsNote && nothing;
     note.className = `wtb__note${state.note && state.noteKind ? ` is-${state.noteKind}` : poor ? ' is-bad' : ''}`;
   };
 
@@ -552,6 +563,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   };
 
   go.addEventListener('click', () => {
+    // Opens the Perps -> Spot move (the top bar's), then the buy can go once the money has arrived.
+    if (go.classList.contains('is-perps')) {
+      try {
+        sessionStorage.setItem('aretia:open-perp-funds', 'withdraw');
+      } catch {
+        // private mode: Perps still opens
+      }
+      location.hash = '#/perps';
+      return;
+    }
     if (state.busy !== '' || (sell ? !quoteNow() : !planNow())) return;
     // Ordinary trades go at once; a large, costly or risky one says why first and goes on the second press.
     const why = reason();

@@ -131,13 +131,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const home = TRADE_SOURCES.find((m) => m.chainId === dest) ?? null;
   const sellUsd = home && /^0x[0-9a-fA-F]{40}$/.test(o.mint) && o.mint.toLowerCase() !== home.usdc ? heldTokenUsd(o.held, dest, o.mint) : 0;
   const canSell = !!home && sellUsd >= MIN_USD;
-  if (!canBuy && !canSell) return null;
+  // The Buy side on a token page always shows the Buy box, even with nothing to buy with: it then says "Insufficient balance" and
+  // offers Add funds, never the Sell box (owner 2026-12-22). A Solana token keeps the full card, which can also spend SOL.
+  const emptyBuy = o.mode === 'buy' && !canBuy && !toSol;
+  if (!canBuy && !canSell && !emptyBuy) return null;
   if (o.mode) {
-    if (o.mode === 'buy' ? !canBuy : !canSell) return null;
+    if (o.mode === 'buy' ? !canBuy && !emptyBuy : !canSell) return null;
     if (state.mode !== o.mode) Object.assign(state, { text: '', chip: null, quote: null, plan: null, note: '', noteKind: '' });
     state.mode = o.mode;
   }
-  if (!canBuy) state.mode = 'sell';
+  if (!canBuy && !emptyBuy) state.mode = 'sell';
   if (!canSell) state.mode = 'buy';
   const sell = state.mode === 'sell';
   const src: MoveSource | null = home;
@@ -183,7 +186,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   add.title = 'Add funds';
   add.setAttribute('aria-label', 'Add funds');
   add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
-  head.append(el('span', 'wtb__label', sell ? `${o.symbol} balance` : 'Available balance'), el('span', 'wtb__have-wrap'));
+  head.append(el('span', 'wtb__label', sell ? 'Wallet balance' : 'Available balance'), el('span', 'wtb__have-wrap'));
   head.lastElementChild!.append(have, ...(sell ? [] : [add]));
 
   const field = el('label', 'wtb__field');
@@ -260,13 +263,12 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const q = quoteNow();
     const p = planNow();
     const ready = sell ? !!q : !!p && p.length > 0;
-    have.textContent = sell
-      ? !state.bal ? usd(sellUsd) : `${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ${usd(sellUsd)}`
-      : `${maxUsd.toFixed(2)} USD`;
-    have.classList.toggle('is-short', over);
+    // The dollars in the wallet on both sides (owner 2026-12-22): what is held of the token is shown under the amount when selling.
+    have.textContent = `${(Math.floor(money.reduce((t, x) => t + x.usd, 0) * 100) / 100).toFixed(2)} USD`;
+    have.classList.toggle('is-short', over && !sell);
     // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
     const u = sell ? units() : null;
-    sub.textContent = sell && u ? `≈ ${tokenAmount(formatUnits(u, o.decimals, 6))} ${o.symbol}` : '';
+    sub.textContent = sell ? (u ? `≈ ${tokenAmount(formatUnits(u, o.decimals, 6))} of ${state.bal ? tokenAmount(formatUnits(state.bal, o.decimals, 6)) : usd(sellUsd)} ${o.symbol}` : `You hold ${state.bal ? `${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ` : ''}${usd(sellUsd)}`) : '';
     {
       const all = sell ? sellUsd : maxUsd;
       const pct = state.chip !== null && state.text !== '' ? state.chip : all > 0 ? Math.min(100, Math.round((d / all) * 100)) : 0;
@@ -304,12 +306,13 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const asked = ready && state.asked === keyNow();
     const since = secondsLabel(Date.now() - state.startedAt);
     const justDone = state.done && Date.now() - state.done.at < DONE_MS && !state.text;
-    const short = !working() && (over || (!sell && maxUsd < 0.005 && d > 0));
+    const short = !working() && (over || (!sell && maxUsd < MIN_USD));
     let label: string;
     if (state.busy === 'signing') label = o.silent ? `${sell ? 'Selling' : 'Buying'}… ${since}` : 'Confirm in your wallet…';
     else if (state.busy === 'moving') label = `${sell ? 'Selling' : 'Buying'}… ${since}`;
     else if (justDone) label = state.done!.text;
     else if (short) label = 'Insufficient balance';
+    else if (!sell && maxUsd < MIN_USD) label = 'Insufficient balance';
     else if (!(d > 0)) label = 'Enter an amount';
     else if (d < MIN_USD) label = `At least $${MIN_USD}`;
     else if (state.busy === 'pricing' || !ready) label = `${verb} ${o.symbol}`;
@@ -325,8 +328,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const used = p ? Math.round(p.reduce((t, x) => t + x.usd, 0) * 100) / 100 : 0;
     const spendsLess = p && used < d - 0.01 ? `Spends ${usd(used)}: the rest is kept for network fees or is too small to move. ` : '';
     const quiet = spendsLess + (coin > 0 && state.busy === '' ? `Keeps about ${usd(coin)} of it as ${home?.native ?? ''} for the network fee when you sell.` : '');
-    note.textContent = state.note || quiet;
-    note.className = `wtb__note${state.note && state.noteKind ? ` is-${state.noteKind}` : ''}`;
+    note.textContent = state.note || quiet || (!sell && maxUsd < MIN_USD && !working() ? 'Insufficient balance. Tap + above to add funds.' : '');
+    const poor = !state.note && !quiet && !sell && maxUsd < MIN_USD && !working();
+    note.className = `wtb__note${state.note && state.noteKind ? ` is-${state.noteKind}` : poor ? ' is-bad' : ''}`;
   };
 
   const quoteSell = async (u: bigint): Promise<CheckedMove> =>

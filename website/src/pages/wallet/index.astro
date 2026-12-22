@@ -5998,6 +5998,18 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wtb__get { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; }
   .wtb__go { border-radius: 999px; }
   .wtb__get:empty { display: none; }
+  /* The full card on a token page (Solana tokens, small holdings) in the same Bybit look as the trade box (owner 2026-12-22). */
+  [data-page] { --wtb-c: var(--color-up, #16a34a); }
+  [data-page][data-side='sell'] { --wtb-c: var(--color-down, #dc2626); }
+  [data-page] .wapp__swap-main { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-2, rgba(127,127,127,.08)); }
+  [data-page] .wapp__swap-main:focus-within { border-color: var(--wtb-c); }
+  [data-page] .wapp__swap-amount, [data-page] .wapp__swap-dollar { font-size: 16px !important; font-weight: 600; letter-spacing: 0; }
+  [data-page] .wapp__swap-shares { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  [data-page] .wapp__swap-quick .wapp__chip { padding: 8px 0; border-radius: 10px; justify-content: center; }
+  [data-page] .wapp__swap-quick .wapp__chip[aria-pressed='true'] { border-color: var(--wtb-c); color: var(--wtb-c); }
+  [data-page] .wapp__swap-go .wapp__btn, [data-page] .wapp__swap-go.wapp__btn { min-height: 52px; border: 0; border-radius: 999px; background: var(--wtb-c); color: #fff; font-weight: 700; }
+  [data-page] .wapp__swap-go .wapp__btn:disabled, [data-page] .wapp__swap-go.wapp__btn:disabled { background: rgba(127,127,127,.16); color: var(--color-ink-soft, #64748b); }
+  [data-page] .wapp-xbuy__tabs .wapp-xbuy__tab.is-on:first-child { background: var(--color-up, #16a34a); }
   .wtb__mark { pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { .wtb__go.is-working:disabled, .wtb__get.is-loading .wtb__get-main { animation: none; } }
 

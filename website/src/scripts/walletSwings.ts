@@ -1524,7 +1524,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (empty && !selling && autoPayWith()) return row;
     if (empty) {
       // The money is on other networks: one box over all of it, no coin of any network needed.
-      const one = oneBox(held, s.to);
+      const one = oneBox(held, s.to, swapEmbedded && embedToken ? embedSide : undefined);
       if (one) {
         row.append(one);
         swapPanel.setAttribute('data-onebox', '');
@@ -2019,6 +2019,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const onPage = swapEmbedded && !!embedToken;
     const pageSell = onPage && embedSide === 'sell';
     swapPanel.toggleAttribute('data-page', onPage);
+    // Which side the token page is on, so the full card is green to buy and red to sell like the trade box (owner 2026-12-22).
+    if (onPage) swapPanel.setAttribute('data-side', pageSell ? 'sell' : 'buy');
+    else swapPanel.removeAttribute('data-side');
     swapPanel.removeAttribute('data-nothing');
     swapPanel.removeAttribute('data-onebox');
     // The Swap page gets the same clean look, keeping both token choices and the switch (owner 2026-12-18).

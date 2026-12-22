@@ -369,8 +369,11 @@ export async function ensureCoin(t: Trader, chainId: number, money: readonly Mon
   // Selling a BNB Chain token with no BNB and no other money (owner 2026-12-22): Aretia sends the BNB for the sale.
   if (!sent && !approvalOnly && sellToken && chainId === BNB) {
     const res = await fetch('/api/bnb-gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: t.evmUser, token: sellToken }) });
-    const b = (await res.json().catch(() => null)) as { hash?: string } | null;
+    const b = (await res.json().catch(() => null)) as { hash?: string; error?: string; message?: string } | null;
     if (res.ok && b?.hash && (await mined(src, b.hash))) sent = true;
+    // Say why Aretia's BNB was not sent, instead of the general note below (owner 2026-12-22).
+    else if (!res.ok) throw new Error(`Aretia could not send the BNB for this sale: ${b?.message ?? `error ${res.status}`} Nothing was sent.`);
+    else if (b?.hash) throw new Error(`Aretia sent the BNB for this sale, but it has not arrived yet. Nothing else was sent. Try again in a minute.`);
   }
   if (!sent) throw new Error(`This needs a little ${src.native} on ${src.name} for the network fee, and there is no other money in your balance to get it from. Add some USDC on any other network, or a little ${src.native}. Nothing was sent.`);
   for (let i = 0; i < 12; i++) {

@@ -415,6 +415,7 @@ export function mountTvChart(
   function applyAxis(w: TvWidget): void {
     if (!chartReady) return;
     offerZoom(w);
+    fitFew(w);
     if (!wide) return;
     try {
       // A price that moved a thousandfold (a pool that rugged, or just launched) is unreadable on a straight axis: use the logarithmic one (mode 1).
@@ -427,6 +428,21 @@ export function mountTvChart(
    * A pool whose price jumped or fell by more than tenfold has a history that dwarfs today's candles. A "Recent" button in the chart's
    * toolbar zooms to the run of prices around today's, and "All" brings the whole history back.
    */
+  /**
+   * A quiet token has few candles, which the chart draws at its usual width at the right-hand edge, so most of its history looks
+   * missing (owner 2026-12-22). Fewer than this many: every candle is fitted across the chart's width, once per chart.
+   */
+  const FIT_BELOW = 200;
+  let fitted = false;
+  function fitFew(w: TvWidget): void {
+    const o = currentFeed?.opened?.();
+    if (fitted || !o || o.count >= FIT_BELOW) return;
+    fitted = true;
+    const chart = w.activeChart();
+    const to = Math.floor(Date.now() / 1000);
+    const from = Math.floor(o.first / 1000);
+    void chart.setVisibleRange?.({ from: from - Math.max(60, (to - from) * 0.02), to }, { percentRightMargin: 5 })?.catch(() => undefined);
+  }
   function offerZoom(w: TvWidget): void {
     if (zoomOffered || !chartReady || !currentFeed?.zoomRange?.()) return;
     zoomOffered = true;
@@ -551,6 +567,7 @@ export function mountTvChart(
     chartReady = false;
     wide = false;
     zoomOffered = false;
+    fitted = false;
     overlay = null;
     const feed = makeFeed(currency, `${o.symbol} / ${currency === 'usd' ? 'USD' : o.quoteSymbol}`, scheduleRestart, isClosed, (s) => showStatus(widget, s));
     if (!lookForgotten) {
@@ -626,6 +643,7 @@ export function mountTvChart(
           }
           try {
             w.activeChart().onIntervalChanged().subscribe(null, (interval) => {
+              fitted = false;
               if (SUPPORTED_RESOLUTIONS.includes(interval)) lastInterval = interval;
             });
           } catch {

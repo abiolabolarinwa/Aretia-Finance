@@ -8,7 +8,7 @@ import type { initSwings } from './walletSwings';
 import type { LaunchCluster } from './walletLaunchCluster';
 import { isEvmNativeMint, loadEvmHoldings, type EvmHolding, type ExtraToken } from './walletEvmHoldings';
 import { mountAddressBook } from './walletAddressBook';
-import { browserStorage, SwapHistory } from '../swings/history.js';
+import { browserStorage, HISTORY_SAVED_EVENT, SwapHistory } from '../swings/history.js';
 import { keepBalances, keptBalances } from './walletBalanceCache';
 import { forgetLook, readLook, saveLook, type LastLook } from './walletLastLook';
 import { FACES } from './walletBalanceMood';
@@ -865,6 +865,8 @@ export function initWalletApp(): void {
     renderSendAssets();
   }
   // The swap page brought this wallet's saved swaps onto this device (a new browser, or after signing in): look at the tokens they name.
+  // A trade just finished (any Buy box, any network): See My Trades shows it at once.
+  window.addEventListener(HISTORY_SAVED_EVENT, () => renderTradesPage());
   window.addEventListener(HISTORY_SYNCED_EVENT, () => {
     if (evmAccount) void loadEvm(evmAccount);
   });
@@ -1283,11 +1285,16 @@ export function initWalletApp(): void {
     for (const h of holdings ?? []) held.set(h.mint, { amount: h.amount, price: h.price, icon: h.icon, symbol: h.symbol, name: h.name });
     for (const e of evmHoldings) held.set(e.mint.endsWith(':native') ? e.mint : evmKey(e.chain, e.address), { amount: e.amount, price: e.price, icon: null, symbol: e.symbol, name: e.name });
     // BNB, Ethereum and Polygon: the swaps made through Aretia (free nodes cannot give a wallet's full history on these chains).
-    const evmRows = evmAccount ? evmTradeRows(new SwapHistory(browserStorage()).list(evmAccount)) : [];
+    // Every Ethereum-style account this person trades with: the one connected here, the swap panel's (an email or Google wallet's own account,
+    // which the one-balance Buy box saves its trades under), and the page's resumed one. Each trade once (owner 2026-12-22: Spot buys were missing).
+    const history = new SwapHistory(browserStorage());
+    const evmAccounts = [...new Set([evmAccount, swings.evmAccount(), evmSession.account].filter((a): a is string => !!a).map((a) => a.toLowerCase()))];
+    const evmSeen = new Set<string>();
+    const evmRows = evmTradeRows(evmAccounts.flatMap((a) => history.list(a)).filter((i) => !evmSeen.has(i.id) && !!evmSeen.add(i.id)));
     const parsed = address ? (trades ?? []) : [];
     // Solana swaps made through Aretia that the read of the chain missed (an older swap, or a transaction the node could not read).
     const seen = new Set(parsed.map((r) => r.signature));
-    const solRows = address ? [...parsed, ...swapTradeRows(new SwapHistory(browserStorage()).list(address).filter((s) => s.chain === 'solana'), seen)] : [];
+    const solRows = address ? [...parsed, ...swapTradeRows(history.list(address).filter((s) => s.chain === 'solana'), seen)] : [];
     return positions([...solRows, ...evmRows], held);
   }
 

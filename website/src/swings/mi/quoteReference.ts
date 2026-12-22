@@ -94,6 +94,24 @@ export async function loadQuoteReference(store: MiStore, chain: MiChain, quote: 
   return null;
 }
 
+/**
+ * The dollar price of a quote coin (WBNB, WETH) now, from the latest stored trade of its dollar pools: one light read per pool, never a
+ * window of trades (a busy WBNB / USDT pool has thousands an hour). Null when none has a trade in the last two hours.
+ */
+export async function latestQuotePrice(store: MiStore, chain: MiChain, quote: string, nowSec: number): Promise<number | null> {
+  const listed = await findReferencePools(store, chain, quote);
+  const pinned = await pinnedReferences(store, chain, quote);
+  const all = [...pinned, ...listed.filter((r) => !pinned.some((x) => x.pool.key === r.pool.key))].slice(0, 5);
+  for (const ref of all) {
+    const t = await store.lastTradeBefore(chain, ref.pool.address, nowSec + 1).catch(() => null);
+    if (!t || nowSec - t.time > MAX_REFERENCE_AGE_S) continue;
+    const p = toNumber(t.price);
+    const usd = ref.inverted ? 1 / p : p;
+    if (Number.isFinite(usd) && usd > 0) return usd;
+  }
+  return null;
+}
+
 async function referenceFrom(store: MiStore, chain: MiChain, ref: { pool: MiPool; inverted: boolean; label: string }, fromSec: number, toSec: number): Promise<QuoteReference | null> {
   const start = fromSec - MAX_REFERENCE_AGE_S;
   const [seed, inside] = await Promise.all([store.lastTradeBefore(chain, ref.pool.address, start), store.tradesSince(chain, ref.pool.address, start, 10_000)]);

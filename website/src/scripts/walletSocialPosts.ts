@@ -22,7 +22,7 @@ interface Post {
 
 const MAX = 280;
 const REFRESH = 15_000;
-const TAG_CHAINS: ChainId[] = ['solana', 'ethereum', 'bnb', 'polygon'] as ChainId[];
+const TAG_CHAINS: ChainId[] = ['solana', 'ethereum', 'bnb', 'base', 'polygon'] as ChainId[];
 interface Tag {
   chain: ChainId;
   address: string;

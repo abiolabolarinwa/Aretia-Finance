@@ -168,8 +168,8 @@ services:
       MI_INTEL: ${MI_INTEL:-}
       MI_INTEL_EVERY_SECONDS: ${MI_INTEL_EVERY_SECONDS:-}
       MI_SOLANA_LANES: ${MI_SOLANA_LANES:-}
-      # Solana runs in worker-solana (below); set MI_WORKER_EXCLUDE= (empty) and stop worker-solana to go back to one worker.
-      MI_CHAINS_EXCLUDE: ${MI_WORKER_EXCLUDE-solana}
+      # Solana runs in worker-solana and Robinhood in worker-robinhood (below); set MI_WORKER_EXCLUDE= (empty) and stop both to go back to one worker.
+      MI_CHAINS_EXCLUDE: ${MI_WORKER_EXCLUDE-solana,robinhood}
     logging: *logs
 
   # Solana's indexing in a process of its own (owner 2026-12-12): Solana is the busiest chain, and on its own it gets a CPU core and its
@@ -191,6 +191,28 @@ services:
       SUPABASE_URL: http://caddy:8080
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
       MI_CHAINS: solana
+      MI_CHAINS_EXCLUDE: ""
+      MI_INTEL: "0"
+    logging: *logs
+
+  # Robinhood Chain in a process of its own (owner 2026-12-22): its blocks come every 0.25 s, and once Base and Polygon were read chain-wide the
+  # shared worker reached it only every few minutes, 13 to 16 minutes behind. Same image and settings; only Robinhood's tasks run here.
+  worker-robinhood:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: server/worker/Dockerfile
+      target: worker
+    restart: unless-stopped
+    stop_grace_period: 90s
+    depends_on:
+      postgrest: { condition: service_started }
+      caddy: { condition: service_started }
+    env_file: .env
+    environment:
+      SUPABASE_URL: http://caddy:8080
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
+      MI_CHAINS: robinhood
       MI_CHAINS_EXCLUDE: ""
       MI_INTEL: "0"
     logging: *logs

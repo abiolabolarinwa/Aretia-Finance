@@ -9,6 +9,7 @@ import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { decodeAbiString, publicRead, readBalance, type EvmRead } from '../swings/chains/evmSession.js';
 import { cleanText } from '../swings/tokens/safeText.js';
+import { isOfficialDollar } from '../swings/balance/payWith.js';
 import { decodeAggregate3, encodeAggregate3, MULTICALL3 } from './walletHoldingsScan';
 import { THIN_LIQUIDITY_USD } from './walletHoldings';
 
@@ -255,7 +256,9 @@ export async function loadEvmHoldings(account: string, chains: readonly ChainId[
     .map(({ t, raw, named }): EvmHolding => {
       const key = t.native ? WRAPPED_NATIVE[t.chain as keyof typeof WRAPPED_NATIVE].toLowerCase() : t.address;
       const found = prices.get(`${t.chain}:${key}`) ?? null;
-      const price = found?.price ?? null;
+      // The official USDC of each network is a dollar even when the market feed has no pool for it (it returned nothing for BNB Chain's,
+      // so $2.39 there was left out of the one balance, owner 2026-12-22).
+      const price = found?.price ?? (!t.native && isOfficialDollar(t.chain, t.address) ? 1 : null);
       const amount = unitsToNumber(raw, t.decimals);
       return { chain: t.chain, mint: t.native ? `${t.chain}:native` : `${t.chain}:${t.address}`, address: t.address, symbol: t.symbol, name: t.name, amount, raw: raw.toString(), decimals: t.decimals, price, value: price === null ? null : amount * price, thin: found !== null && found.liq < THIN_LIQUIDITY_USD, named: named === true, ...(sent.has(t.chain) ? { sentAny: sent.get(t.chain) } : {}) };
     })

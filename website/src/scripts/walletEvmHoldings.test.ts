@@ -63,6 +63,18 @@ describe('loadEvmHoldings', () => {
     expect(rows.length).toBe(2);
     expect(rows.every((r) => r.price === null && r.value === null)).toBe(true);
   });
+
+  it('values the official USDC at a dollar when the price feed has no pool for it (BNB Chain answered nothing)', async () => {
+    const USDC = '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d';
+    const usdcOnly = (chain: string) => async (method: string, params: unknown[]) => {
+      if (chain !== 'bnb' || method === 'eth_getBalance') return '0x0';
+      return (params[0] as { to: string }).to === USDC ? '0x' + (2_389_000_000_000_000_000n).toString(16) : '0x0';
+    };
+    const rows = await loadEvmHoldings(ACCOUNT, ['bnb'], { read: usdcOnly as never, fetchPairs: async () => [] });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ symbol: 'USDC', price: 1 });
+    expect(rows[0]?.value).toBeCloseTo(2.389, 6);
+  });
 });
 
 describe('tokens named besides the well-known ones', () => {

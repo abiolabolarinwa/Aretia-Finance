@@ -524,6 +524,8 @@ export function createPoolDatafeed(
     if (!deps.viaServer) return null;
     // `outside`: an indexed pool whose index has no candles asks the shared GeckoTerminal route, like any other pool.
     const own = o.source === 'aretia' && !outside;
+    // Charts read Aretia's index only (owner 2026-12-21): the server's GeckoTerminal route is not asked on the site. Tests may still use it.
+    if (!own && !deps.directBackup) return null;
     // A route that failed in the last minute is skipped, so each load does not wait on a refusal before going direct.
     const route = own ? `${CANDLES_ROUTE}-aretia` : CANDLES_ROUTE;
     if (!force && routeIsDown(route, now())) return null;

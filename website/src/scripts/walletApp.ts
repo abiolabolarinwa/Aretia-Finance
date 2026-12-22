@@ -954,6 +954,9 @@ export function initWalletApp(): void {
     }
   }
 
+  /** Gain or loss since bought, after the price on a holding's row: green up, red down; nothing when it is not known. */
+  const pnlTag = (pct: number | null | undefined): HTMLElement[] =>
+    typeof pct === 'number' && Number.isFinite(pct) && !amountsHidden ? [el('span', { class: `wapp-hrow__pnl ${pct >= 0 ? 'is-up' : 'is-down'}`, text: ` ${pct >= 0 ? '+' : ''}${pct.toFixed(Math.abs(pct) >= 10 ? 0 : 1)}%` })] : [];
   /** True between the balances arriving and their prices arriving. */
   let pricing = false;
   /** Buy more of a holding, or sell it: the swap opens with the token already chosen on the right side. */
@@ -1216,14 +1219,16 @@ export function initWalletApp(): void {
       priceCell.append(h.price === null ? '—' : formatUsd(h.price));
       if (h.priceSource) priceCell.title = h.thin ? `Price from a public market feed; the pool behind it is thin, so this is only indicative` : 'Price from a public market feed';
       if (h.thin) priceCell.append(el('span', { class: 'wapp-flag', text: ' thin' }));
+      // As in the Assets menu on computers (owner 2026-12-19): a tap on a holding opens its chart. Buy and Sell keep their own job.
+      const go = lineOf(h).href;
       tbody.append(
-        el('tr', {}, [
+        el('tr', go ? { class: 'is-link' } : {}, [
           el('td', {}, [
             el('div', { class: 'wapp-asset wapp-hrow' }, [
               holdingPic(h),
               el('div', { class: 'wapp-hrow__text' }, [
                 el('span', { class: 'wapp-hrow__name' }, [el('strong', { text: h.name || h.symbol }), ...(() => { const w = whereOf(h); const b = w.address ? verifiedBadge(w.chain, w.address, { plain: true }) : null; return b ? [b] : []; })()]),
-                el('span', { class: 'wapp-sub wapp-hrow__px', text: h.price === null ? 'No price' : formatUsd(h.price) }),
+                el('span', { class: 'wapp-sub wapp-hrow__px' }, [document.createTextNode(h.price === null ? 'No price' : formatUsd(h.price)), ...pnlTag(lineOf(h).pnlPct)]),
               ]),
             ]),
           ]),
@@ -1234,6 +1239,9 @@ export function initWalletApp(): void {
           holdingActions(h),
         ]),
       );
+      if (go) tbody.lastElementChild?.addEventListener('click', (e) => {
+        if (!(e.target as Element).closest('button, a')) location.hash = go;
+      });
     }
     table.append(tbody);
     if (all.length > 0) body.append(table);

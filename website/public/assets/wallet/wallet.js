@@ -638,7 +638,8 @@
   function maybeRenderList() {
     // A wallet announcing itself must not redraw the list under a connection that is waiting on the visitor.
     if (state.connecting) return;
-    if (els.overlay && els.overlay.dataset.open === "true" && els.overlay.dataset.mode === "select") {
+    // A wallet can announce itself before this part of the file has run (els is not set yet): nothing is drawn then.
+    if (els && els.overlay && els.overlay.dataset.open === "true" && els.overlay.dataset.mode === "select") {
       renderWalletList();
     }
   }
@@ -1160,7 +1161,7 @@
     repaintEvm();
     updateButton();
     // A wallet the person just picked closes the picker; one resumed on its own leaves it alone.
-    if (evm.address && !evm.busy && evm.asked && els.overlay && els.overlay.dataset.open === "true" && els.overlay.dataset.mode === "select") {
+    if (evm.address && !evm.busy && evm.asked && els && els.overlay && els.overlay.dataset.open === "true" && els.overlay.dataset.mode === "select") {
       evm.asked = false;
       closeModal();
     }

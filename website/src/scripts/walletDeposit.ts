@@ -7,13 +7,6 @@ import { closeInsight, openInsight, setInsightTitle } from './walletInsights';
 import { receiveSources } from './walletReceive';
 import { addressRow } from './walletAddressRow';
 import { evmProvider } from './walletEvmEvent';
-import { ProfileClient } from '../profile/client';
-import { browserStorage } from '../swings/history';
-
-/** The signed-in person's Aretia username, from the saved profile session, or null. */
-function myUsername(): string | null {
-  return new ProfileClient(browserStorage()).saved()?.profile.username ?? null;
-}
 import './walletDeposit.css';
 
 /** Set by "Move to Perps": the Perps page opens Add funds by itself (walletPerps.ts). */
@@ -160,34 +153,6 @@ export function openDeposit(o: DepositOptions): void {
     );
   }
 
-  /** From a friend: the person's @username and pay link to share. The quickest first dollars for someone new. */
-  function friend(): void {
-    setInsightTitle('From a friend');
-    root.dataset.screen = 'friend';
-    const name = myUsername();
-    const body = el('div', 'wdep__friend');
-    if (name) {
-      body.append(el('p', 'wdep__big', `@${name}`), el('p', 'wdep__fine', 'Anyone on Aretia can pay you with just your username. Share it, or send a friend a GiftCard invite to bring them in.'));
-      const share = el('button', 'wapp__btn wapp__btn--primary wdep__wide', typeof navigator.share === 'function' ? 'Share my username' : 'Copy my pay link');
-      share.type = 'button';
-      share.addEventListener('click', () => {
-        const text = `Pay me on Aretia: @${name}`;
-        if (typeof navigator.share === 'function') void navigator.share({ title: 'Pay me on Aretia', text, url: `https://aretiafinance.com/pay/${name}` }).catch(() => undefined);
-        else void navigator.clipboard?.writeText(`https://aretiafinance.com/pay/${name}`).then(() => (share.textContent = 'Copied'));
-      });
-      body.append(share);
-    } else {
-      body.append(el('p', 'wdep__fine', 'Choose your Aretia username and anyone on Aretia can pay you with it.'));
-      const go = el('button', 'wapp__btn wapp__btn--primary wdep__wide', 'Choose my username');
-      go.type = 'button';
-      go.addEventListener('click', () => {
-        closeInsight();
-        location.hash = '#/giftcard';
-      });
-      body.append(go);
-    }
-    root.replaceChildren(backTo('Back', menu), body);
-  }
 
   function menu(): void {
     leaveArc();
@@ -208,7 +173,17 @@ export function openDeposit(o: DepositOptions): void {
               o.openPay('ramp');
             }),
           ]),
-      option(ICONS.friend, 'From a friend', 'Share your @username: friends on Aretia pay you in seconds', friend),
+      // Perps cash back to this wallet (owner 2026-12-22), in place of "From a friend": the same move as the top bar's Perps → Spot.
+      option(ICONS.exchange, 'Transfer from Perps', 'Move USDC from your Perps account to your balance', () => {
+        closeInsight();
+        try {
+          sessionStorage.setItem(PERP_FUNDS_ASK, 'withdraw');
+        } catch {
+          // private mode: Perps still opens
+        }
+        if (location.hash.startsWith('#/perps')) window.dispatchEvent(new HashChangeEvent('hashchange'));
+        else location.hash = '#/perps';
+      }),
       option(ICONS.exchange, 'Exchanges', 'From Coinbase, Binance, Kraken and others', exchanges),
     );
   }

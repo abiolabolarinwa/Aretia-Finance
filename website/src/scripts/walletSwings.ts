@@ -1511,7 +1511,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
     // Nothing to spend: say so plainly and offer the way to add some, instead of a row of switched-off buttons.
     // Selling a token you do not hold: one calm line and the way to buy it, never a buy of something else.
-    if (selling && bal === 0n) {
+    // On a token page the Bybit layout below says it instead (owner 2026-12-22).
+    if (selling && bal === 0n && onPage) row.append(el('p', { class: 'wtb__note is-bad wtb-card__none', text: `You don't own any ${s.from.symbol} yet. Switch to Buy to get some.` }));
+    else if (selling && bal === 0n) {
       const sym = s.from.symbol;
       // Only the line (owner 2026-12-18): the Buy switch above is the way to buy; the Sell button and fee notes are hidden by the page's CSS.
       row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: `You don't own any ${sym} yet.` })]));
@@ -1537,6 +1539,52 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       // Like FOMO (owner 2026-12-22): only what there is to spend, and the main button says "Insufficient balance". No long note and no
       // Add money here: "Add funds" is in the top bar. Dollars on every network, not this network's balance alone.
       row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: known && crossKnown ? `$${dollarsHeld(held).toFixed(2)} available` : 'Reading your balance…' })]));
+      return row;
+    }
+    // On a token page (Solana tokens, small holdings): Bybit's layout like the trade box (owner 2026-12-22): Available balance above, a 0–100% slider.
+    if (onPage && bal !== null) {
+      row.classList.add('wtb-card');
+      const from = s.from;
+      const head = el('div', { class: 'wtb__head wtb-card__head' });
+      const wrap = el('span', { class: 'wtb__have-wrap' }, [el('span', { class: 'wtb__have', text: `${shortAmount(fromSmallestUnit(bal, from.decimals))} ${from.symbol}` })]);
+      if (!selling) {
+        const add = el('button', { class: 'wtb__add', text: '+', attrs: { type: 'button', title: 'Add funds', 'aria-label': 'Add funds' } });
+        add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
+        wrap.append(add);
+      }
+      head.append(el('span', { class: 'wtb__label', text: 'Available balance' }), wrap);
+      const native = from.mint === EVM_NATIVE_ADDRESS || from.mint === SOL_MINT;
+      const most = shareOfBalance(bal, 100, native ? { cushion: cushionUnits(FEE_CUSHION[s.chain], from.decimals) } : null);
+      const amt = Number(s.amount) || 0;
+      const pctNow = most > 0n ? Math.min(100, Math.round((amt / Number(fromSmallestUnit(most, from.decimals))) * 100)) : 0;
+      const slide = el('div', { class: 'wtb__slide' });
+      const range = el('input', { class: 'wtb__range', attrs: { type: 'range', min: '0', max: '100', step: '1', 'aria-label': selling ? `Share of your ${from.symbol} to sell` : `Share of your ${from.symbol} to spend` } }) as HTMLInputElement;
+      range.value = String(pctNow);
+      range.disabled = most <= 0n;
+      range.style.setProperty('--p', `${pctNow}%`);
+      const marks = el('div', { class: 'wtb__marks' });
+      for (const v of [0, 25, 50, 75, 100]) {
+        const m = el('span', { class: `wtb__mark${v <= pctNow ? ' is-on' : ''}` });
+        m.style.left = `${v}%`;
+        marks.append(m);
+      }
+      const pct = el('span', { class: 'wtb__pct', text: amt > 0 ? `${pctNow}%` : '' });
+      slide.append(marks, range, el('div', { class: 'wtb__ends' }, [el('span', { text: '0' }), pct, el('span', { text: '100%' })]));
+      range.addEventListener('input', () => {
+        range.style.setProperty('--p', `${range.value}%`);
+        pct.textContent = `${range.value}%`;
+      });
+      range.addEventListener('change', () => {
+        const v = Number(range.value);
+        const step = 10n ** BigInt(Math.max(0, from.decimals - 8));
+        const raw = (((most * BigInt(v)) / 100n) / step) * step;
+        s.amount = v > 0 && raw > 0n ? fromSmallestUnit(v >= 100 ? (most / step) * step : raw, from.decimals) : '';
+        s.notice = null;
+        resetQuote();
+        render();
+        scheduleAuto();
+      });
+      row.append(head, slide);
       return row;
     }
     const chips = el('div', { class: 'wapp__swap-shares', attrs: { role: 'group', 'aria-label': 'Fill in part of your balance' } });
@@ -2061,7 +2109,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const reading = s.phase === 'quoting' && rawAmount() !== null;
     const estimate = s.quote && s.to && s.phase !== 'idle' && s.phase !== 'quoting' ? shortAmount(fromSmallestUnit(s.quote.expectedOut, s.to.decimals)) : reading ? '…' : '0.0';
     // The simple buy says what the amount buys in one line instead of the receive box (hidden by the page's CSS).
-    if ((simple || onPage) && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
+    // Bybit's "Buying amount" row on a token page, always in view.
+    if (onPage && s.to && !swapPanel.hasAttribute('data-onebox') && !swapPanel.hasAttribute('data-nothing')) {
+      const v = estimate === '…' ? 'Getting the best price…' : `${estimate === '0.0' ? '0' : estimate} ${s.to.symbol}`;
+      card.append(el('div', { class: `wtb__get${estimate === '…' ? ' is-loading' : ''}` }, [el('span', { class: 'wtb__get-k', text: pageSell ? 'Selling for' : 'Buying amount' }), el('span', { class: 'wtb__get-main', text: v })]));
+    } else if ((simple || onPage) && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
     swapPanel.toggleAttribute('data-simple', simple);
     card.append(
       el('div', { class: 'wapp__swap-box wapp__swap-receive' }, [
@@ -2104,6 +2156,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
     const actions = el('div', { class: 'wapp__row-actions', attrs: { 'data-sw-actions': '' } });
     card.append(actions);
+    // Both balances under the button on a token page, as Bybit does.
+    if (onPage && s.from && s.to && !swapPanel.hasAttribute('data-onebox') && !swapPanel.hasAttribute('data-nothing')) {
+      const held = heldRows();
+      const valueOf = (t: TokenInfo): string => {
+        const r = held.find((x) => (x.address ?? (s.chain === 'solana' ? SOL_MINT : EVM_NATIVE_ADDRESS)).toLowerCase() === t.mint.toLowerCase());
+        return r ? r.value.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : '0';
+      };
+      const pay = pageSell ? s.to : s.from;
+      const tok = pageSell ? s.from : s.to;
+      card.append(el('div', { class: 'wtb__bals' }, [el('span', { class: 'wtb__label', text: `${pay.symbol} balance` }), el('span', { class: 'wtb__bal', text: valueOf(pay) }), el('span', { class: 'wtb__label', text: `${tok.symbol} balance` }), el('span', { class: 'wtb__bal', text: valueOf(tok) })]));
+    }
     // A failed swap is told once, below, with what to try; it is not repeated here.
     // One short line each: the router's long explanations (which provider did not answer, and why) do not belong in the box.
     if (s.error && !(s.phase === 'done' && s.execution?.status === 'failed')) card.append(banner('warn', /^No route was found/.test(s.error) ? `Can't fill this trade right now. Try a smaller amount${s.from?.symbol === 'SOL' ? '' : ' or pay with SOL'}.` : s.error));

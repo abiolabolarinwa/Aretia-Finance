@@ -5998,6 +5998,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wtb__get { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; }
   .wtb__go { border-radius: 999px; }
   .wtb__get:empty { display: none; }
+  /* The full card on a token page in Bybit's layout (owner 2026-12-22): balance above the field, slider below, no other chips. */
+  [data-page] .wapp__swap-box:has(.wtb-card) { display: flex; flex-direction: column; gap: 10px; }
+  [data-page] .wtb-card { display: contents; }
+  [data-page] .wtb-card__head { order: -1; }
+  [data-page] .wtb-card__none { order: 5; }
+  [data-page] .wapp__swap-main .wapp__token-btn { order: 2; margin-left: auto; }
+  [data-page] .wtb__get, [data-page] .wtb__bals { margin-top: 10px; }
+  [data-page] .wtb__get { --wtb-c: inherit; }
+  [data-page][data-side] .wapp__swap-get { display: none; }
   .wtb__bals { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 13px; }
   .wtb__bal { text-align: right; font-weight: 600; color: var(--color-strong); font-variant-numeric: tabular-nums; }
   .wtb__get .wtb__get-main { margin-left: auto; }

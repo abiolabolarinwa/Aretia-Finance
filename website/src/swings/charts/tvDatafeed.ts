@@ -145,6 +145,8 @@ export interface TvDatafeed {
   unsubscribeBars(uid: string): void;
   /** Where the recent prices begin (see recentStart) and where all the history begins, in ms, for the candles read so far; null when there is no such zoom. */
   zoomRange?(): { recent: number; all: number; before: number } | null;
+  /** The first candle the chart opened with (ms) and how many there were; null before the first load. */
+  opened?(): { first: number; count: number } | null;
 }
 
 /** Decimals for the price scale: enough for four significant digits, from $60,000 coins down to $0.0000004 ones. */
@@ -781,6 +783,9 @@ export function createPoolDatafeed(
   let firstLoad: TvBar[] = [];
 
   return {
+    opened() {
+      return firstLoad.length > 0 ? { first: firstLoad[0]!.time, count: firstLoad.length } : null;
+    },
     zoomRange() {
       const recent = recentStart(firstLoad);
       if (recent === null || firstLoad.length === 0) return null;

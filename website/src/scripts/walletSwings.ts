@@ -1487,6 +1487,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     return tabs;
   }
+  /** The trade box's outline while balances are read: same layout, nothing to press yet. */
+  function loadingBox(selling: boolean): HTMLElement {
+    const line = (k: string, v: string): HTMLElement => el('div', { class: 'wtb__bal' }, [el('span', { text: k }), el('span', { text: v })]);
+    return el('div', { class: `wapp-xbuy wtb is-loading ${selling ? 'is-sell' : 'is-buy'}` }, [
+      el('div', { class: 'wtb__head' }, [el('span', { text: 'Available balance' }), el('span', { class: 'wtb__have', text: '…' })]),
+      el('div', { class: 'wapp-xbuy__amount wtb__field' }, [el('span', { class: 'wapp__sub', text: selling ? 'Quantity' : 'Value' })]),
+      el('button', { class: 'wapp__btn wapp-xbuy__go wtb__go', text: 'Reading your balance…', attrs: { type: 'button', disabled: '' } }),
+      el('div', { class: 'wtb__bals' }, [line('USD balance', '…')]),
+    ]);
+  }
   function shareRow(): HTMLElement {
     const row = el('div', { class: 'wapp__swap-quick' });
     shortOfMoney = false;
@@ -1509,6 +1519,13 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
     loadBalance();
     const bal = currentBalance();
+    // On a token page, while the wallet reconnects or the balance is read (a refresh), the new box's outline, never the old card.
+    const reading = !evm.account || !(window as unknown as { AretiaHoldings?: unknown }).AretiaHoldings;
+    if (onPage && (bal === null || (s.chain !== 'solana' && reading))) {
+      row.replaceChildren(loadingBox(selling));
+      swapPanel.setAttribute('data-nothing', '');
+      return row;
+    }
     row.append(el('span', { class: 'wapp__sub', text: bal === null ? 'Reading your balance…' : `Balance ${shortAmount(fromSmallestUnit(bal, s.from.decimals))} ${s.from.symbol}` }));
     // Nothing to spend: say so plainly and offer the way to add some, instead of a row of switched-off buttons.
     // Selling a token you do not hold: one calm line and the way to buy it, never a buy of something else.

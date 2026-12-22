@@ -34,8 +34,8 @@ export function initTopBar(): void {
   const connect = el('button', 'nav-balance__btn', 'Connect');
   connect.type = 'button';
   connect.addEventListener('click', () => document.querySelector<HTMLElement>('[data-connect]')?.click());
-  const deposit = el('button', 'nav-balance__btn nav-balance__deposit', 'Deposit');
-  deposit.setAttribute('aria-label', 'Deposit');
+  const deposit = el('button', 'nav-balance__btn nav-balance__deposit', 'Add funds');
+  deposit.setAttribute('aria-label', 'Add funds');
   deposit.type = 'button';
   deposit.title = 'Receive crypto, or top up with a card or bank transfer';
   const openPay = (tab: 'receive' | 'ramp'): void => {
@@ -206,9 +206,10 @@ export function initTopBar(): void {
   panel.append(who, over, foot, transfer, accounts, holdTitle, list, signOutCard);
   cash.append(assetsBtn, panel);
   // Computers: Deposit on its own beside Assets, the first thing to see.
-  const barDeposit = el('button', 'nav-deposit-btn', 'Deposit');
+  // "Add funds" beside More and Assets (owner 2026-12-22): the one way in to add money, not a button inside the Buy box.
+  const barDeposit = el('button', 'nav-deposit-btn', 'Add funds');
   barDeposit.type = 'button';
-  barDeposit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Deposit</span>';
+  barDeposit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Add funds</span>';
   const setOpen = (on: boolean): void => {
     cash.classList.toggle('is-open', on);
     assetsBtn.setAttribute('aria-expanded', String(on));
@@ -316,8 +317,8 @@ export function initTopBar(): void {
         if (end) end.before(cash);
         else bar.append(cash);
       }
-      barDeposit.remove();
-      if (theme && theme.nextElementSibling !== cash) cash.before(theme);
+      if (barDeposit.nextElementSibling !== cash) cash.before(barDeposit);
+      if (theme && theme.nextElementSibling !== barDeposit) barDeposit.before(theme);
     } else {
       if (deposit.parentElement !== box) box.append(deposit, withdraw);
       searchBtn.remove();

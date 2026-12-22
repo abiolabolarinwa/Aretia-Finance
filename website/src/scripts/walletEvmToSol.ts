@@ -13,6 +13,8 @@ import type { ChainId } from '../swings/core/types.js';
 import { checkMove, formatUnits, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
 import { CHAIN_KEY, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, TRADE_SOURCES, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
 
+import { friendlyBlocker } from './walletFriendly.js';
+
 export type { Eip1193Request } from './walletOneBalance.js';
 
 export interface ToSolOptions {
@@ -414,7 +416,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         })
         .catch((e: unknown) => {
           if (mine !== state.seq) return;
-          state.note = (e instanceof Error ? e.message : 'No price right now.').replace('on this buy', sell ? 'on this sale' : 'on this buy');
+          state.note = friendlyBlocker((e instanceof Error ? e.message : 'No price right now.').replace('on this buy', sell ? 'on this sale' : 'on this buy'));
           state.noteKind = 'bad';
         })
         .finally(() => {
@@ -568,7 +570,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       })
       .catch((e: unknown) => {
         const m = e instanceof Error ? e.message : '';
-        state.note = /reject|denied|cancelled by|user cancel/i.test(m) ? 'Cancelled. Nothing more was sent.' : m || 'Something went wrong. Check your wallet before trying again.';
+        state.note = /user rejected|denied|cancelled by|user cancel/i.test(m) ? 'Cancelled. Nothing more was sent.' : m ? friendlyBlocker(m) : 'Something went wrong. Check your wallet before trying again.';
         state.noteKind = 'bad';
         // What was priced may have been partly spent: the next press starts from a new price.
         Object.assign(state, { quote: null, plan: null, balKey: '' });

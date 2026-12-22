@@ -17,3 +17,14 @@ describe('trade box labels', () => {
     expect(sellUnits(5, 10, 1000n)).toBe(500n);
   });
 });
+
+import { textUnits, unitsText } from './walletEvmToSol.js';
+describe('quantity field', () => {
+  it('round-trips a token quantity', () => {
+    expect(unitsText(14902400000000000000n, 18)).toBe('14.9024');
+    expect(textUnits('14.9024', 18)).toBe(14902400000000000000n);
+    expect(textUnits('.5', 6)).toBe(500000n);
+    expect(textUnits('', 6)).toBeNull();
+    expect(textUnits('1.2.3', 6)).toBeNull();
+  });
+});

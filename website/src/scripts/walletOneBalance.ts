@@ -46,7 +46,13 @@ export interface Money {
   via?: boolean;
   /** Needs a little of its network's coin before it can be spent. */
   needsCoin?: boolean;
+  /** The network's own coin (ETH, BNB, POL), spent on that network; `of` is the dollar value of all of it. */
+  native?: boolean;
+  of?: number;
 }
+
+/** Kept back from the network's own coin for the trade's fee and a later sale. */
+export const COIN_KEEP_USD: Readonly<Record<number, number>> = { 1: 3, 56: 0.3, 137: 0.1, 8453: 0.3, 4663: 0.3 };
 
 export interface GasState {
   /** Enough of the coin for an approval and a trade. */
@@ -76,6 +82,13 @@ export function moneyFor(held: readonly HeldRow[], dest: number, gas: { home?: G
     const via = home && noCoin;
     const needsCoin = noCoin && src.chainId === BNB && !gas.bnb?.approved;
     out.push({ kind: 'relay', name: src.name, usd, src, ...(via ? { via } : {}), ...(needsCoin ? { needsCoin } : {}), rank: via || needsCoin ? 2 : home ? 0 : 1 });
+  }
+  // The token's own network's coin pays too (owner 2026-12-22), after the dollars: less a little kept for fees.
+  const coinSrc = dest !== SOLANA ? TRADE_SOURCES.find((m) => m.chainId === dest) : undefined;
+  const coinRow = coinSrc ? held.find((r) => r.address === null && CHAIN_KEY[r.chain] === dest && r.value > 0) : undefined;
+  if (coinSrc && coinRow) {
+    const usd = Math.floor((coinRow.value - (COIN_KEEP_USD[dest] ?? 0.5)) * 100) / 100;
+    if (usd >= MIN_USD) out.push({ kind: 'relay', name: `${coinSrc.native} on ${coinSrc.name}`, usd, src: coinSrc, native: true, of: coinRow.value, rank: 3 });
   }
   out.sort((a, b) => a.rank - b.rank || b.usd - a.usd);
   // What needs a coin has it bought from the other money, so that much is kept back there.
@@ -271,7 +284,7 @@ export async function sendMove(t: Trader, q: CheckedMove, from: MoveSource, say:
       continue;
     }
     say(t.silent ? (st.label === 'Approve' ? 'Getting ready…' : 'Sending your order…') : `${st.label === 'Approve' ? 'Approve it' : `Confirm the ${what}`} in your wallet${of}…`);
-    const h = String(await t.provider.request({ method: 'eth_sendTransaction', params: [{ from: t.evmUser, to: st.to, data: st.data, value: '0x0' }] }));
+    const h = String(await t.provider.request({ method: 'eth_sendTransaction', params: [{ from: t.evmUser, to: st.to, data: st.data, value: st.value || '0x0' }] }));
     say('Waiting for it to confirm…');
     if (!(await mined(from, h))) throw new Error(i === q.steps.length - 1 ? `The ${what} did not confirm. Check your wallet before trying again.` : 'The approval did not confirm. Nothing was spent.');
   }
@@ -282,6 +295,11 @@ export async function sendMove(t: Trader, q: CheckedMove, from: MoveSource, say:
 const signs = (src: MoveSource): MoveSource => ({ ...src, permit: true });
 
 /** USDC on one network buys something on another (or the same), checked against exactly what was asked. */
+/** A buy on the token's own network paid in that network's coin, checked like any other. */
+async function quoteNativeBuy(t: Trader, from: MoveSource, units: bigint, to: Target): Promise<CheckedMove> {
+  const body = { action: 'buy-token', originChainId: from.chainId, destinationChainId: to.dest, amount: units.toString(), user: t.evmUser, recipient: t.evmUser, token: to.token, pay: 'native' };
+  return checkMove(await relayPost(body), from, units, t.evmUser, { chainId: to.dest, currency: to.token, recipient: t.evmUser }, COIN);
+}
 async function quoteBuy(t: Trader, from: MoveSource, units: bigint, to: Target, coinUsd = 0): Promise<CheckedMove> {
   const sol = to.dest === SOLANA;
   const coin = coinUsd > 0 ? { coin: Math.round(coinUsd * 1e6).toString() } : {};
@@ -417,6 +435,18 @@ async function priceOrder(t: Trader, m: Money, to: Target, money: readonly Money
 
   const src = m.src!;
   const refunded = `The part from ${src.name} did not go through. That money is back in your balance.`;
+  if (m.native) {
+    // The coin's units for these dollars, from the wallet's balance now and what all of it is worth.
+    const bal = big(await rpcOn<string>(src, 'eth_getBalance', [t.evmUser, 'latest']));
+    const units = m.of && m.of > 0 ? (bal * BigInt(Math.round(Math.min(1, m.usd / m.of) * 1e6))) / 1_000_000n : 0n;
+    if (units <= 0n) throw new Error(`Your ${src.native} balance could not be read. Try again in a moment.`);
+    const q = await quoteNativeBuy(t, src, units, to);
+    const send = async (say: Say): Promise<() => Promise<string | null>> => {
+      const id = await sendMove(t, q, src, say, 'buy');
+      return () => relayWait(id, `The buy did not go through. Your ${src.native} is back in your balance.`);
+    };
+    return { name: m.name, usd: m.usd, out: q.expectedOut, min: q.minOut, costUsd: q.feeUsd, signatures: q.steps.length, coinUsd: 0, id: q.requestId, send };
+  }
   if (m.via) {
     const hop = await quotePool(t, src, unitsOf(m.usd, src.decimals));
     const first = await quoteBuy(t, ARB, hop.minOut, to, coin);

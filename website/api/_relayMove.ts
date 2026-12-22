@@ -167,6 +167,9 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     if (typeof amount !== 'string' || !DIGITS.test(amount) || BigInt(amount) <= 0n) return fail(400, 'amount', 'Invalid amount.', headers);
     // One balance (owner 2026-12-21): some of the amount may arrive as that network's coin, so the token can be sold again later.
     const coin = p.coin;
+    // Paid in the network's own coin (ETH, BNB, POL), on the token's own network only (owner 2026-12-22).
+    const native = p.pay === 'native';
+    if (p.pay !== undefined && (!native || toSolana || dest !== originChainId || coin !== undefined)) return fail(400, 'pay', 'Unsupported way to pay.', headers);
     if (coin !== undefined && (toSolana || dest === originChainId || typeof coin !== 'string' || !/^[0-9]{1,8}$/.test(coin) || BigInt(coin) <= 0n || BigInt(coin) > MAX_COIN)) return fail(400, 'coin', 'Invalid amount for network fees.', headers);
     url = RELAY_QUOTE_URL;
     init = {
@@ -177,13 +180,13 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
         recipient: solanaRecipient,
         originChainId,
         destinationChainId: dest,
-        originCurrency: PAY_CHAINS(originChainId),
+        originCurrency: native ? '0x0000000000000000000000000000000000000000' : PAY_CHAINS(originChainId),
         destinationCurrency: mint,
         amount,
         tradeType: 'EXACT_INPUT',
         appFees: [ARETIA_APP_FEE],
         ...(coin !== undefined ? { topupGas: true, topupGasAmount: coin } : {}),
-        ...(RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
+        ...(!native && RELAY_PERMIT_CHAINS.has(originChainId) ? { usePermit: true } : {}),
       }),
     };
   } else if (p.action === 'pool') {

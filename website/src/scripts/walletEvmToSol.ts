@@ -11,7 +11,7 @@ import type { HeldRow } from '../swings/balance/payWith.js';
 import { browserStorage, SwapHistory } from '../swings/history.js';
 import type { ChainId } from '../swings/core/types.js';
 import { checkMove, formatUnits, type CheckedMove, type MoveSource } from '../swings/perps/relayMove.js';
-import { CHAIN_KEY, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, TRADE_SOURCES, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
+import { CHAIN_KEY, dollarsHeld, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWait, secondLook, sendMove, SOLANA, tokenBalance, TRADE_SOURCES, type Eip1193Request, type Order, type Trader } from './walletOneBalance.js';
 
 import { friendlyBlocker } from './walletFriendly.js';
 
@@ -162,6 +162,11 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const src: MoveSource | null = home;
   const dollar = home?.dollar ?? 'USDC';
   const maxUsd = Math.floor((sell ? sellUsd : money.reduce((t, x) => t + x.usd, 0)) * 100) / 100;
+  // What is shown as the balance: every dollar held on every network, however small, plus this network's coin that can pay
+  // (owner 2026-12-22). A buy itself still needs at least $2 in one place.
+  const shownRaw = dollarsHeld(o.held) + money.filter((m) => m.native).reduce((t, m) => t + m.usd, 0);
+  // Cents, or up to six places under a dollar so a few cents never read as nothing.
+  const shownText = shownRaw > 0 && shownRaw < 1 ? (Math.floor(shownRaw * 1e6) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : (Math.floor(shownRaw * 100) / 100).toFixed(2);
   const balKey = `${dest}:${o.mint}:${o.evmUser}`;
   if (sell && state.balKey !== balKey) {
     state.balKey = balKey;
@@ -295,7 +300,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const p = planNow();
     const ready = sell ? !!q : !!p && p.length > 0;
     // The dollars in the wallet on both sides (owner 2026-12-22): what is held of the token is shown under the amount when selling.
-    have.textContent = sell ? `${state.bal === null ? '…' : tokenAmount(unitsText(state.bal, o.decimals))} ${o.symbol}` : `${maxUsd.toFixed(2)} USD`;
+    have.textContent = sell ? `${state.bal === null ? '…' : tokenAmount(unitsText(state.bal, o.decimals))} ${o.symbol}` : `${shownText} USD`;
     have.classList.toggle('is-short', over);
     // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
     const u = sell ? units() : null;
@@ -328,7 +333,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       if (c !== null) get.append(el('span', 'wtb__get-cost', `cost ${usd(c)}`));
     }
     if (!get.childElementCount) get.append(el('span', 'wtb__get-k', getK), el('span', 'wtb__get-main', sell ? `0.00 ${dollar}` : `0 ${o.symbol}`));
-    usdRow.textContent = `${(Math.floor(money.reduce((t, x) => t + x.usd, 0) * 100) / 100).toFixed(2)} USD`;
+    usdRow.textContent = `${shownText} USD`;
     tokRow.textContent = `${state.bal ? tokenAmount(unitsText(state.bal, o.decimals)) : sellUsd > 0 ? usd(sellUsd) : '0'} ${state.bal || !(sellUsd > 0) ? o.symbol : ''}`.trim();
     get.title = q
       ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `; the cost includes Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`

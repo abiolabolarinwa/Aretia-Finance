@@ -11,7 +11,7 @@ import { checkUsername } from '../profile/username.js';
 import { browserStorage } from '../swings/history.js';
 import { GiftClient, inviteLink, type InviteView, type GiftView, type GiftStats, type Notice, type SignValues, type GiftEvent } from './client.js';
 import { EXPIRY_DAYS, FREE_THEMES, MAX_UNITS, MESSAGE_MAX, MIN_UNITS, type NetworkView, feeOf, TIERS, type Theme, type Tier, formatUsdc, parseUsdc, tierOf } from './networks.js';
-import { evmAction, evmApprove, evmCreate, solActionAccounts, solActionData, solCreateAccounts, solCreateData, type GiftAction } from './txs.js';
+import { evmTransfer, evmAction, evmApprove, evmCreate, solActionAccounts, solActionData, solCreateAccounts, solCreateData, type GiftAction } from './txs.js';
 import { installGiftStyles } from './styles.js';
 import { appHash } from '../scripts/walletRoute';
 
@@ -96,6 +96,9 @@ interface Draft {
   senderAddress: string | null;
   balance: bigint | null;
   fee: string | null;
+  /** On Arc (fees are paid in USDC): the sender's own network fee, and a little USDC for a recipient who has none to accept with. */
+  gasUnits: bigint;
+  tipUnits: bigint;
   theme: Theme;
   /** Set when the gift was picked from the card shop: amount and design are fixed. */
   tier: Tier | null;
@@ -105,7 +108,11 @@ interface Draft {
   /** Sending the gift an invite promised: the invite is marked done once the gift is on its way. */
   inviteCode?: string;
 }
-const freshDraft = (): Draft => ({ recipient: null, amountText: '', network: null, senderAddress: null, balance: null, fee: null, theme: 'classic', tier: null, message: '', expiryDays: 90, understood: false });
+/** Networks whose network fee is paid in USDC (Arc). */
+const gasInUsdc = (n: NetworkView): boolean => n.addParams?.nativeCurrency.symbol === 'USDC';
+/** What a recipient with no USDC on Arc is given to accept with: $0.02 covers several accepts at today's fees. */
+const RECIPIENT_GAS_UNITS = 20_000n;
+const freshDraft = (): Draft => ({ recipient: null, amountText: '', network: null, senderAddress: null, balance: null, fee: null, gasUnits: 0n, tipUnits: 0n, theme: 'classic', tier: null, message: '', expiryDays: 90, understood: false });
 
 type Screen = { kind: 'invite' } | { kind: 'invited'; invite: InviteView } | { kind: 'claimed'; invite: InviteView } | { kind: 'home' } | { kind: 'send'; step: number } | { kind: 'progress' } | { kind: 'sent'; gift: GiftView } | { kind: 'gift'; id: string } | { kind: 'notices' };
 type Tab = 'overview' | 'sent' | 'received' | 'history';
@@ -467,7 +474,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     b.append(svg(ICON.back));
     return b;
   };
-  const STEP_NAMES = ['Recipient', 'Amount', 'Network', 'Personalise', 'Expiry', 'Review'];
+  const STEP_NAMES = ['Recipient', 'Amount', 'Wallet', 'Personalise', 'Expiry', 'Review'];
   function stepper(step: number): HTMLElement {
     return el('ol', { class: 'gc-steps', attrs: { 'aria-label': `Step ${step} of 6` } }, ...STEP_NAMES.map((n, i) => el('li', { class: i + 1 < step ? 'done' : i + 1 === step ? 'now' : '', text: n })));
   }
@@ -573,7 +580,27 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   }
 
   function stepNetwork(body: HTMLElement): void {
-    body.append(el('h3', { class: 'gc-h3', text: 'Which network?' }), el('p', { class: 'gc-hint', text: 'Only native USDC issued by Circle. The gift stays on this network: it is accepted here too.' }));
+    const usable = networks.filter((n) => n.enabled);
+    const canReceive = (n: NetworkView): boolean => Boolean(draft.recipient?.wallets.some((w) => w.network === n.family));
+    // One network (Arc): nothing to choose. It is picked for the person, and only the wallet paying is shown.
+    if (usable.length === 1) {
+      const only = usable[0]!;
+      if (!canReceive(only)) {
+        body.append(
+          el('h3', { class: 'gc-h3', text: 'Paying from' }),
+          el('p', { class: 'gc-error', text: `@${draft.recipient?.username} has no ${only.name}-ready wallet on Aretia yet.` }),
+          el('p', { class: 'gc-hint', text: `${only.name} uses Ethereum-style addresses, and @${draft.recipient?.username} has only signed in with a Solana wallet. Send them an invite link instead: they open it, sign in with their email (which gives them a wallet that works on ${only.name}), and you send the gift as soon as they claim it.` }),
+          nextBtn('Send an invite link instead', true, () => go({ kind: 'invite' })),
+        );
+        return;
+      }
+      if (draft.network?.key !== only.key) {
+        draft.network = only;
+        draft.senderAddress = null;
+        draft.balance = null;
+      }
+    }
+    body.append(el('h3', { class: 'gc-h3', text: usable.length === 1 ? 'Paying from' : 'Which network?' }), el('p', { class: 'gc-hint', text: usable.length === 1 ? `Gifts are sent in USDC on ${usable[0]!.name}, Circle's network, where the network fee is also paid in USDC (a fraction of a cent).` : 'Only native USDC issued by Circle. The gift stays on this network: it is accepted here too.' }));
     const grid = el('div', { class: 'gc-nets' });
     for (const n of networks) {
       const has = draft.recipient?.wallets.some((w) => w.network === n.family);
@@ -587,11 +614,11 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       b.append(el('strong', { text: n.name }), el('small', { text: !n.enabled ? (n.reason ?? 'Not available') : !has ? `@${draft.recipient?.username} has no ${n.family === 'evm' ? 'Ethereum-style' : 'Solana'} wallet on Aretia` : n.testnet ? 'Test network' : 'Available' }));
       grid.append(b);
     }
-    body.append(grid);
+    if (usable.length !== 1) body.append(grid);
     if (!draft.network) return;
     const n = draft.network;
     const wallet = el('div', { class: 'gc-walletbox' });
-    body.append(el('h3', { class: 'gc-h3', text: 'Paying from' }), wallet);
+    body.append(...(usable.length === 1 ? [] : [el('h3', { class: 'gc-h3', text: 'Paying from' })]), wallet);
     const cont = nextBtn('Continue', false, () => go({ kind: 'send', step: 4 }));
     body.append(cont);
     const mineOnFamily = (session?.profile.wallets ?? []).filter((w) => w.network === n.family).map((w) => (n.family === 'evm' ? w.address.toLowerCase() : w.address));
@@ -623,10 +650,24 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         const w = await import('./wallet.js');
         draft.balance = n.family === 'evm' ? await w.evmUsdcBalance(n, address) : await w.solUsdcBalance(n, address);
         const fee = n.family === 'evm' ? await w.evmFeeWei(n, 180_000n) : null;
-        draft.fee = n.family === 'evm' ? (fee === null ? 'Shown by your wallet' : `About ${(Number(fee) / 1e18).toPrecision(2)} in network coin (approval + gift)`) : 'About 0.003 SOL (record and vault rent, mostly returned when the gift ends)';
-        const enough = draft.balance >= (units() ?? 0n) + feeOf(units() ?? 0n);
-        wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC`));
-        if (!enough) wallet.append(el('p', { class: 'gc-error', text: `Not enough USDC. You pay $${formatUsdc(units()! + feeOf(units()!))} in total.` }));
+        const usdcGas = gasInUsdc(n);
+        draft.fee = n.family === 'evm' ? (fee === null ? 'Shown by your wallet' : usdcGas ? `About $${(Number(fee) / 1e18).toFixed(3)} in USDC` : `About ${(Number(fee) / 1e18).toPrecision(2)} in network coin (approval + gift)`) : 'About 0.003 SOL (record and vault rent, mostly returned when the gift ends)';
+        // On Arc the network fee comes out of the same USDC: keep room for it (with margin), and give a recipient with no USDC on
+        // Arc a little, so they can accept without first finding USDC themselves.
+        draft.gasUnits = usdcGas ? ((fee ?? 5_000_000_000_000_000n) * 3n) / 1_000_000_000_000n + 1n : 0n;
+        draft.tipUnits = 0n;
+        if (usdcGas) {
+          const rw = draft.recipient!.wallets.find((x) => x.network === n.family)!;
+          const theirs = await w.evmUsdcBalance(n, rw.address).catch(() => 0n);
+          if (theirs < RECIPIENT_GAS_UNITS) draft.tipUnits = RECIPIENT_GAS_UNITS;
+        }
+        const total = (units() ?? 0n) + feeOf(units() ?? 0n) + draft.tipUnits;
+        const enough = draft.balance >= total + draft.gasUnits;
+        wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC on ${n.name}`));
+        if (!enough) {
+          wallet.append(el('p', { class: 'gc-error', text: `Not enough USDC on ${n.name}. You pay $${formatUsdc(total)} in total, plus a network fee of under a cent.` }));
+          if (usdcGas) wallet.append(el('p', { class: 'gc-hint', text: `Add USDC on ${n.name} to ${short(address)}: withdraw USDC from an exchange choosing the ${n.name} network, or move USDC you hold on another network to ${n.name} with Circle's bridge. It is the same address you use on Ethereum.` }));
+        }
         cont.disabled = !enough;
       } catch {
         wallet.replaceChildren(el('p', { class: 'gc-error', text: `Your USDC on ${n.name} could not be read. Try again.` }), btn('Try again', 'gc-btn gc-btn--line', () => void settle(address)));
@@ -702,7 +743,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       el('div', { class: 'gc-kvs' },
         line('Recipient', `@${draft.recipient!.username}`), line('Recipient wallet', short(rw.address)), line('Gift amount', `$${formatUsdc(u)}`), line('Asset', 'USDC'), line('Network', n.name),
         line('Message', draft.message || '—'), line('Expires', `${dateText(Date.now() + draft.expiryDays * 86_400_000)} (${draft.expiryDays} days)`),
-        line('You pay', `$${formatUsdc(u + feeOf(u))}`), line('Paying from', short(draft.senderAddress!)),
+        ...(draft.tipUnits > 0n ? [line('So they can accept', `$${formatUsdc(draft.tipUnits)} USDC for their network fee`)] : []),
+        line('You pay', `$${formatUsdc(u + feeOf(u) + draft.tipUnits)}`), line('Paying from', short(draft.senderAddress!)),
       ),
       el('p', { class: 'gc-note', text: 'Your USDC will be locked in the Aretia GiftCard smart contract once you confirm. The recipient gets the full gift amount. If it is declined, cancelled or expires, you get everything back.' }),
       ...(n.testnet ? [el('p', { class: 'gc-note', text: 'This is a test network: test USDC only.' })] : []),
@@ -740,7 +782,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     busy = true;
     const n = draft.network!;
     const u = units()!;
-    progress.splice(0, progress.length, ...(n.family === 'evm' ? ['Preparing your gift', 'Approve exactly this amount of USDC', 'Lock the USDC in the GiftCard contract', 'Confirming on-chain'] : ['Preparing your gift', 'Lock the USDC in the GiftCard program', 'Confirming on-chain']).map((label) => ({ label, state: 'todo' as const })));
+    const tip = n.family === 'evm' ? draft.tipUnits : 0n;
+    progress.splice(0, progress.length, ...(n.family === 'evm' ? ['Preparing your gift', 'Approve exactly this amount of USDC', 'Lock the USDC in the GiftCard contract', 'Confirming on-chain', ...(tip > 0n ? [`Send $${formatUsdc(tip)} so @${draft.recipient!.username} can accept`] : [])] : ['Preparing your gift', 'Lock the USDC in the GiftCard program', 'Confirming on-chain']).map((label) => ({ label, state: 'todo' as const })));
     go({ kind: 'progress' });
     try {
       setProgress(0, 'doing');
@@ -764,6 +807,15 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         setProgress(3, 'doing', 'Waiting for the network to confirm it. This can take a minute.');
         gift = (await api.funding(d.giftId, { tx: hash })).gift;
         if (gift.status === 'funding') gift = await untilSettled(d.giftId, ['funding']);
+        if (tip > 0n && gift.status !== 'failed') {
+          setProgress(3, 'done');
+          setProgress(4, 'doing', `Confirm $${formatUsdc(tip)} USDC in your wallet: it lets @${draft.recipient!.username} pay the tiny network fee to accept.`);
+          try {
+            await w.evmSend(n, evmTransfer(s.sender, n.usdc!, s.recipient, tip, n.chainId!));
+          } catch {
+            // The gift itself is safe; the recipient can still accept once they hold a little USDC on this network.
+          }
+        }
       } else {
         setProgress(1, 'doing', 'Confirm the gift in your wallet.');
         const id = BigInt(s.chainGiftId!);

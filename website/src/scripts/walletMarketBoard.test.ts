@@ -20,12 +20,13 @@ describe('pickFourth', () => {
     expect(pickFourth([row('robinhood', 'A')], 'base')).toBe('robinhood');
     expect(pickFourth([], 'base')).toBe('base');
     expect(pickFourth([row('base', 'A'), row('robinhood', 'B')], 'robinhood')).toBe('robinhood');
+    expect(pickFourth([row('polygon', 'A')], 'robinhood')).toBe('polygon');
   });
 });
 
 describe('what the board asks for', () => {
   it('reads every network on its own, 100 tokens a page', () => {
-    expect([...BOARD_CHAINS]).toEqual(['solana', 'ethereum', 'bnb', 'robinhood']);
+    expect([...BOARD_CHAINS]).toEqual(['solana', 'ethereum', 'bnb', 'base', 'polygon', 'robinhood']);
     expect(BOARD_PAGE_SIZE).toBe(100);
   });
 });

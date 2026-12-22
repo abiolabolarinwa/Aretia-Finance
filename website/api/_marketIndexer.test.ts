@@ -393,6 +393,23 @@ describe('trades for the chart table, from the index', () => {
     expect(rows![0]!.quoteAmount).toBeGreaterThan(0);
   });
 
+  it('gives a pool quoted in the chain coin a dollar value at the coin price of each trade time, from its dollar pool', async () => {
+    const { store, now } = await seeded();
+    await store.updatePool(`bnb:${POOL}`, { quote: WBNB });
+    const p = (await store.getPools([`bnb:${POOL}`])).get(`bnb:${POOL}`)!;
+    const plain = await miTrades({ chain: 'bnb', pool: POOL, token: 'base', env, fetchImpl: nofetch, now }, store);
+    // WBNB / USDT, the chain's pinned dollar pool, at $600 shortly before every trade.
+    const REF = '0x16b9a82891338f9ba80e2d6970fdda79d1eb0dae';
+    await store.insertPool({ ...p, key: `bnb:${REF}`, address: REF, base: WBNB, quote: USDT });
+    const first = Math.min(...plain!.map((t) => t.t / 1000));
+    await store.putTrades(p.adapterId, [{ chain: 'bnb', pool: REF, id: '0xref:0', block: 1, blockHash: '0x1', time: first - 60, side: 'buy', baseAmount: '1', quoteAmount: '600', price: '600', maker: '0x' + '1'.repeat(40) }]);
+    resetMiCache();
+    const rows = await miTrades({ chain: 'bnb', pool: POOL, token: 'base', env, fetchImpl: nofetch, now }, store);
+    const r = rows![0]!;
+    expect(r.usd).toBeCloseTo(r.quoteAmount * 600, 6);
+    expect(r.priceUsd).toBeCloseTo((r.quoteAmount / r.tokenAmount) * 600, 3);
+  });
+
   it('answers null when its indexer has stopped or fallen behind, so the table is not days older than the chart', async () => {
     const { store, now } = await seeded();
     const fresh = await miTrades({ chain: 'bnb', pool: POOL, token: 'base', env, fetchImpl: nofetch, now }, store);

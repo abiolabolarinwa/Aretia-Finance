@@ -301,7 +301,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const doSell = async (): Promise<void> => {
     const shown = quoteNow()!;
     // The token's network has to be paid in its own coin; if there is none, a little is bought from the dollars held anywhere.
-    await ensureCoin(trader, dest, moneyFor(o.held, dest), say);
+    await ensureCoin(trader, dest, moneyFor(o.held, dest), say, false, o.mint);
     if (Date.now() - state.pricedAt > STALE_MS) {
       const change = await renew();
       if (change === null || change < 0.99) throw new Error(moved);

@@ -324,7 +324,7 @@ async function coinOrder(t: Trader, from: MoveSource, dest: number, want: bigint
   }
 }
 /** Buys a little coin for a network from any other money, and waits until it is there. */
-export async function ensureCoin(t: Trader, chainId: number, money: readonly Money[], say: Say, approvalOnly = false): Promise<void> {
+export async function ensureCoin(t: Trader, chainId: number, money: readonly Money[], say: Say, approvalOnly = false, sellToken?: string): Promise<void> {
   const src = PAY_SOURCES.find((m) => m.chainId === chainId)!;
   const g = await gasState(chainId, t.evmUser, true);
   if (!g || g.ready || (approvalOnly && g.approved)) return;
@@ -365,6 +365,12 @@ export async function ensureCoin(t: Trader, chainId: number, money: readonly Mon
     const b = (await res.json().catch(() => null)) as { hash?: string } | null;
     // It pays for the approval only, so the check below (a whole trade) does not apply.
     if (res.ok && b?.hash && (await mined(src, b.hash))) return;
+  }
+  // Selling a BNB Chain token with no BNB and no other money (owner 2026-12-22): Aretia sends the BNB for the sale.
+  if (!sent && !approvalOnly && sellToken && chainId === BNB) {
+    const res = await fetch('/api/bnb-gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ user: t.evmUser, token: sellToken }) });
+    const b = (await res.json().catch(() => null)) as { hash?: string } | null;
+    if (res.ok && b?.hash && (await mined(src, b.hash))) sent = true;
   }
   if (!sent) throw new Error(`This needs a little ${src.native} on ${src.name} for the network fee, and there is no other money in your balance to get it from. Add some USDC on any other network, or a little ${src.native}. Nothing was sent.`);
   for (let i = 0; i < 12; i++) {

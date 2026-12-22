@@ -25,7 +25,7 @@ import { trackEvmPool, type TrackResult } from '../src/swings/mi/track.js';
 import { trackSolanaPool } from '../src/swings/mi/solana/track.js';
 import { isOriginAllowed } from './_rpcProxy.js';
 import { nativeUsdReader } from '../src/swings/mi/reference.js';
-import { convertRowsToUsd, fillReferenceGaps, loadQuoteReference } from '../src/swings/mi/quoteReference.js';
+import { convertRowsToUsd, fillReferenceGaps, loadQuoteReference, MAX_REFERENCE_AGE_S, referencePriceAt } from '../src/swings/mi/quoteReference.js';
 import { solUsdReader } from '../src/swings/mi/solana/engine.js';
 import type { MiStore } from '../src/swings/mi/store.js';
 import { MiMissingTableError, SupabaseMiStore } from '../src/swings/mi/supabaseStore.js';
@@ -332,6 +332,38 @@ export function invertRows(rows: readonly CandleRow[]): CandleRow[] {
  * paused, it is quoted in something other than a dollar stablecoin so no dollar value is known, or it has no stored trade), so the caller
  * reads its usual source. Never throws.
  */
+/** The quote coin's dollar price at each trade already worked out (by trade id), so the table's refresh every few seconds reads only new trades. */
+const tradeQuoteUsd = new Map<string, number>();
+const MAX_TRADE_PRICES = 20_000;
+
+/**
+ * Dollars per whole quote coin (SOL, WBNB, WETH) at the time of each trade, from the coin's own dollar pool in the index: the same reference
+ * the charts use for their dollar candles. A trade with no reference trade within two hours of it gets none (the table shows a dash).
+ */
+async function quoteUsdAtTrades(store: MiStore, chain: MiChain, quote: string, rows: readonly { id: string; time: number }[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const todo = rows.filter((r) => {
+    const known = tradeQuoteUsd.get(`${chain}:${r.id}`);
+    if (known !== undefined) out.set(r.id, known);
+    return known === undefined;
+  });
+  if (todo.length === 0) return out;
+  const times = todo.map((r) => r.time);
+  const from = Math.min(...times);
+  const to = Math.max(...times);
+  let ref = await loadQuoteReference(store, chain, quote, from - MAX_REFERENCE_AGE_S, to);
+  if (!ref) return out;
+  ref = await fillReferenceGaps(store, chain, ref, times);
+  if (tradeQuoteUsd.size > MAX_TRADE_PRICES) tradeQuoteUsd.clear();
+  for (const r of todo) {
+    const usd = referencePriceAt(ref.points, r.time);
+    if (usd === null || !Number.isFinite(usd) || usd <= 0) continue;
+    out.set(r.id, usd);
+    tradeQuoteUsd.set(`${chain}:${r.id}`, usd);
+  }
+  return out;
+}
+
 export async function miTrades(input: { chain: string; pool: string; token: 'base' | 'quote'; env: { SUPABASE_URL?: string; SUPABASE_SERVICE_ROLE_KEY?: string }; fetchImpl: typeof fetch; now: number }, storeOverride?: MiStore): Promise<Trade[] | null> {
   if (!isMiChain(input.chain)) return null;
   const pool = input.chain === 'solana' ? input.pool : input.pool.toLowerCase();
@@ -346,10 +378,11 @@ export async function miTrades(input: { chain: string; pool: string; token: 'bas
     const health = await store.getHealth(p.adapterId);
     if (!health || health.lastSuccessAt === null || input.now - health.lastSuccessAt > INDEX_FRESH_MS) return null;
     const quote = chainConfig(chain).quoteTokens.find((x) => x.address === p.quote);
-    // A dollar-quoted pool gives a dollar value and price. A pool quoted in the chain's own coin has no dollar value that was true at the time of
-    // each trade, so those columns are left empty (null) rather than converted at today's rate.
+    // A dollar-quoted pool gives a dollar value and price. A pool quoted in the chain's own coin (SOL, WBNB, WETH) is converted at that coin's
+    // dollar price when each trade happened (owner 2026-12-22: the USD column was empty), never at today's rate.
     const dollar = quote?.role === 'usd';
     const rows = await store.recentTrades(chain, pool, 100);
+    const atTrade = dollar ? new Map<string, number>() : await quoteUsdAtTrades(store, chain, p.quote, rows).catch(() => new Map<string, number>());
     const out: Trade[] = [];
     for (const t of rows) {
       const baseAmount = unitsToNumber(parseRaw(t.baseAmount) ?? 0n, p.baseDecimals);
@@ -360,10 +393,10 @@ export async function miTrades(input: { chain: string; pool: string; token: 'bas
       out.push({
         t: t.time * 1000,
         kind: base ? t.side : t.side === 'buy' ? 'sell' : 'buy',
-        usd: dollar ? quoteAmount : Number.NaN,
+        usd: dollar ? quoteAmount : quoteAmount * (atTrade.get(t.id) ?? Number.NaN),
         tokenAmount: base ? baseAmount : quoteAmount,
         quoteAmount: base ? quoteAmount : baseAmount,
-        priceUsd: base && dollar ? price : null,
+        priceUsd: base ? (dollar ? price : atTrade.has(t.id) ? price * atTrade.get(t.id)! : null) : null,
         trader: t.maker,
         tx: t.id.split(':')[0] ?? t.id,
       });

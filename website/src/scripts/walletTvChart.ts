@@ -433,14 +433,18 @@ export function mountTvChart(
    * missing (owner 2026-12-22). Fewer than this many: every candle is fitted across the chart's width, once per chart.
    */
   const FIT_BELOW = 200;
+  const MIN_FIT = 20;
+  const NORMAL_BARS = 120;
   let fitted = false;
   function fitFew(w: TvWidget): void {
     const o = currentFeed?.opened?.();
-    if (fitted || !o || o.count >= FIT_BELOW) return;
+    // Only a history with enough candles to read as a chart; one or two candles keep their normal width (never one huge block).
+    if (fitted || !o || o.count >= FIT_BELOW || o.count < MIN_FIT || !o.step) return;
     fitted = true;
     const chart = w.activeChart();
     const to = Math.floor(Date.now() / 1000);
-    const from = Math.floor(o.first / 1000);
+    // At least NORMAL_BARS candle widths in view, so candles are never drawn wider than a normal chart's.
+    const from = Math.min(Math.floor(o.first / 1000), to - Math.floor((o.step / 1000) * NORMAL_BARS));
     void chart.setVisibleRange?.({ from: from - Math.max(60, (to - from) * 0.02), to }, { percentRightMargin: 5 })?.catch(() => undefined);
   }
   function offerZoom(w: TvWidget): void {
@@ -482,8 +486,46 @@ export function mountTvChart(
       })
       .catch(() => undefined);
   }
+  /**
+   * The page's market can be one Aretia's index has no trades for (AAVE on Polygon pointed at an empty AAVE/WETH pool, owner 2026-12-22),
+   * while the token trades in another market the index follows. Before any "no candles" message, the token's market with the newest
+   * trade is found and charted instead, once.
+   */
+  let triedOther = false;
+  async function otherMarket(): Promise<string | null> {
+    if (!o.target) return null;
+    try {
+      const r = await fetch(`/api/v1/tokens/${encodeURIComponent(o.chain)}/${encodeURIComponent(o.target)}`, { headers: { accept: 'application/json' } });
+      if (!r.ok) return null;
+      const j = (await r.json()) as { data?: { markets?: { address?: string; lastTradeAt?: string | null }[] } };
+      const here = o.pool.toLowerCase();
+      const best = (j.data?.markets ?? [])
+        .filter((m) => m.address && m.lastTradeAt && m.address.toLowerCase() !== here)
+        .sort((a, b) => Date.parse(b.lastTradeAt!) - Date.parse(a.lastTradeAt!))[0];
+      return best?.address ?? null;
+    } catch {
+      return null;
+    }
+  }
   function showStatus(w: TvWidget | null, s: ChartStatus): void {
     if (disposed) return;
+    if (s.kind !== 'ok' && !triedOther && o.target && library) {
+      triedOther = true;
+      const lib = library;
+      void otherMarket().then((pool) => {
+        if (!pool || disposed) return showStatus(w, s);
+        o.pool = pool;
+        restarts = 0;
+        try {
+          widget?.remove();
+        } catch {
+          // Already gone.
+        }
+        host.replaceChildren();
+        build(lib);
+      });
+      return;
+    }
     overlay?.remove();
     overlay = null;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -505,7 +547,7 @@ export function mountTvChart(
       el.style.cssText = 'position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;font:14px/1.45 system-ui,sans-serif;color:var(--tvc-text);background:var(--tvc-veil)';
       const text = host.ownerDocument.createElement('div');
       text.style.maxWidth = '420px';
-      text.textContent = s.kind === 'empty' ? (s.message ?? 'No candles yet for this market.') : retryable ? 'The price services did not answer. Trying again in a few seconds…' : 'No price service answered, so there are no candles to draw right now. The trades below are still live.';
+      text.textContent = s.kind === 'empty' ? (s.message ?? 'No candles yet for this market.') : retryable ? 'Loading the chart…' : 'No trades recorded for this market yet. The price above is live.';
       el.append(text);
       if (!retryable) {
         const b = host.ownerDocument.createElement('button');

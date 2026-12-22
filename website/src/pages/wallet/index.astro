@@ -5537,6 +5537,10 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .nav-assets__row { padding: 6px 8px; }
     .nav-assets__signout { margin-top: 8px; min-height: 38px; font-size: 14px; }
     .nav-assets__link { display: grid; gap: 1px; padding: 9px 10px; text-align: left; font: inherit; color: var(--color-strong); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+    .nav-assets__link--acct { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .nav-assets__accttext { display: grid; gap: 1px; }
+    .nav-assets__accttext > span { display: none; }
+    .nav-assets__acctval { font-variant-numeric: tabular-nums; }
     .nav-assets__link strong { font-size: 14px; }
     .nav-assets__link span { font-size: 12px; color: var(--color-muted); }
     .nav-assets__link:hover { background: var(--ap-fill, var(--color-bg-alt)); }
@@ -6007,6 +6011,11 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   [data-page] .wtb__get, [data-page] .wtb__bals { margin-top: 10px; }
   [data-page] .wtb__get { --wtb-c: inherit; }
   [data-page][data-side] .wapp__swap-get { display: none; }
+  [data-page][data-side] .wapp__swap-amount, [data-page][data-side] .wapp__swap-dollar { font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+  [data-page][data-side] .wapp__swap-dollar { display: none; }
+  [data-page][data-side][data-simple] .wapp__swap-main::after { content: 'USD'; margin-left: auto; font-size: 14px; font-weight: 700; color: var(--color-strong); }
+  [data-page][data-side] .wapp__swap-amount::placeholder { color: var(--color-ink-soft, #64748b); }
+  [data-page][data-side] .wapp__swap-more { display: none !important; }
   .wtb__bals { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 13px; }
   .wtb__bal { text-align: right; font-weight: 600; color: var(--color-strong); font-variant-numeric: tabular-nums; }
   .wtb__get .wtb__get-main { margin-left: auto; }

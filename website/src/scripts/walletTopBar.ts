@@ -145,21 +145,26 @@ export function initTopBar(): void {
     setOpen(false);
     document.querySelector<HTMLButtonElement>(`#wapp-nav [data-nav="${key}"]`)?.click();
   };
+  /** The amount beside each account (owner 2026-12-22): Spot and Perps, filled in by paintAssets. */
+  const accountValue: Record<string, HTMLElement> = {};
   const section = (title: string, rows: [string, string, string][]): HTMLElement => {
     const s = el('div', 'nav-assets__sec');
     s.append(el('span', 'nav-assets__sectitle', title));
     for (const [key, label, sub] of rows) {
-      const b = el('button', 'nav-assets__link');
+      const b = el('button', 'nav-assets__link nav-assets__link--acct');
       b.type = 'button';
-      b.append(el('strong', '', label), el('span', '', sub));
+      const v = el('strong', 'nav-assets__acctval', '—');
+      accountValue[key] = v;
+      b.append(el('div', 'nav-assets__accttext'), v);
+      b.firstElementChild!.append(el('strong', '', label), el('span', '', sub));
       b.addEventListener('click', () => go(key));
       s.append(b);
     }
     return s;
   };
   const accounts = section('Accounts', [
-    ['dashboard', 'Wallet', 'Tokens on every network'],
-    ['perps', 'Perps account', 'Margin and open positions'],
+    ['dashboard', 'Spot', 'Tokens on every network'],
+    ['perps', 'Perps', 'Margin and open positions'],
   ]);
   const holdTitle = el('span', 'nav-assets__sectitle', 'Holdings');
   // Who this is: the person's mark and @username, as on the account card (copied from it, so it follows a new username).
@@ -241,6 +246,11 @@ export function initTopBar(): void {
   const paintAssets = (): void => {
     const all = currentAssets();
     const hide = document.documentElement.hasAttribute('data-hide-balance');
+    const sum = (perps: boolean): number => (all ?? []).reduce((t, a) => t + ((a.where === 'Perps') === perps && a.value !== null && Number.isFinite(a.value) ? a.value : 0), 0);
+    for (const [key, perps] of [['dashboard', false], ['perps', true]] as const) {
+      const v = accountValue[key];
+      if (v) v.textContent = all === null ? '—' : hide ? '••••' : money(sum(perps));
+    }
     if (all === null) {
       list.replaceChildren(el('p', 'nav-assets__empty', 'Loading your assets…'));
       return;

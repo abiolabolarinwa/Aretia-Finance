@@ -146,7 +146,7 @@ export interface TvDatafeed {
   /** Where the recent prices begin (see recentStart) and where all the history begins, in ms, for the candles read so far; null when there is no such zoom. */
   zoomRange?(): { recent: number; all: number; before: number } | null;
   /** The first candle the chart opened with (ms) and how many there were; null before the first load. */
-  opened?(): { first: number; count: number } | null;
+  opened?(): { first: number; count: number; step: number } | null;
 }
 
 /** Decimals for the price scale: enough for four significant digits, from $60,000 coins down to $0.0000004 ones. */
@@ -784,7 +784,11 @@ export function createPoolDatafeed(
 
   return {
     opened() {
-      return firstLoad.length > 0 ? { first: firstLoad[0]!.time, count: firstLoad.length } : null;
+      if (firstLoad.length === 0) return null;
+      // The candle width in ms: the smallest gap between two candles.
+      let step = Infinity;
+      for (let i = 1; i < firstLoad.length; i++) step = Math.min(step, firstLoad[i]!.time - firstLoad[i - 1]!.time);
+      return { first: firstLoad[0]!.time, count: firstLoad.length, step: Number.isFinite(step) && step > 0 ? step : 0 };
     },
     zoomRange() {
       const recent = recentStart(firstLoad);

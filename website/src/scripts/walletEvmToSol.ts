@@ -175,41 +175,60 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     box.append(tabs);
   }
 
-  // What there is to trade with, always in view.
+  // Laid out like Bybit's spot ticket (owner 2026-12-22): balance with a + to add funds, one Value field, a 0–100% slider, what you get, one button.
   const head = el('div', 'wtb__head');
   const have = el('span', 'wtb__have');
-  head.append(el('span', 'wtb__label', sell ? `Sell ${o.symbol}` : `Buy ${o.symbol}`), have);
+  const add = el('button', 'wtb__add', '+');
+  add.type = 'button';
+  add.title = 'Add funds';
+  add.setAttribute('aria-label', 'Add funds');
+  add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
+  head.append(el('span', 'wtb__label', sell ? `${o.symbol} balance` : 'Available balance'), el('span', 'wtb__have-wrap'));
+  head.lastElementChild!.append(have, ...(sell ? [] : [add]));
 
   const field = el('label', 'wtb__field');
   const input = el('input', 'wtb__input');
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.enterKeyHint = 'go';
-  input.placeholder = '0';
+  input.placeholder = 'Value';
   input.setAttribute('aria-label', sell ? `Dollars of ${o.symbol} to sell` : 'Amount in dollars');
   input.value = state.text;
   const sub = el('span', 'wtb__sub');
-  field.append(el('span', 'wtb__cur', '$'), input, sub);
+  field.append(input, el('span', 'wtb__unit', 'USD'), sub);
 
-  // One tap fills the amount and prices it at once: dollars to buy, a share of the holding to sell.
-  const chips = el('div', 'wtb__chips');
-  chips.setAttribute('role', 'group');
-  chips.setAttribute('aria-label', sell ? 'Sell part of what you hold' : 'Fill in a round amount');
+  // A share of what there is, by dragging or a tap on one of the five stops.
+  const chips = el('div', 'wtb__slide');
+  const range = el('input', 'wtb__range');
+  range.type = 'range';
+  range.min = '0';
+  range.max = '100';
+  range.step = '1';
+  range.setAttribute('aria-label', sell ? `Share of your ${o.symbol} to sell` : 'Share of your balance to spend');
+  const marks = el('div', 'wtb__marks');
+  for (const v of [0, 25, 50, 75, 100]) {
+    const m = el('button', 'wtb__mark');
+    m.type = 'button';
+    m.style.left = `${v}%`;
+    m.setAttribute('aria-label', `${v}%`);
+    m.addEventListener('click', () => pick(v));
+    marks.append(m);
+  }
+  const ends = el('div', 'wtb__ends');
+  ends.append(el('span', '', '0'), el('span', 'wtb__pct'), el('span', '', '100%'));
+  chips.append(marks, range, ends);
+  const pick = (v: number): void => {
+    if (v <= 0) return fill('', 0);
+    const all = sell ? sellUsd : maxUsd;
+    fill(v >= 100 ? maxUsd.toFixed(2) : Math.max(0, Math.floor(all * v) / 100).toFixed(2), v);
+  };
+  range.addEventListener('input', () => {
+    state.chip = Number(range.value);
+    range.style.setProperty('--p', `${range.value}%`);
+    (ends.children[1] as HTMLElement).textContent = `${range.value}%`;
+  });
+  range.addEventListener('change', () => pick(Number(range.value)));
   const chipButtons: { v: number; b: HTMLButtonElement }[] = [];
-  for (const v of sell ? SELL_SHARES : BUY_AMOUNTS) {
-    const b = el('button', 'wtb__chip', sell ? (v === 100 ? 'Max' : `${v}%`) : `$${v}`);
-    b.type = 'button';
-    b.addEventListener('click', () => (sell ? fill(v === 100 ? maxUsd.toFixed(2) : ((sellUsd * v) / 100).toFixed(2), v) : fill(String(v), v)));
-    chipButtons.push({ v, b });
-    chips.append(b);
-  }
-  if (!sell) {
-    const b = el('button', 'wtb__chip', 'Max');
-    b.type = 'button';
-    b.addEventListener('click', () => fill(maxUsd.toFixed(2), -1));
-    chipButtons.push({ v: -1, b });
-    chips.append(b);
-  }
 
   const get = el('div', 'wtb__get');
   get.setAttribute('aria-live', 'polite');
@@ -242,12 +261,21 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const p = planNow();
     const ready = sell ? !!q : !!p && p.length > 0;
     have.textContent = sell
-      ? !state.bal ? `You hold ${usd(sellUsd)}` : `You hold ${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ${usd(sellUsd)}`
-      : `${usd(maxUsd)} available`;
+      ? !state.bal ? usd(sellUsd) : `${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ${usd(sellUsd)}`
+      : `${maxUsd.toFixed(2)} USD`;
     have.classList.toggle('is-short', over);
     // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
     const u = sell ? units() : null;
     sub.textContent = sell && u ? `≈ ${tokenAmount(formatUnits(u, o.decimals, 6))} ${o.symbol}` : '';
+    {
+      const all = sell ? sellUsd : maxUsd;
+      const pct = state.chip !== null && state.text !== '' ? state.chip : all > 0 ? Math.min(100, Math.round((d / all) * 100)) : 0;
+      if (document.activeElement !== range) range.value = String(pct);
+      range.style.setProperty('--p', `${range.value}%`);
+      range.disabled = working() || all <= 0;
+      (ends.children[1] as HTMLElement).textContent = d > 0 ? `${range.value}%` : '';
+      marks.querySelectorAll<HTMLElement>('.wtb__mark').forEach((m, i) => m.classList.toggle('is-on', i * 25 <= Number(range.value)));
+    }
     for (const { v, b } of chipButtons) {
       b.classList.toggle('is-on', state.chip === v && state.text !== '');
       b.disabled = working();
@@ -361,6 +389,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   /** Puts an amount in the box and prices it at once. */
   function fill(text: string, chip: number | null): void {
     if (working()) return;
+    if (text === '' && state.text === '') return draw();
     state.text = input.value = text;
     state.chip = chip;
     price(0);

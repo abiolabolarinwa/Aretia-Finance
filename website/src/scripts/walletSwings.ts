@@ -87,7 +87,8 @@ import { WRAPPED_NATIVE } from '../swings/dex/entries.js';
 import { bestPayWith, totalOf, type HeldRow } from '../swings/balance/payWith.js';
 import { oneTap } from './walletOneTap.js';
 import { EMAIL_WALLET_NAME } from './walletEmailCore.js';
-import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
+import { friendlyBlocker } from './walletFriendly.js';
+import { evmToSolanaPanel, tokenAmount, type Eip1193Request } from './walletEvmToSol.js';
 import { dollarsHeld, type LocalOrder } from './walletOneBalance.js';
 import { crossBuyAvailable } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
@@ -2114,7 +2115,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // The simple buy says what the amount buys in one line instead of the receive box (hidden by the page's CSS).
     // Bybit's "Buying amount" row on a token page, always in view.
     if (onPage && s.to && !swapPanel.hasAttribute('data-onebox') && !swapPanel.hasAttribute('data-nothing')) {
-      const v = estimate === '…' ? 'Getting the best price…' : `${estimate === '0.0' ? '0' : estimate} ${s.to.symbol}`;
+      const v = estimate === '…' ? 'Getting the best price…' : `${estimate === '0.0' ? '0' : tokenAmount(estimate.replace(/,/g, ''))} ${s.to.symbol}`;
       card.append(el('div', { class: `wtb__get${estimate === '…' ? ' is-loading' : ''}` }, [el('span', { class: 'wtb__get-k', text: pageSell ? 'Selling for' : 'Buying amount' }), el('span', { class: 'wtb__get-main', text: v })]));
     } else if ((simple || onPage) && s.to && (reading || estimate !== '0.0')) card.append(el('p', { class: 'wapp__swap-get', text: estimate === '…' ? 'Getting the price…' : `You get ≈ ${estimate} ${s.to.symbol}` }));
     swapPanel.toggleAttribute('data-simple', simple);
@@ -2137,7 +2138,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (ready && s.prepared) {
       const offer = s.gasOffer;
       const blockers = offer ? s.prepared.simulation.blockers : [...s.prepared.simulation.blockers, ...s.extraBlockers];
-      for (const b of blockers) card.append(banner('warn', b));
+      for (const b of new Set(blockers.map(friendlyBlocker))) card.append(banner('warn', b));
       if (offer && s.prepared.simulation.blockers.length === 0) card.append(gasOfferBox(offer));
     }
     // The best route failed its checks. Another one may exist, but it is only offered, never used automatically.

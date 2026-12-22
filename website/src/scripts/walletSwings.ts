@@ -1538,8 +1538,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       shortOfMoney = known && crossKnown;
       // Like FOMO (owner 2026-12-22): only what there is to spend, and the main button says "Insufficient balance". No long note and no
       // Add money here: "Add funds" is in the top bar. Dollars on every network, not this network's balance alone.
-      row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: known && crossKnown ? `$${dollarsHeld(held).toFixed(2)} available` : 'Reading your balance…' })]));
-      return row;
+      // On a token page the Bybit layout below shows it instead: Available balance, the slider, Insufficient balance (owner 2026-12-22).
+      if (!onPage) {
+        row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: known && crossKnown ? `$${dollarsHeld(held).toFixed(2)} available` : 'Reading your balance…' })]));
+        return row;
+      }
     }
     // On a token page (Solana tokens, small holdings): Bybit's layout like the trade box (owner 2026-12-22): Available balance above, a 0–100% slider.
     if (onPage && bal !== null) {
@@ -2074,7 +2077,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     swapPanel.removeAttribute('data-onebox');
     // The Swap page gets the same clean look, keeping both token choices and the switch (owner 2026-12-18).
     swapPanel.toggleAttribute('data-flat', !onPage);
-    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
+    const amount = el('input', { class: 'wapp__swap-amount', attrs: { inputmode: 'decimal', placeholder: onPage ? (pageSell ? 'Quantity' : 'Value') : simple ? '0' : '0.0', autocomplete: 'off', 'aria-label': simple ? 'Amount in dollars' : 'Amount to pay' } });
     amount.value = s.amount;
     amount.addEventListener('input', () => {
       s.amount = amount.value;
@@ -2176,7 +2179,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const feeCoin = gasFreeFeeCoin();
     if (lowGas && gasFree && feeCoin) {
       // Gas-free (src/swings/solana/sponsor.ts): Aretia pays the SOL fee, paid back in the coin being spent, or on a sell in the USDC/USDT it gives.
-      card.append(banner('info', `No SOL needed · network fee paid in ${feeCoin.symbol} (about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)})`));
+      if (!onPage) card.append(banner('info', `No SOL needed · network fee paid in ${feeCoin.symbol} (about $${(Number(gasFree.charge.baseUnits) / 1e6).toFixed(2)})`));
     } else if (lowGas && !s.error && !/Add a little SOL/.test(card.textContent ?? '')) {
       // Said once: the card may already carry the same reason above the button.
       card.append(banner('warn', 'Add a little SOL (about 0.01) to pay the network fee.'));

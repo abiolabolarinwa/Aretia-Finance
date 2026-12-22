@@ -4377,6 +4377,11 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-hrow__name { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .wapp-hrow__name strong { overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .wapp-hrow__px { font-size: 13.5px; color: var(--color-muted); font-family: var(--font-numbers); font-variant-numeric: tabular-nums; }
+  .wapp-hrow__pnl { font-weight: 600; }
+  .wapp-hrow__pnl.is-up { color: var(--color-up); }
+  .wapp-hrow__pnl.is-down { color: var(--color-down, #ef4444); }
+  .wapp-table tr.is-link { cursor: pointer; }
+  .wapp-table tr.is-link:active { background: var(--ap-fill, rgba(127, 127, 127, 0.12)); }
   @media (max-width: 720px) {
     .wapp-dash__holdings .wapp-table tr { padding: 10px 0; border-bottom: 0; }
     .wapp-dash__holdings .wapp-table td:nth-child(4) { font-size: 16px; font-weight: 600; }

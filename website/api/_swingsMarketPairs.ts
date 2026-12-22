@@ -3,7 +3,9 @@
  * shape of DexScreener's /tokens/v1 list so the wallet's existing readers keep working. No outside price service is asked.
  */
 import { overLimit } from './_rpcProxy.js';
-import { isMiChain, type MiChain } from '../src/swings/mi/chains.js';
+import { chainConfig, isMiChain, type MiChain } from '../src/swings/mi/chains.js';
+import { loadQuoteReference } from '../src/swings/mi/quoteReference.js';
+import { storeFor } from './_marketIndexer.js';
 import { postgrestReader } from '../src/swings/mi/marketList.js';
 import { supabaseBase, supabaseHeaders } from '../src/swings/tokens/supabaseAuth.js';
 import { fetchIndexPools } from '../src/swings/launchbox/indexMarkets.js';
@@ -49,6 +51,21 @@ export async function handleMarketPairs(input: TokensInput): Promise<TokensOutpu
       fdv: m.capUsd ?? undefined,
       source: 'aretia-index',
     }));
+    // The coins pools are priced in (USDT, USDC, WBNB, WETH) are almost never a pool's first token, so the search above finds none of
+    // them and a wallet's BNB, USDT or USDC had no dollar value (owner 2026-12-22). Dollar coins are a dollar; the network's own coin is
+    // priced from its deepest dollar pool's latest stored trade, the same reference the charts use.
+    const missing = addrs.filter((a) => !map.has(chain === 'solana' ? a : a.toLowerCase()));
+    const quotes = chainConfig(chain).quoteTokens;
+    const store = missing.length > 0 ? storeFor(env, input.fetchImpl, () => input.now) : null;
+    const nowSec = Math.floor(input.now / 1000);
+    for (const a of missing) {
+      const q = quotes.find((x) => (chain === 'solana' ? x.address === a : x.address.toLowerCase() === a.toLowerCase()));
+      if (!q) continue;
+      let price: number | null = q.role === 'usd' ? 1 : null;
+      if (price === null && store) price = (await loadQuoteReference(store, chain, q.address, nowSec - 7_200, nowSec + 60).catch(() => null))?.latest.price ?? null;
+      if (price === null || !(price > 0)) continue;
+      pairs.push({ chainId: chain === 'bnb' ? 'bsc' : chain, dexId: 'reference', url: '', pairAddress: '', baseToken: { address: a }, quoteToken: { address: '', symbol: 'USD' }, priceUsd: String(price), priceChange: { h24: undefined }, volume: { h24: undefined }, liquidity: { usd: 1e9 }, fdv: undefined, source: 'aretia-index' } as (typeof pairs)[number]);
+    }
     const body = JSON.stringify(pairs);
     if (cache.size > 2000) cache.clear();
     cache.set(key, { at: input.now, body });

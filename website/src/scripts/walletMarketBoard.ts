@@ -11,7 +11,7 @@ import { verifiedBadge } from '../lib/verifiedBadge.js';
 import { knownCap } from './walletMarketCap.js';
 import { addLongPress } from './walletPeek.js';
 
-export type FourthChain = 'base' | 'robinhood';
+export type FourthChain = 'base' | 'polygon' | 'robinhood';
 export interface BoardColumn {
   /** The network this column shows. */
   chain: ChainId;
@@ -24,13 +24,14 @@ export const FIXED_COLUMNS: readonly BoardColumn[] = [
   { chain: 'ethereum', title: 'Ethereum' },
   { chain: 'bnb', title: 'BNB Chain' },
 ];
-export const FOURTH_TITLES: Readonly<Record<FourthChain, string>> = { base: 'Base', robinhood: 'Robinhood' };
-export const FOURTH_CHOICES: readonly FourthChain[] = ['robinhood'];
+export const FOURTH_TITLES: Readonly<Record<FourthChain, string>> = { base: 'Base', polygon: 'Polygon', robinhood: 'Robinhood' };
+/** Base and Polygon joined the fourth column's switch (owner 2026-12-22), once the index read every pool on them. */
+export const FOURTH_CHOICES: readonly FourthChain[] = ['base', 'polygon', 'robinhood'];
 /** Column titles for every network a single board can show. */
 const ALL_TITLES: Readonly<Partial<Record<ChainId, string>>> = { solana: 'Solana', ethereum: 'Ethereum', bnb: 'BNB Chain', polygon: 'Polygon', base: 'Base', robinhood: 'Robinhood' };
 
 /** Every network the board can show, in the order it asks the index for them. */
-export const BOARD_CHAINS: readonly ChainId[] = ['solana', 'ethereum', 'bnb', 'robinhood'];
+export const BOARD_CHAINS: readonly ChainId[] = ['solana', 'ethereum', 'bnb', 'base', 'polygon', 'robinhood'];
 /** The index serves 100 tokens a page; the board reads two pages of each network, so a column starts with 100 or more. */
 export const BOARD_PAGE_SIZE = 100;
 /** A column holding fewer tokens than this from the tab itself is filled up with the network's most liquid ones (the tab's own may be filtered a little more afterwards). */
@@ -214,10 +215,10 @@ export function withPriceFirst(rows: readonly MarketRow[]): MarketRow[] {
   return [...rows.filter(full), ...rows.filter((r) => !full(r))];
 }
 
-/** Which fourth network to open on: the chosen one, unless it has nothing and the other has something. */
+/** Which fourth network to open on: the chosen one, unless it has nothing and another choice has something. */
 export function pickFourth(rows: readonly MarketRow[], chosen: FourthChain): FourthChain {
-  const other: FourthChain = chosen === 'base' ? 'robinhood' : 'base';
-  return columnRows(rows, chosen).length === 0 && columnRows(rows, other).length > 0 ? other : chosen;
+  if (columnRows(rows, chosen).length > 0) return chosen;
+  return FOURTH_CHOICES.find((c) => c !== chosen && columnRows(rows, c).length > 0) ?? chosen;
 }
 
 /** The key the live stream knows a row's pool by. */

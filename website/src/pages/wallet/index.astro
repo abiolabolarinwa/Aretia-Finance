@@ -6021,6 +6021,17 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   [data-page][data-side][data-simple] .wapp__swap-main::after { content: 'USD'; margin-left: auto; font-size: 14px; font-weight: 700; color: var(--color-strong); }
   [data-page][data-side] .wapp__swap-amount::placeholder { color: var(--color-ink-soft, #64748b); }
   [data-page][data-side] .wapp__swap-more { display: none !important; }
+  /* Compact: nothing wider than the card (owner 2026-12-22). */
+  [data-page][data-side] .wapp__swap-box, [data-page][data-side] .wapp__swap-main { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  [data-page][data-side] .wapp__swap-main .wapp__swap-amount { flex: 1 1 0; width: 0; min-width: 0; }
+  [data-page][data-side] .wapp__swap-main .wapp__token-btn { flex: none; max-width: 40%; overflow: hidden; }
+  [data-page] .wtb-card > .wapp__sub { display: none; }
+  .wtb__get { min-width: 0; }
+  .wtb__get-k { flex: none; white-space: nowrap; }
+  .wtb__get-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wtb__head { min-width: 0; }
+  .wtb__have { min-width: 0; }
+  [data-page][data-side] .wapp-banner, [data-page][data-side] .wapp__banner { overflow-wrap: anywhere; }
   .wtb__bals { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 13px; }
   .wtb__bal { text-align: right; font-weight: 600; color: var(--color-strong); font-variant-numeric: tabular-nums; }
   .wtb__get .wtb__get-main { margin-left: auto; }

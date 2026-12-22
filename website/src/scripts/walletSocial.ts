@@ -47,7 +47,7 @@ interface Trend {
 /** Wrapped coins and dollar coins: always busy, never news. */
 const MAJORS = new Set(['SOL', 'WSOL', 'ETH', 'WETH', 'BTC', 'WBTC', 'CBBTC', 'CIRBTC', 'BNB', 'WBNB', 'POL', 'WPOL', 'MATIC', 'WMATIC', 'USDC', 'USDT', 'USDC.E', 'DAI', 'USD1', 'FDUSD', 'USDE', 'PYUSD']);
 /** Networks whose top lists feed Social's trending (each asked on its own, so one network's copycats cannot fill the list). */
-const TREND_CHAINS = ['solana', 'ethereum', 'bnb', 'polygon'] as const;
+const TREND_CHAINS = ['solana', 'ethereum', 'bnb', 'base', 'polygon'] as const;
 
 export function cleanTrending(list: readonly Trend[], max = 6): Trend[] {
   const out: Trend[] = [];

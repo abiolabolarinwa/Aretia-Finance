@@ -70,8 +70,13 @@ const rpsOf = (v: string | undefined): number => {
 const CONFIRMATIONS: Readonly<Record<EvmMiChain, number>> = { ethereum: 12, bnb: 15, polygon: 64, base: 10, robinhood: 20 };
 const MAX_RANGE: Readonly<Record<EvmMiChain, number>> = { ethereum: 500, bnb: 250, polygon: 1000, base: 1000, robinhood: 4000 }; // Robinhood: 0.25 s blocks, and its node allows 30,000 blocks per getLogs (10,000,000 with an address filter)
 
-/** About six hours of blocks per chain (12 s, 0.45 s, 2 s, 2 s and 0.25 s blocks): how far behind a run may start before it skips ahead. */
-const MAX_LAG: Readonly<Record<EvmMiChain, number>> = { ethereum: 1_800, bnb: 48_000, polygon: 10_800, base: 10_800, robinhood: 86_400 };
+/**
+ * How far behind a run may start before it skips ahead. It must land inside what the free nodes still serve: publicnode refuses logs older
+ * than about 10,000 blocks as "archive" (measured on BNB Chain 2026-12-22: 10,000 back served, 12,000 refused). BNB was 48,000 (six hours),
+ * so after the 18 Dec outage every run skipped to a block no free node would read and the chain stood still for four days.
+ * Ethereum keeps six hours (1,800 blocks); BNB about 45 minutes; Polygon and Base about four and a half hours.
+ */
+const MAX_LAG: Readonly<Record<EvmMiChain, number>> = { ethereum: 1_800, bnb: 6_000, polygon: 8_000, base: 8_000, robinhood: 86_400 };
 
 const SOLANA_QUOTES: readonly QuoteToken[] = [
   { address: 'So11111111111111111111111111111111111111112', symbol: 'WSOL', decimals: 9, role: 'native' },

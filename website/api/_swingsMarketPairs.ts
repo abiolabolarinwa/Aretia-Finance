@@ -4,7 +4,7 @@
  */
 import { overLimit } from './_rpcProxy.js';
 import { chainConfig, isMiChain, type MiChain } from '../src/swings/mi/chains.js';
-import { loadQuoteReference } from '../src/swings/mi/quoteReference.js';
+import { latestQuotePrice } from '../src/swings/mi/quoteReference.js';
 import { storeFor } from './_marketIndexer.js';
 import { postgrestReader } from '../src/swings/mi/marketList.js';
 import { supabaseBase, supabaseHeaders } from '../src/swings/tokens/supabaseAuth.js';
@@ -62,7 +62,7 @@ export async function handleMarketPairs(input: TokensInput): Promise<TokensOutpu
       const q = quotes.find((x) => (chain === 'solana' ? x.address === a : x.address.toLowerCase() === a.toLowerCase()));
       if (!q) continue;
       let price: number | null = q.role === 'usd' ? 1 : null;
-      if (price === null && store) price = (await loadQuoteReference(store, chain, q.address, nowSec - 7_200, nowSec + 60).catch(() => null))?.latest.price ?? null;
+      if (price === null && store) price = await latestQuotePrice(store, chain, q.address, nowSec).catch(() => null);
       if (price === null || !(price > 0)) continue;
       pairs.push({ chainId: chain === 'bnb' ? 'bsc' : chain, dexId: 'reference', url: '', pairAddress: '', baseToken: { address: a }, quoteToken: { address: '', symbol: 'USD' }, priceUsd: String(price), priceChange: { h24: undefined }, volume: { h24: undefined }, liquidity: { usd: 1e9 }, fdv: undefined, source: 'aretia-index' } as (typeof pairs)[number]);
     }

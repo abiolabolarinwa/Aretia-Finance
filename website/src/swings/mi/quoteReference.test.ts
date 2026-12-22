@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convertRowsToUsd, fillReferenceGaps, findReferencePool, loadQuoteReference, MAX_REFERENCE_AGE_S, referencePriceAt } from './quoteReference.js';
+import { convertRowsToUsd, fillReferenceGaps, findReferencePool, latestQuotePrice, loadQuoteReference, MAX_REFERENCE_AGE_S, referencePriceAt } from './quoteReference.js';
 import { InMemoryMiStore } from './store.js';
 import { chainConfig } from './chains.js';
 import type { MiPool, MiTrade } from './types.js';
@@ -84,6 +84,12 @@ describe('the quote token reference price', () => {
     expect(referencePriceAt(filled.points, later)).toBe(2200);
     // Nothing to fill: the same reference back.
     expect(await fillReferenceGaps(store, 'base', filled, [later])).toBe(filled);
+  });
+
+  it('prices the quote coin now from its dollar pool’s latest trade, and gives none when that trade is too old', async () => {
+    const store = await seeded();
+    expect(await latestQuotePrice(store, 'base', WETH, T0 + 1000)).toBe(2100);
+    expect(await latestQuotePrice(store, 'base', WETH, T0 + 900 + MAX_REFERENCE_AGE_S + 1)).toBeNull();
   });
 
   it('uses the next dollar pool when the deepest one has no kept trades', async () => {

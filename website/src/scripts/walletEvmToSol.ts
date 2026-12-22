@@ -146,14 +146,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   // The Buy side on a token page always shows the Buy box, even with nothing to buy with: it then says "Insufficient balance" and
   // offers Add funds, never the Sell box (owner 2026-12-22). A Solana token keeps the full card, which can also spend SOL.
   const emptyBuy = o.mode === 'buy' && !canBuy && !toSol;
-  if (!canBuy && !canSell && !emptyBuy) return null;
+  // The same for the Sell side with none of the token (owner 2026-12-22): the Sell box, saying so, never the old card.
+  const emptySell = o.mode === 'sell' && !canSell && !!home && /^0x[0-9a-fA-F]{40}$/.test(o.mint);
+  if (!canBuy && !canSell && !emptyBuy && !emptySell) return null;
   if (o.mode) {
-    if (o.mode === 'buy' ? !canBuy && !emptyBuy : !canSell) return null;
+    if (o.mode === 'buy' ? !canBuy && !emptyBuy : !canSell && !emptySell) return null;
     if (state.mode !== o.mode) Object.assign(state, { text: '', chip: null, quote: null, plan: null, note: '', noteKind: '' });
     state.mode = o.mode;
   }
   if (!canBuy && !emptyBuy) state.mode = 'sell';
-  if (!canSell) state.mode = 'buy';
+  if (!canSell && !emptySell) state.mode = 'buy';
   const sell = state.mode === 'sell';
   const src: MoveSource | null = home;
   const dollar = home?.dollar ?? 'USDC';
@@ -337,13 +339,13 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const asked = ready && state.asked === keyNow();
     const since = secondsLabel(Date.now() - state.startedAt);
     const justDone = state.done && Date.now() - state.done.at < DONE_MS && !state.text;
-    const short = !working() && (over || (!sell && maxUsd < MIN_USD));
+    const short = !working() && (over || (sell ? sellUsd < MIN_USD && state.bal === 0n : maxUsd < MIN_USD));
     let label: string;
     if (state.busy === 'signing') label = o.silent ? `${sell ? 'Selling' : 'Buying'}… ${since}` : 'Confirm in your wallet…';
     else if (state.busy === 'moving') label = `${sell ? 'Selling' : 'Buying'}… ${since}`;
     else if (justDone) label = state.done!.text;
     else if (short) label = 'Insufficient balance';
-    else if (!sell && maxUsd < MIN_USD) label = 'Insufficient balance';
+    else if (sell ? sellUsd < MIN_USD && state.bal === 0n : maxUsd < MIN_USD) label = 'Insufficient balance';
     else if (!(d > 0)) label = 'Enter an amount';
     else if (d < MIN_USD) label = `At least $${MIN_USD}`;
     else if (state.busy === 'pricing' || !ready) label = `${verb} ${o.symbol}`;
@@ -359,8 +361,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const used = p ? Math.round(p.reduce((t, x) => t + x.usd, 0) * 100) / 100 : 0;
     const spendsLess = p && used < d - 0.01 ? `Spends ${usd(used)}: the rest is kept for network fees or is too small to move. ` : '';
     const quiet = spendsLess + (coin > 0 && state.busy === '' ? `Keeps about ${usd(coin)} of it as ${home?.native ?? ''} for the network fee when you sell.` : '');
-    note.textContent = state.note || quiet || (!sell && maxUsd < MIN_USD && !working() ? 'Insufficient balance. Tap + above to add funds.' : '');
-    const poor = !state.note && !quiet && !sell && maxUsd < MIN_USD && !working();
+    const nothing = !working() && (sell ? sellUsd < MIN_USD && state.bal !== null && state.bal === 0n : maxUsd < MIN_USD);
+    note.textContent = state.note || quiet || (nothing ? (sell ? `You don't own any ${o.symbol} yet. Switch to Buy to get some.` : 'Insufficient balance. Tap + above to add funds.') : '');
+    const poor = !state.note && !quiet && nothing;
     note.className = `wtb__note${state.note && state.noteKind ? ` is-${state.noteKind}` : poor ? ' is-bad' : ''}`;
   };
 

@@ -2007,7 +2007,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
 
     // The person's last confirmed swap, one tap away: the pair and the amount fill in, and the new quote is still reviewed and confirmed.
-    const last = s.phase === 'idle' && s.amount === '' ? lastSwapOf([...history.list(host.getAddress()), ...history.list(evm.account)]) : null;
+    // Not on a token page (owner 2026-12-22): the last swap is usually another token, and the box there is only about this one.
+    const last = s.phase === 'idle' && s.amount === '' && !(swapEmbedded && embedToken) ? lastSwapOf([...history.list(host.getAddress()), ...history.list(evm.account)]) : null;
     if (last) {
       const again = el('button', { class: 'wapp__chip wapp__chip--btn', text: `Repeat last swap: ${repeatLabel(last)}`, attrs: { type: 'button', title: 'Fills in the same two tokens and amount. You still review the new price and confirm.' } });
       again.addEventListener('click', () => void repeatSwap(last));

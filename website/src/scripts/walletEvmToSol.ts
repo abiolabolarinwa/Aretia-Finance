@@ -1,7 +1,11 @@
 /**
- * The one-box Buy / Sell card (owner 2026-12-18; one balance 2026-12-21): a dollar amount, what you get, one button. Buy spends every dollar
- * coin the person holds, on whatever network it is; which money pays, and how it gets there, is walletOneBalance.ts's work and is never shown
- * as a step. Sell turns the token into USDC on its own network (Ethereum-style networks; a Solana token sells in the full card).
+ * The trade box on a token page, rebuilt from the start (owner 2026-12-22: "as smooth as FOMO, pump.fun, Binance").
+ *
+ * One look, one gesture: Buy (green) or Sell (red), an amount in dollars, one-tap amounts (dollars to buy, a share of what is held to sell),
+ * what you get in one line, and one big button that tells the whole story: what it will do, what it is waiting for, how long it has taken,
+ * and that it is done. Which money pays and how it gets there is walletOneBalance.ts's work and is never shown as a step.
+ *
+ * The prices, routes and signing are the same tested code as before (walletOneBalance.ts, relayMove.ts): only the box is new.
  */
 import type { HeldRow } from '../swings/balance/payWith.js';
 import { browserStorage, SwapHistory } from '../swings/history.js';
@@ -12,7 +16,7 @@ import { CHAIN_KEY, ensureCoin, MIN_USD, moneyFor, priceBuy, relayPost, relayWai
 export type { Eip1193Request } from './walletOneBalance.js';
 
 export interface ToSolOptions {
-  /** Set by the token page's Buy / Sell buttons: only that side, and no tabs inside the box. */
+  /** Set by the token page's Buy / Sell switch: only that side, and no switch inside the box. */
   mode?: 'buy' | 'sell';
   held: readonly HeldRow[];
   /** Relay's id of the network the token is on: Solana (792703809) or an Ethereum-style chain id. Default Solana. */
@@ -48,16 +52,60 @@ export function sellUnits(dollars: number, heldUsd: number, balance: bigint): bi
   return u > 0n ? u : null;
 }
 
+/** One-tap amounts: dollars to buy; shares of the holding to sell (100 = all of it). */
+export const BUY_AMOUNTS = [10, 25, 50, 100] as const;
+export const SELL_SHARES = [25, 50, 75, 100] as const;
+
+/** Seconds, as the button shows them while a trade is on its way: 0.0s … 9.9s, then whole seconds. */
+export function secondsLabel(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  return s < 10 ? `${s.toFixed(1)}s` : `${Math.round(s)}s`;
+}
+
+/** The short number shown for an amount of a token: never more than about 6 significant figures. */
+export function tokenAmount(v: string): string {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n === 0) return v === '' ? '0' : v;
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2)}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2)}M`;
+  if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  return n.toPrecision(4).replace(/\.?0+$/, '');
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] => {
   const n = document.createElement(tag);
   n.className = cls;
   if (text !== undefined) n.textContent = text;
   return n;
 };
+const usd = (n: number): string => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-/** Kept across redraws of the swap card (it is rebuilt often). `asked` is the trade the person has been shown a reason to look at again. */
-const state = { mode: 'buy' as 'buy' | 'sell', text: '', quote: null as CheckedMove | null, plan: null as Order[] | null, key: '', busy: '' as '' | 'pricing' | 'signing' | 'moving', note: '', timer: 0, seq: 0, bal: null as bigint | null, balKey: '', pricedAt: 0, askedAt: 0, asked: '' };
-/** Draws the box that is on screen now: a trade outlives the box it was started from. */
+type Busy = '' | 'pricing' | 'signing' | 'moving';
+/** Kept across redraws of the page (the box is rebuilt often): a trade outlives the box it was started from. */
+const state = {
+  mode: 'buy' as 'buy' | 'sell',
+  text: '',
+  /** The one-tap amount that filled the box, so it stays lit; null once the amount is typed. */
+  chip: null as number | null,
+  quote: null as CheckedMove | null,
+  plan: null as Order[] | null,
+  key: '',
+  busy: '' as Busy,
+  note: '',
+  noteKind: '' as '' | 'bad' | 'ok',
+  timer: 0,
+  seq: 0,
+  bal: null as bigint | null,
+  balKey: '',
+  pricedAt: 0,
+  askedAt: 0,
+  asked: '',
+  /** When the button was pressed, for the running clock; and how the last trade ended, shown on the button for a moment. */
+  startedAt: 0,
+  done: null as null | { text: string; at: number },
+};
+/** Draws the box that is on screen now. */
 let paint: () => void = () => undefined;
 /** Prices are renewed quietly at this age, so a press always sends a fresh one. */
 const FRESH_MS = 15_000;
@@ -65,6 +113,10 @@ const FRESH_MS = 15_000;
 const AT_IT_MS = 180_000;
 /** Older than this at the press (the tab was away): price again first. */
 const STALE_MS = 25_000;
+/** How long "Bought in 3.4s" stays on the button. */
+const DONE_MS = 6_000;
+/** Typing waits this long before asking for a price; a one-tap amount asks at once. */
+const TYPE_WAIT_MS = 300;
 
 /** Null when there is nothing to buy with, or the token cannot be sold here; the full card then shows instead. */
 export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
@@ -80,9 +132,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const sellUsd = home && /^0x[0-9a-fA-F]{40}$/.test(o.mint) && o.mint.toLowerCase() !== home.usdc ? heldTokenUsd(o.held, dest, o.mint) : 0;
   const canSell = !!home && sellUsd >= MIN_USD;
   if (!canBuy && !canSell) return null;
-  // The token page's own Buy / Sell buttons choose the side; null when that side cannot be done here, so the full card shows instead.
   if (o.mode) {
     if (o.mode === 'buy' ? !canBuy : !canSell) return null;
+    if (state.mode !== o.mode) Object.assign(state, { text: '', chip: null, quote: null, plan: null, note: '', noteKind: '' });
     state.mode = o.mode;
   }
   if (!canBuy) state.mode = 'sell';
@@ -96,12 +148,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     state.balKey = balKey;
     state.bal = null;
     void tokenBalance(home!, o.mint, o.evmUser).then((b) => {
-      if (state.balKey === balKey) state.bal = b;
+      if (state.balKey === balKey) {
+        state.bal = b;
+        paint();
+      }
     }).catch(() => undefined);
   }
-  const box = el('div', 'wapp-xbuy');
+
+  const box = el('div', `wapp-xbuy wtb ${sell ? 'is-sell' : 'is-buy'}`);
   if (canBuy && canSell && !o.mode) {
-    const tabs = el('div', 'wapp-xbuy__tabs');
+    const tabs = el('div', 'wapp-xbuy__tabs wtb__tabs');
     tabs.setAttribute('role', 'tablist');
     for (const m of ['buy', 'sell'] as const) {
       const b = el('button', `wapp-xbuy__tab${state.mode === m ? ' is-on' : ''}`, m === 'buy' ? 'Buy' : 'Sell');
@@ -109,8 +165,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(state.mode === m));
       b.addEventListener('click', () => {
-        if (state.mode === m || state.busy) return;
-        Object.assign(state, { mode: m, text: '', quote: null, plan: null, note: '' });
+        if (state.mode === m || working()) return;
+        Object.assign(state, { mode: m, text: '', chip: null, quote: null, plan: null, note: '', noteKind: '' });
         const next = evmToSolanaPanel(o);
         if (next) box.replaceWith(next);
       });
@@ -118,33 +174,48 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     }
     box.append(tabs);
   }
-  // Short (owner 2026-12-18): only what you get. Where the money comes from and the cost are in the tooltip.
-  const amount = el('label', 'wapp-xbuy__amount');
-  const input = el('input', 'wapp-xbuy__input');
+
+  // What there is to trade with, always in view.
+  const head = el('div', 'wtb__head');
+  const have = el('span', 'wtb__have');
+  head.append(el('span', 'wtb__label', sell ? `Sell ${o.symbol}` : `Buy ${o.symbol}`), have);
+
+  const field = el('label', 'wtb__field');
+  const input = el('input', 'wtb__input');
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
+  input.enterKeyHint = 'go';
   input.placeholder = '0';
   input.setAttribute('aria-label', sell ? `Dollars of ${o.symbol} to sell` : 'Amount in dollars');
   input.value = state.text;
-  const max = el('button', 'wapp__chip wapp__chip--btn', `Max $${maxUsd.toFixed(2)}`);
-  max.type = 'button';
-  amount.append(el('span', '', '$'), input, max);
-  // Round amounts, one tap each (a buy only): what is held decides which are offered.
-  const quick = el('div', 'wapp__swap-shares');
-  quick.setAttribute('role', 'group');
-  quick.setAttribute('aria-label', 'Fill in a round amount');
-  for (const d of sell ? [] : [10, 25, 50, 100, 250]) {
-    // Always the same round amounts (owner 2026-12-21, like FOMO): one more than is held says "Insufficient balance" on the button.
-    if (quick.childElementCount >= 4) continue;
-    const b = el('button', 'wapp__chip wapp__chip--btn', `$${d}`);
+  const sub = el('span', 'wtb__sub');
+  field.append(el('span', 'wtb__cur', '$'), input, sub);
+
+  // One tap fills the amount and prices it at once: dollars to buy, a share of the holding to sell.
+  const chips = el('div', 'wtb__chips');
+  chips.setAttribute('role', 'group');
+  chips.setAttribute('aria-label', sell ? 'Sell part of what you hold' : 'Fill in a round amount');
+  const chipButtons: { v: number; b: HTMLButtonElement }[] = [];
+  for (const v of sell ? SELL_SHARES : BUY_AMOUNTS) {
+    const b = el('button', 'wtb__chip', sell ? (v === 100 ? 'Max' : `${v}%`) : `$${v}`);
     b.type = 'button';
-    b.addEventListener('click', () => fill(String(d)));
-    quick.append(b);
+    b.addEventListener('click', () => (sell ? fill(v === 100 ? maxUsd.toFixed(2) : ((sellUsd * v) / 100).toFixed(2), v) : fill(String(v), v)));
+    chipButtons.push({ v, b });
+    chips.append(b);
   }
-  const get = el('p', 'wapp-xbuy__get');
-  const go = el('button', 'wapp__btn wapp__btn--primary wapp-xbuy__go');
+  if (!sell) {
+    const b = el('button', 'wtb__chip', 'Max');
+    b.type = 'button';
+    b.addEventListener('click', () => fill(maxUsd.toFixed(2), -1));
+    chipButtons.push({ v: -1, b });
+    chips.append(b);
+  }
+
+  const get = el('div', 'wtb__get');
+  get.setAttribute('aria-live', 'polite');
+  const go = el('button', 'wtb__go');
   go.type = 'button';
-  const note = el('p', 'wapp-xbuy__note');
+  const note = el('p', 'wtb__note');
   note.setAttribute('role', 'status');
 
   const working = (): boolean => state.busy === 'signing' || state.busy === 'moving';
@@ -162,40 +233,72 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const p = planNow();
     return secondLook({ usd: dollars(), costUsd: sell ? (q?.feeUsd ?? null) : p ? costOf(p) : null, risk: sell ? null : (o.risk?.() ?? null) });
   };
+  const verb = sell ? 'Sell' : 'Buy';
 
   const draw = (): void => {
-    const over = dollars() > maxUsd + 0.004;
+    const d = dollars();
+    const over = d > maxUsd + 0.004;
     const q = quoteNow();
     const p = planNow();
     const ready = sell ? !!q : !!p && p.length > 0;
-    get.textContent = over
-      ? `You have $${maxUsd.toFixed(2)}`
-      : state.busy === 'pricing'
-        ? 'Getting the price…'
-        : q
-          ? `You get ≈ $${formatUnits(q.expectedOut, src!.decimals, 2)} ${dollar}`
-          : p
-            ? `You get ≈ ${formatUnits(sum(p, (x) => x.out), o.decimals, 2)} ${o.symbol}`
-            : '';
+    have.textContent = sell
+      ? !state.bal ? `You hold ${usd(sellUsd)}` : `You hold ${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ${usd(sellUsd)}`
+      : `${usd(maxUsd)} available`;
+    have.classList.toggle('is-short', over);
+    // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
+    const u = sell ? units() : null;
+    sub.textContent = sell && u ? `≈ ${tokenAmount(formatUnits(u, o.decimals, 6))} ${o.symbol}` : '';
+    for (const { v, b } of chipButtons) {
+      b.classList.toggle('is-on', state.chip === v && state.text !== '');
+      b.disabled = working();
+      b.classList.toggle('is-over', !sell && v > 0 && v > maxUsd + 0.004);
+    }
+    // What you get, the moment a price is read.
+    get.replaceChildren();
+    get.classList.toggle('is-loading', state.busy === 'pricing');
+    if (state.busy === 'pricing') get.append(el('span', 'wtb__get-main', 'Getting the best price…'));
+    else if (q) {
+      get.append(el('span', 'wtb__get-k', 'You get'), el('span', 'wtb__get-main', `${usd(Number(formatUnits(q.expectedOut, src!.decimals, 2)))} ${dollar}`));
+      if (q.feeUsd !== null) get.append(el('span', 'wtb__get-cost', `cost ${usd(q.feeUsd)}`));
+    } else if (p && p.length > 0) {
+      get.append(el('span', 'wtb__get-k', 'You get'), el('span', 'wtb__get-main', `${tokenAmount(formatUnits(sum(p, (x) => x.out), o.decimals, 6))} ${o.symbol}`));
+      const c = costOf(p);
+      if (c !== null) get.append(el('span', 'wtb__get-cost', `cost ${usd(c)}`));
+    }
+    get.title = q
+      ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `; the cost includes Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`
+      : p
+        ? `Paid from your balance: ${p.map((x) => `$${x.usd.toFixed(2)} on ${x.name}`).join(', ')}. At least ${formatUnits(sum(p, (x) => x.min), o.decimals, 4)} ${o.symbol}${costOf(p) !== null ? `; the cost includes Aretia’s 0.58%` : ''}, to your ${destName} wallet.`
+        : '';
+
+    // The button tells the whole story.
     const n = p?.reduce((t, x) => t + x.signatures, 0) ?? 1;
     const asked = ready && state.asked === keyNow();
-    go.textContent = state.busy === 'signing' && !o.silent ? 'Confirm in your wallet…' : working() ? (sell ? 'Selling…' : 'Buying…') : `${asked ? 'Yes, ' : ''}${sell ? (asked ? 'sell' : 'Sell') : asked ? 'buy' : 'Buy'} ${o.symbol}${n > 1 && !o.silent ? ` · ${n} signatures` : ''}`;
-    // More than is held, or nothing held at all: the button says so plainly instead of a switched-off "Buy" (owner 2026-12-21).
-    const short = !working() && (over || (!sell && maxUsd < 0.005 && dollars() > 0));
-    if (short) go.textContent = 'Insufficient balance';
+    const since = secondsLabel(Date.now() - state.startedAt);
+    const justDone = state.done && Date.now() - state.done.at < DONE_MS && !state.text;
+    const short = !working() && (over || (!sell && maxUsd < 0.005 && d > 0));
+    let label: string;
+    if (state.busy === 'signing') label = o.silent ? `${sell ? 'Selling' : 'Buying'}… ${since}` : 'Confirm in your wallet…';
+    else if (state.busy === 'moving') label = `${sell ? 'Selling' : 'Buying'}… ${since}`;
+    else if (justDone) label = state.done!.text;
+    else if (short) label = 'Insufficient balance';
+    else if (!(d > 0)) label = 'Enter an amount';
+    else if (d < MIN_USD) label = `At least $${MIN_USD}`;
+    else if (state.busy === 'pricing' || !ready) label = `${verb} ${o.symbol}`;
+    else label = `${asked ? 'Yes, ' : ''}${asked ? verb.toLowerCase() : verb} ${o.symbol}${n > 1 && !o.silent ? ` · ${n} signatures` : ''}`;
+    go.textContent = label;
     go.classList.toggle('is-short', short);
+    go.classList.toggle('is-working', working());
+    go.classList.toggle('is-done', !!justDone && !working());
     go.disabled = !ready || over || state.busy !== '';
+    go.setAttribute('aria-busy', String(working() || state.busy === 'pricing'));
+
     const coin = p?.reduce((t, x) => t + x.coinUsd, 0) ?? 0;
-    const native = home?.native ?? '';
     const used = p ? Math.round(p.reduce((t, x) => t + x.usd, 0) * 100) / 100 : 0;
-    const spendsLess = p && used < dollars() - 0.01 ? `Spends $${used.toFixed(2)}: the rest is kept for network fees or is too small to move. ` : '';
-    note.textContent = state.note || spendsLess + (coin > 0 && state.busy === '' ? `Keeps about $${coin.toFixed(2)} of it as ${native} in your wallet, for the network fee when you sell.` : '');
-    const cost = p ? costOf(p) : null;
-    get.title = q
-      ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `, costs about $${q.feeUsd.toFixed(2)} with Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`
-      : p
-        ? `Paid from your balance: ${p.map((x) => `$${x.usd.toFixed(2)} on ${x.name}`).join(', ')}. At least ${formatUnits(sum(p, (x) => x.min), o.decimals, 4)} ${o.symbol}${cost !== null ? `, costs about $${cost.toFixed(2)} with Aretia’s 0.58%` : ''}, to your ${destName} wallet.`
-        : '';
+    const spendsLess = p && used < d - 0.01 ? `Spends ${usd(used)}: the rest is kept for network fees or is too small to move. ` : '';
+    const quiet = spendsLess + (coin > 0 && state.busy === '' ? `Keeps about ${usd(coin)} of it as ${home?.native ?? ''} for the network fee when you sell.` : '');
+    note.textContent = state.note || quiet;
+    note.className = `wtb__note${state.note && state.noteKind ? ` is-${state.noteKind}` : ''}`;
   };
 
   const quoteSell = async (u: bigint): Promise<CheckedMove> =>
@@ -224,16 +327,15 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     state.pricedAt = Date.now();
     return ratio(sum(next, (x) => x.min), sum(was, (x) => x.min));
   };
-  const price = (): void => {
+  const price = (wait: number): void => {
     window.clearTimeout(state.timer);
     const mine = ++state.seq;
-    Object.assign(state, { quote: null, plan: null, note: '', asked: '', askedAt: Date.now() });
+    Object.assign(state, { quote: null, plan: null, note: '', noteKind: '', asked: '', askedAt: Date.now(), done: null });
     const d = dollars();
     const u = sell ? units() : null;
     if (d > maxUsd + 0.004 || d < MIN_USD || (sell && !u)) {
       state.busy = '';
-      if (d > 0 && d < MIN_USD) state.note = `The smallest ${sell ? 'sale' : 'buy'} is $${MIN_USD}.`;
-      else if (sell && d > 0 && state.bal === null) state.note = `Reading your ${o.symbol} balance…`;
+      if (sell && d > 0 && state.bal === null) state.note = `Reading your ${o.symbol} balance…`;
       return draw();
     }
     state.busy = 'pricing';
@@ -245,30 +347,39 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
           if (mine === state.seq) Object.assign(state, r, { key, pricedAt: Date.now() });
         })
         .catch((e: unknown) => {
-          if (mine === state.seq) state.note = (e instanceof Error ? e.message : 'No price right now.').replace('on this buy', sell ? 'on this sale' : 'on this buy');
+          if (mine !== state.seq) return;
+          state.note = (e instanceof Error ? e.message : 'No price right now.').replace('on this buy', sell ? 'on this sale' : 'on this buy');
+          state.noteKind = 'bad';
         })
         .finally(() => {
           if (mine !== state.seq) return;
           state.busy = '';
           paint();
         });
-    }, 450);
+    }, wait);
   };
-  /** Puts an amount in the box and prices it. */
-  function fill(text: string): void {
+  /** Puts an amount in the box and prices it at once. */
+  function fill(text: string, chip: number | null): void {
     if (working()) return;
     state.text = input.value = text;
-    price();
+    state.chip = chip;
+    price(0);
   }
   input.addEventListener('input', () => {
     if (working()) {
       input.value = state.text;
       return;
     }
-    state.text = input.value;
-    price();
+    // Only a number: letters and a second point are dropped as they are typed.
+    const clean = input.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+    if (clean !== input.value) input.value = clean;
+    state.text = clean;
+    state.chip = null;
+    price(TYPE_WAIT_MS);
   });
-  max.addEventListener('click', () => fill(maxUsd.toFixed(2)));
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !go.disabled) go.click();
+  });
 
   const plain = (v: bigint, d: number): string => {
     const s = v.toString().padStart(d + 1, '0');
@@ -294,13 +405,15 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const say = (text: string): void => {
     state.busy = 'signing';
     state.note = text;
+    state.noteKind = '';
     paint();
   };
   const moved = 'The price has moved. Check the new amount, then press again. Nothing was sent.';
 
-  const doSell = async (): Promise<void> => {
+  /** Gives what was got, for the button: "14.9 POWER". */
+  const doSell = async (): Promise<string> => {
     const shown = quoteNow()!;
-    // The token's network has to be paid in its own coin; if there is none, a little is bought from the dollars held anywhere.
+    // The token's network has to be paid in its own coin; if there is none, a little is found for it (walletOneBalance.ts).
     await ensureCoin(trader, dest, moneyFor(o.held, dest), say, false, o.mint);
     if (Date.now() - state.pricedAt > STALE_MS) {
       const change = await renew();
@@ -310,15 +423,15 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     const sold = plain(units() ?? 0n, o.decimals);
     const id = await sendMove(trader, q, src!, say, 'sale');
     state.busy = 'moving';
-    state.note = `Sent. Selling your ${o.symbol} for ${dollar}…`;
+    state.note = '';
     paint();
     const why = await relayWait(id, `The sale did not go through, so you still have your ${o.symbol}.`);
     if (why) throw new Error(why);
-    state.note = `Done. The ${dollar} is in your balance.`;
     remember(id, sold, plain(q.expectedOut, src!.decimals));
+    return `${usd(Number(formatUnits(q.expectedOut, src!.decimals, 2)))} ${dollar}`;
   };
 
-  const doBuy = async (): Promise<void> => {
+  const doBuy = async (): Promise<string> => {
     if (Date.now() - state.pricedAt > STALE_MS) {
       const change = await renew();
       if (change === null || change < 0.99) throw new Error(moved);
@@ -347,14 +460,21 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
       }
     }
     state.busy = 'moving';
-    state.note = `Sent. Buying ${o.symbol}…`;
+    state.note = '';
     paint();
     const ends = await Promise.all(waits);
     const done = ends.filter((x) => x.why === null).map((x) => x.order);
     for (const x of ends) if (x.why) problems.push(x.why);
     if (done.length > 0) remember(done[0]!.id, String(Math.round(done.reduce((t, x) => t + x.usd - x.coinUsd, 0) * 100) / 100), plain(sum(done, (x) => x.out), o.decimals));
     if (problems.length > 0) throw new Error(`${done.length > 0 ? 'Part of your order went through. ' : ''}${problems.join(' ')}`);
-    state.note = `Done. ${o.symbol} is in your balance.`;
+    return `${tokenAmount(formatUnits(sum(done, (x) => x.out), o.decimals, 6))} ${o.symbol}`;
+  };
+
+  // The running clock on the button while a trade is on its way.
+  let tick = 0;
+  const clock = (on: boolean): void => {
+    window.clearInterval(tick);
+    if (on) tick = window.setInterval(() => (box.isConnected && working() ? draw() : window.clearInterval(tick)), 100);
   };
 
   go.addEventListener('click', () => {
@@ -364,20 +484,30 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     if (why && state.asked !== keyNow()) {
       state.asked = keyNow();
       state.note = `${why} Press again to go ahead.`;
+      state.noteKind = 'bad';
       return draw();
     }
-    say(o.silent ? 'Sending your order…' : '');
+    state.startedAt = Date.now();
+    say('');
+    clock(true);
     void (sell ? doSell() : doBuy())
-      .then(() => {
-        Object.assign(state, { text: '', quote: null, plan: null, balKey: '' });
+      .then((got) => {
+        const took = secondsLabel(Date.now() - state.startedAt);
+        state.done = { text: `✓ ${sell ? 'Sold for' : 'Bought'} ${got} · ${took}`, at: Date.now() };
+        state.note = sell ? `Done. The ${dollar} is in your balance.` : `Done. ${o.symbol} is in your balance.`;
+        state.noteKind = 'ok';
+        Object.assign(state, { text: '', chip: null, quote: null, plan: null, balKey: '' });
+        window.setTimeout(() => paint(), DONE_MS + 50);
       })
       .catch((e: unknown) => {
         const m = e instanceof Error ? e.message : '';
         state.note = /reject|denied|cancelled by|user cancel/i.test(m) ? 'Cancelled. Nothing more was sent.' : m || 'Something went wrong. Check your wallet before trying again.';
+        state.noteKind = 'bad';
         // What was priced may have been partly spent: the next press starts from a new price.
         Object.assign(state, { quote: null, plan: null, balKey: '' });
       })
       .finally(() => {
+        clock(false);
         state.busy = '';
         state.asked = '';
         paint();
@@ -388,12 +518,14 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   paint = () => {
     if (input.value !== state.text && document.activeElement !== input) input.value = state.text;
     draw();
+    if (working()) clock(true);
   };
   draw();
+  if (working()) clock(true);
   // A sale needs the token balance, read from the network: price again once it is in.
   if (sell && state.bal === null) {
     const wait = (n: number): void => {
-      if (box.isConnected && state.bal !== null) return working() ? undefined : price();
+      if (box.isConnected && state.bal !== null) return working() ? undefined : price(0);
       if (n < 48) window.setTimeout(() => wait(n + 1), 250);
     };
     wait(0);
@@ -416,7 +548,6 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         renewing = false;
       });
   }, 5_000);
-  if (quick.childElementCount > 0) box.append(amount, quick, get, go, note);
-  else box.append(amount, get, go, note);
+  box.append(head, field, chips, get, go, note);
   return box;
 }

@@ -42,6 +42,10 @@ export function evmCreate(from: string, contract: string, recipient: string, amo
   if (!/^0x[0-9a-fA-F]{64}$/.test(ref)) throw new Error('bad ref');
   return tx(from, contract, EVM_SELECTORS.create + word(recipient) + word(amount) + word(BigInt(expiry)) + word(ref), chainId);
 }
+/** A plain USDC transfer (on Arc: a little USDC so the recipient can pay the network fee to accept). */
+export function evmTransfer(from: string, usdc: string, to: string, amount: bigint, chainId: number): EvmTx {
+  return tx(from, usdc, 'a9059cbb' + word(to) + word(amount), chainId);
+}
 export type GiftAction = 'accept' | 'decline' | 'cancel' | 'refund';
 export function evmAction(action: GiftAction, from: string, contract: string, id: bigint, chainId: number): EvmTx {
   return tx(from, contract, EVM_SELECTORS[action] + word(id), chainId);

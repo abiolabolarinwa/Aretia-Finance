@@ -195,6 +195,14 @@ function checkSteps(o: Record<string, unknown>, source: MoveSource, amount: bigi
       const value = typeof d.value === 'string' && /^\d+$/.test(d.value) ? BigInt(d.value) : d.value === undefined ? 0n : bad('Relay sent an unreadable amount.');
       if (Number(d.chainId) !== source.chainId) bad(`Relay asked for a transaction on a network other than ${source.name}.`);
       if (d.from !== undefined && lower(d.from) !== me) bad('Relay asked for a transaction from a different wallet.');
+      // Paid in the network's own coin (owner 2026-12-22: ETH and BNB buy too): only to Relay's own contracts, never more than entered.
+      const native = source.usdc === '0x0000000000000000000000000000000000000000';
+      if (native) {
+        if (!RELAY_CONTRACTS.has(to)) bad('Relay asked to call a contract Aretia does not recognise.');
+        if (value <= 0n || value > amount) bad('Relay asked to send a different amount than you entered.');
+        out2.push({ kind: 'tx', to, data, value: '0x' + value.toString(16), chainId: source.chainId, label: 'Move' });
+        continue;
+      }
       if (value !== 0n) bad('Relay asked to send native coin with a USDC move.');
       let label = 'Move';
       if (to === source.usdc) {

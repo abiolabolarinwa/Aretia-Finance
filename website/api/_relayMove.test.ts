@@ -121,3 +121,19 @@ describe('Robinhood Chain', () => {
     expect((await ask({ originChainId: 4663, amount: '1', user: ME })).status).toBe(400);
   });
 });
+
+describe('buy-token paid in the network coin', () => {
+  it("only on the token's own network, without a permit, with Aretia's fee", async () => {
+    const T = '0x' + '3'.repeat(40);
+    let sent: Record<string, unknown> = {};
+    const f = (async (_u: unknown, init?: RequestInit) => {
+      sent = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response('{"ok":1}');
+    }) as typeof fetch;
+    await run({ action: 'buy-token', originChainId: 56, destinationChainId: 56, amount: '1000', user: ME, recipient: ME, token: T, pay: 'native' }, { RELAY_API_KEY: 'k' }, f);
+    expect(sent).toMatchObject({ originCurrency: '0x0000000000000000000000000000000000000000' });
+    expect(sent).not.toHaveProperty('usePermit');
+    expect(sent.appFees).toBeDefined();
+    expect((await run({ action: 'buy-token', originChainId: 1, destinationChainId: 56, amount: '1000', user: ME, recipient: ME, token: T, pay: 'native' }, { RELAY_API_KEY: 'k' }, f)).status).toBe(400);
+  });
+});

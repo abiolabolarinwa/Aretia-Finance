@@ -100,3 +100,15 @@ describe('nothing to spend yet', () => {
     expect(say([sol(50)], false)).toMatch(/Connect an Ethereum wallet/);
   });
 });
+
+import { moneyFor as moneyFor2 } from './walletOneBalance.js';
+describe('the network coin pays on its own network', () => {
+  it('adds ETH, less what is kept for fees, after the dollars', () => {
+    const held = [{ chain: 'ethereum', address: null, symbol: 'ETH', decimals: 18, value: 20 }];
+    const m = moneyFor2(held, 1);
+    expect(m).toHaveLength(1);
+    expect(m[0]).toMatchObject({ native: true, usd: 17, of: 20 });
+    expect(moneyFor2(held, 56)).toHaveLength(0);
+    expect(moneyFor2([{ chain: 'bnb', address: null, symbol: 'BNB', decimals: 18, value: 2.1 }], 56)).toHaveLength(0);
+  });
+});

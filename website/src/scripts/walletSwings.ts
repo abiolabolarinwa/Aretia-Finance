@@ -88,7 +88,7 @@ import { bestPayWith, totalOf, type HeldRow } from '../swings/balance/payWith.js
 import { oneTap } from './walletOneTap.js';
 import { EMAIL_WALLET_NAME } from './walletEmailCore.js';
 import { evmToSolanaPanel, type Eip1193Request } from './walletEvmToSol.js';
-import { nothingToSpend, type LocalOrder } from './walletOneBalance.js';
+import { dollarsHeld, type LocalOrder } from './walletOneBalance.js';
 import { crossBuyAvailable } from '../swings/solana/crossBuy.js';
 import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
@@ -1328,6 +1328,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   /** The box was drawn before the balances were read: the first reading draws it again, whatever it finds. */
   const UNREAD = -2;
   let depositUntil = 0;
+  // Add funds in the top bar: the balances are read again every 10 s for a while, so money that arrives turns the box into a Buy.
+  document.addEventListener('click', (e) => {
+    if ((e.target as Element | null)?.closest?.('.nav-deposit-btn, .nav-balance__deposit')) depositUntil = Date.now() + 10 * 60_000;
+  });
   window.setInterval(() => {
     if (Date.now() < depositUntil && !document.hidden && swapPanel.querySelector('.wapp__swap-empty')) window.dispatchEvent(new Event('aretia:holdings-refresh'));
   }, 10_000);
@@ -1514,20 +1518,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       swapPanel.setAttribute('data-nothing', '');
       return row;
     }
-    if (bal === 0n && !selling && autoPayWith()) return row;
-    if (bal === 0n) {
-      const from = s.from;
-      const add = el('button', { class: 'wapp__btn wapp__btn--primary wapp__swap-add', text: `Add ${from.symbol}`, attrs: { type: 'button' } });
-      // A popup over the trading page (the Deposit sheet), so the chart and the swap stay where they are.
-      add.addEventListener('click', () => {
-        const openPay = (tab: 'receive' | 'ramp'): void => {
-          location.hash = '#/send';
-          window.setTimeout(() => document.querySelector<HTMLElement>(`[data-pay-tab="${tab}"]`)?.click(), 60);
-        };
-        depositUntil = Date.now() + 10 * 60_000;
-        emptyTotal = totalOf(heldRows());
-        void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
-      });
+    // A few cents of a dollar coin is nothing to buy with: treated as empty, so the button says so (owner 2026-12-22).
+    const dust = bal !== null && bal > 0n && /^(USDC|USDT|USDG)$/i.test(s.from.symbol) && Number(fromSmallestUnit(bal, s.from.decimals)) < 0.5;
+    const empty = bal === 0n || dust;
+    if (empty && !selling && autoPayWith()) return row;
+    if (empty) {
       // The money is on other networks: one box over all of it, no coin of any network needed.
       const one = oneBox(held, s.to);
       if (one) {
@@ -1536,13 +1531,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return row;
       }
       const known = !!(window as unknown as { AretiaHoldings?: unknown }).AretiaHoldings;
-      const text = nothingToSpend(known && crossKnown ? held : null, s.to?.symbol ?? 'this token', isEvm(s.chain) ? !!evm.account : !!host.getAddress(), isEvm(s.chain) ? 'an Ethereum' : 'a Solana');
-      add.textContent = 'Add money';
       // What was known when this was drawn: anything more that is read afterwards draws the box again (see 'aretia:holdings').
       emptyTotal = known ? totalOf(held) : UNREAD;
       shortOfMoney = known && crossKnown;
-      // Not "Balance 0 USDC", which is only this network's.
-      row.replaceChildren(el('div', { class: 'wapp__swap-empty' }, [el('span', { class: 'wapp__sub', text }), add]));
+      // Like FOMO (owner 2026-12-22): only what there is to spend, and the main button says "Insufficient balance". No long note and no
+      // Add money here: "Add funds" is in the top bar. Dollars on every network, not this network's balance alone.
+      row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: known && crossKnown ? `$${dollarsHeld(held).toFixed(2)} available` : 'Reading your balance…' })]));
       return row;
     }
     const chips = el('div', { class: 'wapp__swap-shares', attrs: { role: 'group', 'aria-label': 'Fill in part of your balance' } });

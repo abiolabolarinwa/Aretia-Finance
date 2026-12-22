@@ -73,6 +73,18 @@ export function tokenAmount(v: string): string {
   return n.toPrecision(4).replace(/\.?0+$/, '');
 }
 
+/** Units of a token as plain decimal text, every digit kept (for a Quantity field). */
+export function unitsText(v: bigint, decimals: number): string {
+  const t = v.toString().padStart(decimals + 1, '0');
+  return decimals === 0 ? t : `${t.slice(0, t.length - decimals)}.${t.slice(t.length - decimals)}`.replace(/\.?0+$/, '') || '0';
+}
+/** Plain decimal text as units of a token; null when it is not a number. */
+export function textUnits(text: string, decimals: number): bigint | null {
+  const m = /^(\d*)(?:\.(\d*))?$/.exec(text.trim());
+  if (!m || (m[1] === '' && !m[2])) return null;
+  return BigInt((m[1] || '0') + (m[2] ?? '').slice(0, decimals).padEnd(decimals, '0'));
+}
+
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] => {
   const n = document.createElement(tag);
   n.className = cls;
@@ -186,7 +198,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   add.title = 'Add funds';
   add.setAttribute('aria-label', 'Add funds');
   add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
-  head.append(el('span', 'wtb__label', sell ? 'Wallet balance' : 'Available balance'), el('span', 'wtb__have-wrap'));
+  head.append(el('span', 'wtb__label', 'Available balance'), el('span', 'wtb__have-wrap'));
   head.lastElementChild!.append(have, ...(sell ? [] : [add]));
 
   const field = el('label', 'wtb__field');
@@ -194,11 +206,11 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   input.inputMode = 'decimal';
   input.autocomplete = 'off';
   input.enterKeyHint = 'go';
-  input.placeholder = 'Value';
+  input.placeholder = sell ? 'Quantity' : 'Value';
   input.setAttribute('aria-label', sell ? `Dollars of ${o.symbol} to sell` : 'Amount in dollars');
   input.value = state.text;
   const sub = el('span', 'wtb__sub');
-  field.append(input, el('span', 'wtb__unit', 'USD'), sub);
+  field.append(input, el('span', 'wtb__unit', sell ? o.symbol : 'USD'), sub);
 
   // A share of what there is, by dragging or a tap on one of the five stops.
   const chips = el('div', 'wtb__slide');
@@ -222,7 +234,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   chips.append(marks, range, ends);
   const pick = (v: number): void => {
     if (v <= 0) return fill('', 0);
-    const all = sell ? sellUsd : maxUsd;
+    // Selling: a share of the token held, as its quantity (Bybit's Quantity).
+    if (sell) return state.bal ? fill(unitsText(v >= 100 ? state.bal : (state.bal * BigInt(v)) / 100n, o.decimals), v) : undefined;
+    const all = maxUsd;
     fill(v >= 100 ? maxUsd.toFixed(2) : Math.max(0, Math.floor(all * v) / 100).toFixed(2), v);
   };
   range.addEventListener('input', () => {
@@ -234,6 +248,8 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   const chipButtons: { v: number; b: HTMLButtonElement }[] = [];
 
   const get = el('div', 'wtb__get');
+  const usdRow = el('span', 'wtb__bal');
+  const tokRow = el('span', 'wtb__bal');
   get.setAttribute('aria-live', 'polite');
   const go = el('button', 'wtb__go');
   go.type = 'button';
@@ -241,9 +257,20 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   note.setAttribute('role', 'status');
 
   const working = (): boolean => state.busy === 'signing' || state.busy === 'moving';
-  const dollars = (): number => Number(state.text.replace(/[$,\s]/g, '')) || 0;
-  /** What a sale takes, in the token's units (Max sells the whole balance). */
-  const units = (): bigint | null => (state.bal === null || !(dollars() > 0) ? null : sellUnits(dollars() >= maxUsd ? sellUsd : dollars(), sellUsd, state.bal));
+  /** Selling: the quantity typed, in the token's units. */
+  const typed = (): bigint | null => (sell ? textUnits(state.text, o.decimals) : null);
+  /** The dollars of the trade: typed to buy; worked out from the quantity to sell. */
+  const dollars = (): number => {
+    if (!sell) return Number(state.text.replace(/[$,\s]/g, '')) || 0;
+    const q = typed();
+    return q && state.bal ? (Number((q * 1_000_000n) / state.bal) / 1_000_000) * sellUsd : 0;
+  };
+  /** What a sale takes, in the token's units. */
+  const units = (): bigint | null => {
+    const q = typed();
+    return state.bal === null || !q || q <= 0n || q > state.bal ? null : q;
+  };
+  const tooMuch = (): boolean => (sell ? (typed() ?? 0n) > (state.bal ?? 0n) && state.bal !== null : dollars() > maxUsd + 0.004);
   const keyNow = (): string => (sell ? `sell:${dest}:${o.mint}:${o.evmUser}:${units() ?? ''}` : `buy:${dest}:${o.mint}:${o.evmUser}:${dollars().toFixed(2)}`);
   const quoteNow = (): CheckedMove | null => (sell && state.key === keyNow() ? state.quote : null);
   const planNow = (): Order[] | null => (!sell && state.key === keyNow() ? state.plan : null);
@@ -259,16 +286,16 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
 
   const draw = (): void => {
     const d = dollars();
-    const over = d > maxUsd + 0.004;
+    const over = tooMuch();
     const q = quoteNow();
     const p = planNow();
     const ready = sell ? !!q : !!p && p.length > 0;
     // The dollars in the wallet on both sides (owner 2026-12-22): what is held of the token is shown under the amount when selling.
-    have.textContent = `${(Math.floor(money.reduce((t, x) => t + x.usd, 0) * 100) / 100).toFixed(2)} USD`;
-    have.classList.toggle('is-short', over && !sell);
+    have.textContent = sell ? `${state.bal === null ? '…' : tokenAmount(unitsText(state.bal, o.decimals))} ${o.symbol}` : `${maxUsd.toFixed(2)} USD`;
+    have.classList.toggle('is-short', over);
     // Under the amount: the token it comes to, for a sale; nothing for a buy (the line below says what it buys).
     const u = sell ? units() : null;
-    sub.textContent = sell ? (u ? `≈ ${tokenAmount(formatUnits(u, o.decimals, 6))} of ${state.bal ? tokenAmount(formatUnits(state.bal, o.decimals, 6)) : usd(sellUsd)} ${o.symbol}` : `You hold ${state.bal ? `${tokenAmount(formatUnits(state.bal, o.decimals, 6))} ${o.symbol} · ` : ''}${usd(sellUsd)}`) : '';
+    sub.textContent = sell && u ? `≈ ${usd(d)}` : '';
     {
       const all = sell ? sellUsd : maxUsd;
       const pct = state.chip !== null && state.text !== '' ? state.chip : all > 0 ? Math.min(100, Math.round((d / all) * 100)) : 0;
@@ -286,15 +313,19 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     // What you get, the moment a price is read.
     get.replaceChildren();
     get.classList.toggle('is-loading', state.busy === 'pricing');
-    if (state.busy === 'pricing') get.append(el('span', 'wtb__get-main', 'Getting the best price…'));
+    const getK = sell ? 'Selling for' : 'Buying amount';
+    if (state.busy === 'pricing') get.append(el('span', 'wtb__get-k', getK), el('span', 'wtb__get-main', 'Getting the best price…'));
     else if (q) {
-      get.append(el('span', 'wtb__get-k', 'You get'), el('span', 'wtb__get-main', `${usd(Number(formatUnits(q.expectedOut, src!.decimals, 2)))} ${dollar}`));
+      get.append(el('span', 'wtb__get-k', getK), el('span', 'wtb__get-main', `${usd(Number(formatUnits(q.expectedOut, src!.decimals, 2)))} ${dollar}`));
       if (q.feeUsd !== null) get.append(el('span', 'wtb__get-cost', `cost ${usd(q.feeUsd)}`));
     } else if (p && p.length > 0) {
-      get.append(el('span', 'wtb__get-k', 'You get'), el('span', 'wtb__get-main', `${tokenAmount(formatUnits(sum(p, (x) => x.out), o.decimals, 6))} ${o.symbol}`));
+      get.append(el('span', 'wtb__get-k', getK), el('span', 'wtb__get-main', `${tokenAmount(formatUnits(sum(p, (x) => x.out), o.decimals, 6))} ${o.symbol}`));
       const c = costOf(p);
       if (c !== null) get.append(el('span', 'wtb__get-cost', `cost ${usd(c)}`));
     }
+    if (!get.childElementCount) get.append(el('span', 'wtb__get-k', getK), el('span', 'wtb__get-main', sell ? `0.00 ${dollar}` : `0 ${o.symbol}`));
+    usdRow.textContent = `${(Math.floor(money.reduce((t, x) => t + x.usd, 0) * 100) / 100).toFixed(2)} USD`;
+    tokRow.textContent = `${state.bal ? tokenAmount(unitsText(state.bal, o.decimals)) : sellUsd > 0 ? usd(sellUsd) : '0'} ${state.bal || !(sellUsd > 0) ? o.symbol : ''}`.trim();
     get.title = q
       ? `Sold for ${dollar} on ${src!.name}, to this wallet. At least $${formatUnits(q.minOut, src!.decimals, 2)}${q.feeUsd !== null ? `; the cost includes Aretia’s 0.58%` : ''}. The network fee is paid in ${src!.native}. Carried by Relay (relay.link).`
       : p
@@ -365,7 +396,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
     Object.assign(state, { quote: null, plan: null, note: '', noteKind: '', asked: '', askedAt: Date.now(), done: null });
     const d = dollars();
     const u = sell ? units() : null;
-    if (d > maxUsd + 0.004 || d < MIN_USD || (sell && !u)) {
+    if (tooMuch() || d < MIN_USD || (sell && !u)) {
       state.busy = '';
       if (sell && d > 0 && state.bal === null) state.note = `Reading your ${o.symbol} balance…`;
       return draw();
@@ -581,6 +612,9 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
         renewing = false;
       });
   }, 5_000);
-  box.append(head, field, chips, get, go, note);
+  // Both balances under the button, as Bybit does.
+  const wallet = el('div', 'wtb__bals');
+  wallet.append(el('span', 'wtb__label', 'USD balance'), usdRow, el('span', 'wtb__label', `${o.symbol} balance`), tokRow);
+  box.append(head, field, chips, get, go, note, wallet);
   return box;
 }

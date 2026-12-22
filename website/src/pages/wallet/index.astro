@@ -5964,7 +5964,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wtb__go { width: 100%; min-height: 52px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--wtb-c); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; transition: filter .12s, transform .08s, background .2s; }
   .wtb__go:hover:not(:disabled) { filter: brightness(1.08); }
   .wtb__go:active:not(:disabled) { transform: scale(0.985); }
-  .wtb__go:disabled { cursor: default; background: color-mix(in srgb, var(--wtb-c) 35%, rgba(127,127,127,.25)); color: rgba(255,255,255,.85); }
+  .wtb__go:disabled { cursor: default; background: var(--wtb-c); color: #fff; opacity: .9; }
   .wtb__go.is-short:disabled { background: rgba(127, 127, 127, 0.16); color: var(--color-ink-soft, #64748b); }
   .wtb__go.is-working:disabled { background: var(--wtb-c); color: #fff; background-image: linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent); background-size: 200% 100%; animation: wtb-run 1.2s linear infinite; }
   .wtb__go.is-done:disabled { background: var(--color-up, #16a34a); color: #fff; }
@@ -5998,6 +5998,10 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wtb__get { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; }
   .wtb__go { border-radius: 999px; }
   .wtb__get:empty { display: none; }
+  .wtb__bals { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 13px; }
+  .wtb__bal { text-align: right; font-weight: 600; color: var(--color-strong); font-variant-numeric: tabular-nums; }
+  .wtb__get .wtb__get-main { margin-left: auto; }
+  .wtb__get .wtb__get-cost { margin-left: 6px; }
   /* The full card on a token page (Solana tokens, small holdings) in the same Bybit look as the trade box (owner 2026-12-22). */
   [data-page] { --wtb-c: var(--color-up, #16a34a); }
   [data-page][data-side='sell'] { --wtb-c: var(--color-down, #dc2626); }

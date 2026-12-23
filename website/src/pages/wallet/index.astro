@@ -6484,4 +6484,11 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root[data-theme='dark'] .wpd-order > * + *, :root[data-theme='dark'] .wpd-bottom > * + * { border-top: 1px solid var(--by-line); }
   :root[data-theme='dark'] .wpd-rail > * { border-radius: 0 !important; }
   :root[data-theme='dark'] .wpd-rail input { background: transparent !important; border-color: #2a2b33 !important; border-radius: 6px !important; }
+  /* Discover divided like Bybit (owner 2026-12-23), dark mode: black page, the outer card dissolves, every block a flat #101014 panel
+     on 4px seams, thin lines between rows. */
+  :root[data-theme='dark'] .wapp:has(.wapp-mt__card) { background: #000 !important; }
+  :root[data-theme='dark'] .wapp-mt__card { --by-panel: #101014; --by-line: #1f2026; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+  :root[data-theme='dark'] .wapp-mt__stats, :root[data-theme='dark'] .wapp-ov__cards, :root[data-theme='dark'] .wapp-bd { gap: 4px !important; }
+  :root[data-theme='dark'] .wapp-mt__stat, :root[data-theme='dark'] .wapp-ov__card, :root[data-theme='dark'] .wapp-bd__col { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-bd__col > * + * { border-top: 1px solid var(--by-line); }
 </style>

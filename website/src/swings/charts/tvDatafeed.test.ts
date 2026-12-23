@@ -507,8 +507,8 @@ describe('the datafeed', () => {
         clock += 1000;
         await vi.advanceTimersByTimeAsync(1000);
         expect(ticks).toHaveLength(1);
-        // The candle keeps its open, high, low and volume; its close follows the live price (3), down from 3.5.
-        expect(ticks[0]).toEqual({ time: slotSec * 1000, open: 3, high: 4, low: 2, close: 3, volume: 30 });
+        // The candle keeps its open (joined to the close before, 2.5), high, low and volume; its close follows the live price (3), down from 3.5.
+        expect(ticks[0]).toEqual({ time: slotSec * 1000, open: 2.5, high: 4, low: 2, close: 3, volume: 30 });
         const calls = f.mock.calls.length;
         feed.unsubscribeBars('u1');
         await vi.advanceTimersByTimeAsync(10_000);
@@ -879,5 +879,17 @@ describe('tameOutliers', () => {
     expect(out[1]!.high).toBeLessThan(100);
     expect(out[1]!.low).toBeGreaterThan(30);
     expect(out[4]!.high).toBe(61);
+  });
+});
+
+describe('joinBars', () => {
+  it('opens each candle at the previous close and stretches the wick', async () => {
+    const { joinBars } = await import('./tvDatafeed');
+    const out = joinBars([
+      { time: 1, open: 10, high: 11, low: 9, close: 10, volume: 1 },
+      { time: 2, open: 14, high: 14, low: 14, close: 14, volume: 1 },
+    ]);
+    expect(out[1]).toMatchObject({ open: 10, high: 14, low: 10, close: 14 });
+    expect(out[0]!.open).toBe(10);
   });
 });

@@ -6475,4 +6475,13 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root[data-theme='dark'] .wapp-tp .wtb, :root[data-theme='dark'] .wapp-tp .wtb-card, :root[data-theme='dark'] .wapp-tp .wapp__swap { background: transparent !important; border: 0 !important; box-shadow: none !important; }
   :root[data-theme='dark'] .wapp-tp .wtb__bals { border-top: 1px solid var(--by-line); }
   :root[data-theme='dark'] .wapp-tp .wapp-xbuy__amount, :root[data-theme='dark'] .wapp-tp .wtb__field { background: transparent; border-color: #2a2b33; border-radius: 8px; }
+
+  /* Perps divided like Bybit too (owner 2026-12-23), dark mode: the same black page, flat #101014 panels, 4px seams, row lines. */
+  :root[data-theme='dark'] .wapp:has(.wpd-grid) { background: #000 !important; }
+  :root[data-theme='dark'] .wpd-grid { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
+  :root[data-theme='dark'] .wpd-bar, :root[data-theme='dark'] .wpd-chart, :root[data-theme='dark'] .wpd-order, :root[data-theme='dark'] .wpd-bottom, :root[data-theme='dark'] .wpd-rail { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wpd-order > *, :root[data-theme='dark'] .wpd-bottom > * { border-radius: 0; }
+  :root[data-theme='dark'] .wpd-order > * + *, :root[data-theme='dark'] .wpd-bottom > * + * { border-top: 1px solid var(--by-line); }
+  :root[data-theme='dark'] .wpd-rail > * { border-radius: 0 !important; }
+  :root[data-theme='dark'] .wpd-rail input { background: transparent !important; border-color: #2a2b33 !important; border-radius: 6px !important; }
 </style>

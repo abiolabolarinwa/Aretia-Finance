@@ -337,6 +337,19 @@ export function livePriceFrom(body: unknown, side: 'base' | 'quote', currency: '
  * Moves the candle on screen to a new price, or starts a new one when a new candle period has begun. A reading that jumps
  * to a third or triple of the last price in one step is a glitch in the source, not a market move, and is ignored. Pure.
  */
+/**
+ * Joins candles the way DexScreener draws them: each opens where the one before closed, its high and low stretched to take that in.
+ * The index starts a candle at the period's first trade, so a quiet market drew gaps between candles and lone dashes. Pure.
+ */
+export function joinBars(bars: readonly TvBar[], before?: TvBar | null): TvBar[] {
+  let prev = before?.close;
+  return bars.map((b) => {
+    const open = prev !== undefined && prev > 0 ? prev : b.open;
+    prev = b.close;
+    return { ...b, open, high: Math.max(b.high, open), low: Math.min(b.low, open) };
+  });
+}
+
 export function applyLivePrice(current: TvBar | null, price: number, slotMs: number): TvBar | null {
   if (current && current.time > slotMs) return null;
   if (current && (price > current.close * 3 || price < current.close / 3)) return null;
@@ -838,8 +851,10 @@ export function createPoolDatafeed(
       // The first request asks for the present, and the live candle is included; later ones page back from the oldest bar the chart has.
       const before = params.firstDataRequest ? params.to + res.seconds : params.to;
       candles(res, before, limit, LOAD_ATTEMPTS)
-        .then((bars) => {
+        .then((got) => {
+          let bars = got;
           if (bars.length < limit) exhausted.set(resolution, bars[0]?.time ?? Number.POSITIVE_INFINITY);
+          bars = joinBars(bars);
           const inRange = bars.filter((b) => (params.firstDataRequest ? b.time <= params.to * 1000 : b.time < params.to * 1000));
           // The newest candle is where live price readings start from.
           if (params.firstDataRequest && inRange.length > 0) newest.set(resolution, inRange[inRange.length - 1]!);

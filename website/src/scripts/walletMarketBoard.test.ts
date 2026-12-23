@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { MarketRow } from '../swings/market/types';
-import { BOARD_CHAINS, BOARD_PAGE_SIZE, columnRows, pickFourth, pillChange, pillText } from './walletMarketBoard';
+import { BOARD_CHAINS, BOARD_PAGE_SIZE, columnRows, pickFourth, pillChange, pillText, visibleSpan } from './walletMarketBoard';
 
 const row = (chain: MarketRow['chain'], symbol: string, over: Partial<MarketRow> = {}): MarketRow =>
   ({ chain, address: `0x${symbol}`, symbol, quoteSymbol: 'X', name: symbol, icon: null, decimals: 18, pool: 'p', priceUsd: 1, capUsd: 100, ageMs: 1, txns24h: 1, volume24hUsd: 1, traders24h: 1, change: { m5: 0, h1: 1, h6: 0, h24: 0 }, liquidityUsd: 1, ...over }) as MarketRow;
@@ -69,5 +69,15 @@ describe('a column scrolls by itself', () => {
     const i = code.indexOf('const ratings = createRatingQueue');
     const block = code.slice(i, code.indexOf('const locks = createLockQueue', i));
     expect(block).toContain('hideBoardCards(boardEl, risky)');
+  });
+});
+
+describe('visibleSpan', () => {
+  it('a column that scrolls itself and fits on screen: its own view', () => {
+    expect(visibleSpan(300, 500, 100, 800)).toEqual({ top: 300, bottom: 800 });
+  });
+  it('a phone: the page scrolls and the column is as tall as its cards, so only the window part counts', () => {
+    // Column 17,000 px tall whose top is 2,000 px above the screen.
+    expect(visibleSpan(0, 17000, -2000, 780)).toEqual({ top: 2000, bottom: 2780 });
   });
 });

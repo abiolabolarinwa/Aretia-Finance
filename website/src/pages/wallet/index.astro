@@ -6501,4 +6501,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root[data-theme='dark'] .wapp-pay .wapp__grid, :root[data-theme='dark'] .wapp-pay .wapp__stack { gap: 4px !important; }
   :root[data-theme='dark'] .wapp-pay .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root[data-theme='dark'] .wapp-pay .wapp__input, :root[data-theme='dark'] .wapp-pay select { background: transparent; border: 1px solid #2a2b33; border-radius: 8px; }
+
+  /* GiftCard divided like Bybit (owner 2026-12-23), dark mode: black page, the heading and each card's tile flat #101014 panels on
+     4px seams. The gift cards themselves keep their rounded look. GiftCard's own styles are in src/giftcard/styles.ts. */
+  :root[data-theme='dark'] .wapp:has(.gc) { background: #000 !important; }
+  :root[data-theme='dark'] .gc { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
+  :root[data-theme='dark'] .gc-hero { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .gc-shop__grid { gap: 4px !important; }
+  :root[data-theme='dark'] .gc-shop__item { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .gc-shop__item:hover { background: #17171d !important; }
+  :root[data-theme='dark'] .gc-btn--solid { border-radius: 8px !important; }
 </style>

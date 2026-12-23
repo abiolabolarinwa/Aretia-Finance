@@ -559,7 +559,9 @@ export function observeBoard(board: HTMLElement, onKeys: (keys: string[]) => voi
         else visible.delete(k);
       }
       push();
-    }, { root: list });
+        // The screen, not the column: on a phone the page scrolls and every card is inside its column (owner 2026-12-23). The screen
+    // still clips by the column when the column scrolls itself.
+    }, { root: null });
     list.querySelectorAll('.wapp-bd__card[data-pool]').forEach((c) => io.observe(c));
     // Cards the column adds as it is scrolled are watched too.
     const mo = new MutationObserver((muts) => {
@@ -600,7 +602,7 @@ export function observeMissingCaps(board: HTMLElement, onKeys: (keys: string[]) 
         else visible.delete(k);
       }
       push();
-    }, { root: list, rootMargin: '200px 0px' });
+    }, { root: null, rootMargin: '200px 0px' });
     list.querySelectorAll('.wapp-bd__card.is-nocap').forEach((c) => io.observe(c));
     const mo = new MutationObserver((muts) => {
       for (const mu of muts) mu.addedNodes.forEach((n) => { if (n instanceof HTMLElement && n.matches('.wapp-bd__card.is-nocap')) io.observe(n); });
@@ -619,6 +621,11 @@ export function observeMissingCaps(board: HTMLElement, onKeys: (keys: string[]) 
  * (the price refresh asks for these once a second) by looking at each column's scroll position and the heights of its cards, so it needs no
  * observers and works the same whether or not the browser reports intersections. `stop()` is kept so the caller can end its watching in one way.
  */
+/** The span of a column's content (from its top) that is on screen: inside its own scroll view and inside the window. Pure. */
+export function visibleSpan(scrollTop: number, clientHeight: number, rectTop: number, windowHeight: number): { top: number; bottom: number } {
+  return { top: Math.max(scrollTop, scrollTop - rectTop), bottom: Math.min(scrollTop + clientHeight, scrollTop - rectTop + windowHeight) };
+}
+
 export function observeVisibleCards(board: HTMLElement): { keys(): string[]; stop(): void } {
   return {
     keys: () => {
@@ -626,11 +633,24 @@ export function observeVisibleCards(board: HTMLElement): { keys(): string[]; sto
       for (const list of board.querySelectorAll<HTMLElement>('.wapp-bd__list')) {
         const rect = list.getBoundingClientRect();
         if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
-        const top = list.scrollTop;
-        const bottom = top + list.clientHeight;
-        for (const c of list.children) {
-          if (!(c instanceof HTMLElement) || !c.classList.contains('wapp-bd__card')) continue;
-          const y = c.offsetTop - list.offsetTop;
+        // The part of the column inside both its own view and the screen. On a phone the whole page scrolls and the column is as tall as all its
+        // cards, so its own view alone would count every card as on screen (owner 2026-12-23: Discover lagged while scrolling, with hundreds
+        // of cards asked for and redrawn every second).
+        const { top, bottom } = visibleSpan(list.scrollTop, list.clientHeight, rect.top, window.innerHeight);
+        const cards = [...list.children].filter((c): c is HTMLElement => c instanceof HTMLElement && c.classList.contains('wapp-bd__card'));
+        const base = list.offsetTop;
+        // Cards are in order down the column: find the first that reaches the span, then read on until one starts below it.
+        let lo = 0;
+        let hi = cards.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          const c = cards[mid]!;
+          if (c.offsetTop - base + c.offsetHeight <= top) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let i = lo; i < cards.length; i++) {
+          const c = cards[i]!;
+          const y = c.offsetTop - base;
           if (y >= bottom) break;
           if (y + c.offsetHeight > top && c.dataset.k) out.push(c.dataset.k);
         }

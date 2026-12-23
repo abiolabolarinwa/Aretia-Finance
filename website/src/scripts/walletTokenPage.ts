@@ -6,6 +6,7 @@
 import { appHash, viewTitle } from './walletRoute';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { AretiaPoolFinder, type PoolFinder } from '../swings/charts/dexscreener.js';
+import { KeptPoolFinder } from '../swings/charts/keptPool.js';
 import { watchChainPrice } from '../swings/charts/chainWatch.js';
 import { fetchPairDetail, WINDOWS, type PairDetail, type Win } from '../swings/charts/pairDetail.js';
 import { poolDetailsGroup } from './walletMarketPanel.js';
@@ -94,7 +95,7 @@ function pairDetail(chain: ChainId, pool: string): Promise<PairDetail> {
   return p;
 }
 
-export function createTokenPage(finder: PoolFinder = new AretiaPoolFinder()) {
+export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new AretiaPoolFinder())) {
   /** The pool the chart on the page is drawing, so filling in the numbers does not draw it a second time. */
   let chartPool = '';
   const root = el('section', 'wapp-tp');

@@ -6491,4 +6491,13 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root[data-theme='dark'] .wapp-mt__stats, :root[data-theme='dark'] .wapp-ov__cards, :root[data-theme='dark'] .wapp-bd { gap: 4px !important; }
   :root[data-theme='dark'] .wapp-mt__stat, :root[data-theme='dark'] .wapp-ov__card, :root[data-theme='dark'] .wapp-bd__col { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root[data-theme='dark'] .wapp-bd__col > * + * { border-top: 1px solid var(--by-line); }
+
+  /* Social divided like Bybit (owner 2026-12-23), dark mode: black page, the news, feed and side boxes flat #101014 panels on 4px seams. */
+  :root[data-theme='dark'] .wapp:has(.wso-grid) { background: #000 !important; }
+  :root[data-theme='dark'] .wso-grid { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
+  :root[data-theme='dark'] .wso-grid .wso-col:has(> .wso-box) { gap: 4px !important; }
+  :root[data-theme='dark'] .wso-col--news, :root[data-theme='dark'] .wso-col--feed, :root[data-theme='dark'] .wso-box { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wso-col:has(> .wso-box) { background: transparent !important; border: 0 !important; }
+  :root[data-theme='dark'] .wso-feedhead, :root[data-theme='dark'] .wso-note, :root[data-theme='dark'] .wso-colhead { border-color: var(--by-line) !important; }
+  :root[data-theme='dark'] .wso-tok { background: transparent !important; border-color: #2a2b33 !important; border-radius: 8px !important; }
 </style>

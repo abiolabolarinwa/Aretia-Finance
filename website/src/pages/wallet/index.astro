@@ -6500,4 +6500,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root[data-theme='dark'] .wso-col:has(> .wso-box) { background: transparent !important; border: 0 !important; }
   :root[data-theme='dark'] .wso-feedhead, :root[data-theme='dark'] .wso-note, :root[data-theme='dark'] .wso-colhead { border-color: var(--by-line) !important; }
   :root[data-theme='dark'] .wso-tok { background: transparent !important; border-color: #2a2b33 !important; border-radius: 8px !important; }
+
+  /* Launch Box divided like Bybit (owner 2026-12-23), dark mode: black page; the heading, filters, token table and chart are flat
+     #101014 panels on 4px seams. */
+  :root[data-theme='dark'] .wapp:has(.wapp-lb) { background: #000 !important; }
+  :root[data-theme='dark'] .wapp-lb { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
+  :root[data-theme='dark'] .wapp-lb__split { gap: 4px !important; }
+  :root[data-theme='dark'] .wapp-lb__hero, :root[data-theme='dark'] .wapp-lb__bar { background: var(--by-panel); padding: 14px 16px !important; border-radius: 0 !important; }
+  :root[data-theme='dark'] .wapp-lb__table, :root[data-theme='dark'] .wapp-lb__chart { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-lb__table .wapp-mt__row > * { border-color: var(--by-line) !important; }
+  :root[data-theme='dark'] .wapp-lb .wapp-tx__scroll { background: transparent !important; border-color: var(--by-line) !important; border-radius: 0 !important; }
 </style>

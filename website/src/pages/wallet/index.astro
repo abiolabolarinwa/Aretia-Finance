@@ -48,7 +48,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   <link slot="head" rel="preconnect" href="https://data.aretiafinance.org" crossorigin />
   <link slot="head" rel="preconnect" href="https://assets.aretiafinance.org" crossorigin />
   <link slot="head" rel="preconnect" href="https://solana-rpc.publicnode.com" crossorigin />
-  <link slot="head" rel="preconnect" href="https://api.geckoterminal.com" crossorigin />
   <link slot="head" rel="preconnect" href="https://api.dexscreener.com" crossorigin />
   <script slot="head" is:inline>document.documentElement.dataset.wappSidebar = 'collapsed';</script>
   <!-- Opening (or refreshing) on another page than Home, such as a token's chart: Home is kept out of sight until the page has
@@ -6887,4 +6886,20 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-dfoot__live { color: #22c55e; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
   .wapp-dfoot__live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .wapp-dfoot__live.is-off { color: #f59e0b; }
+
+  /* Bybit's way of dividing the screen (owner 2026-12-23), dark mode: a near-black page, flat panels a shade lighter, 4px seams, thin
+     lines between a panel's rows, no rounded floating cards. */
+  :root[data-theme='dark'] body:has(.wapp-tp) { background: #000; }
+  :root[data-theme='dark'] .wapp-tp { --by-panel: #101014; --by-line: #1f2026; gap: 4px; }
+  :root[data-theme='dark'] .wapp-tp__grid { --tp-gap: 4px; }
+  :root[data-theme='dark'] .wapp-tp__top, :root[data-theme='dark'] .wapp-tp__chart, :root[data-theme='dark'] .wapp-tp__dock, :root[data-theme='dark'] .wapp-tp__side,
+  :root[data-theme='dark'] .wapp-tp__detail, :root[data-theme='dark'] .wapp-tp__position { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-tp__side { gap: 0; }
+  :root[data-theme='dark'] .wapp-tp__side > * { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-bottom: 1px solid var(--by-line) !important; }
+  :root[data-theme='dark'] .wapp-tp__side > *:last-child { border-bottom: 0 !important; }
+  :root[data-theme='dark'] .wapp-tp__stats > *, :root[data-theme='dark'] .wapp-tp__stat { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
+  :root[data-theme='dark'] .wapp-tp__tabs { border-bottom: 1px solid var(--by-line); }
+  :root[data-theme='dark'] .wapp-tp .wtb, :root[data-theme='dark'] .wapp-tp .wtb-card, :root[data-theme='dark'] .wapp-tp .wapp__swap { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-tp .wtb__bals { border-top: 1px solid var(--by-line); }
+  :root[data-theme='dark'] .wapp-tp .wapp-xbuy__amount, :root[data-theme='dark'] .wapp-tp .wtb__field { background: transparent; border-color: #2a2b33; border-radius: 8px; }
 </style>

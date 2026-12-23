@@ -12,10 +12,6 @@ describe('wallet page wiring', () => {
     // the thing the bug depended on: the top bar carries the attribute
     expect(read('src/components/navigation/Nav.astro')).toMatch(/data-nav/);
   });
-
-  it('the token list inside the swap card has room to open', () => {
-    expect(read('src/pages/wallet/index.astro')).toMatch(/\.wapp__swap:has\(\.wapp__picker:not\(\[hidden\]\)\)\s*\{\s*min-height/);
-  });
 });
 
 describe('the swap chart window', () => {

@@ -10,7 +10,7 @@ import { pickTrend, type TrendState } from '../swings/alerts/trendPop.js';
 import type { HlAccountClient, HlStream, PerpPosition } from '../swings/perps/hyperliquid.js';
 import { fetchIndexPage } from '../swings/market/pagedList.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
-import { toShade } from './walletShade.js';
+import { hasShade, toShade } from './walletShade.js';
 
 export const LIQ_POP_KEY = 'aretia-pop-liquidation';
 export const TREND_POP_KEY = 'aretia-pop-trending';
@@ -109,6 +109,9 @@ interface PopButton {
 
 /** Shows one pop-up card; it stays until dismissed when `sticky`, else leaves after `ms`. Returns a close function. */
 export function showPop(o: { tone: 'danger' | 'up'; title: string; detail: string; icon?: string | null; buttons?: PopButton[]; sticky?: boolean; ms?: number; onTap?: () => void }): () => void {
+  // In the app the same alert is already in the phone's own notifications (Aretia logo), which also show over the app: that is the
+  // only one the owner wants (2026-12-21, again 2026-12-23), so no second card inside the app.
+  if (hasShade()) return () => undefined;
   const card = el('div', `wpop wpop--${o.tone}`);
   card.setAttribute('role', o.tone === 'danger' ? 'alertdialog' : 'status');
   if (o.icon) {

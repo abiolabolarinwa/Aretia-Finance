@@ -6490,4 +6490,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wpd-markets__search:focus { border-color: #2563eb; }
     .wpd-markets__tools .wpp__chip { height: 38px; padding: 0 16px; border-radius: 8px; }
   }
+
+  /* Pay divided like Bybit (owner 2026-12-23), dark mode: black page, the Send / Receive / Card / Transfer tiles and every card flat
+     #101014 panels on 4px seams; the chosen tile marked by a blue underline. */
+  :root[data-theme='dark'] .wapp:has([data-pane='send']:not([hidden])) { background: #000 !important; }
+  :root[data-theme='dark'] .wapp-pay { --by-panel: #101014; --by-line: #1f2026; }
+  :root[data-theme='dark'] .wapp-pay__hub { gap: 4px !important; }
+  :root[data-theme='dark'] .wapp-pay__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-pay__card[aria-selected='true'] { box-shadow: inset 0 -2px 0 #2563eb !important; }
+  :root[data-theme='dark'] .wapp-pay .wapp__grid, :root[data-theme='dark'] .wapp-pay .wapp__stack { gap: 4px !important; }
+  :root[data-theme='dark'] .wapp-pay .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root[data-theme='dark'] .wapp-pay .wapp__input, :root[data-theme='dark'] .wapp-pay select { background: transparent; border: 1px solid #2a2b33; border-radius: 8px; }
 </style>

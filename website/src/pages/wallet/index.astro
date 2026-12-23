@@ -6423,92 +6423,94 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-dfoot__live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .wapp-dfoot__live.is-off { color: #f59e0b; }
 
-  /* Bybit's way of dividing the screen (owner 2026-12-23), dark mode: a near-black page, flat panels a shade lighter, 4px seams, thin
+  /* The Bybit look's colours (owner 2026-12-23): light — a light grey page, white panels; dark — black page, near-black panels. */
+  :root { --by-page: #f4f5f7; --by-panel: #ffffff; --by-line: #eaecef; --by-field: #d9dce1; --by-hover: #f5f6f8; }
+  :root[data-theme='dark'] { --by-page: #000; --by-panel: #101014; --by-line: #1f2026; --by-field: #2a2b33; --by-hover: #17171d; }
+  /* Bybit's way of dividing the screen (owner 2026-12-23), light and dark: a page a shade off the panels, flat panels, 4px seams, thin
      lines between a panel's rows, no rounded floating cards. */
-  :root[data-theme='dark'] body:has(.wapp-tp) { background: #000; }
-  :root[data-theme='dark'] .wapp-tp { --by-panel: #101014; --by-line: #1f2026; gap: 4px; }
-  :root[data-theme='dark'] .wapp-tp__grid { --tp-gap: 4px; }
-  :root[data-theme='dark'] .wapp-tp__top, :root[data-theme='dark'] .wapp-tp__chart, :root[data-theme='dark'] .wapp-tp__dock, :root[data-theme='dark'] .wapp-tp__side,
-  :root[data-theme='dark'] .wapp-tp__detail, :root[data-theme='dark'] .wapp-tp__position { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-tp__side { gap: 0; }
-  :root[data-theme='dark'] .wapp-tp__side > * { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-bottom: 1px solid var(--by-line) !important; }
-  :root[data-theme='dark'] .wapp-tp__side > *:last-child { border-bottom: 0 !important; }
-  :root[data-theme='dark'] .wapp-tp__stats > *, :root[data-theme='dark'] .wapp-tp__stat { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
-  :root[data-theme='dark'] .wapp-tp__tabs { border-bottom: 1px solid var(--by-line); }
-  :root[data-theme='dark'] .wapp-tp .wtb, :root[data-theme='dark'] .wapp-tp .wtb-card, :root[data-theme='dark'] .wapp-tp .wapp__swap { background: transparent !important; border: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-tp .wtb__bals { border-top: 1px solid var(--by-line); }
-  :root[data-theme='dark'] .wapp-tp .wapp-xbuy__amount, :root[data-theme='dark'] .wapp-tp .wtb__field { background: transparent; border-color: #2a2b33; border-radius: 8px; }
+  :root body:has(.wapp-tp) { background: var(--by-page); }
+  :root .wapp-tp { gap: 4px; }
+  :root .wapp-tp__grid { --tp-gap: 4px; }
+  :root .wapp-tp__top, :root .wapp-tp__chart, :root .wapp-tp__dock, :root .wapp-tp__side,
+  :root .wapp-tp__detail, :root .wapp-tp__position { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-tp__side { gap: 0; }
+  :root .wapp-tp__side > * { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-bottom: 1px solid var(--by-line) !important; }
+  :root .wapp-tp__side > *:last-child { border-bottom: 0 !important; }
+  :root .wapp-tp__stats > *, :root .wapp-tp__stat { background: transparent !important; border: 0 !important; border-radius: 0 !important; }
+  :root .wapp-tp__tabs { border-bottom: 1px solid var(--by-line); }
+  :root .wapp-tp .wtb, :root .wapp-tp .wtb-card, :root .wapp-tp .wapp__swap { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  :root .wapp-tp .wtb__bals { border-top: 1px solid var(--by-line); }
+  :root .wapp-tp .wapp-xbuy__amount, :root .wapp-tp .wtb__field { background: transparent; border-color: var(--by-field); border-radius: 8px; }
 
-  /* Perps divided like Bybit too (owner 2026-12-23), dark mode: the same black page, flat #101014 panels, 4px seams, row lines. */
-  :root[data-theme='dark'] .wapp:has(.wpd-grid) { background: #000 !important; }
-  :root[data-theme='dark'] .wpd-grid { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
-  :root[data-theme='dark'] .wpd-bar, :root[data-theme='dark'] .wpd-chart, :root[data-theme='dark'] .wpd-order, :root[data-theme='dark'] .wpd-bottom, :root[data-theme='dark'] .wpd-rail { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wpd-order > *, :root[data-theme='dark'] .wpd-bottom > * { border-radius: 0; }
-  :root[data-theme='dark'] .wpd-order > * + *, :root[data-theme='dark'] .wpd-bottom > * + * { border-top: 1px solid var(--by-line); }
-  :root[data-theme='dark'] .wpd-rail > * { border-radius: 0 !important; }
-  :root[data-theme='dark'] .wpd-rail input { background: transparent !important; border-color: #2a2b33 !important; border-radius: 6px !important; }
-  /* Discover divided like Bybit (owner 2026-12-23), dark mode: black page, the outer card dissolves, every block a flat #101014 panel
+  /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
+  :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }
+  :root .wpd-grid { gap: 4px !important; }
+  :root .wpd-bar, :root .wpd-chart, :root .wpd-order, :root .wpd-bottom, :root .wpd-rail { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wpd-order > *, :root .wpd-bottom > * { border-radius: 0; }
+  :root .wpd-order > * + *, :root .wpd-bottom > * + * { border-top: 1px solid var(--by-line); }
+  :root .wpd-rail > * { border-radius: 0 !important; }
+  :root .wpd-rail input { background: transparent !important; border-color: var(--by-field) !important; border-radius: 6px !important; }
+  /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
-  :root[data-theme='dark'] .wapp:has(.wapp-mt__card) { background: #000 !important; }
-  :root[data-theme='dark'] .wapp-mt__card { --by-panel: #101014; --by-line: #1f2026; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
-  :root[data-theme='dark'] .wapp-mt__stats, :root[data-theme='dark'] .wapp-ov__cards, :root[data-theme='dark'] .wapp-bd { gap: 4px !important; }
-  :root[data-theme='dark'] .wapp-mt__stat, :root[data-theme='dark'] .wapp-ov__card, :root[data-theme='dark'] .wapp-bd__col { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-bd__col > * + * { border-top: 1px solid var(--by-line); }
+  :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }
+  :root .wapp-mt__card { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+  :root .wapp-mt__stats, :root .wapp-ov__cards, :root .wapp-bd { gap: 4px !important; }
+  :root .wapp-mt__stat, :root .wapp-ov__card, :root .wapp-bd__col { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-bd__col > * + * { border-top: 1px solid var(--by-line); }
 
-  /* Social divided like Bybit (owner 2026-12-23), dark mode: black page, the news, feed and side boxes flat #101014 panels on 4px seams. */
-  :root[data-theme='dark'] .wapp:has(.wso-grid) { background: #000 !important; }
-  :root[data-theme='dark'] .wso-grid { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
-  :root[data-theme='dark'] .wso-grid .wso-col:has(> .wso-box) { gap: 4px !important; }
-  :root[data-theme='dark'] .wso-col--news, :root[data-theme='dark'] .wso-col--feed, :root[data-theme='dark'] .wso-box { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wso-col:has(> .wso-box) { background: transparent !important; border: 0 !important; }
-  :root[data-theme='dark'] .wso-feedhead, :root[data-theme='dark'] .wso-note, :root[data-theme='dark'] .wso-colhead { border-color: var(--by-line) !important; }
-  :root[data-theme='dark'] .wso-tok { background: transparent !important; border-color: #2a2b33 !important; border-radius: 8px !important; }
+  /* Social divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the news, feed and side boxes flat var(--by-panel) panels on 4px seams. */
+  :root .wapp:has(.wso-grid) { background: var(--by-page) !important; }
+  :root .wso-grid { gap: 4px !important; }
+  :root .wso-grid .wso-col:has(> .wso-box) { gap: 4px !important; }
+  :root .wso-col--news, :root .wso-col--feed, :root .wso-box { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wso-col:has(> .wso-box) { background: transparent !important; border: 0 !important; }
+  :root .wso-feedhead, :root .wso-note, :root .wso-colhead { border-color: var(--by-line) !important; }
+  :root .wso-tok { background: transparent !important; border-color: var(--by-field) !important; border-radius: 8px !important; }
 
-  /* Launch Box divided like Bybit (owner 2026-12-23), dark mode: black page; the heading, filters, token table and chart are flat
-     #101014 panels on 4px seams. */
-  :root[data-theme='dark'] .wapp:has(.wapp-lb) { background: #000 !important; }
-  :root[data-theme='dark'] .wapp-lb { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
-  :root[data-theme='dark'] .wapp-lb__split { gap: 4px !important; }
-  :root[data-theme='dark'] .wapp-lb__hero, :root[data-theme='dark'] .wapp-lb__bar { background: var(--by-panel); padding: 14px 16px !important; border-radius: 0 !important; }
-  :root[data-theme='dark'] .wapp-lb__table, :root[data-theme='dark'] .wapp-lb__chart { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-lb__table .wapp-mt__row > * { border-color: var(--by-line) !important; }
-  :root[data-theme='dark'] .wapp-lb .wapp-tx__scroll { background: transparent !important; border-color: var(--by-line) !important; border-radius: 0 !important; }
+  /* Launch Box divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour; the heading, filters, token table and chart are flat
+     var(--by-panel) panels on 4px seams. */
+  :root .wapp:has(.wapp-lb) { background: var(--by-page) !important; }
+  :root .wapp-lb { gap: 4px !important; }
+  :root .wapp-lb__split { gap: 4px !important; }
+  :root .wapp-lb__hero, :root .wapp-lb__bar { background: var(--by-panel); padding: 14px 16px !important; border-radius: 0 !important; }
+  :root .wapp-lb__table, :root .wapp-lb__chart { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-lb__table .wapp-mt__row > * { border-color: var(--by-line) !important; }
+  :root .wapp-lb .wapp-tx__scroll { background: transparent !important; border-color: var(--by-line) !important; border-radius: 0 !important; }
 
   /* Perps market list on computers (owner 2026-12-23): Top movers as a row of flat panels like Bybit's, and a proper search field. */
   @media (min-width: 1081px) {
     [data-desk] .wpp-movers { display: grid; grid-auto-flow: row; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; overflow: visible; }
-    [data-desk] .wpp-mover { display: grid; gap: 6px; padding: 14px 16px; border-radius: 0; background: #101014; text-align: left; cursor: pointer; min-width: 0; }
-    :root:not([data-theme='dark']) [data-desk] .wpp-mover { background: var(--color-bg-alt); border-radius: 10px; }
-    [data-desk] .wpp-mover:hover { background: #17171d; }
+    [data-desk] .wpp-mover { display: grid; gap: 6px; padding: 14px 16px; border-radius: 0; background: var(--by-panel); text-align: left; cursor: pointer; min-width: 0; }
+        [data-desk] .wpp-mover:hover { background: var(--by-hover); }
     [data-desk] .wpp-mover__top { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; min-width: 0; }
     [data-desk] .wpp-mover__top img, [data-desk] .wpp-mover__top .wpp-pic { width: 22px; height: 22px; border-radius: 50%; flex: none; }
     [data-desk] .wpp-mover__px { font-size: 13px; color: var(--color-muted); }
     [data-desk] .wpp-mover__chg { font-size: 20px; }
     .wpd-markets__tools { margin: 4px 0 8px; }
-    .wpd-markets__search { width: 320px; max-width: 320px; height: 38px; padding: 0 14px 0 36px; font-size: 14px; color: var(--color-strong); border: 1px solid #2a2b33; border-radius: 8px; outline: none;
+    .wpd-markets__search { width: 320px; max-width: 320px; height: 38px; padding: 0 14px 0 36px; font-size: 14px; color: var(--color-strong); border: 1px solid var(--by-field); border-radius: 8px; outline: none;
       background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%238a8f98' stroke-width='2' stroke-linecap='round' viewBox='0 0 24 24'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 12px 50%; }
     .wpd-markets__search:focus { border-color: #2563eb; }
     .wpd-markets__tools .wpp__chip { height: 38px; padding: 0 16px; border-radius: 8px; }
   }
 
-  /* Pay divided like Bybit (owner 2026-12-23), dark mode: black page, the Send / Receive / Card / Transfer tiles and every card flat
-     #101014 panels on 4px seams; the chosen tile marked by a blue underline. */
-  :root[data-theme='dark'] .wapp:has([data-pane='send']:not([hidden])) { background: #000 !important; }
-  :root[data-theme='dark'] .wapp-pay { --by-panel: #101014; --by-line: #1f2026; }
-  :root[data-theme='dark'] .wapp-pay__hub { gap: 4px !important; }
-  :root[data-theme='dark'] .wapp-pay__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-pay__card[aria-selected='true'] { box-shadow: inset 0 -2px 0 #2563eb !important; }
-  :root[data-theme='dark'] .wapp-pay .wapp__grid, :root[data-theme='dark'] .wapp-pay .wapp__stack { gap: 4px !important; }
-  :root[data-theme='dark'] .wapp-pay .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .wapp-pay .wapp__input, :root[data-theme='dark'] .wapp-pay select { background: transparent; border: 1px solid #2a2b33; border-radius: 8px; }
+  /* Pay divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the Send / Receive / Card / Transfer tiles and every card flat
+     var(--by-panel) panels on 4px seams; the chosen tile marked by a blue underline. */
+  :root .wapp:has([data-pane='send']:not([hidden])) { background: var(--by-page) !important; }
+  :root .wapp-pay { }
+  :root .wapp-pay__hub { gap: 4px !important; }
+  :root .wapp-pay__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-pay__card[aria-selected='true'] { box-shadow: inset 0 -2px 0 #2563eb !important; }
+  :root .wapp-pay .wapp__grid, :root .wapp-pay .wapp__stack { gap: 4px !important; }
+  :root .wapp-pay .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-pay .wapp__input, :root .wapp-pay select { background: transparent; border: 1px solid var(--by-field); border-radius: 8px; }
 
-  /* GiftCard divided like Bybit (owner 2026-12-23), dark mode: black page, the heading and each card's tile flat #101014 panels on
+  /* GiftCard divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the heading and each card's tile flat var(--by-panel) panels on
      4px seams. The gift cards themselves keep their rounded look. GiftCard's own styles are in src/giftcard/styles.ts. */
-  :root[data-theme='dark'] .wapp:has(.gc) { background: #000 !important; }
-  :root[data-theme='dark'] .gc { --by-panel: #101014; --by-line: #1f2026; gap: 4px !important; }
-  :root[data-theme='dark'] .gc-hero { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .gc-shop__grid { gap: 4px !important; }
-  :root[data-theme='dark'] .gc-shop__item { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-  :root[data-theme='dark'] .gc-shop__item:hover { background: #17171d !important; }
-  :root[data-theme='dark'] .gc-btn--solid { border-radius: 8px !important; }
+  :root .wapp:has(.gc) { background: var(--by-page) !important; }
+  :root .gc { gap: 4px !important; }
+  :root .gc-hero { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .gc-shop__grid { gap: 4px !important; }
+  :root .gc-shop__item { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .gc-shop__item:hover { background: var(--by-hover) !important; }
+  :root .gc-btn--solid { border-radius: 8px !important; }
 </style>

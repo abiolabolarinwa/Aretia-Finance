@@ -6472,6 +6472,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wst__seg, :root .wst__select { border-radius: 6px; border-color: var(--by-field); }
   :root .wst__seg button { border-radius: 4px; }
   :root .wst__foot { padding: 10px 4px; }
+  /* Transactions divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, each card a flat var(--by-panel) panel on
+     4px seams, the day groups rows between thin lines, squared filter chips. */
+  :root .wapp:has(.wapp__pane[data-pane='activity']:not([hidden])) { background: var(--by-page) !important; }
+  :root .wapp__pane[data-pane='activity'] { gap: 4px !important; }
+  :root .wapp__pane[data-pane='activity'] > .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin: 0 !important; }
+  :root .wapp-af__group { background: transparent !important; border: 0 !important; border-radius: 0 !important; border-top: 1px solid var(--by-line) !important; border-bottom: 1px solid var(--by-line) !important; }
+  :root .wapp-af__row + .wapp-af__row { border-top-color: var(--by-line) !important; }
+  :root button.wapp-af__main:hover { background: var(--by-hover); }
+  :root .wapp-af__chip { border-radius: 6px !important; border-color: var(--by-field) !important; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
   :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }

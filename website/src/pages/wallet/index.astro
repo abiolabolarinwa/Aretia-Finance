@@ -6503,6 +6503,18 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .nav-assets__sec, :root .nav-assets__panel .nav-assets__foot { border-color: var(--by-line) !important; }
   :root .nav-assets__row { border-radius: 4px !important; }
   :root .nav-assets__row:hover { background: var(--by-hover) !important; }
+  /* The Deposit window divided like Bybit (owner 2026-12-24), light and dark: the window a flat var(--by-panel) sheet with small corners, the
+     ways to deposit rows between thin lines, squared network chips, notes and buttons. The QR code keeps its white tile. */
+  :root .wapp-ins-sheet:has(.wdep) { background: var(--by-panel) !important; border-radius: 8px 8px 0 0 !important; }
+  @media (min-width: 721px) { :root .wapp-ins-sheet:has(.wdep) { border-radius: 8px !important; border: 1px solid var(--by-line) !important; } }
+  :root .wdep { gap: 0 !important; }
+  :root .wdep__opt { background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--by-line) !important; }
+  :root .wdep__opt:hover { background: var(--by-hover) !important; }
+  :root .wdep__net { border-radius: 6px !important; border-color: var(--by-field) !important; background: transparent !important; }
+  :root .wdep__net[aria-pressed='true'] { border-color: #2563eb !important; }
+  :root .wdep__warn { background: var(--by-hover) !important; border-radius: 4px !important; }
+  :root .wdep__perps, :root .wdep .wapp__btn { border-radius: 8px !important; }
+  :root .wdep > :not(.wdep__opt) + :not(.wdep__opt), :root .wdep__opt + :not(.wdep__opt) { margin-top: 10px; }
   :root .nav-assets__panel .nav-assets__foot :is(.nav-balance__deposit, .nav-balance__withdraw), :root .nav-assets__signout { border-radius: 8px !important; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */

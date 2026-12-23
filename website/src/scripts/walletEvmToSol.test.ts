@@ -10,3 +10,13 @@ describe('one-box sell', () => {
     expect(heldTokenUsd([{ chain: 'ethereum', address: '0xABC', symbol: 'X', decimals: 18, value: 7 }], 1, '0xabc')).toBe(7);
   });
 });
+
+describe('withCommas', () => {
+  it('groups thousands as typed and leaves decimals alone', async () => {
+    const { withCommas } = await import('./walletEvmToSol');
+    expect(withCommas('669966659')).toBe('669,966,659');
+    expect(withCommas('1234.5678')).toBe('1,234.5678');
+    expect(withCommas('12.')).toBe('12.');
+    expect(withCommas('')).toBe('');
+  });
+});

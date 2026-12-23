@@ -1459,7 +1459,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const tok = [s.from, s.to].find((t) => t && t.mint.toLowerCase() === embedToken.toLowerCase());
     if (tok && tok.verified !== true) {
       const warn = 'Aretia has not verified this token. Check its address and links before you trade, and only use money you can afford to lose.';
-      box.append(el('div', { class: 'wapp-tnotes__row wapp-tnotes__row--warn', attrs: { title: warn, tabindex: '0' } }, [el('span', { text: '⚠ Unverified token' }), el('span', { class: 'wapp-tnotes__i', text: 'i' }), el('span', { class: 'wapp-tnotes__tip', text: warn })]));
+      box.append(el('div', { class: 'wapp-tnotes__row wapp-tnotes__row--warn', attrs: { title: warn, tabindex: '0' } }, [el('span', { text: '⚠︎ Unverified token' }), el('span', { class: 'wapp-tnotes__i', text: 'i' }), el('span', { class: 'wapp-tnotes__tip', text: warn })]));
     }
     return box;
   }

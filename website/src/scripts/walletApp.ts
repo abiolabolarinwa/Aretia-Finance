@@ -1019,7 +1019,8 @@ export function initWalletApp(): void {
     const choice = (title: string, sub: string, glyph: string, on: () => void): HTMLElement => {
       const b = el('button', { class: 'wapp-first__opt', attrs: { type: 'button' } });
       const ic = el('span', { class: 'wapp-first__icon', attrs: { 'aria-hidden': 'true' } });
-      ic.textContent = glyph;
+      // Line icons, not emoji (owner 2026-12-24: no emoji in the app).
+      ic.innerHTML = glyph;
       b.append(ic, el('span', { class: 'wapp-first__text' }, [el('strong', { text: title }), el('small', { text: sub })]));
       b.addEventListener('click', on);
       return b;
@@ -1028,10 +1029,10 @@ export function initWalletApp(): void {
     box.append(
       el('div', { class: 'wapp-first__head' }, [el('h2', { class: 'wapp__h2', text: 'Add your first dollars' }), el('p', { class: 'wapp__fine', text: 'Your wallet is ready. Pick the quickest way in for you.' })]),
       el('div', { class: 'wapp-first__grid' }, [
-        choice('Card, bank or Apple Pay', 'Turn local money into USDC', '💳', deposit),
-        choice('Get paid by a friend', 'Share your @username or pay link', '🤝', deposit),
-        choice('From an exchange', 'Coinbase, Binance, Kraken and others', '🏦', deposit),
-        choice('Invite a friend with a gift', 'They join, you both start with Aretia', '🎁', () => (location.hash = '#/giftcard')),
+        choice('Card, bank or Apple Pay', 'Turn local money into USDC', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>', deposit),
+        choice('Get paid by a friend', 'Share your @username or pay link', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 11h6M19 8v6"/></svg>', deposit),
+        choice('From an exchange', 'Coinbase, Binance, Kraken and others', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-6 9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>', deposit),
+        choice('Invite a friend with a gift', 'They join, you both start with Aretia', '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 12h18"/><path d="M12 8c-2-4-6-4-6-1.5S10 8 12 8c2 0 6-1 6-1.5S14 4 12 8z"/></svg>', () => (location.hash = '#/giftcard')),
       ]),
     );
     return box;

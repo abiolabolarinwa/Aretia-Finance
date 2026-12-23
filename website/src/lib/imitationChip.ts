@@ -9,7 +9,7 @@
 import type { ChainId } from '../swings/core/types.js';
 import { impersonationWarning } from '../swings/tokens/impersonation.js';
 
-export const IMITATION_TEXT = '⚠ Not the real one';
+export const IMITATION_TEXT = '⚠\uFE0E Not the real one';
 
 export function imitationChip(chain: ChainId, address: string, symbol: string | null | undefined, name: string | null | undefined): HTMLElement | null {
   const warning = impersonationWarning(chain, address, symbol, name);

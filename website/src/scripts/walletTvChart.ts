@@ -541,10 +541,10 @@ export function mountTvChart(
       if (!label) return;
       el.textContent = label;
       if (s.note) el.title = s.note;
-      el.style.cssText = 'position:absolute;right:76px;bottom:46px;z-index:5;pointer-events:auto;font:11px/1.3 system-ui,sans-serif;color:var(--tvc-note);background:var(--tvc-veil);padding:2px 6px;border-radius:6px;cursor:help;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+      el.style.cssText = 'position:absolute;right:76px;bottom:46px;z-index:5;pointer-events:auto;font:11px/1.3 var(--font-body,system-ui),sans-serif;color:var(--tvc-note);background:var(--tvc-veil);padding:2px 6px;border-radius:6px;cursor:help;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
     } else {
       const retryable = s.kind === 'failed' && restarts < MAX_RESTARTS && !!library;
-      el.style.cssText = 'position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;font:14px/1.45 system-ui,sans-serif;color:var(--tvc-text);background:var(--tvc-veil)';
+      el.style.cssText = 'position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;font:14px/1.45 var(--font-body,system-ui),sans-serif;color:var(--tvc-text);background:var(--tvc-veil)';
       const text = host.ownerDocument.createElement('div');
       text.style.maxWidth = '420px';
       text.textContent = s.kind === 'empty' ? (s.message ?? 'No candles yet for this market.') : retryable ? 'Loading the chart…' : 'No trades recorded for this market yet. The price above is live.';
@@ -553,7 +553,7 @@ export function mountTvChart(
         const b = host.ownerDocument.createElement('button');
         b.type = 'button';
         b.textContent = 'Try again';
-        b.style.cssText = 'font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer';
+        b.style.cssText = 'font:600 13px var(--font-body,system-ui),sans-serif;padding:7px 14px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer';
         b.addEventListener('click', () => {
           if (disposed || !library) return;
           restarts = 0;

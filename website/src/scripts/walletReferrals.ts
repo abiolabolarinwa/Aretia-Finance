@@ -140,7 +140,7 @@ const REF_CSS = `
 @media (prefers-reduced-motion:reduce){.rf-hero__coins i{animation:none}}
 .rf-ticket{position:relative;padding:16px;border-radius:20px;background:var(--ap-fill,var(--color-bg-alt));border:1.5px dashed color-mix(in srgb,var(--color-brand,#2563eb) 45%,transparent)}
 .rf-ticket__label{display:block;font-size:12px;font-weight:600;color:var(--color-muted);margin-bottom:8px}
-.rf-ticket__link{width:100%;box-sizing:border-box;padding:12px;border:0;border-radius:12px;background:var(--color-bg);color:inherit;font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;text-overflow:ellipsis}
+.rf-ticket__link{width:100%;box-sizing:border-box;padding:12px;border:0;border-radius:12px;background:var(--color-bg);color:inherit;font:inherit;font-family:var(--font-mono,ui-monospace),Menlo,Consolas,monospace;font-size:13px;text-overflow:ellipsis}
 .rf-ticket__acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .rf-btn{font:inherit;font-weight:600;font-size:14px;padding:12px;border-radius:14px;border:0;cursor:pointer;background:var(--color-bg);color:var(--color-strong,inherit);display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .rf-btn--solid{background:var(--color-brand,#2563eb);color:#fff}

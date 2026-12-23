@@ -152,3 +152,45 @@ export function swapTradeRows(swaps: readonly (EvmSwap & { txId?: string | null 
   }
   return out;
 }
+
+/** One buy or sell on the Trades page's history: how much, what it was worth then, and for a buy what that amount is worth now. */
+export interface HistoryItem {
+  id: string;
+  kind: 'bought' | 'sold';
+  mint: string;
+  symbol: string;
+  amount: number;
+  time: number | null;
+  /** Dollars paid (buy) or received (sell); null when the trade had no dollar figure. */
+  valueUsd: number | null;
+  /** A buy only: the same amount at today's price. */
+  valueNow: number | null;
+  change: number | null;
+  changePct: number | null;
+}
+
+/** Every buy and sell, newest first (owner 2026-12-23: show each amount bought or sold and its change in value). Pure. */
+export function tradeHistory(rows: readonly TradeRow[], held: ReadonlyMap<string, HeldNow>, limit = 60): HistoryItem[] {
+  const out: HistoryItem[] = [];
+  for (const r of rows) {
+    if (!r.ok || !r.token || (r.kind !== 'bought' && r.kind !== 'sold')) continue;
+    const v = r.price.valueUsd;
+    const valueUsd = v != null && Number.isFinite(v) ? v : null;
+    const price = held.get(r.token.mint)?.price ?? null;
+    const valueNow = r.kind === 'bought' && price != null ? r.token.amount * price : null;
+    const change = valueNow != null && valueUsd != null ? valueNow - valueUsd : null;
+    out.push({
+      id: r.signature,
+      kind: r.kind,
+      mint: r.token.mint,
+      symbol: r.token.symbol,
+      amount: r.token.amount,
+      time: r.time,
+      valueUsd,
+      valueNow,
+      change,
+      changePct: change != null && valueUsd ? (change / valueUsd) * 100 : null,
+    });
+  }
+  return out.sort((a, b) => (b.time ?? 0) - (a.time ?? 0)).slice(0, limit);
+}

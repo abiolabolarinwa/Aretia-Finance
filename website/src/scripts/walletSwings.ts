@@ -3503,6 +3503,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
     let lastDrawAt = 0;
     let drawTimer: ReturnType<typeof setTimeout> | undefined;
+    /** What the board on screen was drawn from: going back to Discover with the same list does not build it all again. */
+    let drawnFrom: { rows: MarketRow[] | null; key: string } | null = null;
+    const drawKey = (): string => JSON.stringify([m.kind, m.asset, favPage, pageNo, pageSize, tsort, f, window.matchMedia('(max-width: 720px)').matches]);
     function draw(): void {
       // The docked panel steps aside while a full token page is open.
       // The docked side panel is not shown: a click on a token opens its page (chart, trades, numbers and pool details) instead.
@@ -3525,6 +3528,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         return;
       }
       lastDrawAt = Date.now();
+      drawnFrom = { rows, key: drawKey() };
       // Where each column is scrolled to is read now, before the old board is taken out of the page, and put back on the new one.
       boardScroll = boardEl?.isConnected ? new Map([...boardEl.querySelectorAll<HTMLElement>('.wapp-bd__col')].map((c) => [c.dataset.chain ?? '', c.querySelector('.wapp-bd__list')?.scrollTop ?? 0])) : null;
       // The page's own scroll too: while the old card is out the page is short, and the browser pulled the reader back to the top on
@@ -4004,6 +4008,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
     return {
       draw,
+      /**
+       * Opening Discover again (from Home or Search): the board is still in the page and up to date, so it is left as it is instead of
+       * being built again (owner 2026-12-24: switching tabs must be smooth; rebuilding thousands of cards took most of a second on a phone).
+       */
+      drawIfChanged(): void {
+        if (!page && boardEl?.isConnected && drawnFrom && drawnFrom.rows === rows && drawnFrom.key === drawKey()) return;
+        draw();
+      },
       ensureLoaded(): void {
         if (rows === null && !loading) void load();
       },
@@ -4539,7 +4551,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       render();
       if (view !== 'swap') markets.setFavouritesPage(view === 'favourites');
       if (view === 'swings') markets.takeAsset();
-      markets.draw();
+      markets.drawIfChanged();
       renderActivity();
     },
     onPayShow() {

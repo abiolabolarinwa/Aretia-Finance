@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { serverAlertsHere, shadeId, shadePath } from './walletShade';
+import { liqAction, serverAlertsHere, shadeId, shadePath } from './walletShade';
 
 describe('alerts in the phone notification shade', () => {
   it('gives each notification an id the phone accepts, different each time', () => {
@@ -24,5 +24,17 @@ describe('alerts in the phone notification shade', () => {
     expect(shadePath({ chain: 'solana', address: addr })).toBe(`/wallet/solana/${addr}`);
     expect(shadePath({ chain: 'solana', address: '../x' })).toBeNull();
     expect(shadePath(null)).toBeNull();
+  });
+});
+
+describe('liqAction', () => {
+  it('maps the liquidation buttons and a plain tap', () => {
+    expect(liqAction('liq-add', { liqCoin: 'BTC' })).toEqual({ coin: 'BTC', act: 'adjust' });
+    expect(liqAction('liq-close', { liqCoin: 'xyz:TSLA' })).toEqual({ coin: 'xyz:TSLA', act: 'close' });
+    expect(liqAction('tap', { liqCoin: 'ETH' })).toEqual({ coin: 'ETH', act: 'open' });
+  });
+  it('ignores other notifications and odd coins', () => {
+    expect(liqAction('tap', { url: '/wallet/solana/x' })).toBeNull();
+    expect(liqAction('liq-add', { liqCoin: '<script>' })).toBeNull();
   });
 });

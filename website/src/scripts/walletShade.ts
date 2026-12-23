@@ -10,12 +10,24 @@ import { isNativeApp } from '../lib/nativeApp';
 interface LocalNotificationsPlugin {
   checkPermissions(): Promise<{ display: string }>;
   createChannel?(c: { id: string; name: string; description?: string; importance?: number; visibility?: number; vibration?: boolean }): Promise<void>;
-  schedule(o: { notifications: { id: number; title: string; body: string; channelId?: string; extra?: Record<string, string>; group?: string }[] }): Promise<unknown>;
-  addListener(event: 'localNotificationActionPerformed', fn: (a: { notification: { extra?: Record<string, string> } }) => void): Promise<unknown> | unknown;
+  schedule(o: { notifications: { id: number; title: string; body: string; channelId?: string; extra?: Record<string, string>; group?: string; actionTypeId?: string }[] }): Promise<unknown>;
+  registerActionTypes?(o: { types: { id: string; actions: { id: string; title: string; foreground?: boolean }[] }[] }): Promise<void>;
+  addListener(event: 'localNotificationActionPerformed', fn: (a: { actionId?: string; notification: { extra?: Record<string, string> } }) => void): Promise<unknown> | unknown;
 }
 
 /** The Android channel Aretia's alerts use (the same one the server's messages name). */
 const CHANNEL = 'alerts';
+/** Buttons on a perps liquidation warning: Add to position and Close position (owner 2026-12-23). */
+const LIQ_ACTIONS = 'aretia-liq';
+/** Fired when a liquidation warning in the phone's notifications is tapped or one of its buttons pressed; walletPopups.ts opens the position. */
+export const LIQ_ACTION_EVENT = 'aretia:liq-action';
+
+/** What a liquidation notification's tap or button asks for, or null. Pure. */
+export function liqAction(actionId: string | undefined, extra: Record<string, string> | undefined): { coin: string; act: 'adjust' | 'close' | 'open' } | null {
+  const coin = extra?.liqCoin;
+  if (typeof coin !== 'string' || !/^[A-Za-z0-9:_.-]{1,40}$/.test(coin)) return null;
+  return { coin, act: actionId === 'liq-add' ? 'adjust' : actionId === 'liq-close' ? 'close' : 'open' };
+}
 
 const plugin = (): LocalNotificationsPlugin | null =>
   isNativeApp() ? ((window as unknown as { Capacitor?: { Plugins?: { LocalNotifications?: LocalNotificationsPlugin } } }).Capacitor?.Plugins?.LocalNotifications ?? null) : null;
@@ -66,6 +78,7 @@ function prepare(p: LocalNotificationsPlugin): Promise<boolean> {
         ready = null;
         return false;
       }
+      await Promise.resolve(p.registerActionTypes?.({ types: [{ id: LIQ_ACTIONS, actions: [{ id: 'liq-add', title: 'Add to position', foreground: true }, { id: 'liq-close', title: 'Close position', foreground: true }] }] })).catch(() => undefined);
       await Promise.resolve(p.createChannel?.({ id: CHANNEL, name: 'Price alerts', description: 'Price moves and alerts for the tokens you follow', importance: 4, visibility: 1, vibration: true })).catch(() => undefined);
       return true;
     } catch {
@@ -77,7 +90,7 @@ function prepare(p: LocalNotificationsPlugin): Promise<boolean> {
 }
 
 /** Puts one alert in the phone's notification shade. Quietly does nothing where it cannot. */
-export function toShade(n: { title: string; body?: string; token?: { chain: string; address: string } | null }): void {
+export function toShade(n: { title: string; body?: string; token?: { chain: string; address: string } | null; liqCoin?: string }): void {
   const p = plugin();
   if (!p) return;
   void prepare(p).then((ok) => {
@@ -85,7 +98,7 @@ export function toShade(n: { title: string; body?: string; token?: { chain: stri
     const url = shadePath(n.token);
     seq++;
     return Promise.resolve(
-      p.schedule({ notifications: [{ id: shadeId(Date.now(), seq), title: n.title.slice(0, 120), body: (n.body ?? '').slice(0, 240), channelId: CHANNEL, group: 'aretia-alerts', ...(url ? { extra: { url } } : {}) }] }),
+      p.schedule({ notifications: [{ id: shadeId(Date.now(), seq), title: n.title.slice(0, 120), body: (n.body ?? '').slice(0, 240), channelId: CHANNEL, group: 'aretia-alerts', ...(n.liqCoin ? { extra: { liqCoin: n.liqCoin }, actionTypeId: LIQ_ACTIONS } : url ? { extra: { url } } : {}) }] }),
     ).catch(() => undefined);
   });
 }
@@ -97,6 +110,12 @@ export function initShadeTaps(): void {
   try {
     void Promise.resolve(
       p.addListener('localNotificationActionPerformed', (a) => {
+        const liq = liqAction(a?.actionId, a?.notification?.extra);
+        if (liq) {
+          // The Perps pop-ups script opens it; it is loaded later than this, so load it first.
+          void import('./walletPopups').then(() => window.dispatchEvent(new CustomEvent(LIQ_ACTION_EVENT, { detail: liq }))).catch(() => undefined);
+          return;
+        }
         const url = a?.notification?.extra?.url;
         if (typeof url === 'string' && /^\/wallet\/[a-z]+\/[A-Za-z0-9]{20,64}$/.test(url)) window.location.href = url;
       }),

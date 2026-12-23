@@ -10,7 +10,7 @@ import { pickTrend, type TrendState } from '../swings/alerts/trendPop.js';
 import type { HlAccountClient, HlStream, PerpPosition } from '../swings/perps/hyperliquid.js';
 import { fetchIndexPage } from '../swings/market/pagedList.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
-import { hasShade, toShade } from './walletShade.js';
+import { hasShade, LIQ_ACTION_EVENT, toShade } from './walletShade.js';
 
 export const LIQ_POP_KEY = 'aretia-pop-liquidation';
 export const TREND_POP_KEY = 'aretia-pop-trending';
@@ -242,7 +242,17 @@ function liqPop(w: LiqWarning): void {
     ],
   });
   // Also in the bell and, in the app, the phone's notification shade (no second sound: the alarm has played).
-  notify({ title: w.title, detail: w.detail, tone: 'down' }, { quiet: true });
+  notify({ title: w.title, detail: w.detail, tone: 'down' }, { quiet: true, bellOnly: true });
+  toShade({ title: w.title, body: w.detail, liqCoin: w.coin });
+}
+
+// A liquidation warning in the phone's notifications: its Add / Close buttons, or a tap, open the position.
+if (typeof window !== 'undefined') {
+  window.addEventListener(LIQ_ACTION_EVENT, (e) => {
+    const d = (e as CustomEvent<{ coin: string; act: 'adjust' | 'close' | 'open' }>).detail;
+    if (d.act === 'open') location.hash = `#/perps/${encodeURIComponent(d.coin)}`;
+    else openPositionAction(d.coin, d.act);
+  });
 }
 
 const liqStateKey = (address: string, testnet: boolean): string => `aretia-liq-pop:${testnet ? 'testnet' : 'mainnet'}:${address.toLowerCase()}`;

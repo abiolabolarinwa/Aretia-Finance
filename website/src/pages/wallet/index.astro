@@ -6485,6 +6485,17 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
      var(--by-panel) panels too, light and dark. */
   :root .wapp-pa, :root .wapp-ra { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root .wapp-pa__cta { background: var(--by-hover) !important; border-radius: 8px !important; }
+  /* Invite friends divided like Bybit (owner 2026-12-24), light and dark: the Bybit page colour, the banner, link, stats and questions flat
+     var(--by-panel) panels on 4px seams; tiles and owed rows sit inside them between thin lines. */
+  :root .wapp:has(.wapp__pane[data-pane='referrals']:not([hidden])) { background: var(--by-page) !important; }
+  :root .rf { gap: 4px !important; }
+  :root .rf-hero { border-radius: 0 !important; box-shadow: none !important; }
+  :root .rf-ticket, :root .rf-stats, :root .rf-fold { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .rf-tile { background: transparent !important; border: 1px solid var(--by-line); border-radius: 0 !important; }
+  :root .rf-owed { gap: 0 !important; }
+  :root .rf-owed li { background: transparent !important; border-radius: 0 !important; border-top: 1px solid var(--by-line); }
+  :root .rf-ticket__link { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
+  :root .rf-btn { border-radius: 8px !important; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
   :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }

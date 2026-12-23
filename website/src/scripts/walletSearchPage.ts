@@ -66,16 +66,26 @@ function risingRow(r: MarketRow): HTMLElement {
   return b;
 }
 
+/** The last Rising list, so opening Search again shows it at once while fresh numbers load (owner 2026-12-24: smooth tab switching). */
+let lastRising: MarketRow[] | null = null;
+let risingAt = 0;
+
 async function fillRising(host: HTMLElement): Promise<void> {
-  host.replaceChildren(el('p', 'wsp__note', 'Loading…'));
+  if (lastRising) host.replaceChildren(...(lastRising.length ? lastRising.map(risingRow) : [el('p', 'wsp__note', 'Nothing with real value is rising right now.')]));
+  else host.replaceChildren(el('p', 'wsp__note', 'Loading…'));
+  // Read again at most every 30 seconds.
+  if (lastRising && Date.now() - risingAt < 30_000) return;
   try {
     const q = new URLSearchParams({ src: 'index', kind: 'gainers', window: 'h24', page: '1', size: '50', minLiq: String(RISING_MIN_LIQUIDITY) });
     const res = await fetch(`/api/swings-market?${q}`, { headers: { accept: 'application/json' } });
     const body = (await res.json()) as { rows?: MarketRow[] };
     const rows = risingWithValue(Array.isArray(body.rows) ? body.rows : []);
+    lastRising = rows;
+    risingAt = Date.now();
+    if (!host.isConnected) return;
     host.replaceChildren(...(rows.length ? rows.map(risingRow) : [el('p', 'wsp__note', 'Nothing with real value is rising right now.')]));
   } catch {
-    host.replaceChildren(el('p', 'wsp__note', 'Could not load rising tokens. Pull down to try again.'));
+    if (!lastRising) host.replaceChildren(el('p', 'wsp__note', 'Could not load rising tokens. Pull down to try again.'));
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TradeRow } from './walletTrades';
-import { positions, totals } from './walletTradesPnl';
+import { positions, totals, tradeHistory } from './walletTradesPnl';
 
 const row = (kind: 'bought' | 'sold', mint: string, valueUsd: number | null, time: number): TradeRow => ({
   signature: `${kind}${mint}${time}`,
@@ -60,5 +60,15 @@ describe('average entry', () => {
     const [p] = positions([r(5, 100, 10), r(2, 200, 10)], new Map());
     expect(p.avgEntry).toBe(15);
     expect(p.buys).toEqual([2, 5]);
+  });
+});
+
+describe('trade history', () => {
+  it('lists each buy and sell, newest first, with a buy\'s change in value', () => {
+    const held = new Map([['aaa', { amount: 1, price: 150, icon: null, symbol: 'AAA', name: 'A' }]]);
+    const h = tradeHistory([row('bought', 'aaa', 100, 1), row('sold', 'bbb', 40, 3), { ...row('bought', 'ccc', 5, 2), ok: false }], held);
+    expect(h.map((i) => i.kind + i.mint)).toEqual(['soldbbb', 'boughtaaa']);
+    expect(h[1]).toMatchObject({ valueUsd: 100, valueNow: 150, change: 50, changePct: 50 });
+    expect(h[0]).toMatchObject({ valueUsd: 40, valueNow: null, change: null });
   });
 });

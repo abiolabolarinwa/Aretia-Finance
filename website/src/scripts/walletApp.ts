@@ -48,9 +48,9 @@ import { isNativeApp } from '../lib/nativeApp';
 import type { initReferrals } from './walletReferrals';
 import { AddressBook } from '../swings/shield/addressBook.js';
 import { loadTrades, type TradeRow } from './walletTrades';
-import { evmKey, evmTradeRows, swapTradeRows, positions, totals, type HeldNow } from './walletTradesPnl';
+import { evmKey, evmTradeRows, swapTradeRows, positions, totals, tradeHistory, type HeldNow } from './walletTradesPnl';
 import { activityFeed } from './walletActivityFeed';
-import { SHOW_MARKET_EVENT } from './walletNotifications';
+import { SHOW_MARKET_EVENT, timeAgo } from './walletNotifications';
 import { listSkeleton } from '../lib/loader';
 import { guardRecipient } from '../swings/shield/guard';
 import { sendConfirmDisabled, sendRecipientGuard } from './walletSendGuard';
@@ -1281,6 +1281,12 @@ export function initWalletApp(): void {
 
   /** Each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts): the Trades page, and the Assets menu's %. */
   function spotPositions(): ReturnType<typeof positions> {
+    const { rows, held } = spotRows();
+    return positions(rows, held);
+  }
+
+  /** Every Spot buy and sell this person made, and what they hold now. */
+  function spotRows(): { rows: TradeRow[]; held: Map<string, HeldNow> } {
     const held = new Map<string, HeldNow>();
     for (const h of holdings ?? []) held.set(h.mint, { amount: h.amount, price: h.price, icon: h.icon, symbol: h.symbol, name: h.name });
     for (const e of evmHoldings) held.set(e.mint.endsWith(':native') ? e.mint : evmKey(e.chain, e.address), { amount: e.amount, price: e.price, icon: null, symbol: e.symbol, name: e.name });
@@ -1295,7 +1301,7 @@ export function initWalletApp(): void {
     // Solana swaps made through Aretia that the read of the chain missed (an older swap, or a transaction the node could not read).
     const seen = new Set(parsed.map((r) => r.signature));
     const solRows = address ? [...parsed, ...swapTradeRows(history.list(address).filter((s) => s.chain === 'solana'), seen)] : [];
-    return positions([...solRows, ...evmRows], held);
+    return { rows: [...solRows, ...evmRows], held };
   }
 
   /** The Trades page: each token bought, what it is worth now and the profit or loss (walletTradesPnl.ts). */
@@ -1304,8 +1310,11 @@ export function initWalletApp(): void {
     if (!body) return;
     body.textContent = '';
     if (!address && !evmAccount) return void body.append(el('p', { class: 'wapp-sub', text: 'Connect a wallet to see your trades.' }));
-    if (address && trades === null) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
-    const list = spotPositions();
+    // Trades made through Aretia show at once; the read of the Solana chain (a few seconds) adds the rest when it is in.
+    const { rows: allRows, held: heldNow } = spotRows();
+    const reading = !!address && trades === null;
+    if (reading && allRows.length === 0) return void body.append(listSkeleton(6, 'Reading what you bought and sold…'));
+    const list = positions(allRows, heldNow);
     body.append(el('h2', { class: 'wapp__h2', text: 'Spot' }));
     if (list.length === 0) return void body.append(el('p', { class: 'wapp-sub', text: 'No spot buys or sells found for this wallet yet.' }));
     const sign = (n: number): string => (n > 0 ? '+' : n < 0 ? '−' : '');
@@ -1343,6 +1352,29 @@ export function initWalletApp(): void {
       }
       body.append(ul);
     }
+    // Each buy and sell: how much, what it cost or fetched, and for a buy what it is worth now (owner 2026-12-23).
+    const hist = tradeHistory(allRows, heldNow);
+    if (hist.length > 0) {
+      body.append(el('h3', { class: 'wapp-tr__h', text: 'History' }));
+      const ul = el('ul', { class: 'wapp-tr__list' });
+      for (const i of hist) {
+        const when = i.time != null ? timeAgo(i.time * 1000) : '';
+        const left = el('div', { class: 'wapp-tr__l' }, [
+          el('strong', { text: `${i.kind === 'bought' ? 'Bought' : 'Sold'} ${formatAmount(i.amount)} ${i.symbol}` }),
+          el('span', { class: 'wapp-sub', text: [i.valueUsd != null ? `${i.kind === 'bought' ? 'Paid' : 'Got'} ${formatUsd(i.valueUsd)}` : '', when].filter(Boolean).join(' · ') }),
+        ]);
+        const right = el('div', { class: 'wapp-tr__r' }, [
+          el('strong', { text: i.valueNow != null ? formatUsd(i.valueNow) : i.valueUsd != null ? formatUsd(i.valueUsd) : '—' }),
+          el('span', { class: `wapp-tr__pnl ${tone(i.change)}`, text: i.change != null && i.changePct != null ? `${sign(i.change)}${formatUsd(Math.abs(i.change))} (${sign(i.changePct)}${Math.abs(i.changePct).toFixed(2)}%)` : i.kind === 'sold' ? 'Sold' : '' }),
+        ]);
+        const [ch, ad] = i.mint.includes(':') ? i.mint.split(':') : ['solana', i.mint];
+        const b = el('button', { class: 'wapp-tr__row', attrs: { type: 'button' } }, [el('span', { class: 'wapp-tr__icon', text: i.kind === 'bought' ? '↓' : '↑' }), left, right]);
+        if (ad !== 'native') b.addEventListener('click', () => window.dispatchEvent(new CustomEvent(SHOW_MARKET_EVENT, { detail: { chain: ch, address: ad, symbol: i.symbol, name: i.symbol, icon: null, page: 'swings' } })));
+        ul.append(el('li', {}, [b]));
+      }
+      body.append(ul);
+    }
+    if (reading) body.append(el('p', { class: 'wapp-sub', text: 'Still reading older Solana trades…' }));
     body.append(el('p', { class: 'wapp-sub wapp-tr__how', text: `Solana: from this wallet's recent transactions. BNB, Ethereum and Polygon: from swaps made through Aretia (on this device, or saved to your account). Profit = value now + what you sold for − what you paid. A swap between two non-dollar tokens has no dollar figure and is left out.` }));
   }
 

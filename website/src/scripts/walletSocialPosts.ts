@@ -254,7 +254,7 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
       main.append(tok);
     }
     const acts = el('div', 'wsp-acts');
-    const like = el('button', 'wsp-act wsp-like', `♥ ${p.likes}`);
+    const like = el('button', 'wsp-act wsp-like', `♥\uFE0E ${p.likes}`);
     like.type = 'button';
     like.setAttribute('aria-pressed', String(p.liked));
     like.addEventListener('click', () => {
@@ -262,7 +262,7 @@ export function socialPosts(): { root: HTMLElement; show(): void; hide(): void }
       const was = like.getAttribute('aria-pressed') === 'true';
       void api<{ likes: number; liked: boolean }>({ op: was ? 'unlike' : 'like', id: p.id })
         .then((r) => {
-          like.textContent = `♥ ${r.likes}`;
+          like.textContent = `♥\uFE0E ${r.likes}`;
           like.setAttribute('aria-pressed', String(r.liked));
         })
         .catch(() => {});

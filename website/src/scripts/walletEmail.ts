@@ -639,7 +639,7 @@ const CSS = `
 .aem__link{font:inherit;font-size:13px;border:0;background:none;color:var(--color-brand,#2563eb);cursor:pointer;padding:0;justify-self:start}
 .aem__err{font-size:13px;color:#b91c1c}
 .aem__warn{border-left:4px solid #d97706;padding:8px 10px;border-radius:8px;background:rgba(217,119,6,.12);font-size:13px!important;color:inherit!important}
-.aem__key{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;text-align:center;word-break:break-all;padding:16px;border:1px dashed var(--color-border,#cbd5e1);border-radius:12px;background:var(--color-bg-alt,#f4f4f5);color:var(--color-muted,#64748b);cursor:pointer}
+.aem__key{font:inherit;font-family:var(--font-mono,ui-monospace),Menlo,Consolas,monospace;font-size:13px;text-align:center;word-break:break-all;padding:16px;border:1px dashed var(--color-border,#cbd5e1);border-radius:12px;background:var(--color-bg-alt,#f4f4f5);color:var(--color-muted,#64748b);cursor:pointer}
 .aem__key.is-shown{color:inherit;text-align:left;border-style:solid}
 .aem__fine{font-size:12px!important}
 .aem p.aem__loud{color:#ef4444;font-weight:700}

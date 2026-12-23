@@ -1890,6 +1890,17 @@ export function initWalletApp(): void {
       return host ? m.initPerps(host, { evmAccount: () => evmAccount }) : null;
     }));
 
+  // Perps opens fast (owner 2026-12-24): its code and the last market list are fetched while the phone is idle a few seconds after the
+  // wallet starts, so the first tap on Perps does not wait for three downloads. The page itself is not started until Perps is opened.
+  if (perpsListed()) {
+    const warm = (): void => {
+      void import('./walletPerps').catch(() => undefined);
+      void import('./walletPerpsInline').then((m) => m.preloadPerps()).catch(() => undefined);
+    };
+    const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+    setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);
+  }
+
   // Perps alerts (phase 5): while Perps is listed and an account is followed, it is read once a minute from anywhere in the wallet, so a
   // fill, a take-profit or stop-loss hit or a liquidation risk is told about. The Perps page reads it itself while open.
   if (perpsListed()) {

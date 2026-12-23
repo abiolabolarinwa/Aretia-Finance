@@ -6513,4 +6513,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .gc-shop__item { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root .gc-shop__item:hover { background: var(--by-hover) !important; }
   :root .gc-btn--solid { border-radius: 8px !important; }
+
+  /* Launch divided like Bybit (owner 2026-12-23), light and dark: the steps, the form and the preview are flat panels on 4px seams;
+     the token details and check sit inside the form as rows, divided by thin lines. */
+  :root .wapp:has(.lh__main) { background: var(--by-page) !important; }
+  :root .lh__rail { gap: 4px !important; }
+  :root .lh-step { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .lh-step.is-current { box-shadow: inset 0 -2px 0 #2563eb !important; }
+  :root .lh__main, :root .lh__side { gap: 4px !important; }
+  :root .lh__step, :root .lh-side { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .lh-det, :root .lh-check { background: transparent !important; border: 0 !important; border-top: 1px solid var(--by-line) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  :root .lh__step .wapp__input, :root .lh__step select { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
 </style>

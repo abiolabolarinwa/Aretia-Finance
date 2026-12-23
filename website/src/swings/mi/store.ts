@@ -447,7 +447,7 @@ export class InMemoryMiStore implements MiStore {
 }
 
 /** A token's picture is looked for again: never tried, none found a week ago, or found a month ago. Pure. */
-export const LOGO_RETRY_NONE_MS = 7 * 86_400_000;
+export const LOGO_RETRY_NONE_MS = 86_400_000;
 export const LOGO_RETRY_FOUND_MS = 30 * 86_400_000;
 export function logoDue(logo: string | null | undefined, at: number | null | undefined, now: number): boolean {
   if (at === null || at === undefined) return true;

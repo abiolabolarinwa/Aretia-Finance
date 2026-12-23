@@ -31,11 +31,24 @@ describe('token logos', () => {
     expect(checksumAddress('0x2260fac5e5542a773aa44fbcfedf7c193bc2c599')).toBe('0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599');
     expect(checksumAddress('nope')).toBeNull();
   });
-  it('looks again after a week when none was found, after a month when one was', () => {
+  it('looks again after a day when none was found, after a month when one was', () => {
     const now = 100 * 86_400_000;
     expect(logoDue(undefined, undefined, now)).toBe(true);
-    expect(logoDue(null, now - 3 * 86_400_000, now)).toBe(false);
-    expect(logoDue(null, now - 8 * 86_400_000, now)).toBe(true);
+    expect(logoDue(null, now - 3_600_000, now)).toBe(false);
+    expect(logoDue(null, now - 2 * 86_400_000, now)).toBe(true);
     expect(logoDue('https://a/b.png', now - 20 * 86_400_000, now)).toBe(false);
+  });
+});
+
+describe('dexPictures', () => {
+  it('reads the base token pictures DexScreener holds, by lower-case address', async () => {
+    const { dexPictures } = await import('./logos');
+    const f = async (): Promise<Response> => new Response(JSON.stringify([
+      { baseToken: { address: '0xAbC0000000000000000000000000000000000001' }, info: { imageUrl: 'https://cdn.dexscreener.com/a.png' } },
+      { baseToken: { address: '0xabc0000000000000000000000000000000000002' }, info: {} },
+    ]));
+    const got = await dexPictures('bsc', ['0xabc0000000000000000000000000000000000001', '0xabc0000000000000000000000000000000000002'], f as unknown as typeof fetch);
+    expect(got.get('0xabc0000000000000000000000000000000000001')).toBe('https://cdn.dexscreener.com/a.png');
+    expect(got.size).toBe(1);
   });
 });

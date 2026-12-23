@@ -6,7 +6,7 @@
  * JSON file whose "image" is the picture; a URI that is itself a picture is used as it is. EVM chains keep no picture on the chain, so the
  * open Trust Wallet collection is used: its token list first, then its per-token picture when that file exists.
  *
- * Each pass takes the tokens of listed pools first, never-tried first, then the ones tried longest ago (a week for a token with no picture,
+ * Each pass takes the tokens of listed pools first, never-tried first, then the ones tried longest ago (a day for a token with no picture,
  * a month for one with a picture). A token with no picture is recorded as tried, so it is not asked about on every pass.
  */
 import type { MiChain, MiChainConfig } from './chains.js';
@@ -152,6 +152,33 @@ async function trustPicture(net: string, address: string, solana: boolean, fetch
   return res?.ok ? url : null;
 }
 
+/** DexScreener's name for each chain. */
+export const DEX_NET: Partial<Record<MiChain, string>> = {
+  solana: 'solana',
+  ethereum: 'ethereum',
+  base: 'base',
+  bnb: 'bsc',
+  polygon: 'polygon',
+};
+
+/** Pictures DexScreener holds for up to 30 tokens, by address (lower case on EVM chains). Pure apart from the one request. */
+export async function dexPictures(net: string, addresses: readonly string[], fetchImpl: typeof fetch): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!addresses.length) return out;
+  const res = await fetchWithin(fetchImpl, `https://api.dexscreener.com/tokens/v1/${net}/${addresses.join(',')}`, {}, 8_000);
+  if (!res?.ok) return out;
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!Array.isArray(body)) return out;
+  for (const pair of body as { baseToken?: { address?: unknown }; info?: { imageUrl?: unknown } }[]) {
+    const a = pair?.baseToken?.address;
+    const img = cleanImageUrl(pair?.info?.imageUrl);
+    if (typeof a !== 'string' || !img) continue;
+    const k = net === 'solana' ? a : a.toLowerCase();
+    if (!out.has(k)) out.set(k, img);
+  }
+  return out;
+}
+
 /** Runs `f` over `items`, `n` at a time. */
 async function inParallel<T>(items: readonly T[], n: number, f: (x: T) => Promise<void>): Promise<void> {
   let i = 0;
@@ -191,6 +218,7 @@ export async function refreshLogos(d: LogoDeps): Promise<LogoReport> {
         }
       }
       const at = d.now();
+      const logos = new Map<string, string | null>();
       await inParallel(group, 8, async (t) => {
         let logo: string | null = null;
         if (solana) {
@@ -198,10 +226,25 @@ export async function refreshLogos(d: LogoDeps): Promise<LogoReport> {
           if (uri) logo = await imageFromUri(uri, fetchImpl);
         } else logo = list.get(t.address.toLowerCase()) ?? null;
         if (!logo && net) logo = await trustPicture(net, t.address, solana, fetchImpl);
+        logos.set(t.key, logo);
+      });
+      // Most new tokens are in neither place; DexScreener holds the picture their makers gave it, 30 tokens a request.
+      const dex = DEX_NET[d.chain.id];
+      const left = group.filter((t) => !logos.get(t.key));
+      for (let j = 0; dex && j < left.length && d.now() < deadline; j += 30) {
+        const part = left.slice(j, j + 30);
+        const got = await dexPictures(dex, part.map((t) => t.address), fetchImpl);
+        for (const t of part) {
+          const logo = got.get(solana ? t.address : t.address.toLowerCase());
+          if (logo) logos.set(t.key, logo);
+        }
+      }
+      for (const t of group) {
+        const logo = logos.get(t.key) ?? null;
         await d.store.setTokenLogo(t.key, logo, at);
         if (logo) r.found++;
         else r.none++;
-      });
+      }
     }
   } catch (e) {
     r.ok = false;

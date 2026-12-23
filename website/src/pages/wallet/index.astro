@@ -6496,6 +6496,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .rf-owed li { background: transparent !important; border-radius: 0 !important; border-top: 1px solid var(--by-line); }
   :root .rf-ticket__link { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
   :root .rf-btn { border-radius: 8px !important; }
+  /* The Assets menu divided like Bybit (owner 2026-12-24), light and dark: a flat var(--by-panel) panel with a thin edge and small corners, the
+     overview a flat band, sections split by thin lines, squared buttons. */
+  :root .nav-assets__panel { background: var(--by-panel) !important; border: 1px solid var(--by-line) !important; border-radius: 6px !important; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28) !important; }
+  :root .nav-assets__over { background: var(--by-hover) !important; border-radius: 4px !important; }
+  :root .nav-assets__sec, :root .nav-assets__panel .nav-assets__foot { border-color: var(--by-line) !important; }
+  :root .nav-assets__row { border-radius: 4px !important; }
+  :root .nav-assets__row:hover { background: var(--by-hover) !important; }
+  :root .nav-assets__panel .nav-assets__foot :is(.nav-balance__deposit, .nav-balance__withdraw), :root .nav-assets__signout { border-radius: 8px !important; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
   :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }

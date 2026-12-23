@@ -6449,6 +6449,16 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wapp-tp .wtb__get { border: 0 !important; border-top: 1px solid var(--by-line) !important; border-bottom: 1px solid var(--by-line) !important; border-radius: 0 !important; padding: 10px 0 !important; background: transparent !important; }
   :root .wapp-tp .wtb__go, :root .wapp-tp .wapp__swap-go { border-radius: 8px !important; }
   :root .wapp-tp .wtb__note.is-bad { border-radius: 4px; }
+  /* The wallet home divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the balance card, rows, holdings and side boxes
+     flat panels on 4px seams. The balance card keeps its own colours, only its corners and shadow go. */
+  :root .wapp:has(.wapp-dash:not([hidden])) { background: var(--by-page) !important; }
+  :root .wapp-dash, :root .wapp-dash__main, :root .wapp-dash__side { gap: 4px !important; }
+  :root .wapp-dash__hero { border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-dash__main > :not(.wapp-dash__hero):not([hidden]), :root .wapp-dash__side > :not([hidden]) { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-home__rows { gap: 0 !important; }
+  :root .wapp-home__row { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-bottom: 1px solid var(--by-line) !important; }
+  :root .wapp-home__row:last-child { border-bottom: 0 !important; }
+  :root .wapp-home__row:hover { background: var(--by-hover) !important; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
   :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }

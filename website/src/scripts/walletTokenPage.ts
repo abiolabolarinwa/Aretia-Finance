@@ -81,6 +81,35 @@ function nativePrice(d: PairDetail): string {
   return d.priceNative === null ? '–' : `${formatPrice(d.priceNative).replace('$', '')} ${d.quoteSymbol}`;
 }
 
+/**
+ * A pool's last numbers, kept on this device (owner 2026-12-24: the token page must load faster): a token opened before shows its price,
+ * market cap and the rest at once, and the fresh read replaces them a moment later. Kept for a day, for the last 150 pools.
+ */
+const KEPT_DETAIL_KEY = 'aretia-kept-detail-v1';
+const KEPT_DETAIL_MS = 86_400_000;
+type KeptDetails = Record<string, { at: number; d: PairDetail }>;
+function readKeptDetails(): KeptDetails {
+  try {
+    return (JSON.parse(localStorage.getItem(KEPT_DETAIL_KEY) ?? '{}') as KeptDetails) ?? {};
+  } catch {
+    return {};
+  }
+}
+function keepDetail(key: string, d: PairDetail): void {
+  try {
+    const all = readKeptDetails();
+    all[key] = { at: Date.now(), d };
+    for (const k of Object.keys(all).sort((a, b) => all[b]!.at - all[a]!.at).slice(150)) delete all[k];
+    localStorage.setItem(KEPT_DETAIL_KEY, JSON.stringify(all));
+  } catch {
+    // storage full or blocked
+  }
+}
+export function keptDetail(chain: ChainId, pool: string, now = Date.now()): PairDetail | null {
+  const hit = readKeptDetails()[`${chain}:${pool}`];
+  return hit && now - hit.at < KEPT_DETAIL_MS && hit.d ? hit.d : null;
+}
+
 /** A pool's numbers read in the last few seconds, shared by the prefetch and the page, so a token tapped right after it was touched is not read twice. */
 const detailReads = new Map<string, { at: number; p: Promise<PairDetail> }>();
 const DETAIL_FRESH_MS = 15_000;
@@ -89,6 +118,7 @@ function pairDetail(chain: ChainId, pool: string): Promise<PairDetail> {
   const hit = detailReads.get(key);
   if (hit && Date.now() - hit.at < DETAIL_FRESH_MS) return hit.p;
   const p = fetchPairDetail(chain, pool);
+  void p.then((d) => keepDetail(key, d), () => undefined);
   detailReads.set(key, { at: Date.now(), p });
   p.catch(() => detailReads.delete(key));
   if (detailReads.size > 60) detailReads.delete(detailReads.keys().next().value!);
@@ -534,6 +564,9 @@ export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new Aret
       const detailP = pairDetail(o.chain, info.pool);
       const quote = info.targetIsBase === false ? info.baseSymbol : info.quoteSymbol;
       drawChart(o, parts, info.pool, quote ?? null, info.priceUsd ?? null);
+      // The numbers from last time show at once; the fresh read below replaces them.
+      const kept = keptDetail(o.chain, info.pool);
+      if (kept) fill(o, parts, info.pool, kept, null);
       let detail: PairDetail | null = null;
       let problem: string | null = null;
       try {

@@ -6568,6 +6568,17 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .gc-shop__item { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root .gc-shop__item:hover { background: var(--by-hover) !important; }
   :root .gc-btn--solid { border-radius: 8px !important; }
+  /* The GiftCard send page divided like Bybit too (owner 2026-12-24), light and dark: the send form and the finished screen flat var(--by-panel)
+     panels, fields and choices with thin borders and small corners, notes squared. The gift card picture keeps its rounded look. */
+  :root .gc-panel, :root .gc-done { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .gc-input, :root .gc-net, :root .gc-theme, :root .gc-chip { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
+  :root .gc-net:hover, :root .gc-theme:hover { background: var(--by-hover) !important; }
+  :root .gc-walletbox, :root .gc-note, :root .gc-stat { background: var(--by-hover) !important; border-radius: 4px !important; }
+  :root .gc-error { border-radius: 4px !important; }
+  :root .gc-tabs { padding: 0 !important; gap: 0 !important; border-radius: 6px !important; border: 1px solid var(--by-line); background: var(--by-hover) !important; overflow: hidden; }
+  :root .gc-tab { border-radius: 0 !important; }
+  :root .gc-btn { border-radius: 8px !important; }
+  :root .gc-row { border-radius: 0 !important; }
 
   /* Launch divided like Bybit (owner 2026-12-23), light and dark: the steps, the form and the preview are flat panels on 4px seams;
      the token details and check sit inside the form as rows, divided by thin lines. */

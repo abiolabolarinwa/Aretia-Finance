@@ -6441,6 +6441,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wapp-tp .wtb, :root .wapp-tp .wtb-card, :root .wapp-tp .wapp__swap { background: transparent !important; border: 0 !important; box-shadow: none !important; }
   :root .wapp-tp .wtb__bals { border-top: 1px solid var(--by-line); }
   :root .wapp-tp .wapp-xbuy__amount, :root .wapp-tp .wtb__field { background: transparent; border-color: var(--by-field); border-radius: 8px; }
+  /* The token page's swap box divided like Bybit too (owner 2026-12-23), light and dark: no box inside the panel, flat Buy/Sell tabs, the quote a row
+     between thin lines, a squared button. */
+  :root .wapp-tp .wapp__swap-box { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0; padding-right: 0; }
+  :root .wapp-tp .wapp-xbuy__tabs { padding: 0; gap: 0; border-radius: 6px; background: var(--by-hover); border: 1px solid var(--by-line); overflow: hidden; }
+  :root .wapp-tp .wapp-xbuy__tab { border-radius: 0; }
+  :root .wapp-tp .wtb__get { border: 0 !important; border-top: 1px solid var(--by-line) !important; border-bottom: 1px solid var(--by-line) !important; border-radius: 0 !important; padding: 10px 0 !important; background: transparent !important; }
+  :root .wapp-tp .wtb__go, :root .wapp-tp .wapp__swap-go { border-radius: 8px !important; }
+  :root .wapp-tp .wtb__note.is-bad { border-radius: 4px; }
 
   /* Perps divided like Bybit too (owner 2026-12-23), light and dark: the same page, flat var(--by-panel) panels, 4px seams, row lines. */
   :root .wapp:has(.wpd-grid) { background: var(--by-page) !important; }

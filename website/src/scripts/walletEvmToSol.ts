@@ -217,7 +217,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   input.enterKeyHint = 'go';
   input.placeholder = sell ? 'Quantity' : 'Value';
   input.setAttribute('aria-label', sell ? `Dollars of ${o.symbol} to sell` : 'Amount in dollars');
-  input.value = state.text;
+  input.value = withCommas(state.text);
   const sub = el('span', 'wtb__sub');
   field.append(input, el('span', 'wtb__unit', sell ? o.symbol : 'USD'), sub);
 
@@ -435,18 +435,28 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   function fill(text: string, chip: number | null): void {
     if (working()) return;
     if (text === '' && state.text === '') return draw();
-    state.text = input.value = text;
+    state.text = text;
+    input.value = withCommas(text);
     state.chip = chip;
     price(0);
   }
   input.addEventListener('input', () => {
     if (working()) {
-      input.value = state.text;
+      input.value = withCommas(state.text);
       return;
     }
-    // Only a number: letters and a second point are dropped as they are typed.
+    // Only a number: letters and a second point are dropped, and thousands get their commas as they are typed; the caret stays after
+    // the same digit.
+    const caret = input.selectionStart ?? input.value.length;
+    const before = input.value.slice(0, caret).replace(/[^0-9.]/g, '').length;
     const clean = input.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
-    if (clean !== input.value) input.value = clean;
+    const shown = withCommas(clean);
+    if (shown !== input.value) {
+      input.value = shown;
+      let at = 0;
+      for (let seen = 0; at < shown.length && seen < before; at++) if (shown[at] !== ',') seen++;
+      input.setSelectionRange(at, at);
+    }
     state.text = clean;
     state.chip = null;
     price(TYPE_WAIT_MS);
@@ -590,7 +600,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   });
 
   paint = () => {
-    if (input.value !== state.text && document.activeElement !== input) input.value = state.text;
+    if (input.value !== withCommas(state.text) && document.activeElement !== input) input.value = withCommas(state.text);
     draw();
     if (working()) clock(true);
   };
@@ -627,4 +637,11 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   wallet.append(el('span', 'wtb__label', 'USD balance'), usdRow, el('span', 'wtb__label', `${o.symbol} balance`), tokRow);
   box.append(head, field, chips, get, go, note, wallet);
   return box;
+}
+
+/** A typed amount with commas between thousands ("1234567.5" → "1,234,567.5"); the decimals are left as typed. Pure. */
+export function withCommas(text: string): string {
+  const [whole = '', ...rest] = text.split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return rest.length ? `${grouped}.${rest.join('')}` : grouped;
 }

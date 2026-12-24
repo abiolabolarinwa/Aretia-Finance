@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>Deploy the Aretia bonding curve on Robinhood Chain</title>
+<style>body{font:15px system-ui;max-width:680px;margin:2rem auto;padding:0 1rem}button{font:inherit;padding:.5rem;margin:.3rem 0}code{word-break:break-all}dt{font-weight:600;margin-top:.6rem}li{margin:.4rem 0}</style>
+<h1>Deploy the Aretia bonding curve on Robinhood Chain</h1>
+<p>Three deployments, one after the other, each approved in your wallet: the token factory, the curve, then the rescue helper. Each needs the address of the one before, so the page fills them in itself. Everything is fixed for ever once deployed. MAINNET, real money: you pay a few cents of ETH gas on Robinhood Chain for each.</p>
+<dl>
+  <dt>Fee recipient</dt><dd><code id="to"></code></dd>
+  <dt>Token factory fee per token (wei)</dt><dd><code id="fee"></code></dd>
+  <dt>Exchange router (Uniswap V2)</dt><dd><code id="router"></code></dd>
+</dl>
+<ol>
+  <li>Token factory: <code id="a1">not deployed</code></li>
+  <li>Bonding curve: <code id="a2">not deployed</code></li>
+  <li>Rescue helper: <code id="a3">not deployed</code></li>
+</ol>
+<p>Already deployed step 1 or 2 earlier? Paste its address to skip it:<br>
+Token factory <input id="p1" size="44"><br>Curve <input id="p2" size="44"></p>
+<button id="go">Deploy the next step</button>
+<p id="out"></p>
+<script>
+const FACTORY = "__FACTORY__", CURVE = "__CURVE__", RESCUE = "__RESCUE__";
+const N = __NET__;
+const $ = (id) => document.getElementById(id);
+$('to').textContent = N.feeTo; $('fee').textContent = N.factoryFeeWei; $('router').textContent = N.router;
+const pad = (h) => h.replace(/^0x/, '').toLowerCase().padStart(64, '0');
+const addr = (s) => /^0x[0-9a-fA-F]{40}$/.test(s.trim()) ? s.trim().toLowerCase() : null;
+const done = { 1: null, 2: null, 3: null };
+const out = $('out');
+async function deploy(eth, from, data, step) {
+  const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from, data }] });
+  out.textContent = `Step ${step} sent: ${hash}, waiting…`;
+  for (let i = 0; i < 90; i++) {
+    const r = await eth.request({ method: 'eth_getTransactionReceipt', params: [hash] });
+    if (r) { if (r.status !== '0x1') throw new Error('failed on chain: ' + hash); return r.contractAddress.toLowerCase(); }
+    await new Promise((s) => setTimeout(s, 2000));
+  }
+  throw new Error('still pending: ' + hash);
+}
+$('go').onclick = async () => {
+  const eth = window.ethereum;
+  if (!eth) { out.textContent = 'No browser wallet found.'; return; }
+  try {
+    done[1] = done[1] || addr($('p1').value); done[2] = done[2] || addr($('p2').value);
+    const [from] = await eth.request({ method: 'eth_requestAccounts' });
+    const id = '0x' + N.chainId.toString(16);
+    try { await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
+    catch (e) { if (e.code === 4001) throw e; await eth.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, ...N.add }] }); }
+    if (await eth.request({ method: 'eth_chainId' }) !== id) throw new Error('Wallet is on the wrong network.');
+    if (!done[1]) done[1] = await deploy(eth, from, FACTORY + pad(N.feeTo) + pad(BigInt(N.factoryFeeWei).toString(16)), 1);
+    $('a1').textContent = done[1];
+    if (!done[2]) done[2] = await deploy(eth, from, CURVE + pad(done[1]) + pad(N.feeTo) + pad(N.router), 2);
+    $('a2').textContent = done[2];
+    if (!done[3]) done[3] = await deploy(eth, from, RESCUE + pad(done[2]), 3);
+    $('a3').textContent = done[3];
+    out.textContent = `All three deployed. Send these to Claude: factory ${done[1]}, curve ${done[2]}, rescue ${done[3]}`;
+  } catch (e) { out.textContent = 'Stopped: ' + (e.message || e) + ' (press the button again to carry on from the step that stopped)'; }
+};
+</script>

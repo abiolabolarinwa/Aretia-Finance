@@ -12,7 +12,7 @@
 // curve pays it inside every buy and sell, so code there (an EIP-7702 delegation, "0xef0100..." in its code) could freeze every trade
 // (audit M-2). See docs/operations/fee-key-monitor.md.
 //
-// Chains: ethereum, bnb, polygon, robinhood. You deploy the printed data yourself, from the owner's own wallet or hardware wallet
+// Chains: ethereum, bnb, polygon, robinhood, base. You deploy the printed data yourself, from the owner's own wallet or hardware wallet
 // (a contract-creation transaction: no "to", the data below, zero value). Then run `verify` on the address it created.
 // Only after `verify` passes is the address put in EVM_CURVE_ADDRESSES (and the flag turned on), by hand.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -32,6 +32,7 @@ const CHAINS = {
   ethereum: { chainId: 1, rpc: 'https://ethereum-rpc.publicnode.com', factory: '0x951a22270faa7d1c25efad2356c414cbddaba324', factoryFeeWei: 4_200_000_000_000_000n, router: '0x7a250d5630b4cf539739df2c5dacb4c659f2488d', exFactory: '0x5c69bee701ef814a2b6a3edd4b1652cb9cc5aa6f', wrapped: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2' },
   bnb: { chainId: 56, rpc: 'https://bsc-rpc.publicnode.com', factory: '0xc3eb98c45795cffb10b61178332cc6fcbbc0385c', factoryFeeWei: 14_000_000_000_000_000n, router: '0x10ed43c718714eb63d5aa57b78b54704e256024e', exFactory: '0xca143ce32fe78f1f7019d7d551a6402fc5350c73', wrapped: '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c' },
   polygon: { chainId: 137, rpc: 'https://polygon-bor-rpc.publicnode.com', factory: '0xca1aa427ba5906d00377a835dd9b36b049034f0c', factoryFeeWei: 105_000_000_000_000_000_000n, router: '0xa5e0829caced8ffdd4de3c43696c57f7d7a678ff', exFactory: '0x5757371414417b8c6caad45baef941abc7d3ab32', wrapped: '0x0d500b1d8e8ef31e21c99d1db9a6444d3adf1270' },
+  base: { chainId: 8453, rpc: 'https://base-rpc.publicnode.com', factory: '0xc47c911308460d8809eb8d5117da381a06dca50c', factoryFeeWei: 4_200_000_000_000_000n, router: '0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24', exFactory: '0x8909dc15e40173ff4699343b6eb8132c65e18ec6', wrapped: '0x4200000000000000000000000000000000000006' },
   robinhood: { chainId: 4663, rpc: 'https://robinhood-rpc.publicnode.com', factory: '0xc47c911308460d8809eb8d5117da381a06dca50c', factoryFeeWei: 4_200_000_000_000_000n, router: '0x89e5db8b5aa49aa85ac63f691524311aeb649eba', exFactory: '0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f', wrapped: '0x0bd7d308f8e1639fab988df18a8011f41eacad73' },
 };
 

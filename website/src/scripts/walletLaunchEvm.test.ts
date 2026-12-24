@@ -54,18 +54,18 @@ describe('the chain table', () => {
       for (const a of [c.launch!.dexFactory, c.launch!.wrapped]) expect(a).toMatch(/^0x[0-9a-f]{40}$/);
     }
     // BNB Chain's launch factory is deployed (22 November 2026, checked on chain: the code is the committed build and every setting reads back as written here).
-    expect(LAUNCH_EVM_CHAINS.filter((c) => launchEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'robinhood']);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => launchEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'base', 'robinhood']);
     // Robinhood Chain's launch factory: same address again, deployed 24 December 2026; every setting read back on chain as written here.
     // Ethereum's and Polygon's launch factories are at the same address (the same wallet, the same transaction count), also deployed on 22 November 2026 and checked on chain.
     for (const k of ['bnb', 'ethereum', 'polygon']) expect(LAUNCH_EVM_CHAINS.find((c) => c.key === k)!.launch!.factory).toBe('0x509be9ff85607911c221a252b80308e5ce7f0f56');
     // So every network launches locked, in one transaction.
-    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => launchModeOf(c))).toEqual(['locked', 'locked', 'locked', null, 'locked', null]);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => launchModeOf(c))).toEqual(['locked', 'locked', 'locked', 'locked', 'locked', null]);
     // Base, Robinhood Chain and Arbitrum (owner 2026-12-24): off until their factories are deployed; same fee and minimum as Ethereum, in ETH,
     // and a node to add the network with (Base's is PublicNode, not Coinbase's mainnet.base.org).
     const eth = LAUNCH_EVM_CHAINS.find((c) => c.key === 'ethereum')!.launch!;
     for (const k of ['base', 'robinhood', 'arbitrum']) {
       const c = LAUNCH_EVM_CHAINS.find((x) => x.key === k)!;
-      expect(c.launch!.factory).toBe(k === 'robinhood' ? '0x509be9ff85607911c221a252b80308e5ce7f0f56' : null);
+      expect(c.launch!.factory).toBe(k === 'arbitrum' ? null : '0x509be9ff85607911c221a252b80308e5ce7f0f56');
       expect([c.launch!.feeWei, c.launch!.minLiquidityWei, c.symbol]).toEqual([eth.feeWei, eth.minLiquidityWei, 'ETH']);
       expect(c.addParams!.rpcUrls[0]).toMatch(/publicnode\.com$/);
     }
@@ -73,7 +73,7 @@ describe('the chain table', () => {
     expect(launchModeOf({ ...chain, launch: { ...chain.launch!, factory: null } })).toBe('plain');
     expect(launchModeOf({ ...chain, factory: null, launch: { ...chain.launch!, factory: null } })).toBeNull();
     // The token-only factories stay in the table because Aretia Pool and the curve recognise tokens by them, but the page no longer creates through them.
-    expect(LAUNCH_EVM_CHAINS.filter((c) => chainEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'robinhood']);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => chainEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'base', 'robinhood']);
   });
   it('the exchange addresses match the ones the pool page uses, and the fees are the owner-approved ones', async () => {
     const { POOL_DEXES } = await import('./walletPoolEvmCore.js');

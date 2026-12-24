@@ -53,7 +53,8 @@ describe('supply outside the curve (M-3)', () => {
 
 describe('the rescue helper table and its answers', () => {
   it('is the deployed helper on all three chains, the same address on each', () => {
-    expect(Object.values(EVM_CURVE_RESCUE_ADDRESSES)).toEqual([...Array(3).fill('0xc47c911308460d8809eb8d5117da381a06dca50c'), '0x8bed6801fef794922922326a805fbe0c9b4fd15a']);
+    expect(Object.values(EVM_CURVE_RESCUE_ADDRESSES)).toEqual([...Array(3).fill('0xc47c911308460d8809eb8d5117da381a06dca50c'), '0x8bed6801fef794922922326a805fbe0c9b4fd15a', '0x85e43d45bb6c95dbdc1a5b10785e3a353cbf53a4']);
+    expect(evmCurveChain('base')?.dex.router).toBe('0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24');
     expect(evmCurveChain('robinhood')?.rescue).toBe('0x8bed6801fef794922922326a805fbe0c9b4fd15a');
     expect(evmCurveChain('robinhood')?.dex.router).toBe('0x89e5db8b5aa49aa85ac63f691524311aeb649eba');
     expect(evmCurveChain('ethereum')?.rescue).toBe('0xc47c911308460d8809eb8d5117da381a06dca50c');

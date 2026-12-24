@@ -190,9 +190,9 @@ const WC_PROJECT_ID = String(import.meta.env.PUBLIC_WALLETCONNECT_PROJECT_ID ?? 
 /** Where the Aretia fee goes on EVM networks. Set it in Cloudflare (Pages settings); until then EVM swaps are paused. */
 const EVM_FEE_ADDRESS = String(import.meta.env.PUBLIC_ARETIA_EVM_FEE_ADDRESS ?? '');
 
-export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' | 'favourites'): void; onPayShow(): void; onWalletChange(): void; onActivityShow(): void; adoptEvm(name: string | null): void; evmAccount(): string | null; revokeEvm(chain: ChainId, token: string, spender: string, via?: 'permit2'): Promise<string> } {
+export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' | 'favourites'): void; onPayShow(): void; onWalletChange(): void; onActivityShow(): void; warmDiscover(): void; adoptEvm(name: string | null): void; evmAccount(): string | null; revokeEvm(chain: ChainId, token: string, spender: string, via?: 'permit2'): Promise<string> } {
   const root = document.querySelector<HTMLElement>('[data-pane="swings"]');
-  if (!root) return { onShow() {}, onPayShow() {}, onWalletChange() {}, onActivityShow() {}, adoptEvm() {}, evmAccount: () => null, revokeEvm: () => Promise.reject(new Error('Not available here.')) };
+  if (!root) return { onShow() {}, onPayShow() {}, onWalletChange() {}, onActivityShow() {}, warmDiscover() {}, adoptEvm() {}, evmAccount: () => null, revokeEvm: () => Promise.reject(new Error('Not available here.')) };
   const panel = (name: string): HTMLElement => root.querySelector<HTMLElement>(`[data-sw-panel="${name}"]`)!;
   const swapPanel = panel('swap');
   /** Set once the docked token panel exists: draws it again after the swap card is handed back. */
@@ -4597,6 +4597,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     },
     onActivityShow() {
       renderActivity();
+    },
+    /** Discover's list is read in idle time before the tab is opened, so the tab opens full (owner 2026-12-25). */
+    warmDiscover() {
+      markets.ensureLoaded();
     },
     /** A wallet connected (or disconnected) from the Connect picker: the swap takes it up, or lets it go. */
     adoptEvm(name) {

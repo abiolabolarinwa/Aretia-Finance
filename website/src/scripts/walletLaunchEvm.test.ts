@@ -65,7 +65,7 @@ describe('the chain table', () => {
     const eth = LAUNCH_EVM_CHAINS.find((c) => c.key === 'ethereum')!.launch!;
     for (const k of ['base', 'robinhood', 'arbitrum']) {
       const c = LAUNCH_EVM_CHAINS.find((x) => x.key === k)!;
-      expect(c.launch!.factory).toBeNull();
+      expect(c.launch!.factory).toBe(k === 'robinhood' ? '0x509be9ff85607911c221a252b80308e5ce7f0f56' : null);
       expect([c.launch!.feeWei, c.launch!.minLiquidityWei, c.symbol]).toEqual([eth.feeWei, eth.minLiquidityWei, 'ETH']);
       expect(c.addParams!.rpcUrls[0]).toMatch(/publicnode\.com$/);
     }

@@ -2611,6 +2611,19 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     return market.loadRecent(q);
   }
 
+  /**
+   * A page opened straight on a token (a refresh, a shared link) reads that token first: the Discover list behind it and the new-token pill
+   * wait until the token page is up, or four seconds at most, so they do not hold up its chart and swap box (owner 2026-12-24).
+   */
+  let releaseQuiet: () => void = () => undefined;
+  const quiet: Promise<void> =
+    typeof location !== 'undefined' && (/^\/wallet\/[a-z]+\/[A-Za-z0-9]+\/?$/.test(location.pathname) || /^#\/swings\/[a-z]+\/./.test(location.hash))
+      ? new Promise<void>((r) => {
+          releaseQuiet = r;
+          setTimeout(r, 4000);
+        })
+      : Promise.resolve();
+
   function tokenBrowser(target: HTMLElement) {
     // One list for everything trading: what is busy now, plus the tokens Aretia itself has just detected. Every row carries
     // Aretia's rating and the burned-liquidity padlock where Aretia has checked the token.
@@ -4017,7 +4030,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         draw();
       },
       ensureLoaded(): void {
-        if (rows === null && !loading) void load();
+        void quiet.then(() => {
+          if (rows === null && !loading) void load();
+        });
       },
       /** The sidebar's Favourites page shows this list as its favourites; leaving it puts the list back to what is trending. */
       /** Tokens · Stocks from the switch beside the network name, or asked for by the Perps page. */
@@ -4047,8 +4062,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       },
       /** A token from a notification: its details and chart open in the panel, or as the token page on a narrow screen. */
-      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }): Promise<void> {
-        const got = await rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
+      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>): Promise<void> {
+        let got = await rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
+        // Opened from an address alone: the pool's row names the token; only when it cannot is the name looked up elsewhere.
+        if (nameOf && !got[0]?.symbol) {
+          const n = await nameOf().catch(() => undefined);
+          const fallback = `${t.address.slice(0, 4)}…${t.address.slice(-4)}`;
+          t = { ...t, symbol: n?.symbol || fallback, name: n?.name ?? '', icon: n?.icon ?? null };
+          got = got.map((r) => ({ ...r, symbol: t.symbol, name: r.name || t.name, icon: r.icon ?? t.icon }));
+        }
         // A token the market service has no pool for still opens, with what is known and dashes for the rest.
         const row: MarketRow = got[0] ?? { chain: t.chain, address: t.address, symbol: t.symbol, quoteSymbol: '', name: t.name, icon: t.icon, decimals: null, pool: '', priceUsd: null, capUsd: null, ageMs: null, txns24h: null, volume24hUsd: null, traders24h: null, change: { m5: null, h1: null, h6: null, h24: null }, liquidityUsd: null, risk: null, fresh: false };
         const [rated] = applyRatings([row], await fetchRatings([row]).catch(() => []));
@@ -4416,6 +4438,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     // Every network's newest pools, read from the live market lists (the server reads each once a minute and shares it), so the
     // pill is as fresh as the market is and covers every network, not only what Aretia's own registry has found so far.
     async load(): Promise<IslandToken[]> {
+      await quiet;
       // Every network at once: asking one after another, with a pause between, left the pill empty for seconds.
       const all: IslandToken[] = [];
       let answered = 0;
@@ -4522,10 +4545,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   async function openLinkedMarket(chain: ChainId, address: string): Promise<void> {
     if (!runtime.loaded) await loadRuntime();
     const same = (a: string): boolean => (chain === 'solana' ? a === address : a.toLowerCase() === address);
-    let hit: SearchHit | undefined = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
-    hit ??= (await lookupAddress(address)).find((h) => h.chain === chain);
-    const fallback = `${address.slice(0, 4)}…${address.slice(-4)}`;
-    await markets.showToken({ chain, address, symbol: hit?.symbol ?? fallback, name: hit?.name ?? '', icon: hit?.icon ?? null });
+    // The pool's own row names the token; the wider search (Aretia's list, then the chain) runs only when it cannot.
+    const nameOf = async (): Promise<SearchHit | undefined> => {
+      const hit = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
+      return hit ?? (await lookupAddress(address)).find((h) => h.chain === chain);
+    };
+    await markets.showToken({ chain, address, symbol: '', name: '', icon: null }, nameOf).finally(() => releaseQuiet());
   }
 
   return {

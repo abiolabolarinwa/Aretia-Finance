@@ -6567,6 +6567,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpd-table th, :root .wpd-table td { border-bottom-color: var(--by-line) !important; }
   :root .wpd-table__row:hover { background: var(--by-hover) !important; }
   :root .wpd-table__trade { border-radius: 6px !important; }
+  /* The Perps order book divided like Bybit (owner 2026-12-24), light and dark: its own flat var(--by-panel) panel on the page's 4px seams, the
+     book and trades straight on it instead of in a grey card, the tabs underlined in blue on a thin line, the buy/sell bar squared. */
+  :root .wpd-grid > .wpp-book { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 10px 12px; }
+  :root .wpp-book__body { background: transparent !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  :root .wpp-book__tabs { margin: 0 !important; border-bottom-color: var(--by-line) !important; }
+  :root .wpp-book__tab[aria-selected='true'] { border-bottom-color: #2563eb !important; }
+  :root .wpp-book__ratio { border-radius: 2px !important; }
+  :root .wpp-book__heads { border-bottom: 1px solid var(--by-line); padding-top: 6px; margin-bottom: 4px; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

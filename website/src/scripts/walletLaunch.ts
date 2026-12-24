@@ -24,7 +24,7 @@ import {
 } from './walletLaunchCore';
 import { LaunchError, LaunchFlow, friendlyError, type Outcome, type Progress, type Review } from './walletLaunchFlow';
 import { createEvmLaunch, type LaunchEvmHost } from './walletLaunchEvm';
-import { LAUNCH_EVM_CHAINS, chainEnabled, type LaunchEvmChainKey } from './walletLaunchEvmCore';
+import { LAUNCH_EVM_CHAINS, chainEnabled, launchEnabled, type LaunchEvmChainKey } from './walletLaunchEvmCore';
 import { fetchAccount, loadWeb3, rpcCall, signAndSubmitTransaction, simulateTransaction, waitForConfirmation } from './walletSend';
 import { appendTokenShare } from './walletTokenLinks';
 import { TOKEN_ACCOUNT_SIZE, mintSizes } from './walletLaunchTx';
@@ -469,7 +469,10 @@ export function initLaunch(host: LaunchHost): LaunchApi {
     for (const c of LAUNCH_EVM_CHAINS) {
       // The page offers mainnets only. A test network stays in the tables for the owner's own rehearsal scripts, but is never listed here.
       if (c.testnet) continue;
-      out.push({ key: c.key, name: c.name.replace(/ \(test\)$/, ''), symbol: c.symbol, testnet: c.testnet, enabled: chainEnabled(c) });
+      // A network with neither factory deployed yet is not listed at all (owner 2026-12-24: no dead chips); one with either is offered.
+      const on = chainEnabled(c) || launchEnabled(c);
+      if (!on && c.factory === null && c.launch?.factory == null) continue;
+      out.push({ key: c.key, name: c.name.replace(/ \(test\)$/, ''), symbol: c.symbol, testnet: c.testnet, enabled: on });
     }
     return out;
   }

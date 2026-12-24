@@ -25,6 +25,8 @@ import type { SolRpc } from './raydiumCpmm.js';
 import { shouldSponsor, SOL_OUT, sponsorTransaction, type SponsorTerms } from './sponsor.js';
 import { simulateSolanaSwap, type SolanaSimResult } from './simulate.js';
 import { createSolanaVenues, type SolanaVenue } from './venues.js';
+import { AretiaCurveAdapter } from './aretiaCurve.js';
+import { curveProgramFor } from '../../scripts/walletCurveCore.js';
 
 export const SOLANA_QUOTE_TTL_MS = 12_000;
 /** SOL a swap may use beyond the amount: fees, priority fee and rent for several new accounts. */
@@ -169,6 +171,20 @@ export class DirectSolanaProvider implements DexProvider {
       label: leg.venue.label(leg.pool, leg.amountIn, leg.minOut),
       swapInstruction: (i, o) => leg.venue.swapInstruction(user, leg.pool, leg.tokenIn, leg.tokenOut, i, o, leg.amountIn, leg.minOut),
     };
+  }
+
+  /** True when `from` or `to` is a token still trading on Aretia's own Solana curve (only once its mainnet program is wired). */
+  private async onAretiaCurve(web3: typeof Web3, from: TokenRef, to: TokenRef): Promise<boolean> {
+    const program = curveProgramFor('mainnet');
+    if (!program) return false;
+    const adapter = new AretiaCurveAdapter(web3, this.deps.rpc, program, this.now);
+    const mints = [from.address, to.address].filter((m) => !SOLANA_HUBS.includes(m as (typeof SOLANA_HUBS)[number]));
+    try {
+      const found = await Promise.all(mints.map((m) => adapter.trading(m)));
+      return found.some((f) => f !== null);
+    } catch {
+      return false;
+    }
   }
 
   private async build(web3: typeof Web3, user: string, legs: Leg[], o: { nativeIn: boolean; nativeOut: boolean; closeWsol: boolean; tip?: { account: string; lamports: number }; prelude?: RouteBuildOptions['prelude']; postlude?: RouteBuildOptions['postlude']; priority?: number }, blockhash: string): Promise<BuiltRoute & { gasCharge?: bigint; gasChargeOut?: boolean }> {
@@ -472,13 +488,15 @@ export class DirectSolanaProvider implements DexProvider {
     const to = normalizeTokenRef('solana', request.to.address);
     if (!from || !to || from.address === to.address) throw new SwingsError('invalid', 'Choose two different, valid tokens.');
     if (request.amountIn <= 0n) throw new SwingsError('invalid', 'Enter an amount above zero.');
+    const web3 = await this.deps.web3();
+    // A token still on Aretia's own curve already pays Aretia 0.58% inside the curve trade, so the router adds no second fee to it.
+    const onAretiaCurve = await this.onAretiaCurve(web3, from, to);
     // The Aretia fee comes out of the amount entered, in the asset being sold; the rest is what is routed and swapped.
-    const feePlan = planAretiaFee(request.amountIn, 'solana', this.fee, from.address);
+    const feePlan = onAretiaCurve ? ({ state: 'off', fee: 0n, net: request.amountIn, treasury: null, reasons: [], offBecause: 'policy' } as const) : planAretiaFee(request.amountIn, 'solana', this.fee, from.address);
     if (feePlan.state === 'blocked') throw new SwingsError('config-missing', feePlan.reasons.join(' '));
     if (feePlan.net <= 0n) throw new SwingsError('invalid', 'The amount is too small once the Aretia fee is taken out.');
     if (!this.supports('solana')) throw new SwingsError('no-route', 'No Solana venue is available right now.');
 
-    const web3 = await this.deps.web3();
     const req: SwapRequest = { ...request, from, to, amountIn: feePlan.net };
     const venues = createSolanaVenues(web3, this.deps.rpc, this.deps.registry, this.now);
     const blockhashPending = this.blockhash();

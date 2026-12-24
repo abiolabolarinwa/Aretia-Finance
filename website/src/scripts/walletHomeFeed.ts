@@ -94,6 +94,14 @@ function mountFeed(anchor: Element, extra: string): void {
   }
   anchor.after(trending.box);
 
+  // The last list, kept on this device, is drawn at once (owner 2026-12-24: Home must load faster); the fresh read replaces it.
+  const KEY = 'aretia-home-trending-v1';
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { at: number; rows: MarketRow[] } | null;
+    if (kept && Array.isArray(kept.rows) && kept.rows.length > 0 && Date.now() - kept.at < 86_400_000) rail.replaceChildren(...kept.rows.map(moverRow));
+  } catch {
+    // nothing kept
+  }
   let at = 0;
   const load = (): void => {
     if (Date.now() - at < 60_000) return;
@@ -101,10 +109,21 @@ function mountFeed(anchor: Element, extra: string): void {
     if (!rail.childElementCount) rail.append(...skel('whf__row', 6));
     void fetchIndexPage({ kind: 'trending', chain: '', window: 'h24', page: 1, size: 50, minLiquidityUsd: 10_000 })
       .then((p) => {
-        if (!p || p.rows.length === 0) return void (trending.box.hidden = true);
-        rail.replaceChildren(...p.rows.filter(sane).slice(0, 8).map(moverRow));
+        if (!p || p.rows.length === 0) {
+          if (!rail.querySelector('.whf__row:not(.whf__skel)')) trending.box.hidden = true;
+          return;
+        }
+        const rows = p.rows.filter(sane).slice(0, 8);
+        rail.replaceChildren(...rows.map(moverRow));
+        try {
+          localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), rows }));
+        } catch {
+          // storage full
+        }
       })
-      .catch(() => (trending.box.hidden = true));
+      .catch(() => {
+        if (!rail.querySelector('.whf__row:not(.whf__skel)')) trending.box.hidden = true;
+      });
   };
   load();
   window.addEventListener('hashchange', () => {

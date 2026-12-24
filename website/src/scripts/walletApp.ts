@@ -1897,6 +1897,9 @@ export function initWalletApp(): void {
       if (perpsListed()) {
         void import('./walletPerps').catch(() => undefined);
         void import('./walletPerpsInline').then((m) => m.preloadPerps()).catch(() => undefined);
+        // The trade box and the chart code of a market's page, so the first market opened does not wait for them either.
+        void import('./walletPerpsTrade').catch(() => undefined);
+        void import('./walletTvChart').catch(() => undefined);
       }
       // Search too (owner 2026-12-24): its code and the Rising list, so the Search tab opens full.
       void import('./walletSearchPage').then((m) => m.readRising()).catch(() => undefined);

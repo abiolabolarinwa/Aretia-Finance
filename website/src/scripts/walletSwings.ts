@@ -4558,7 +4558,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       closeSwapDialog();
       // "#/swings/<chain>/<address>" opens Markets with that token's chart and details beside the list.
       const marketLink = view === 'swings' ? parseMarketsHash(hashNow()) : null;
-      if (!marketLink) marketLinkHandled = '';
+      if (!marketLink) {
+        marketLinkHandled = '';
+        // Discover asked for while a token page is open (the top bar's Discover): the list shows. Back returns to the token, because
+        // the token's address is still the entry before this one.
+        if (view === 'swings') markets.leavePage();
+      }
       else if (marketLinkHandled !== `${marketLink.chain}:${marketLink.address}`) {
         marketLinkHandled = `${marketLink.chain}:${marketLink.address}`;
         void openLinkedMarket(marketLink.chain, marketLink.address);

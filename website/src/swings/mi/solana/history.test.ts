@@ -98,3 +98,11 @@ describe('the quick pass over a watched pool\'s past', () => {
     expect(again.pools).toBe(0);
   });
 });
+
+describe('spreading the reads of one page', () => {
+  it('keeps the newest and oldest and spaces the rest evenly', async () => {
+    const { spread } = await import('./engine.js');
+    expect(spread([1, 2, 3, 4, 5, 6, 7, 8, 9], 3)).toEqual([1, 5, 9]);
+    expect(spread([1, 2], 40)).toEqual([1, 2]);
+  });
+});

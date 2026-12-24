@@ -4047,13 +4047,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       },
       /** A token from a notification: its details and chart open in the panel, or as the token page on a narrow screen. */
-      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>): Promise<void> {
+      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }): Promise<void> {
         const got = await rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
-        // No pool found: only then is the token's name looked up elsewhere (a page opened from a link used to wait for that search first).
-        if (!got[0] && nameOf) {
-          const n = await nameOf().catch(() => undefined);
-          if (n) t = { ...t, symbol: n.symbol, name: n.name, icon: n.icon };
-        }
         // A token the market service has no pool for still opens, with what is known and dashes for the rest.
         const row: MarketRow = got[0] ?? { chain: t.chain, address: t.address, symbol: t.symbol, quoteSymbol: '', name: t.name, icon: t.icon, decimals: null, pool: '', priceUsd: null, capUsd: null, ageMs: null, txns24h: null, volume24hUsd: null, traders24h: null, change: { m5: null, h1: null, h6: null, h24: null }, liquidityUsd: null, risk: null, fresh: false };
         const [rated] = applyRatings([row], await fetchRatings([row]).catch(() => []));
@@ -4527,13 +4522,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   async function openLinkedMarket(chain: ChainId, address: string): Promise<void> {
     if (!runtime.loaded) await loadRuntime();
     const same = (a: string): boolean => (chain === 'solana' ? a === address : a.toLowerCase() === address);
+    let hit: SearchHit | undefined = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
+    hit ??= (await lookupAddress(address)).find((h) => h.chain === chain);
     const fallback = `${address.slice(0, 4)}…${address.slice(-4)}`;
-    // The pool's own row names the token; the wider search runs only when there is no pool.
-    const nameOf = async (): Promise<SearchHit | undefined> => {
-      const hit = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
-      return hit ?? (await lookupAddress(address)).find((h) => h.chain === chain);
-    };
-    await markets.showToken({ chain, address, symbol: fallback, name: '', icon: null }, nameOf);
+    await markets.showToken({ chain, address, symbol: hit?.symbol ?? fallback, name: hit?.name ?? '', icon: hit?.icon ?? null });
   }
 
   return {

@@ -6597,6 +6597,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root :is(.wpp-row__lev, .wpp-hcard__lev) { border-radius: 3px !important; }
   :root .wpp-row__chg { border-radius: 4px !important; }
   :root .wpp-hcard { border-radius: 0 !important; background: var(--by-panel) !important; border: 0 !important; box-shadow: none !important; }
+  /* The Perps funds window divided like Bybit (owner 2026-12-24), light and dark: each way in or out a row between thin lines with small
+     corners, the suggested one marked by a blue edge, the swap box and amount field flat with thin borders, squared chips and buttons. */
+  :root .wpp-funds :is(.wpp-funds__opt, .wpp-funds__suggest) { border-radius: 8px !important; background: transparent !important; border: 1px solid var(--by-line) !important; box-shadow: none !important; }
+  :root .wpp-funds :is(.wpp-funds__opt, .wpp-funds__suggest):hover { background: var(--by-hover) !important; }
+  :root .wpp-funds .wpp-funds__opt.is-primary { border-color: #2563eb !important; }
+  :root .wpp-funds .wpp-funds__card-open { border-radius: 8px !important; }
+  :root .wpp-funds .wpp-funds__swap:not(.wpp-funds__sol) { background: transparent !important; border: 1px solid var(--by-line); border-radius: 8px !important; }
+  :root .wpp-funds .wpp-funds__swap-amount { background: transparent !important; border: 1px solid var(--by-field); border-radius: 6px !important; }
+  :root .wpp-funds :is(.wpp-tk__chip, .wpp-funds__swap-open, .wapp__btn, .wpp-tk__go) { border-radius: 6px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

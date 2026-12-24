@@ -601,6 +601,15 @@ export function minuteSample(sigs: readonly SigInfo[], perMinute = 3): SigInfo[]
   return out;
 }
 
+/** At most `max` of `list`, evenly spaced and keeping the first and last (newest and oldest). Pure. */
+export function spread<T>(list: readonly T[], max: number): T[] {
+  if (list.length <= max) return [...list];
+  if (max < 2) return list.slice(0, Math.max(max, 0));
+  const out: T[] = [];
+  for (let k = 0; k < max; k++) out.push(list[Math.round((k * (list.length - 1)) / (max - 1))]!);
+  return out;
+}
+
 /**
  * The quick first pass over a watched pool's past: pages of up to 1,000 signatures (one cheap request each) going back `hours`, reading
  * only a few transactions per minute (see minuteSample). A busy new pool with tens of thousands of trades gets a candle for every minute
@@ -608,7 +617,7 @@ export function minuteSample(sigs: readonly SigInfo[], perMinute = 3): SigInfo[]
  * afterwards. Only real trades are stored, so nothing shown is invented: until the full walk is done, a minute's high and low may miss a
  * wick, and volume counts only the trades read. Pools are taken in the order given (the caller puts the ones on screen first).
  */
-export async function sketchWatchedHistory(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; hours?: number; pageSize?: number; maxPools?: number; perMinute?: number }): Promise<{ pools: number; pages: number; trades: number; completed: number }> {
+export async function sketchWatchedHistory(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; hours?: number; pageSize?: number; maxPools?: number; perMinute?: number; maxReads?: number }): Promise<{ pools: number; pages: number; trades: number; completed: number }> {
   const deadline = d.now() + o.budgetMs;
   const floorSec = Math.floor(d.now() / 1000) - (o.hours ?? 24) * 3600;
   const limit = o.pageSize ?? 1000;
@@ -630,7 +639,7 @@ export async function sketchWatchedHistory(d: SolDeps, pools: readonly MiPool[],
       const sigs = await signaturesFor(d.rpc, pool.quoteVault!, params);
       if (!Array.isArray(sigs)) break;
       out.pages++;
-      const { trades, unavailable } = await tradesFromSignatures(d, pool, minuteSample(sigs.filter((s) => s.blockTime == null || s.blockTime > floorSec), o.perMinute), report);
+      const { trades, unavailable } = await tradesFromSignatures(d, pool, spread(minuteSample(sigs.filter((s) => s.blockTime == null || s.blockTime > floorSec), o.perMinute), o.maxReads ?? 40), report);
       if (trades.length > 0) out.trades += await d.store.putTrades(d.spec.id, trades);
       // A page the node refused partway is read again next time (the checkpoint stays).
       if (unavailable > 0) break;

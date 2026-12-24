@@ -16,10 +16,11 @@ import { chainByKey, isEvmAddress, type LaunchEvmChainKey } from './walletLaunch
 import { POOL_DEXES, type PoolDex } from './walletPoolEvmCore';
 
 /**
- * Exchanges a curve graduates into on chains that have no Aretia Pool entry. Robinhood Chain lists no USDC or USDT, only Paxos's
+ * Exchanges a curve graduates into on chains that have no Aretia Pool entry (Base, Robinhood Chain). Robinhood Chain lists no USDC or USDT, only Paxos's
  * USDG, so both stables point at USDG; the curve never reads them (only Aretia Pool's fee does), and Aretia Pool is not offered there.
  */
 export const CURVE_ONLY_DEXES: readonly PoolDex[] = [
+  { key: 'base', chainId: 8453, name: 'Uniswap V2', router: '0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24', factory: '0x8909dc15e40173ff4699343b6eb8132c65e18ec6', wrapped: '0x4200000000000000000000000000000000000006', symbol: 'ETH', stables: { USDC: { address: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913', decimals: 6 }, USDT: { address: '0xfde4c96c8593536e31f229ea8f37b2ada2699bb2', decimals: 6 } } },
   { key: 'robinhood', chainId: 4663, name: 'Uniswap V2', router: '0x89e5db8b5aa49aa85ac63f691524311aeb649eba', factory: '0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f', wrapped: '0x0bd7d308f8e1639fab988df18a8011f41eacad73', symbol: 'ETH', stables: { USDC: { address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', decimals: 6 }, USDT: { address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', decimals: 6 } } },
 ];
 import { keccak256 } from '../swings/core/keccak.js';
@@ -34,6 +35,8 @@ export const EVM_CURVE_ADDRESSES: Readonly<Partial<Record<LaunchEvmChainKey, str
   polygon: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8',
   // Robinhood Chain, deployed 24 December 2026 from the owner's wallet (contracts-evm/deploy-curve-robinhood.html); checked byte for byte by scripts/curve-mainnet.mjs verify.
   robinhood: '0x5656d13f6fb57a212a4e3dd805036ce8d43e71d7',
+  // Base, deployed 25 December 2026 from the owner's wallet (contracts-evm/deploy-curve.html); checked byte for byte by scripts/curve-mainnet.mjs verify.
+  base: '0x8bed6801fef794922922326a805fbe0c9b4fd15a',
 };
 
 /**
@@ -46,6 +49,7 @@ export const EVM_CURVE_RESCUE_ADDRESSES: Readonly<Partial<Record<LaunchEvmChainK
   bnb: '0xc47c911308460d8809eb8d5117da381a06dca50c',
   polygon: '0xc47c911308460d8809eb8d5117da381a06dca50c',
   robinhood: '0x8bed6801fef794922922326a805fbe0c9b4fd15a',
+  base: '0x85e43d45bb6c95dbdc1a5b10785e3a353cbf53a4',
 };
 
 export const EVM_MIN_TARGET_WEI = 10n ** 16n;

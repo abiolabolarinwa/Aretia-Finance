@@ -26,7 +26,7 @@ import { SOLANA_SPECS } from '../dexes.js';
 import { discoverVenue, discoveryAdapters } from '../solana/discovery.js';
 import { refreshSolanaReserves } from '../solana/refresher.js';
 import { REFERENCE_POOLS } from '../quoteReference.js';
-import { deepenWatchedHistory, followWatchedPools } from '../solana/engine.js';
+import { deepenWatchedHistory, sketchWatchedHistory, followWatchedPools } from '../solana/engine.js';
 import { gateFor } from '../solana/gate.js';
 import { listenableVenues, registerHeard, startListener, type Heard, type Listener, type Socket } from '../solana/listener.js';
 import { emptyReport, solUsdReader, type TokenFacts } from '../solana/engine.js';
@@ -103,7 +103,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
         adding = false;
       });
   };
-  const watch = { at: 0, byAdapter: new Map<string, MiPool[]>(), onScreen: new Set<string>() };
+  const watch = { at: 0, byAdapter: new Map<string, MiPool[]>(), onScreen: new Set<string>(), shown: new Set<string>() };
   const refreshWatch = async (): Promise<void> => {
     if (!d.watched || d.now() - watch.at < 2_000) return;
     watch.at = d.now();
@@ -123,6 +123,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       watch.byAdapter = by;
       // Only pools on screen make an exchange run every few seconds; the reference pools ride along at the usual pace.
       watch.onScreen = new Set(found.filter((p) => shown.includes(p.key)).map((p) => p.adapterId));
+      watch.shown = new Set(shown);
     } catch {
       watch.byAdapter = new Map();
     }
@@ -206,8 +207,13 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
             sum.traded += got.traded;
             // Then a page or two of the past for pools on screen whose history is not loaded yet (MI_SOLANA_HISTORY_HOURS, default 24; 0 turns it off).
             if (historyHours > 0) {
-              const h = await deepenWatchedHistory({ spec, chain, rpc, store: d.store, rules, now: d.now, launch: d.launch ?? null, nativeUsd }, pools, { budgetMs: 8_000, hours: historyHours, maxPools: 2 });
-              sum.history += h.trades;
+              // Pools on screen first, so the chart someone is looking at fills before the busy reference pools.
+              const ordered = [...pools.filter((p) => watch.shown.has(p.key)), ...pools.filter((p) => !watch.shown.has(p.key))];
+              const hd = { spec, chain, rpc, store: d.store, rules, now: d.now, launch: d.launch ?? null, nativeUsd };
+              // First a few trades per minute across the whole window (a candle for every minute quickly), then every trade.
+              const s = await sketchWatchedHistory(hd, ordered, { budgetMs: 10_000, hours: historyHours, maxPools: 1 });
+              const h = await deepenWatchedHistory(hd, ordered, { budgetMs: 8_000, hours: historyHours, maxPools: 2 });
+              sum.history += s.trades + h.trades;
             }
           } catch (e) {
             failed = e instanceof Error ? e.message : 'the watched pools could not be read';

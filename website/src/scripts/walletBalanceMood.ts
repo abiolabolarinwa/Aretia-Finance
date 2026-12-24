@@ -153,7 +153,7 @@ export function initBalanceMood(): void {
     mood = m;
     document.documentElement.dataset.mood = m;
     for (const e of document.querySelectorAll<HTMLElement>('.wsb-emoji')) {
-      e.textContent = FACES[m];
+      // The icon stays (no emoji face, owner 2026-12-24); only its little movement follows the mood.
       if (changed) {
         e.classList.remove('is-changing');
         void e.offsetWidth;

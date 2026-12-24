@@ -6,7 +6,7 @@
  */
 import { openPromote } from './walletPromote';
 import { openSettings } from './walletSettings';
-import { moodFace } from './walletBalanceMood';
+const PERSON_ICON = '<svg viewBox="0 0 24 24" width="0.8em" height="0.8em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
 import { isNativeApp } from '../lib/nativeApp';
 import { perpsListed } from './walletPerpsFlag';
 
@@ -109,8 +109,10 @@ function avatar(address: string | null, cls: string): HTMLElement {
     a.style.background = `linear-gradient(135deg, hsl(${h1} 75% 55%), hsl(${h2} 70% 45%))`;
     a.classList.add('is-wallet');
   }
-  // The face follows the wallet's value: a grin when it has risen, a frown when it has fallen (walletBalanceMood.ts).
-  a.append(el('span', 'wsb-emoji', moodFace()));
+  // A person icon, not an emoji face (owner 2026-12-24: no emoji anywhere in the app). It still moves with the wallet's value (walletBalanceMood.ts).
+  const face = el('span', 'wsb-emoji');
+  face.innerHTML = PERSON_ICON;
+  a.append(face);
   return a;
 }
 

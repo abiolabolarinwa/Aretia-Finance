@@ -6575,6 +6575,15 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpp-book__tab[aria-selected='true'] { border-bottom-color: #2563eb !important; }
   :root .wpp-book__ratio { border-radius: 2px !important; }
   :root .wpp-book__heads { border-bottom: 1px solid var(--by-line); padding-top: 6px; margin-bottom: 4px; }
+  /* The Perps chart header divided like Bybit (owner 2026-12-24), light and dark: the market and price, then a thin upright line, then the
+     figures with dotted-underlined labels; the change a small squared tag, the back and timeframe buttons squared, no inner boxes. */
+  :root .wpd-bar .wpp-detail__price > :not(strong) { border-radius: 3px !important; }
+  :root .wpd-bar .wpp-detail__stats { padding-left: 18px !important; border-left: 1px solid var(--by-line) !important; }
+  :root .wpd-bar .wpp-detail__stats > div { background: none !important; border: 0 !important; border-radius: 0 !important; }
+  :root .wpd-bar .wpp-detail__stats dt { text-decoration: underline dotted; text-underline-offset: 3px; }
+  :root .wpd-bar .wpp-detail__back { border-radius: 6px !important; }
+  :root .wpp-detail__tfs { border-bottom: 1px solid var(--by-line); }
+  :root .wpp-detail__tf { border-radius: 4px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

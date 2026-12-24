@@ -75,3 +75,26 @@ describe('following a busy pool', () => {
     expect(asked[1]!.until).toBe(SIG(9));
   });
 });
+
+describe('the quick pass over a watched pool\'s past', () => {
+  it('keeps the first, last and evenly spaced signatures of each minute, and skips failed ones', async () => {
+    const { minuteSample } = await import('./engine.js');
+    const t = 1_799_999_940;
+    const minute = Array.from({ length: 10 }, (_, k) => ({ signature: SIG(k), blockTime: t + 50 - k }));
+    const other = [{ signature: SIG(20), blockTime: t - 60 }, { signature: SIG(21), blockTime: t - 61, err: { x: 1 } }];
+    const got = minuteSample([...minute, ...other], 3).map((s) => s.signature);
+    expect(got).toEqual([SIG(0), SIG(5), SIG(9), SIG(20)]);
+  });
+  it('walks back page after page within its budget and finishes at the hours asked for', async () => {
+    const { sketchWatchedHistory } = await import('./engine.js');
+    const asked: Record<string, unknown>[] = [];
+    const s = Math.floor(NOW / 1000);
+    const d = deps([[{ signature: SIG(1), blockTime: s - 3600 }, { signature: SIG(2), blockTime: s - 7200 }], [{ signature: SIG(3), blockTime: s - 10 * 3600 }, { signature: SIG(4), blockTime: s - 30 * 3600 }]], asked);
+    const r = await sketchWatchedHistory(d, [pool()], { budgetMs: 10_000, pageSize: 2, hours: 24 });
+    expect(r.pages).toBe(2);
+    expect(r.completed).toBe(1);
+    expect(asked[1]!.before).toBe(SIG(2));
+    const again = await sketchWatchedHistory(d, [pool()], { budgetMs: 10_000, pageSize: 2, hours: 24 });
+    expect(again.pools).toBe(0);
+  });
+});

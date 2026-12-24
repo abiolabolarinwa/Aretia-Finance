@@ -574,6 +574,81 @@ export async function followWatchedPools(d: SolDeps, pools: readonly MiPool[], o
 }
 
 /**
+ * From one page of signatures (newest first), the ones that give each minute its candle: per minute, the newest and the oldest successful
+ * transaction (the minute's close and open), and evenly spaced ones between them up to `perMinute`. Pure.
+ */
+export function minuteSample(sigs: readonly SigInfo[], perMinute = 3): SigInfo[] {
+  const byMinute = new Map<number, SigInfo[]>();
+  for (const s of sigs) {
+    if (s.err !== null && s.err !== undefined) continue;
+    if (s.blockTime == null) continue;
+    const m = Math.floor(s.blockTime / 60);
+    const list = byMinute.get(m);
+    if (list) list.push(s);
+    else byMinute.set(m, [s]);
+  }
+  const out: SigInfo[] = [];
+  const n = Math.max(2, perMinute);
+  for (const list of byMinute.values()) {
+    if (list.length <= n) {
+      out.push(...list);
+      continue;
+    }
+    const picked = new Set<number>();
+    for (let k = 0; k < n; k++) picked.add(Math.round((k * (list.length - 1)) / (n - 1)));
+    for (const i of [...picked].sort((a, b) => a - b)) out.push(list[i]!);
+  }
+  return out;
+}
+
+/**
+ * The quick first pass over a watched pool's past: pages of up to 1,000 signatures (one cheap request each) going back `hours`, reading
+ * only a few transactions per minute (see minuteSample). A busy new pool with tens of thousands of trades gets a candle for every minute
+ * it traded within a few passes, instead of the hours the full walk (deepenWatchedHistory) needs; that walk still fills in every trade
+ * afterwards. Only real trades are stored, so nothing shown is invented: until the full walk is done, a minute's high and low may miss a
+ * wick, and volume counts only the trades read. Pools are taken in the order given (the caller puts the ones on screen first).
+ */
+export async function sketchWatchedHistory(d: SolDeps, pools: readonly MiPool[], o: { budgetMs: number; hours?: number; pageSize?: number; maxPools?: number; perMinute?: number }): Promise<{ pools: number; pages: number; trades: number; completed: number }> {
+  const deadline = d.now() + o.budgetMs;
+  const floorSec = Math.floor(d.now() / 1000) - (o.hours ?? 24) * 3600;
+  const limit = o.pageSize ?? 1000;
+  const report = emptyReport(d.spec.id);
+  const out = { pools: 0, pages: 0, trades: 0, completed: 0 };
+  let taken = 0;
+  for (const pool of pools) {
+    if (taken >= (o.maxPools ?? 1) || d.now() > deadline) break;
+    if (pool.state !== 'active' || pool.paused || !pool.quoteVault) continue;
+    const key = `${d.spec.id}|sketch|${pool.address}`;
+    let cp = await d.store.getCheckpoint(key);
+    if (cp?.block === -1) continue;
+    taken++;
+    out.pools++;
+    while (d.now() <= deadline) {
+      const before = cp?.blockHash && /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(cp.blockHash) ? cp.blockHash : undefined;
+      const params: Record<string, unknown> = { limit, commitment: 'finalized' };
+      if (before) params.before = before;
+      const sigs = await signaturesFor(d.rpc, pool.quoteVault!, params);
+      if (!Array.isArray(sigs)) break;
+      out.pages++;
+      const { trades, unavailable } = await tradesFromSignatures(d, pool, minuteSample(sigs.filter((s) => s.blockTime == null || s.blockTime > floorSec), o.perMinute), report);
+      if (trades.length > 0) out.trades += await d.store.putTrades(d.spec.id, trades);
+      // A page the node refused partway is read again next time (the checkpoint stays).
+      if (unavailable > 0) break;
+      const oldest = sigs[sigs.length - 1];
+      const done = sigs.length < limit || (oldest?.blockTime != null && oldest.blockTime <= floorSec);
+      cp = { adapterId: key, block: done ? -1 : (oldest?.slot ?? 0), blockHash: oldest?.signature ?? cp?.blockHash ?? '', updatedAt: d.now() };
+      await d.store.setCheckpoint(cp);
+      if (trades.length > 0) await refreshPool(d, pool, new Map());
+      if (done) {
+        out.completed++;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * Loads a watched pool's past trades, one page of signatures at a time, backwards from where the last page stopped, until the pool's
  * trades reach `hours` back (or its whole history is read). Gentle on free nodes: a bounded number of pages per call, and the place
  * reached is kept in a checkpoint so the next call carries on. Trades are stored idempotently, so repeating a page is harmless.

@@ -6624,6 +6624,16 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpp-tk__outhead { border-left-width: 2px !important; }
   :root .wpp-tk__sharetrack { border-radius: 4px !important; background: var(--by-hover) !important; }
   :root .wpp-tk__sharetrack::before { border-radius: 4px !important; }
+  /* The Launch Box leaderboard divided like Bybit (owner 2026-12-24), light and dark: the table a flat var(--by-panel) panel, header and rows
+     on thin lines with a grey hover, squared chips, tags and the Trade link, the note and empty box with small corners. */
+  :root .wapp-lb__table.wapp-mt { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; }
+  :root .wapp-lb__table .wapp-mt__table thead th { background: var(--by-panel) !important; border-bottom: 1px solid var(--by-line); }
+  :root .wapp-lb__row td { border-top-color: var(--by-line) !important; }
+  :root .wapp-lb__row:hover td { background: var(--by-hover) !important; }
+  :root .wapp-lb__tools .wapp__chip, :root .wapp-lb__go, :root .wapp-lb__tag, :root .wapp-lb__imitates { border-radius: 4px !important; }
+  :root .wapp-lb__note, :root .wapp-lb__empty { border-radius: 6px !important; }
+  :root .wapp-lb__bar > .wapp-lb__bar, :root .wapp-lb__row .wapp-lb__bar { border-radius: 1px !important; }
+  :root .wapp-lb__stat { border-left-color: var(--by-line) !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

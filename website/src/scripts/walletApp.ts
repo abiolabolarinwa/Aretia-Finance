@@ -1905,6 +1905,8 @@ export function initWalletApp(): void {
       void import('./walletSearchPage').then((m) => m.readRising()).catch(() => undefined);
       // Settings too, so it opens at once (owner 2026-12-24); it reads nothing from the network.
       void import('./walletSettings').catch(() => undefined);
+      // Discover too (owner 2026-12-25): its list is read now, so the tab opens on today's tokens instead of a loading state.
+      void swingsLoad.run((a) => a.warmDiscover());
     };
     const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);

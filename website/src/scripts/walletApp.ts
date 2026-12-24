@@ -1903,6 +1903,8 @@ export function initWalletApp(): void {
       }
       // Search too (owner 2026-12-24): its code and the Rising list, so the Search tab opens full.
       void import('./walletSearchPage').then((m) => m.readRising()).catch(() => undefined);
+      // Settings too, so it opens at once (owner 2026-12-24); it reads nothing from the network.
+      void import('./walletSettings').catch(() => undefined);
     };
     const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);

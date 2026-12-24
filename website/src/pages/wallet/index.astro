@@ -6517,6 +6517,13 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wdep__net { border-radius: 6px !important; border-color: var(--by-field) !important; background: transparent !important; }
   :root .wdep__net[aria-pressed='true'] { border-color: #2563eb !important; }
   :root .wdep__warn { background: var(--by-hover) !important; border-radius: 4px !important; }
+  /* The Withdraw (Cash out) window divided like Bybit (owner 2026-12-24), light and dark: its cards are already Pay's flat panels; fields, chips,
+     choices and buttons get thin borders and small corners, lists rows between thin lines. */
+  :root [data-pay-panel='ramp'] :is(.wapp__input, .wapp__field input, .wapp__field select, .wapp__swap-amount) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
+  :root [data-pay-panel='ramp'] :is(.wapp__chip, .wapp__seg) { border-radius: 6px !important; border-color: var(--by-field) !important; }
+  :root [data-pay-panel='ramp'] .wapp__seg > * { border-radius: 4px !important; }
+  :root [data-pay-panel='ramp'] .wapp__btn { border-radius: 8px !important; }
+  :root [data-pay-panel='ramp'] :is(.wapp__list, .wapp-onramp) > * { border-radius: 0 !important; background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--by-line) !important; }
   :root .wdep__perps, :root .wdep .wapp__btn { border-radius: 8px !important; }
   :root .wdep > :not(.wdep__opt) + :not(.wdep__opt), :root .wdep__opt + :not(.wdep__opt) { margin-top: 10px; }
   :root .nav-assets__panel .nav-assets__foot :is(.nav-balance__deposit, .nav-balance__withdraw), :root .nav-assets__signout { border-radius: 8px !important; }

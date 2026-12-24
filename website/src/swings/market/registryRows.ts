@@ -22,6 +22,9 @@ function registryRisk(r: TokenRecord): NonNullable<MarketRow['risk']> {
   return { status: st, label: RISK_LABELS[st], score: r.risk?.score ?? null, basis: 'registry', ...(hasAdminPowerWarning(r.risk) ? { adminPowers: true } : {}) };
 }
 
+/** A name from an outside answer: printable characters only, cut to `max`. Pure. */
+const clean = (v: unknown, max: number): string => (typeof v === 'string' ? [...v].filter((c) => c.charCodeAt(0) > 31).join('').slice(0, max) : '');
+
 /** One registry token as a row, using DexScreener's pairs for it when there are any. Pure. */
 export function rowFromRecord(r: TokenRecord, pairs: unknown, now: number): MarketRow {
   // Aretia's own fresh snapshot wins: no outside request was needed for it.
@@ -41,9 +44,10 @@ export function rowFromRecord(r: TokenRecord, pairs: unknown, now: number): Mark
   return {
     chain: r.ref.chain,
     address: r.ref.address,
-    symbol: r.symbol,
+    // A token opened from its address alone comes with no name: the pool's own names it.
+    symbol: r.symbol || clean(p?.baseToken?.symbol, 20),
     quoteSymbol: p?.quoteToken?.symbol ? [...p.quoteToken.symbol].filter((c) => c.charCodeAt(0) > 31).join('').slice(0, 20) : '',
-    name: r.name,
+    name: r.name || clean(p?.baseToken?.name, 60),
     icon: r.logo ?? (typeof p?.info?.imageUrl === 'string' && /^https:\/\//.test(p.info.imageUrl) ? p.info.imageUrl : null),
     decimals: r.decimals,
     pool: p?.pairAddress ?? r.pools[0]?.address ?? '',

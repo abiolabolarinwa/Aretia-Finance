@@ -124,7 +124,7 @@ describe('the Ethereum curve is off, and its web constants are the contract’s'
 
   it('has only the verified Ethereum, BNB Chain and Polygon contracts, and no way to switch another on without editing the table', async () => {
     const core = await import('./walletCurveEvmCore');
-    expect(core.EVM_CURVE_ADDRESSES).toEqual({ ethereum: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8', bnb: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8', polygon: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8' });
+    expect(core.EVM_CURVE_ADDRESSES).toEqual({ ethereum: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8', bnb: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8', polygon: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8', robinhood: '0x5656d13f6fb57a212a4e3dd805036ce8d43e71d7' });
     expect(core.evmCurveChain('bnb')?.curve).toBe('0x4e85bc5bd6f08fa87ceb749372e34226556837e8');
     expect(core.evmCurveChain('polygon')?.curve).toBe('0x4e85bc5bd6f08fa87ceb749372e34226556837e8');
   });

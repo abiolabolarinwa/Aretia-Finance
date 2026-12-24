@@ -73,7 +73,7 @@ describe('the chain table', () => {
     expect(launchModeOf({ ...chain, launch: { ...chain.launch!, factory: null } })).toBe('plain');
     expect(launchModeOf({ ...chain, factory: null, launch: { ...chain.launch!, factory: null } })).toBeNull();
     // The token-only factories stay in the table because Aretia Pool and the curve recognise tokens by them, but the page no longer creates through them.
-    expect(LAUNCH_EVM_CHAINS.filter((c) => chainEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon']);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => chainEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'robinhood']);
   });
   it('the exchange addresses match the ones the pool page uses, and the fees are the owner-approved ones', async () => {
     const { POOL_DEXES } = await import('./walletPoolEvmCore.js');

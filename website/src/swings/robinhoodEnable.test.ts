@@ -29,7 +29,7 @@ describe('swaps on Robinhood Chain', () => {
       { address: '0x5fc5360d0400a0fd4f2af552add042d716f1d168', symbol: 'USDG', decimals: 6, skipV4: true },
     ]);
     const venues = EVM_DEXES.filter((e) => e.chain === 'robinhood');
-    expect(venues.map((v) => v.protocol).sort()).toEqual(['uniswap-v3', 'uniswap-v4']);
+    expect(venues.map((v) => v.protocol).sort()).toEqual(['uniswap-v2', 'uniswap-v3', 'uniswap-v4']);
     expect(venues.every((v) => v.wrappedNative === WRAPPED_NATIVE.robinhood)).toBe(true);
   });
 

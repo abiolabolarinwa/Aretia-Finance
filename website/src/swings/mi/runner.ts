@@ -111,7 +111,8 @@ export async function runAll(d: RunAllDeps): Promise<RunAllReport> {
     if (spec.chain !== 'solana') {
       const deps = engineFor(spec as DexAdapterSpec, budgetMs - historyMs);
       const report = await runAdapter(deps);
-      if (report.ok) await deepenHistory({ ...deps, retentionDays: retentionDays(), budgetMs: historyMs }, { budgetMs: historyMs }).catch(() => undefined);
+      const first = d.extraPools ? await d.extraPools(spec.id).catch(() => []) : [];
+      if (report.ok) await deepenHistory({ ...deps, retentionDays: retentionDays(), budgetMs: historyMs }, { budgetMs: historyMs, first }).catch(() => undefined);
       return report;
     }
     const chain = chainConfig('solana', d.env);

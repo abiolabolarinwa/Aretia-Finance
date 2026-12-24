@@ -61,8 +61,11 @@ const PROGRESS_STEPS: { id: EvmProgress; label: string }[] = [
 ];
 
 /** Reads for one chain, straight from a public node and never through the wallet, so pricing never prompts or switches the wallet. */
+const SITE_CHAINS: ReadonlySet<string> = new Set<ChainId>(['ethereum', 'bnb', 'polygon', 'base', 'robinhood']);
+
 export function readerFor(chain: LaunchEvmChain): EvmRead {
-  if (!chain.testnet) return publicRead(chain.key as ChainId);
+  // Networks the rest of the site reads (types.ts ChainId) use its shared nodes; Arbitrum, so far launch-only, uses its own table entry's.
+  if (!chain.testnet && SITE_CHAINS.has(chain.key)) return publicRead(chain.key as ChainId);
   const url = chain.addParams?.rpcUrls[0];
   return async (method, params) => {
     if (!url) throw new Error('No node for this network.');

@@ -117,6 +117,15 @@
   "creationShape": null
  },
  {
+  "id": "uniswap-v2-robinhood",
+  "chain": "robinhood",
+  "kind": "v2",
+  "factory": "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+  "creationTopic": "0x0d3648bd0f6ba80134a33ba9275ac585d9d315f0ad8355cddefde31afa28d0e9",
+  "swapTopic": "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822",
+  "creationShape": null
+ },
+ {
   "id": "uniswap-v3-robinhood",
   "chain": "robinhood",
   "kind": "v3",

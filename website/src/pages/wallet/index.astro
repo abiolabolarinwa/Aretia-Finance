@@ -6606,6 +6606,16 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpp-funds .wpp-funds__swap:not(.wpp-funds__sol) { background: transparent !important; border: 1px solid var(--by-line); border-radius: 8px !important; }
   :root .wpp-funds .wpp-funds__swap-amount { background: transparent !important; border: 1px solid var(--by-field); border-radius: 6px !important; }
   :root .wpp-funds :is(.wpp-tk__chip, .wpp-funds__swap-open, .wapp__btn, .wpp-tk__go) { border-radius: 6px !important; }
+  /* The Perps trade settings divided like Bybit (owner 2026-12-24), light and dark: Cross/Isolated and the leverage row sit between thin lines,
+     the take-profit / stop-loss rows are one thin-bordered field each (the input inside it borderless), squared chips and leverage track. */
+  :root .wpp-tk__settings { padding: 8px 0; border-top: 1px solid var(--by-line); border-bottom: 1px solid var(--by-line); }
+  :root .wpp-tk__settings :is(button, .wpp-tk__chip) { border-radius: 4px !important; }
+  :root .wpp-tk__exits { border-top: 1px solid var(--by-line); padding-top: 6px; }
+  :root .wpp-tk__xrow { background: transparent !important; border: 1px solid var(--by-field); border-radius: 6px !important; }
+  :root .wpp-tk__xrow:focus-within { border-color: #2563eb; }
+  :root .wpd-order .wpp-tk__xrow .wpp-tk__xin { border: 0 !important; border-radius: 0 !important; }
+  :root .wpp-tk__levtrack::before, :root .wpp-tk__levtrack::after { border-radius: 2px !important; height: 4px !important; margin-top: -2px !important; }
+  :root .wpp-tk__levbubble { border-radius: 4px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

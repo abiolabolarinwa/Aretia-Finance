@@ -6616,6 +6616,14 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpd-order .wpp-tk__xrow .wpp-tk__xin { border: 0 !important; border-radius: 0 !important; }
   :root .wpp-tk__levtrack::before, :root .wpp-tk__levtrack::after { border-radius: 2px !important; height: 4px !important; margin-top: -2px !important; }
   :root .wpp-tk__levbubble { border-radius: 4px !important; }
+  /* The Perps order check divided like Bybit (owner 2026-12-24), light and dark: the 'what this trade means' summary a flat thin-bordered
+     panel with small corners instead of a grey card, its rows on thin lines, the risk edge kept; the close-amount slider squared. */
+  :root .wpp-tk__out { background: transparent !important; border: 1px solid var(--by-line); border-radius: 8px !important; }
+  :root .wpp-tk__out > * + * { padding-top: 8px; border-top: 1px solid var(--by-line); }
+  :root .wpp-tk__out > .wpp-tk__outhead + * { border-top: 0; padding-top: 0; }
+  :root .wpp-tk__outhead { border-left-width: 2px !important; }
+  :root .wpp-tk__sharetrack { border-radius: 4px !important; background: var(--by-hover) !important; }
+  :root .wpp-tk__sharetrack::before { border-radius: 4px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

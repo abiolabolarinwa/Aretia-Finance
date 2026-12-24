@@ -194,6 +194,21 @@ export const EVM_V3_DEXES: readonly DexEntry[] = [
     wrappedNative: WRAPPED_NATIVE.bnb,
     status: 'ACTIVE',
   },
+  // Robinhood Chain (4663), Uniswap V2 (owner 2026-12-24: tokens launched there open a V2 pool). From Uniswap's V2 deployments page;
+  // on-chain the router names this factory and the WETH above.
+  {
+    id: 'uniswap-v2-robinhood',
+    name: 'Uniswap V2',
+    chain: 'robinhood',
+    protocol: 'uniswap-v2',
+    model: 'constant-product',
+    mechanism: 'evm-v2-router',
+    router: '0x89e5db8b5aa49aa85ac63f691524311aeb649eba',
+    factory: '0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f',
+    feePpm: 3000,
+    wrappedNative: WRAPPED_NATIVE.robinhood,
+    status: 'ACTIVE',
+  },
   // Robinhood Chain (4663), from Uniswap's V3 deployments page for the chain. On-chain, the router and the quoter both name this
   // factory, and both name the WETH above as their wrapped ether.
   {

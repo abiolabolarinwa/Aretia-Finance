@@ -47,18 +47,28 @@ const form = (over: Partial<EvmLaunchForm> = {}): EvmLaunchForm => ({ ...DEFAULT
 const table = [chain];
 
 describe('the chain table', () => {
-  it('has the three networks in use; each has a locked-launch entry, switched off until its factory is deployed', () => {
-    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => [c.name, c.chainId])).toEqual([['BNB Chain', 56], ['Ethereum', 1], ['Polygon', 137]]);
+  it('has the networks in use; each has a locked-launch entry, switched off until its factory is deployed', () => {
+    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => [c.name, c.chainId])).toEqual([['BNB Chain', 56], ['Ethereum', 1], ['Polygon', 137], ['Base', 8453], ['Robinhood Chain', 4663], ['Arbitrum', 42161]]);
     for (const c of LAUNCH_EVM_CHAINS.filter((x) => !x.testnet)) {
       expect(c.launch).toBeDefined();
       for (const a of [c.launch!.dexFactory, c.launch!.wrapped]) expect(a).toMatch(/^0x[0-9a-f]{40}$/);
     }
     // BNB Chain's launch factory is deployed (22 November 2026, checked on chain: the code is the committed build and every setting reads back as written here).
-    expect(LAUNCH_EVM_CHAINS.filter((c) => launchEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon']);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => launchEnabled(c)).map((c) => c.key)).toEqual(['bnb', 'ethereum', 'polygon', 'robinhood']);
+    // Robinhood Chain's launch factory: same address again, deployed 24 December 2026; every setting read back on chain as written here.
     // Ethereum's and Polygon's launch factories are at the same address (the same wallet, the same transaction count), also deployed on 22 November 2026 and checked on chain.
     for (const k of ['bnb', 'ethereum', 'polygon']) expect(LAUNCH_EVM_CHAINS.find((c) => c.key === k)!.launch!.factory).toBe('0x509be9ff85607911c221a252b80308e5ce7f0f56');
     // So every network launches locked, in one transaction.
-    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => launchModeOf(c))).toEqual(['locked', 'locked', 'locked']);
+    expect(LAUNCH_EVM_CHAINS.filter((c) => !c.testnet).map((c) => launchModeOf(c))).toEqual(['locked', 'locked', 'locked', null, 'locked', null]);
+    // Base, Robinhood Chain and Arbitrum (owner 2026-12-24): off until their factories are deployed; same fee and minimum as Ethereum, in ETH,
+    // and a node to add the network with (Base's is PublicNode, not Coinbase's mainnet.base.org).
+    const eth = LAUNCH_EVM_CHAINS.find((c) => c.key === 'ethereum')!.launch!;
+    for (const k of ['base', 'robinhood', 'arbitrum']) {
+      const c = LAUNCH_EVM_CHAINS.find((x) => x.key === k)!;
+      expect(c.launch!.factory).toBe(k === 'robinhood' ? '0x509be9ff85607911c221a252b80308e5ce7f0f56' : null);
+      expect([c.launch!.feeWei, c.launch!.minLiquidityWei, c.symbol]).toEqual([eth.feeWei, eth.minLiquidityWei, 'ETH']);
+      expect(c.addParams!.rpcUrls[0]).toMatch(/publicnode\.com$/);
+    }
     expect(launchModeOf(chain)).toBe('locked');
     expect(launchModeOf({ ...chain, launch: { ...chain.launch!, factory: null } })).toBe('plain');
     expect(launchModeOf({ ...chain, factory: null, launch: { ...chain.launch!, factory: null } })).toBeNull();

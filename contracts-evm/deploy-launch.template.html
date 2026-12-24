@@ -35,7 +35,12 @@ document.getElementById('go').onclick = async () => {
   try {
     const [from] = await eth.request({ method: 'eth_requestAccounts' });
     const id = '0x' + n.chainId.toString(16);
-    await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] });
+    try { await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
+    catch (e) {
+      // The wallet does not know this network yet (or only through a node it cannot reach): add it with the nodes listed here.
+      if (!n.add || e.code === 4001) throw e;
+      await eth.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, ...n.add }] });
+    }
     if (await eth.request({ method: 'eth_chainId' }) !== id) throw new Error('Wallet is on the wrong network.');
     const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from, data: FACTORY_BYTECODE + n.args }] });
     out.textContent = 'Sent: ' + hash + ' — waiting…';

@@ -1310,7 +1310,16 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       }
       root.dataset.perpsView = coin ? 'detail' : 'list';
       startLive();
-      if (markets === null) void load().then(() => coin && openDetail(coin));
+      // A market's page opens at once from the list kept on the device, then the fresh read updates it (owner 2026-12-24: the perps
+      // trading page must load faster). Before, it waited for Hyperliquid's full market list first.
+      if (markets === null)
+        void import('./walletPerpsInline')
+          .then((inline) => {
+            if (!markets && inline.keptPerps()) markets = [...inline.keptPerps()!];
+            if (markets && coin && visible) openDetail(coin);
+            return load();
+          })
+          .then(() => coin && visible && openDetail(coin));
       if (coin) {
         if (markets !== null) openDetail(coin);
       } else {

@@ -6543,6 +6543,16 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpd-order > * + *, :root .wpd-bottom > * + * { border-top: 1px solid var(--by-line); }
   :root .wpd-rail > * { border-radius: 0 !important; }
   :root .wpd-rail input { background: transparent !important; border-color: var(--by-field) !important; border-radius: 6px !important; }
+  /* The Perps order box divided like Bybit (owner 2026-12-24), light and dark: the same flat Long/Short switch and squared button as the token
+     page's swap box, thin-bordered fields with small corners, the order summary rows between thin lines instead of a grey card. */
+  :root .wpd-order :is(.wpp-tk__sideswitch, .wpp-tk__seg) { padding: 0 !important; border: 1px solid var(--by-line); border-radius: 6px !important; background: var(--by-hover) !important; overflow: hidden; }
+  :root .wpd-order :is(.wpp-tk__sidebtn, .wpp-tk__seg button) { border-radius: 0 !important; box-shadow: none !important; }
+  :root .wpd-order .wpp-tk__sideswitch::before { top: 0; bottom: 0; left: 0; width: 50%; border-radius: 0; }
+  :root .wpd-order :is(.wpp-tk__field .wapp__input, .wapp__input, .wpp-tk__xin) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
+  :root .wpd-order :is(.wpp-tk__chip, .wpp-tk__pill) { border-radius: 6px !important; border-color: var(--by-field) !important; }
+  :root .wpd-order :is(.wpp-tk__sum, .wpp-tk__info) { background: transparent !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  :root .wpd-order .wpp-tk__sum > div { border-top-color: var(--by-line) !important; }
+  :root .wpd-order .wpp-tk__go { border-radius: 8px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

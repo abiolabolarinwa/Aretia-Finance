@@ -134,6 +134,13 @@ export function connectedSigner(family?: 'evm' | 'solana'): { family: 'evm' | 's
   }
   return null;
 }
+/** The connected Ethereum-style wallet as a plain EIP-1193 provider, for moving USDC to Arc through Relay (giftcard/topup.ts). */
+export function evmProvider(): { provider: { request(a: { method: string; params?: unknown[] }): Promise<unknown> }; account: string } | null {
+  const s = evmSession;
+  const a = s?.adapter;
+  if (!s?.account || !a) return null;
+  return { account: s.account, provider: { request: ({ method, params }) => whenReady(() => a.request(method, params ?? [])) } };
+}
 /** Opens Aretia's own Connect (wallet or email), the button at the top of the wallet page. */
 export function openConnect(): void {
   document.querySelector<HTMLElement>('[data-connect]')?.click();

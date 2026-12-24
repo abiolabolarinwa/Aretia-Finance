@@ -622,6 +622,15 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     const cont = nextBtn('Continue', false, () => go({ kind: 'send', step: 4 }));
     body.append(cont);
     const mineOnFamily = (session?.profile.wallets ?? []).filter((w) => w.network === n.family).map((w) => (n.family === 'evm' ? w.address.toLowerCase() : w.address));
+    /** After a top-up: read the balance again a few times, as it lands a moment after the move says it arrived. */
+    const settleSoon = async (address: string): Promise<void> => {
+      for (const ms of [0, 4000, 8000, 15000]) {
+        await new Promise((r) => setTimeout(r, ms));
+        if (!wallet.isConnected) return;
+        await settle(address);
+        if (!cont.disabled) return;
+      }
+    };
     const settle = async (address: string): Promise<void> => {
       const norm = n.family === 'evm' ? address.toLowerCase() : address;
       if (!mineOnFamily.includes(norm)) {
@@ -665,8 +674,12 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         const enough = draft.balance >= total + draft.gasUnits;
         wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC on ${n.name}`));
         if (!enough) {
-          wallet.append(el('p', { class: 'gc-error', text: `Not enough USDC on ${n.name}. You pay $${formatUsdc(total)} in total, plus a network fee of under a cent.` }));
-          if (usdcGas) wallet.append(el('p', { class: 'gc-hint', text: `Add USDC on ${n.name} to ${short(address)}: withdraw USDC from an exchange choosing the ${n.name} network, or move USDC you hold on another network to ${n.name} with Circle's bridge. It is the same address you use on Ethereum.` }));
+          wallet.append(el('p', { class: 'gc-error', text: `You need $${formatUsdc(total + draft.gasUnits - draft.balance)} more USDC on ${n.name}. You pay $${formatUsdc(total)} in total, plus a network fee of under a cent.` }));
+          // Owner, 2026-12-24: not a dead end. Move USDC from another network, or add funds with a card, right here.
+          if (usdcGas) {
+            const { topUpBox } = await import('./topup.js');
+            wallet.append(topUpBox({ net: n, arcAddress: address, need: total + draft.gasUnits - draft.balance, onArrived: () => void settleSoon(address) }));
+          }
         }
         cont.disabled = !enough;
       } catch {

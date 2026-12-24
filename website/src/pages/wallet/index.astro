@@ -6584,6 +6584,19 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpd-bar .wpp-detail__back { border-radius: 6px !important; }
   :root .wpp-detail__tfs { border-bottom: 1px solid var(--by-line); }
   :root .wpp-detail__tf { border-radius: 4px !important; }
+  /* The Perps markets list divided like Bybit (owner 2026-12-24), light and dark: the left list a flat panel, a thin-bordered search, tabs
+     underlined in blue, rows square-edged with the chosen one marked by a blue edge; on phones the rows between thin lines, small squared tags. */
+  :root .wpd-rail__find { background: transparent !important; border-color: var(--by-field) !important; border-radius: 6px !important; }
+  :root .wpd-rail__tabs { border-bottom: 1px solid var(--by-line); gap: 14px; }
+  :root .wpd-rail__tab { flex: none !important; padding: 6px 2px !important; border-radius: 0 !important; background: transparent !important; border-bottom: 2px solid transparent !important; margin-bottom: -1px; }
+  :root .wpd-rail__tab[aria-pressed='true'] { border-bottom-color: #2563eb !important; }
+  :root .wpd-rail__row { border-radius: 0 !important; }
+  :root .wpd-rail__row:hover { background: var(--by-hover) !important; }
+  :root .wpd-rail__row.is-on { background: var(--by-hover) !important; box-shadow: inset 2px 0 0 #2563eb; }
+  :root .wpp-row { border-bottom: 1px solid var(--by-line); }
+  :root :is(.wpp-row__lev, .wpp-hcard__lev) { border-radius: 3px !important; }
+  :root .wpp-row__chg { border-radius: 4px !important; }
+  :root .wpp-hcard { border-radius: 0 !important; background: var(--by-panel) !important; border: 0 !important; box-shadow: none !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

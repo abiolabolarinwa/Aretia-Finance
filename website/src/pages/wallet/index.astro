@@ -6553,6 +6553,20 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wpd-order :is(.wpp-tk__sum, .wpp-tk__info) { background: transparent !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
   :root .wpd-order .wpp-tk__sum > div { border-top-color: var(--by-line) !important; }
   :root .wpd-order .wpp-tk__go { border-radius: 8px !important; }
+  /* The Perps positions area divided like Bybit (owner 2026-12-24), light and dark: Positions, Orders and History as underlined tabs on a thin
+     line, each position a row between thin lines, squared buttons and fields, the profit figure a plain number. */
+  :root .wpd-bottom .wpp-acct__tabs { padding: 0 !important; gap: 20px; display: flex !important; background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--by-line); }
+  :root .wpd-bottom .wpp-acct__tab { flex: none; padding: 0 2px; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  :root .wpd-bottom .wpp-acct__tab[aria-selected='true'] { border-bottom-color: #2563eb; }
+  :root .wpd-bottom .wpp-acct__row { border-bottom: 1px solid var(--by-line); border-radius: 0 !important; }
+  :root .wpd-bottom .wpp-acct__row:hover { background: var(--by-hover); }
+  :root .wpd-bottom :is(.wpp-acct__act, .wapp__btn) { border-radius: 6px !important; }
+  :root .wpd-bottom :is(.wapp__input, .wpp-acct__exit input) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 6px !important; }
+  :root .wpd-bottom .wpp-acct__pnl { background: transparent !important; padding: 0 !important; border-radius: 0 !important; }
+  :root .wpd-bottom .wpp-pos__side { border-radius: 3px; }
+  :root .wpd-table th, :root .wpd-table td { border-bottom-color: var(--by-line) !important; }
+  :root .wpd-table__row:hover { background: var(--by-hover) !important; }
+  :root .wpd-table__trade { border-radius: 6px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

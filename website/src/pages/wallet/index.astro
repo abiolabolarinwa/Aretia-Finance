@@ -6634,6 +6634,13 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wapp-lb__note, :root .wapp-lb__empty { border-radius: 6px !important; }
   :root .wapp-lb__bar > .wapp-lb__bar, :root .wapp-lb__row .wapp-lb__bar { border-radius: 1px !important; }
   :root .wapp-lb__stat { border-left-color: var(--by-line) !important; }
+  /* Launch Box creator pages divided like Bybit (owner 2026-12-25), light and dark: the creator card a flat var(--by-panel) panel instead of a
+     blue gradient card, its figures side by side between thin upright lines, small-cornered buttons; the token table below as on the board. */
+  :root .wapp-lb__creator { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; margin-bottom: 4px !important; }
+  :root .wapp-lb__creator-stats { gap: 0 !important; border-top: 1px solid var(--by-line); padding-top: 12px; }
+  :root .wapp-lb__creator-stats > * { background: none !important; border: 0 !important; border-radius: 0 !important; padding: 0 16px !important; border-left: 1px solid var(--by-line) !important; }
+  :root .wapp-lb__creator-stats > :first-child { border-left: 0 !important; padding-left: 0 !important; }
+  :root :is(.wapp-lb__creator, .wapp-lb__mine).wapp__btn, :root .wapp-lb__creator .wapp__btn { border-radius: 6px !important; }
   /* Discover divided like Bybit (owner 2026-12-23), light and dark: the Bybit page colour, the outer card dissolves, every block a flat var(--by-panel) panel
      on 4px seams, thin lines between rows. */
   :root .wapp:has(.wapp-mt__card) { background: var(--by-page) !important; }

@@ -47,6 +47,8 @@ export const ARETIA_APP_FEE = { recipient: '0xeb8725e16e504036c2166aa47804d88ecc
 export const RELAY_PERPS = { chainId: 1337, currency: '0x00000000000000000000000000000000' } as const;
 export const RELAY_AUTHORIZE_URL = 'https://api.relay.link/authorize';
 const ARB_USDC = '0xaf88d065e77c8cc2239327c5edb3a432268e5831';
+/** Circle's Arc and its USDC (Relay chain 5042, checked 2026-12-20). */
+export const ARC = { chainId: 5042, usdc: '0x3600000000000000000000000000000000000000' } as const;
 
 export interface RelayEnv extends ProxyEnv {
   RELAY_API_KEY?: string;
@@ -158,7 +160,10 @@ export async function handleRelayMove(input: RelayInput): Promise<RelayOutput> {
     const toSolana = dest === RELAY_SOLANA.chainId;
     if (typeof originChainId !== 'number' || !PAY_CHAINS(originChainId)) return fail(400, 'chain', 'Unsupported network.', headers);
     // Same network allowed for buy-token (owner 2026-12-18: one Buy box on every chain): Relay swaps USDC to the token there.
-    if (typeof dest !== 'number' || (!toSolana && !TRADE_CHAINS[dest]) || (toSolana && dest === originChainId)) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
+    // Arc (owner 2026-12-24): only its USDC, to the same wallet, to pay for a GiftCard.
+    const toArc = dest === ARC.chainId;
+    if (typeof dest !== 'number' || (!toSolana && !toArc && !TRADE_CHAINS[dest]) || (toSolana && dest === originChainId)) return fail(400, 'destination', 'Unsupported network to buy on.', headers);
+    if (toArc && (typeof mint !== 'string' || mint.toLowerCase() !== ARC.usdc || p.pay !== undefined || p.coin !== undefined)) return fail(400, 'token', 'Only USDC can be moved to Arc.', headers);
     if (typeof user !== 'string' || !EVM_ADDRESS.test(user)) return fail(400, 'user', 'Invalid wallet address.', headers);
     const addr = toSolana ? SOLANA_ADDRESS : EVM_ADDRESS;
     if (typeof solanaRecipient !== 'string' || !addr.test(solanaRecipient)) return fail(400, 'recipient', 'Invalid receiving address.', headers);

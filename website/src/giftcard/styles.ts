@@ -92,6 +92,13 @@ const CSS = `
 .gc-net:disabled { opacity: .45; cursor: not-allowed; }
 .gc-walletbox { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--gc-soft); }
 .gc-walletbox p { margin: 0; }
+.gc-topup { display: grid; gap: 8px; margin-top: 6px; }
+.gc-topup .gc-h3 { margin: 4px 0 0; }
+.gc-topup__list { display: grid; gap: 8px; }
+.gc-topup__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--gc-bg, #fff); }
+.gc-topup__row > span { font-weight: 600; }
+.gc-topup__card { display: grid; gap: 8px; justify-items: end; flex: 1 1 220px; }
+.gc-topup__card .wdep__card { width: 100%; }
 .gc-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .gc-theme { display: grid; gap: 6px; justify-items: center; padding: 8px; border-radius: 14px; border: 1px solid var(--gc-line); background: var(--gc-paper); cursor: pointer; }
 .gc-theme[aria-pressed='true'] { border-color: var(--gc-ink); box-shadow: inset 0 0 0 1px var(--gc-ink); }

@@ -66,27 +66,59 @@ function risingRow(r: MarketRow): HTMLElement {
   return b;
 }
 
-/** The last Rising list, so opening Search again shows it at once while fresh numbers load (owner 2026-12-24: smooth tab switching). */
+/**
+ * The last Rising list, kept on this device, so Search shows it at once (also on the first visit after the app opens) while fresh numbers
+ * load (owner 2026-12-24: tab switching smooth, Search fast). Read again at most every 30 seconds; a list older than a day is not shown.
+ */
+const RISING_KEY = 'aretia-rising-v1';
 let lastRising: MarketRow[] | null = null;
 let risingAt = 0;
+try {
+  const kept = JSON.parse(localStorage.getItem(RISING_KEY) ?? 'null') as { at: number; rows: MarketRow[] } | null;
+  if (kept && Array.isArray(kept.rows) && Date.now() - kept.at < 86_400_000) {
+    lastRising = kept.rows;
+    risingAt = kept.at;
+  }
+} catch {
+  // nothing kept
+}
+let risingRead: Promise<MarketRow[] | null> | null = null;
+
+/** Reads Rising (once at a time) and keeps it. Also called while the phone is idle, before Search is opened. */
+export function readRising(): Promise<MarketRow[] | null> {
+  if (lastRising && Date.now() - risingAt < 30_000) return Promise.resolve(lastRising);
+  risingRead ??= (async () => {
+    try {
+      const q = new URLSearchParams({ src: 'index', kind: 'gainers', window: 'h24', page: '1', size: '50', minLiq: String(RISING_MIN_LIQUIDITY) });
+      const res = await fetch(`/api/swings-market?${q}`, { headers: { accept: 'application/json' } });
+      const body = (await res.json()) as { rows?: MarketRow[] };
+      const rows = risingWithValue(Array.isArray(body.rows) ? body.rows : []);
+      lastRising = rows;
+      risingAt = Date.now();
+      try {
+        localStorage.setItem(RISING_KEY, JSON.stringify({ at: risingAt, rows }));
+      } catch {
+        // storage full
+      }
+      return rows;
+    } catch {
+      return null;
+    } finally {
+      risingRead = null;
+    }
+  })();
+  return risingRead;
+}
 
 async function fillRising(host: HTMLElement): Promise<void> {
-  if (lastRising) host.replaceChildren(...(lastRising.length ? lastRising.map(risingRow) : [el('p', 'wsp__note', 'Nothing with real value is rising right now.')]));
+  const paint = (rows: MarketRow[]): void => host.replaceChildren(...(rows.length ? rows.map(risingRow) : [el('p', 'wsp__note', 'Nothing with real value is rising right now.')]));
+  const shown = lastRising;
+  if (shown) paint(shown);
   else host.replaceChildren(el('p', 'wsp__note', 'Loading…'));
-  // Read again at most every 30 seconds.
-  if (lastRising && Date.now() - risingAt < 30_000) return;
-  try {
-    const q = new URLSearchParams({ src: 'index', kind: 'gainers', window: 'h24', page: '1', size: '50', minLiq: String(RISING_MIN_LIQUIDITY) });
-    const res = await fetch(`/api/swings-market?${q}`, { headers: { accept: 'application/json' } });
-    const body = (await res.json()) as { rows?: MarketRow[] };
-    const rows = risingWithValue(Array.isArray(body.rows) ? body.rows : []);
-    lastRising = rows;
-    risingAt = Date.now();
-    if (!host.isConnected) return;
-    host.replaceChildren(...(rows.length ? rows.map(risingRow) : [el('p', 'wsp__note', 'Nothing with real value is rising right now.')]));
-  } catch {
-    if (!lastRising) host.replaceChildren(el('p', 'wsp__note', 'Could not load rising tokens. Pull down to try again.'));
-  }
+  const rows = await readRising();
+  if (!host.isConnected) return;
+  if (rows && rows !== shown) paint(rows);
+  else if (!rows && !shown) host.replaceChildren(el('p', 'wsp__note', 'Could not load rising tokens. Pull down to try again.'));
 }
 
 /** A QR button in the search box: a scanned address (or Solana Pay code) is searched for. */

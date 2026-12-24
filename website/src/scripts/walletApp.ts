@@ -1892,10 +1892,14 @@ export function initWalletApp(): void {
 
   // Perps opens fast (owner 2026-12-24): its code and the last market list are fetched while the phone is idle a few seconds after the
   // wallet starts, so the first tap on Perps does not wait for three downloads. The page itself is not started until Perps is opened.
-  if (perpsListed()) {
+  {
     const warm = (): void => {
-      void import('./walletPerps').catch(() => undefined);
-      void import('./walletPerpsInline').then((m) => m.preloadPerps()).catch(() => undefined);
+      if (perpsListed()) {
+        void import('./walletPerps').catch(() => undefined);
+        void import('./walletPerpsInline').then((m) => m.preloadPerps()).catch(() => undefined);
+      }
+      // Search too (owner 2026-12-24): its code and the Rising list, so the Search tab opens full.
+      void import('./walletSearchPage').then((m) => m.readRising()).catch(() => undefined);
     };
     const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
     setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);

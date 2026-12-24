@@ -136,6 +136,8 @@ export function initLaunchHub(launch: LaunchApi, opts: { curveOn: boolean; /** C
     chips.textContent = '';
     const current = launch.getNetwork();
     const all = launch.networks();
+    // The whole setup takes on the chosen network's own brand colour (the CSS keys off this).
+    hub.dataset.chain = current;
     const add = (n: LaunchNetwork, into: HTMLElement): void => {
       const b = h('button', `lh-chip${n.key === current ? ' is-on' : ''}${n.testnet ? ' is-test' : ''}`);
       b.type = 'button';

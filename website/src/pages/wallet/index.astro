@@ -6727,3 +6727,37 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .lh-det, :root .lh-check { background: transparent !important; border: 0 !important; border-top: 1px solid var(--by-line) !important; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
   :root .lh__step .wapp__input, :root .lh__step select { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 8px !important; }
 </style>
+<style is:global>
+  /* Launch in the chosen network's own colours (owner 2026-12-25): picking a network turns its button, the step marks, the Locked pool /
+     Bonding curve switch, the main buttons and focus rings into that network's brand colour, and washes the top of the page with it.
+     --chain is the brand colour, --chain-ink the text that reads on it (dark on Robinhood's lemon green and BNB's yellow). */
+  .lh { --chain: #2563eb; --chain-ink: #fff; }
+  .lh[data-chain='solana'] { --chain: #9945ff; --chain-2: #14f195; }
+  .lh[data-chain='bnb'] { --chain: #f0b90b; --chain-ink: #1e2026; }
+  .lh[data-chain='ethereum'], .lh[data-chain='sepolia'] { --chain: #627eea; }
+  .lh[data-chain='polygon'] { --chain: #8247e5; }
+  .lh[data-chain='robinhood'] { --chain: #ccff00; --chain-ink: #0b0b0b; }
+  .lh[data-chain='base'] { --chain: #0052ff; }
+  .lh[data-chain='arbitrum'] { --chain: #28a0f0; }
+  .lh[data-chain] { --color-brand: var(--chain); --color-brand-bright: var(--chain); --color-brand-soft: color-mix(in srgb, var(--chain) 14%, transparent);
+    position: relative; isolation: isolate; transition: background-color 300ms ease; }
+  .lh[data-chain]::before { content: ''; position: absolute; inset: -24px -100vw auto; height: 460px; z-index: -1; pointer-events: none;
+    background: radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--chain) 22%, transparent), transparent 70%); transition: background 400ms ease; }
+  .lh[data-chain='solana']::before { background: radial-gradient(40% 100% at 35% 0%, rgba(153, 69, 255, 0.22), transparent 70%), radial-gradient(40% 100% at 65% 0%, rgba(20, 241, 149, 0.18), transparent 70%); }
+  .lh[data-chain] .lh-chip.is-on { color: var(--chain-ink); background: var(--chain); border-color: var(--chain);
+    box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--chain) 80%, transparent), 0 0 0 3px color-mix(in srgb, var(--chain) 25%, transparent) !important; transition: background-color 250ms ease, box-shadow 250ms ease; }
+  .lh[data-chain='solana'] .lh-chip.is-on { background: linear-gradient(90deg, #9945ff, #14f195); border-color: transparent; }
+  .lh[data-chain] .lh-chip.is-on .lh-chip__check { color: var(--chain-ink); }
+  .lh[data-chain] .lh-step.is-current.is-here, .lh[data-chain] .lh-step.is-busy.is-here { border-color: var(--chain); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chain) 18%, transparent); }
+  .lh[data-chain] :is(.lh-step.is-current, .lh-step.is-busy) .lh-step__mark, .lh[data-chain] .lh-steps-dots i.is-on { color: var(--chain-ink); background: var(--chain); }
+  .lh[data-chain] .lh__bar span { background: var(--chain); }
+  .lh[data-chain] :is(.wapp__btn--primary, .wapp__btn:not(.wapp__btn--ghost):not(.wapp__btn--secondary)[type='submit'], [aria-pressed='true'].wapp__chip, .wapp__seg [aria-pressed='true'], .wapp__seg [aria-selected='true'], [role='tab'][aria-selected='true']) {
+    color: var(--chain-ink) !important; background: var(--chain) !important; border-color: var(--chain) !important; box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--chain) 80%, transparent) !important; }
+  .lh[data-chain] :is(input, textarea, select):focus { border-color: var(--chain) !important; outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--chain) 22%, transparent) !important; }
+  .lh[data-chain] .lh__main > .wapp__card { border-top: 3px solid var(--chain) !important; }
+  /* Lemon green and yellow are too pale as text or thin lines on white: in light mode those two use a darker shade for links and lines. */
+  :root:not([data-theme='dark']) .lh[data-chain='robinhood'] { --color-brand-bright: #5c7300; }
+  :root:not([data-theme='dark']) .lh[data-chain='bnb'] { --color-brand-bright: #9a7400; }
+  :root:not([data-theme='dark']) .lh[data-chain='robinhood'] .lh-linkbtn, :root:not([data-theme='dark']) .lh[data-chain='bnb'] .lh-linkbtn { color: var(--color-brand-bright); }
+</style>
+

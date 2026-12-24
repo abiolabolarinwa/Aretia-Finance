@@ -14,11 +14,11 @@
  *   abort    abort_migration
  */
 import type * as Web3 from '@solana/web3.js';
-import { ATA_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, ataAddress } from './walletTools';
-import { SYSTEM_PROGRAM_ID } from './walletLaunchTx';
-import { WSOL_MINT } from './walletPoolCore';
-import { METEORA_POOL_AUTHORITY, METEORA_PROGRAM_ID } from './walletPoolTx';
-import { CURVE_FEE_ADDRESS, CURVE_MAX_RENT_BUDGET, type CurveConfig } from './walletCurveCore';
+import { ATA_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, ataAddress } from './walletTools.js';
+import { SYSTEM_PROGRAM_ID } from './walletLaunchTx.js';
+import { WSOL_MINT } from './walletPoolCore.js';
+import { METEORA_POOL_AUTHORITY, METEORA_PROGRAM_ID } from './walletPoolTx.js';
+import { CURVE_FEE_ADDRESS, CURVE_MAX_RENT_BUDGET, type CurveConfig } from './walletCurveCore.js';
 
 const DISC = {
   createCurve: Uint8Array.from([169, 235, 221, 223, 65, 109, 120, 183]),

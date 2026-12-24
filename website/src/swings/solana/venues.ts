@@ -17,6 +17,8 @@ import { LaunchlabAdapter, launchlabSwapInstruction } from './raydiumLaunchlab.j
 import { DbcAdapter, dbcSwapInstruction } from './meteoraDbc.js';
 import { BoopAdapter, boopSwapInstructions } from './boopCurve.js';
 import { MoonshotAdapter, moonshotSwapInstructions } from './moonshotCurve.js';
+import { AretiaCurveAdapter, aretiaCurveInstructions, quoteAretiaCurve } from './aretiaCurve.js';
+import { curveProgramFor } from '../../scripts/walletCurveCore.js';
 import { AmmV4Adapter, AmmV4BookAdapter, ammV4BookSwapInstruction, ammV4SwapInstruction } from './raydiumAmmV4.js';
 import { ClmmAdapter, clmmSwapInstruction } from './raydiumClmm.js';
 import { ManifestAdapter, manifestSwapInstruction } from './manifest.js';
@@ -150,6 +152,20 @@ export function createSolanaVenues(web3: typeof Web3, rpc: SolRpc, registry: Are
         getPools: (a, b) => adapter.getPools(a, b),
         programFor: () => TOKEN_PROGRAM_ID,
         swapInstruction: async (user, pool, tokenIn, _tokenOut, i, o, amountIn, minOut) => ammV4SwapInstruction(web3, adapter, user, pool, tokenIn, i, o, amountIn, minOut),
+        label: (pool, amountIn, minOut) => exact(entry.name, pool, amountIn, minOut),
+      });
+    } else if (entry.id === 'aretia-curve') {
+      // Aretia's own Solana curve: only once its mainnet program is deployed, verified and wired (CURVE_PROGRAM_ID_MAINNET).
+      const program = curveProgramFor('mainnet');
+      if (!program || program !== entry.router) continue;
+      const adapter = new AretiaCurveAdapter(web3, rpc, program, now);
+      venues.push({
+        id: entry.id,
+        name: entry.name,
+        getPools: (a, b) => adapter.getPools(a, b),
+        localQuote: (pool, tokenIn, amountIn) => quoteAretiaCurve(pool, tokenIn, amountIn),
+        programFor: (_pool, mint) => (mint === 'So11111111111111111111111111111111111111112' ? TOKEN_PROGRAM_ID : TOKEN_2022_PROGRAM_ID),
+        swapInstruction: async (user, pool, tokenIn, _tokenOut, i, o, amountIn, minOut) => aretiaCurveInstructions(web3, program, user, pool, tokenIn, i, o, amountIn, minOut),
         label: (pool, amountIn, minOut) => exact(entry.name, pool, amountIn, minOut),
       });
     } else if (entry.id === 'moonshot') {

@@ -6,6 +6,7 @@
  * Sources: each protocol's published deployment lists. Nothing here is test data or a placeholder.
  */
 import type { DexEntry } from '../engine/registry.js';
+import { CURVE_PROGRAM_ID_MAINNET_PLANNED } from '../../scripts/walletCurveCore.js';
 
 export const WRAPPED_NATIVE = {
   ethereum: '0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2',
@@ -564,6 +565,17 @@ export const SOLANA_DEXES: readonly DexEntry[] = [
     router: 'boop8hVGQGqehUK2iVEMEnMrL5RbjywRzHKBmBE7ry4',
     status: 'ACTIVE',
     notes: 'boop.fun tokens still on their bonding curve. The program pays and takes native SOL. Priced by simulating the swap on the program itself.',
+  },
+  {
+    id: 'aretia-curve',
+    name: 'Aretia Curve',
+    chain: 'solana',
+    protocol: 'aretia-curve',
+    model: 'constant-product',
+    mechanism: 'solana-program',
+    router: CURVE_PROGRAM_ID_MAINNET_PLANNED,
+    status: 'ACTIVE',
+    notes: "Tokens launched on Aretia's own Solana bonding curve, while the curve is trading. Priced by the program's own maths, then the whole swap is simulated. The curve pays its own 0.58% to Aretia, so the router adds no second fee. Used only once CURVE_PROGRAM_ID_MAINNET is set.",
   },
   {
     id: 'moonshot',

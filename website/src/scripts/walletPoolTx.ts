@@ -19,11 +19,11 @@
 import type * as Web3 from '@solana/web3.js';
 import type * as MeteoraSdk from '@meteora-ag/cp-amm-sdk';
 import type BN from 'bn.js';
-import { ATA_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, ataAddress } from './walletTools';
-import { SYSTEM_PROGRAM_ID } from './walletLaunchTx';
-import { POOL_FEE_ADDRESS, POOL_FEE_LAMPORTS, WSOL_MINT, protectionSchedule, quoteOf, type PoolConfig } from './walletPoolCore';
+import { ATA_PROGRAM_ID, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, ataAddress } from './walletTools.js';
+import { SYSTEM_PROGRAM_ID } from './walletLaunchTx.js';
+import { POOL_FEE_ADDRESS, POOL_FEE_LAMPORTS, WSOL_MINT, protectionSchedule, quoteOf, type PoolConfig } from './walletPoolCore.js';
 // A function-only import (walletCurveTx imports this file's constants too): the pool address is derived without the SDK.
-import { meteoraPoolAddress } from './walletCurveTx';
+import { meteoraPoolAddress } from './walletCurveTx.js';
 
 export const METEORA_PROGRAM_ID = 'cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG';
 /** Meteora's fixed pool authority (an address written into the program, the same for every pool). */

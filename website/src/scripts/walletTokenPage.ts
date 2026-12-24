@@ -3,7 +3,7 @@
  * its own timeframe and drawing toolbars) filling the width, and beside it the numbers that matter: price, liquidity,
  * value, the 5M to 24H changes, buys and sells, volume, the pool's age and the project's own links. No advertising.
  */
-import { appHash, viewTitle } from './walletRoute';
+import { appHash, viewTitle, marketsHash } from './walletRoute';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { AretiaPoolFinder, type PoolFinder } from '../swings/charts/dexscreener.js';
 import { KeptPoolFinder } from '../swings/charts/keptPool.js';
@@ -698,6 +698,12 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
       ...shown.map((r) => {
         const a = el('a', `wpd-rail__row${same(r.address) ? ' is-on' : ''}`);
         a.setAttribute('href', walletTokenPath(r.chain, r.address));
+        // Opens in place (owner 2026-12-24): the chart and the swap box change, the page does not load again. A new tab still works.
+        a.addEventListener('click', (e) => {
+          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          location.hash = marketsHash(r.chain, r.address);
+        });
         const pic = el('span', 'wpp-pic');
         pic.style.width = pic.style.height = '24px';
         // Every row gets a picture: the index's, then DexScreener's (fetched below), then Trust Wallet's collection; letters only if all fail.

@@ -1370,13 +1370,25 @@
     var solEl = wrap.querySelector("#aw-sol-balance");
     var actEl = wrap.querySelector("#aw-act-balance");
 
+    // The last balances, kept on this device, show at once (owner 2026-12-24: the wallet page must load faster); fresh ones replace them.
+    var keptKey = "aretia-aw-kept-v1:" + address;
+    var kept = {};
+    try { kept = JSON.parse(localStorage.getItem(keptKey) || "{}") || {}; } catch (e) { kept = {}; }
+    function keep(k, v) {
+      kept[k] = v;
+      try { localStorage.setItem(keptKey, JSON.stringify(kept)); } catch (e) { /* storage full */ }
+    }
+    if (kept.sol) { solEl.textContent = kept.sol; solEl.removeAttribute("data-loading"); }
+    if (kept.act) { actEl.textContent = kept.act; actEl.removeAttribute("data-loading"); }
+
     getSolBalance(address)
       .then(function (bal) {
         solEl.textContent = formatSol(bal) + " SOL";
         solEl.removeAttribute("data-loading");
+        keep("sol", solEl.textContent);
       })
       .catch(function () {
-        solEl.textContent = "Unavailable";
+        if (!kept.sol) solEl.textContent = "Unavailable";
         solEl.removeAttribute("data-loading");
       });
 
@@ -1385,14 +1397,15 @@
     getActBalance(address)
       .then(function (bal) {
         if (bal === null) {
-          actEl.textContent = "ACT balance unavailable";
+          if (!kept.act) actEl.textContent = "ACT balance unavailable";
         } else {
           actEl.textContent = formatAct(bal) + " ACT";
+          keep("act", actEl.textContent);
         }
         actEl.removeAttribute("data-loading");
       })
       .catch(function () {
-        actEl.textContent = "ACT balance unavailable";
+        if (!kept.act) actEl.textContent = "ACT balance unavailable";
         actEl.removeAttribute("data-loading");
       });
   }

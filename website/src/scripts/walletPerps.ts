@@ -193,6 +193,74 @@ function phonePositionCard(p: Parameters<typeof positionRow>[0], mark: number | 
   return card;
 }
 
+/**
+ * A position action (Add / Reduce, TP / SL, Close) in a window in the middle of the screen (owner 2026-12-25): the position's coin,
+ * side and figures at the top so the person sees exactly what they are changing, then the form. The window sits on document.body, so the
+ * account list redrawing every few seconds underneath does not close it. The status line moves into the window while it is open.
+ */
+function positionSheet(
+  p: Parameters<typeof positionRow>[0],
+  mark: number,
+  title: string,
+  body: HTMLElement,
+  said: HTMLElement,
+  tone: '' | 'is-danger' = '',
+): { close(): void } {
+  const home = said.parentElement;
+  const d = el('dialog', `wpp-sheet ${tone}`.trim());
+  d.setAttribute('aria-label', `${title}: ${p.coin}`);
+  const head = el('header', 'wpp-sheet__head');
+  const who = el('div', 'wpp-sheet__who');
+  const line = el('div', 'wpp-sheet__line');
+  line.append(el('strong', '', p.coin), el('span', `wpp-pos__side is-${p.side}`, `${p.side === 'long' ? 'Long' : 'Short'} ${p.leverage.value}x`));
+  who.append(el('small', '', title), line);
+  const x = el('button', 'wpp-sheet__x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  head.append(coinPic(p.coin, 40), who, x);
+  const pnl = pnlAt(p, mark);
+  const roe = p.marginUsed > 0 ? (pnl / p.marginUsed) * 100 : null;
+  const facts = el('dl', 'wpp-sheet__facts');
+  const fact = (k: string, v: string, cls = ''): void => {
+    const f = el('div', cls);
+    f.append(el('dt', '', k), el('dd', '', v));
+    facts.append(f);
+  };
+  fact('Size', compactUsd(Math.abs(p.size) * mark));
+  fact('Entry', formatPrice(p.entryPx));
+  fact('Mark', formatPrice(mark));
+  fact(
+    'Profit / loss',
+    `${pnl > 0 ? '+' : pnl < 0 ? '−' : ''}$${Math.abs(pnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${roe === null ? '' : ` (${roe >= 0 ? '+' : ''}${roe.toFixed(1)}%)`}`,
+    pnl > 0 ? 'is-up' : pnl < 0 ? 'is-down' : '',
+  );
+  const was = body.hidden;
+  body.hidden = false;
+  d.append(head, facts, body, said);
+  document.body.append(d);
+  let open = true;
+  const close = (): void => {
+    if (!open) return;
+    open = false;
+    body.hidden = was;
+    home?.append(said);
+    if (d.open) d.close();
+    d.classList.add('is-leaving');
+    window.setTimeout(() => d.parentNode?.removeChild(d), 160);
+  };
+  x.addEventListener('click', close);
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    close();
+  });
+  d.addEventListener('click', (e) => {
+    if (e.target === d) close();
+  });
+  if (typeof d.showModal === 'function') d.showModal();
+  else d.setAttribute('open', '');
+  return { close };
+}
+
 export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: HlStream; evmAccount?: () => string | null } = {}): PerpsPage {
   // Phase 3: with the Labs test-network switch on, the whole page reads Hyperliquid's test network, so a market's number in an order is
   // the test network's own.
@@ -252,9 +320,12 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     const save = el('button', 'wpp-acct__act is-save', had.tp || had.sl ? 'Save' : 'Set');
     save.type = 'submit';
     form.append(save);
+    let sheet: { close(): void } | null = null;
+    const markNow = (): number => market.midPx ?? market.markPx;
     tpsl.addEventListener('click', () => {
-      form.hidden = !form.hidden;
-      if (!form.hidden) tp.focus();
+      sheet?.close();
+      sheet = positionSheet(p, markNow(), had.tp || had.sl ? 'Edit take profit / stop loss' : 'Set take profit / stop loss', form, said);
+      tp.focus();
     });
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -292,22 +363,59 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         })
         .then((msg) => {
           said.textContent = msg || 'Set.';
+          sheet?.close();
           form.hidden = true;
           acct.refresh();
         })
         .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not set: ${err.message.slice(0, 160)}` : 'Not set.'))
         .finally(() => (save.disabled = false));
     });
+    // Closing asks first, in a window in the middle of the screen, with the position and what closing it now would settle (owner 2026-12-25).
     close.addEventListener('click', () => {
-      close.disabled = true;
-      void import('./walletPerpsTrade')
-        .then((m) => m.closePosition({ market, size: p.size, mid: market.midPx ?? market.markPx, mode, account: a, provider }))
-        .then((msg) => {
-          if (msg) said.textContent = msg;
-          acct.refresh();
-        })
-        .catch((err: unknown) => (said.textContent = err instanceof Error ? `Not closed: ${err.message.slice(0, 160)}` : 'Not closed.'))
-        .finally(() => (close.disabled = false));
+      sheet?.close();
+      const mark = markNow();
+      const pnl = pnlAt(p, mark);
+      const ask = el('div', 'wpp-sheet__ask');
+      const money = `$${Math.abs(pnl).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      ask.append(
+        el('p', 'wpp-sheet__q', 'Are you about to close this trading position?'),
+        el(
+          'p',
+          'wpp-sheet__fine',
+          `The whole ${p.side} is closed at the market price, about ${formatPrice(mark)}. About ${money} ${pnl >= 0 ? 'profit' : 'loss'} is settled into your perps balance; the final figure can differ slightly as the price moves.`,
+        ),
+      );
+      const btns = el('div', 'wpp-sheet__btns');
+      const keep = el('button', 'wpp-sheet__keep', 'Keep it open');
+      keep.type = 'button';
+      const yes = el('button', 'wpp-sheet__yes', 'Yes, close position');
+      yes.type = 'button';
+      btns.append(keep, yes);
+      ask.append(btns);
+      const s2 = positionSheet(p, mark, 'Close position', ask, said, 'is-danger');
+      sheet = s2;
+      keep.addEventListener('click', () => s2.close());
+      keep.focus();
+      yes.addEventListener('click', () => {
+        yes.disabled = true;
+        keep.disabled = true;
+        close.disabled = true;
+        yes.textContent = 'Closing…';
+        void import('./walletPerpsTrade')
+          .then((m) => m.closePosition({ market, size: p.size, mid: market.midPx ?? market.markPx, mode, account: a, provider }))
+          .then((msg) => {
+            if (msg) said.textContent = msg;
+            s2.close();
+            acct.refresh();
+          })
+          .catch((err: unknown) => {
+            said.textContent = err instanceof Error ? `Not closed: ${err.message.slice(0, 160)}` : 'Not closed.';
+            yes.disabled = false;
+            keep.disabled = false;
+            yes.textContent = 'Try again';
+          })
+          .finally(() => (close.disabled = false));
+      });
     });
     // Add to or reduce the position, or (isolated only) move margin in or out, which moves the liquidation price (owner 2026-12-13).
     const adjustBtn = el('button', 'wpp-acct__act', 'Add / Reduce');
@@ -365,14 +473,9 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     adj.append(seg, amountLabel, chips, note, go);
     paintAct();
     adjustBtn.addEventListener('click', () => {
-      adj.hidden = !adj.hidden;
-      if (!adj.hidden) {
-        form.hidden = true;
-        amountIn.focus();
-      }
-    });
-    tpsl.addEventListener('click', () => {
-      if (!form.hidden) adj.hidden = true;
+      sheet?.close();
+      sheet = positionSheet(p, markNow(), 'Add / Reduce', adj, said);
+      amountIn.focus();
     });
     adj.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -392,6 +495,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         .then((msg) => {
           if (msg) {
             said.textContent = msg;
+            sheet?.close();
             adj.hidden = true;
             amountIn.value = '';
           }

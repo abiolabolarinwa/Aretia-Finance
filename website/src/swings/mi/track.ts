@@ -217,8 +217,12 @@ export async function trackEvmPool(d: TrackDeps, chain: MiChainConfig, address: 
  * Reads a few pools' swaps further back, a bounded amount per run. Each pool moves its `historyBlock` back until it reaches its creation
  * (when known) or the retention limit, and is then marked complete. Safe to repeat: trades are stored idempotently.
  */
-export async function deepenHistory(d: EngineDeps & { retentionDays?: number }, opts: { pools?: number; chunksPerPool?: number; budgetMs?: number } = {}): Promise<{ pools: number; trades: number; completed: number }> {
-  const pools = await d.store.poolsNeedingHistory(d.spec.id, opts.pools ?? 3);
+export async function deepenHistory(d: EngineDeps & { retentionDays?: number }, opts: { pools?: number; chunksPerPool?: number; budgetMs?: number; first?: readonly MiPool[] } = {}): Promise<{ pools: number; trades: number; completed: number }> {
+  // Pools on screen whose history is not complete go first (see opts.first), so the chart someone is looking at fills before the rest.
+  const first = (opts.first ?? []).filter((p) => p.adapterId === d.spec.id && !p.historyDone && !p.paused);
+  const rest = await d.store.poolsNeedingHistory(d.spec.id, opts.pools ?? 3);
+  const seen = new Set(first.map((p) => p.key));
+  const pools = [...first, ...rest.filter((p) => !seen.has(p.key))].slice(0, Math.max(opts.pools ?? 3, first.length));
   if (pools.length === 0) return { pools: 0, trades: 0, completed: 0 };
   const head = await getHead(d.read);
   const safe = head - d.chain.confirmations;

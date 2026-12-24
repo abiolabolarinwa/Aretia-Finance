@@ -3,6 +3,7 @@ import { chainConfig } from './chains.js';
 import { specById } from './dexes.js';
 import { DEFAULT_RULES } from './lifecycle.js';
 import { InMemoryMiStore } from './store.js';
+import type { MiPool } from './types.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decodeCreation } from './decode.js';
@@ -154,5 +155,21 @@ describe('history of a tracked pool', () => {
     expect(r).toMatchObject({ status: 'tracked', trades: 1, complete: true });
     const pool = [...store.pools.values()][0]!;
     expect([pool.createdBlock, pool.createdAt, pool.historyDone]).toEqual([created.number, created.time * 1000, true]);
+  });
+});
+
+describe('pools on screen load their past first', () => {
+  it('reads a watched pool whose history is not complete even when the store would pick others', async () => {
+    const updated: string[] = [];
+    const watched = { key: `bnb:${POOL}`, address: POOL, adapterId: spec.id, chain: 'bnb', historyDone: false, paused: false, historyBlock: 1_000, createdBlock: 990 } as unknown as MiPool;
+    const store = {
+      poolsNeedingHistory: async () => [],
+      putTrades: async () => 0,
+      updatePool: async (key: string) => void updated.push(key),
+    } as unknown as InMemoryMiStore;
+    const read = (async (method: string) => (method === 'eth_blockNumber' ? '0x' + (2_000).toString(16) : [])) as never;
+    const r = await deepenHistory({ spec, chain: chainConfig('bnb', {}), read, store, rules: DEFAULT_RULES, now: () => 0 } as never, { first: [watched], chunksPerPool: 1 });
+    expect(r.pools).toBe(1);
+    expect(updated).toEqual([`bnb:${POOL}`]);
   });
 });

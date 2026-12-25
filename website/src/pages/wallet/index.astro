@@ -6909,3 +6909,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) :is(.wapp__chip, .wapp__btn) { border-radius: 6px !important; }
   :root [data-pay-panel='receive'] :is(img, canvas, svg)[class*='qr'], :root [data-pay-panel='receive'] [class*='qr'] { border-radius: 8px !important; }
 </style>
+<style is:global>
+  /* The all-in cost line before every buy or sell (owner 2026-12-25). */
+  .wapp__allin { margin: 2px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--color-muted); }
+</style>

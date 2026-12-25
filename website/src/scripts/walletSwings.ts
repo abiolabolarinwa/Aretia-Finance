@@ -105,6 +105,7 @@ import { AretiaRouter, explainNoRoute } from '../swings/router/router.js';
 import { fetchSizeImpact, searchTokens, SOL_MINT, type Quote as JupiterQuote, type TokenInfo } from './walletSwap';
 import { closeInsight, openInsight } from './walletInsights';
 import { canAfford, loadSlippage, quickAmountsFor, saveSlippage } from './walletQuickTrade';
+import { allInLine } from './walletAllIn';
 import { KNOWN_TOKENS, SLIPPAGE_PRESETS_BPS, autoSlippage, defaultSlippageBps, fromSmallestUnit, retrySlippageBps, toSmallestUnit } from './walletTools';
 import { cushionUnits, FEE_CUSHION, shareOfBalance, SHARES, type Share } from './walletAmount.js';
 import { imitationChip } from '../lib/imitationChip';
@@ -2191,6 +2192,21 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const safety = safetyBlock();
       if (safety) card.append(safety);
     }
+    // Every cost in one line before the button, and a warning when the trade would lose more than 3% (owner 2026-12-25).
+    if (ready && s.quote && s.to) {
+      const sum = summarizeQuote(s.quote);
+      const info = CHAINS[s.quote.request.chain];
+      const all = allInLine({
+        feeBps: sum.aretiaFee.state === 'off' ? 0 : 58,
+        impactBps: s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000),
+        network: sum.network ? `about ${shortAmount(fromSmallestUnit(sum.network.amount, info.nativeDecimals))} ${info.nativeSymbol}` : gasFreeFeeCoin() ? 'paid by Aretia' : null,
+        minOut: `${shortAmount(fromSmallestUnit(sum.swap.minOut, s.to.decimals))} ${s.to.symbol}`,
+      });
+      card.append(el('p', { class: 'wapp__allin', text: all.text }));
+      if (all.warn) card.append(banner('warn', all.warn));
+      // A trade bots could sandwich is said in the main view, not only in Details.
+      else if (assessMevExposure(s.quote.request.slippageBps, s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000)).level === 'high') card.append(banner('warn', 'Bots could take part of this trade (high sandwich risk). A smaller amount or lower slippage protects you.'));
+    }
     if (ready && s.quote?.notes) for (const n of s.quote.notes) card.append(banner('info', n));
     if (ready && s.prepared) {
       const offer = s.gasOffer;
@@ -2455,7 +2471,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       pay: { symbol: from.symbol, amount: fmt(sum.swap.amountIn + sum.aretiaFee.amount, from.decimals), icon: logoOf(s.chain, from) },
       receive: { symbol: to.symbol, amount: fmt(sum.swap.expectedOut, to.decimals), icon: logoOf(s.chain, to) },
       rate: rateLabel(inN, outN, from.symbol, to.symbol),
-      rows: stage === 'review' ? rows : stage === 'done' ? rows.filter(([k]) => k === 'Fees') : [],
+      // The receipt: what it cost and when it finished, next to the link to the network's own record.
+      rows: stage === 'review' ? rows : stage === 'done' ? [...rows.filter(([k]) => k === 'Fees'), ['Finished', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })]] : [],
       refreshAt: null,
       blockers: stage === 'review' ? [...(s.prepared?.simulation.blockers ?? []), ...s.extraBlockers] : [],
       notices: stage === 'review' ? [...(q.notes ?? []), ...(s.notice ? [s.notice] : [])] : [],

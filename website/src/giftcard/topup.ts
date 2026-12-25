@@ -62,7 +62,7 @@ export function topUpBox(o: { net: NetworkView; arcAddress: string; need: bigint
   const say = el('p', 'gc-hint');
   say.setAttribute('role', 'status');
   const list = el('div', 'gc-topup__list');
-  box.append(el('h3', 'gc-h3', 'Add USDC on ' + o.net.name), list, say);
+  box.append(el('h3', 'gc-h3', 'Add funds'), list, say);
 
   let busy = false;
   const run = async (what: () => Promise<string | null>): Promise<void> => {
@@ -85,12 +85,11 @@ export function topUpBox(o: { net: NetworkView; arcAddress: string; need: bigint
   const draw = (): void => {
     list.replaceChildren();
     const rows = usdcElsewhere(holdings());
-    if (rows.length) list.append(el('p', 'gc-muted', 'Your USDC on other networks:'));
     for (const r of rows) {
       const usd = moveDollars(o.need, r.usd);
       const row = el('div', 'gc-topup__row');
-      row.append(el('span', '', `${r.name} · $${r.usd.toFixed(2)}`));
-      if (usd === null) row.append(el('small', 'gc-muted', 'Under $2: too little to move'));
+      row.append(el('span', '', `Your current assets show you have $${r.usd.toFixed(2)}`));
+      if (usd === null) row.append(el('small', 'gc-muted', 'Minimum $2 to move'));
       else row.append(button(`Move $${usd.toFixed(2)} to ${o.net.name}`, 'gc-btn gc-btn--line', () => void run(() => moveToArc(o.net, r.chain, usd, o.arcAddress, (t) => (say.textContent = t)))));
       list.append(row);
     }
@@ -120,7 +119,7 @@ async function cardButton(o: { net: NetworkView; arcAddress: string; onArrived: 
   const ramp = await import('../scripts/walletArcOnramp.js');
   const cfg = await ramp.arcOnrampConfig().catch(() => null);
   if (!cfg || !ramp.arcOnrampShown(cfg, ramp.cardTestAsked())) {
-    slot.append(el('small', 'gc-muted', 'Paying by card opens here once Circle has approved Aretia for card payments.'));
+    slot.append(el('small', 'gc-muted', 'Currently not available'));
     return;
   }
   slot.append(button('Add funds with card', 'gc-btn gc-btn--solid', () => {

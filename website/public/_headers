@@ -12,3 +12,11 @@
 
 /assets/vendor/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Speed (owner 2026-12-25): the chart library and the wallet's stylesheet and script are served from cache on repeat visits and
+# checked for a newer copy in the background, instead of waiting for the check every few hours.
+/charting_library/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/wallet/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

@@ -12,3 +12,9 @@
 
 /assets/vendor/*
   Cache-Control: public, max-age=31536000, immutable
+
+/charting_library/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/wallet/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

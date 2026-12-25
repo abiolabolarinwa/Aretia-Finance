@@ -12,6 +12,7 @@ import { fetchPairDetail, WINDOWS, type PairDetail, type Win } from '../swings/c
 import { poolDetailsGroup } from './walletMarketPanel.js';
 import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { loadChartingLibrary, mountTvChart, type TvChart } from './walletTvChart';
+import { createPoolDatafeed } from '../swings/charts/tvDatafeed.js';
 import { mountTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
 import { cachedLogo, ensureLogos, fallbackLogo, nativeLogo } from '../swings/tokens/logos.js';
@@ -634,7 +635,15 @@ export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new Aret
     void loadChartingLibrary().catch(() => undefined);
     void finder
       .find(chain, address)
-      .then((info) => pairDetail(chain, info.pool))
+      .then((info) => {
+        // The chart's first candles too (owner 2026-12-25), into the store the chart reads, so it draws the moment the page opens.
+        try {
+          createPoolDatafeed({ chain, pool: info.pool, label: '', currency: 'usd', target: address }, { viaServer: '/api/swings-ohlcv', cancelled: () => false }).warm?.('15');
+        } catch {
+          // Not needed: the chart reads them itself.
+        }
+        return pairDetail(chain, info.pool);
+      })
       .catch(() => undefined);
   }
 

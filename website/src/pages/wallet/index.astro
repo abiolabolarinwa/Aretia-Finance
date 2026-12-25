@@ -6889,3 +6889,23 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .wso-col--feed :is(textarea, input[type='text']) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 6px !important; }
   :root .wso-col--feed :is(textarea, input[type='text']):focus { outline: 0; border-color: #2563eb !important; }
 </style>
+<style is:global>
+  /* Pay's tabs, Receive and Transfer divided like Bybit (owner 2026-12-25), light and dark: Send / Receive / Transfer / Cash out as one flat
+     panel of four with thin upright lines between them, the chosen one underlined in blue; Receive and Transfer like Send: flat panels,
+     thin-bordered fields, squared chips and switch, small-cornered buttons. */
+  @media (min-width: 721px) {
+    :root .wapp-pay__hub { gap: 0 !important; padding: 0 !important; background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; }
+    :root .wapp-pay__card { border: 0 !important; border-left: 1px solid var(--by-line) !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; transform: none !important; }
+    :root .wapp-pay__card:first-child { border-left: 0 !important; }
+    :root .wapp-pay__card:hover { background: var(--by-hover) !important; }
+    :root .wapp-pay__card[aria-selected='true'] { box-shadow: inset 0 -2px 0 #2563eb !important; }
+    :root .wapp-pay__icon { border-radius: 8px !important; }
+  }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) .wapp__card { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) :is(.wapp__input, .wapp__field input, .wapp__field select, textarea) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 6px !important; }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) :is(.wapp__input, .wapp__field input, textarea):focus { border-color: #2563eb !important; outline: 0; }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) .wapp__seg { padding: 0 !important; gap: 0 !important; border: 1px solid var(--by-line); border-radius: 6px !important; background: var(--by-hover) !important; overflow: hidden; }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) .wapp__seg > * { border-radius: 0 !important; box-shadow: none !important; }
+  :root :is([data-pay-panel='receive'], [data-pay-panel='transfer']) :is(.wapp__chip, .wapp__btn) { border-radius: 6px !important; }
+  :root [data-pay-panel='receive'] :is(img, canvas, svg)[class*='qr'], :root [data-pay-panel='receive'] [class*='qr'] { border-radius: 8px !important; }
+</style>

@@ -168,8 +168,8 @@ services:
       MI_INTEL: ${MI_INTEL:-}
       MI_INTEL_EVERY_SECONDS: ${MI_INTEL_EVERY_SECONDS:-}
       MI_SOLANA_LANES: ${MI_SOLANA_LANES:-}
-      # Solana runs in worker-solana and Robinhood in worker-robinhood (below); set MI_WORKER_EXCLUDE= (empty) and stop both to go back to one worker.
-      MI_CHAINS_EXCLUDE: ${MI_WORKER_EXCLUDE-solana,robinhood}
+      # Solana, Robinhood and Base run in worker-solana, worker-robinhood and worker-base (below); set MI_WORKER_EXCLUDE= (empty) and stop them to go back to one worker.
+      MI_CHAINS_EXCLUDE: ${MI_WORKER_EXCLUDE-solana,robinhood,base}
     logging: *logs
 
   # Solana's indexing in a process of its own (owner 2026-12-12): Solana is the busiest chain, and on its own it gets a CPU core and its
@@ -213,6 +213,29 @@ services:
       SUPABASE_URL: http://caddy:8080
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
       MI_CHAINS: robinhood
+      MI_CHAINS_EXCLUDE: ""
+      MI_INTEL: "0"
+    logging: *logs
+
+  # Base in a process of its own (2026-12-25): sharing the worker with Ethereum, BNB Chain and Polygon, each of Base's eight exchanges got a
+  # turn only every 20 to 30 minutes, always more than its 8,000-block allowed lag behind, so every turn skipped ahead and about half of Base's
+  # blocks were never read (a new launch could be missed). Same image and settings; only Base's tasks run here.
+  worker-base:
+    profiles: ["worker"]
+    build:
+      context: ..
+      dockerfile: server/worker/Dockerfile
+      target: worker
+    restart: unless-stopped
+    stop_grace_period: 90s
+    depends_on:
+      postgrest: { condition: service_started }
+      caddy: { condition: service_started }
+    env_file: .env
+    environment:
+      SUPABASE_URL: http://caddy:8080
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?set SERVICE_ROLE_KEY in .env}
+      MI_CHAINS: base
       MI_CHAINS_EXCLUDE: ""
       MI_INTEL: "0"
     logging: *logs

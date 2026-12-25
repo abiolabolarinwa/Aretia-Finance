@@ -6799,3 +6799,29 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-sheet__btns button:disabled { opacity: .6; cursor: progress; }
   @media (max-width: 480px) { .wpp-sheet__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
 </style>
+<style is:global>
+  /* The Launch page divided like Bybit (owner 2026-12-25), light and dark, keeping each network's own colour: the Bybit page colour, every
+     card a flat var(--by-panel) panel on 4px seams, the step rail flat with the current step underlined in the network colour, network
+     buttons and the Locked pool / Bonding curve switch with small corners, thin-bordered fields, rows of the summary on thin lines. */
+  .wapp:has(.lh) { background: var(--by-page) !important; }
+  .lh .lh__grid { gap: 4px !important; }
+  .lh .lh__main { gap: 4px !important; }
+  .lh :is(.wapp__card, .wapp-feat, .lh-side) { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  .lh .lh__main > .wapp__card { border-top: 2px solid var(--chain, #2563eb) !important; }
+  .lh .lh-chip { border-radius: 6px !important; border-color: var(--by-field) !important; background: var(--by-panel); }
+  .lh .lh-chip:not(.is-on):hover { background: var(--by-hover) !important; }
+  .lh .lh-chip.is-on { box-shadow: none !important; }
+  .lh .lh__rail { gap: 0 !important; background: var(--by-panel); border-bottom: 1px solid var(--by-line); }
+  .lh .lh-step, .lh .lh-step__btn { border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .lh .lh-step.is-here { box-shadow: inset 0 -2px 0 var(--chain, #2563eb) !important; }
+  .lh .lh-step__mark { border-radius: 6px !important; }
+  .lh .lh__bar { display: none; }
+  .lh .lh-tabs { padding: 0 !important; gap: 16px !important; background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--by-line); }
+  .lh .lh-tab { border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--color-muted) !important; border-bottom: 2px solid transparent !important; margin-bottom: -1px; }
+  .lh .lh-tab[aria-selected='true'] { color: var(--color-strong) !important; border-bottom-color: var(--chain, #2563eb) !important; }
+  .lh :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 6px !important; }
+  .lh :is(.wapp__btn, .lh-nav button, .lh-linkbtn.is-btn) { border-radius: 6px !important; }
+  .lh .lh-side :is(dl > div, li, .lh-side__row) { border-color: var(--by-line) !important; }
+  .lh .lh-token__avatar { border-radius: 8px !important; }
+  .lh .wapp__banner { border-radius: 6px !important; }
+</style>

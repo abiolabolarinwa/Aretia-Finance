@@ -39,8 +39,8 @@ export class VaultGate {
     const withVault = pools.filter((p) => p.quoteVault);
     const amounts = new Map<string, bigint | null>();
     try {
-      for (let i = 0; i < withVault.length; i += 100) {
-        const slice = withVault.slice(i, i + 100);
+      for (let i = 0; i < withVault.length; i += 50) {
+        const slice = withVault.slice(i, i + 50);
         const r = (await rpc('getMultipleAccounts', [slice.map((p) => p.quoteVault), { encoding: 'base64', commitment, dataSlice: { offset: 64, length: 8 } }])) as { value?: ({ data: [string, string] } | null)[] };
         this.stats.reads++;
         if (!Array.isArray(r?.value) || r.value.length !== slice.length) throw new Error('malformed answer');

@@ -199,7 +199,7 @@ export async function discoverVenue(d: DiscoveryDeps, adapterId: string, budgetM
       }
       r.listed += list.length;
       let at = firstAfter(list, cursor);
-      const size = Math.max(1, Math.min(100, d.batch ?? 100));
+      const size = Math.max(1, Math.min(50, d.batch ?? 50));
       while (at < list.length && d.now() < deadline) {
         const batch = list.slice(at, at + size);
         await processBatch(deps, program.parse, program.venue, batch, floor, tokenCache, r);

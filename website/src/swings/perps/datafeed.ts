@@ -8,6 +8,25 @@ import { CANDLE_INTERVALS, type HlClient, type HlStream } from './hyperliquid.js
 /** At most this many candles are asked for in one read (Hyperliquid answers up to 5,000). */
 export const MAX_CANDLES = 1500;
 
+/** The newest 15m candles read before the chart asked for them (see warmPerpCandles), one per coin. */
+const early = new Map<string, { at: number; to: number; promise: Promise<TvBar[]> }>();
+const EARLY_MS = 20_000;
+
+/**
+ * Starts reading a market's newest 15m candles while the chart library is still starting, so the chart's first request is answered at once
+ * (owner 2026-12-25). Safe to call often and to ignore: a failed read is forgotten and the chart reads again itself.
+ */
+export function warmPerpCandles(client: HlClient, coin: string, now: () => number = Date.now): void {
+  const hit = early.get(coin);
+  if (hit && now() - hit.at < EARLY_MS) return;
+  const ms = CANDLE_INTERVALS['15']!.ms;
+  const to = now() + ms;
+  const promise = client.candles(coin, '15', to - MAX_CANDLES * ms, to).then((cs) => cs.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume })));
+  promise.catch(() => early.delete(coin));
+  early.set(coin, { at: now(), to, promise });
+  if (early.size > 20) early.delete(early.keys().next().value as string);
+}
+
 export function createPerpDatafeed(o: { coin: string; label: string; markPx: number; client: HlClient; stream: HlStream; onStatus?: (s: 'loading' | 'ready' | 'failed') => void }): TvDatafeed {
   const resolutions = Object.keys(CANDLE_INTERVALS);
   const live = new Map<string, () => void>();
@@ -45,8 +64,10 @@ export function createPerpDatafeed(o: { coin: string; label: string; markPx: num
       const want = Math.min(MAX_CANDLES, Math.max(params.countBack ?? 300, 50));
       const from = Math.min(params.from * 1000, to - want * iv.ms);
       if (params.firstDataRequest) o.onStatus?.('loading');
-      o.client
-        .candles(o.coin, resolution, from, to)
+      const warm = params.firstDataRequest && resolution === '15' ? early.get(o.coin) : undefined;
+      const fresh = warm && Date.now() - warm.at < EARLY_MS && warm.to >= to ? warm.promise.then((bs) => bs.filter((b) => b.time >= from)) : null;
+      if (warm) early.delete(o.coin);
+      (fresh ?? o.client.candles(o.coin, resolution, from, to))
         .then((candles) => {
           const bars: TvBar[] = candles.filter((c) => c.time < to).map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume }));
           if (params.firstDataRequest) o.onStatus?.(bars.length > 0 ? 'ready' : 'failed');

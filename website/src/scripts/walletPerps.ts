@@ -6,7 +6,7 @@
 import { compactUsd, formatPrice } from '../swings/market/types.js';
 import { pnlAt } from '../swings/perps/hyperliquid.js';
 import { createHlClient, createHlStream, fundingView, sortMarkets, type HlClient, type HlStream, type MarketSort, type PerpBook, type PerpMarket, type PerpTrade } from '../swings/perps/hyperliquid.js';
-import { createPerpDatafeed } from '../swings/perps/datafeed.js';
+import { createPerpDatafeed, warmPerpCandles } from '../swings/perps/datafeed.js';
 import { listSkeleton } from '../lib/loader';
 import { accountView, positionRow } from './walletPerpsAccount';
 import { perpsTestnet, tradingMode } from './walletPerpsFlag';
@@ -899,6 +899,8 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     // On a computer the chart is TradingView's full one (its own toolbar with timeframes, chart types, indicators and drawing tools);
     // on a phone it stays the clean chart with the page's own timeframe buttons.
     const deskChart = isDeskPerps();
+    // Its candles are read now, while the chart code and library start, instead of after.
+    warmPerpCandles(client, coin);
     void import('./walletTvChart').then(({ mountTvChart }) => {
       if (ctl.signal.aborted) return;
       chart = mountTvChart(

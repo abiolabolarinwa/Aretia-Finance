@@ -6760,7 +6760,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root:not([data-theme='dark']) .lh[data-chain='bnb'] { --color-brand-bright: #9a7400; }
   :root:not([data-theme='dark']) .lh[data-chain='robinhood'] .lh-linkbtn, :root:not([data-theme='dark']) .lh[data-chain='bnb'] .lh-linkbtn { color: var(--color-brand-bright); }
 </style>
-
+<style is:global>
   /* Perps position actions in a window in the middle of the screen (owner 2026-12-25), light and dark: blurred backdrop, a soft rise-in,
      the position's coin, side and figures on top, then the form; Close is edged in red and asks first. */
   .wpp-sheet { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 0; border: 1px solid var(--by-line, rgba(127,127,127,.2)); border-radius: 14px; background: var(--by-panel, #fff); color: inherit; box-shadow: 0 30px 80px -20px rgba(0,0,0,.45); }

@@ -205,6 +205,11 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
             sum.eligible += got.eligible;
             sum.polled += got.polled;
             sum.traded += got.traded;
+          } catch (e) {
+            failed = e instanceof Error ? e.message : 'the watched pools could not be read';
+          }
+          // The past is loaded even when following failed this round, so one node refusal does not leave every chart without history.
+          try {
             // Then a page or two of the past for pools on screen whose history is not loaded yet (MI_SOLANA_HISTORY_HOURS, default 24; 0 turns it off).
             if (historyHours > 0) {
               // Pools on screen first, so the chart someone is looking at fills before the busy reference pools.

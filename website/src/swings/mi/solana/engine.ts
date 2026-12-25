@@ -155,11 +155,11 @@ export async function readTx(rpc: Read, signature: string, commitment: Commitmen
 /** Whether a signature is old enough that its missing transaction is skipped (recorded) rather than waited for. */
 export const pastGrace = (nowMs: number, blockTime: number | null | undefined): boolean => typeof blockTime === 'number' && nowMs / 1000 - blockTime > TX_GRACE_SECONDS;
 
-/** getMultipleAccounts in slices of 100; null for an account that does not exist. */
+/** getMultipleAccounts in slices of 50 (a public node now refuses more: "Too many inputs provided; max 50"); null for an account that does not exist. */
 export async function accounts(rpc: Read, addresses: readonly string[]): Promise<Map<string, Uint8Array | null>> {
   const out = new Map<string, Uint8Array | null>();
-  for (let i = 0; i < addresses.length; i += 100) {
-    const slice = addresses.slice(i, i + 100);
+  for (let i = 0; i < addresses.length; i += 50) {
+    const slice = addresses.slice(i, i + 50);
     const r = (await rpc('getMultipleAccounts', [slice, { encoding: 'base64', commitment: 'finalized' }])) as { value?: ({ data: [string, string] } | null)[] };
     if (!Array.isArray(r?.value)) throw new RpcError('malformed getMultipleAccounts answer', 'node-error');
     slice.forEach((a, k) => out.set(a, r.value![k] ? fromBase64(r.value![k]!.data[0]) : null));

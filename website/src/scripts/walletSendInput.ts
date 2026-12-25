@@ -2,7 +2,7 @@
  * Checks on the Send form that need no network, so a typo is caught the moment Review is pressed instead of after the
  * transfer has been looked up. The full checks (balance, fees, recipient account) still run in planSend.
  */
-import { isSolanaAddress, toSmallestUnit } from './walletTools';
+import { foreignNetwork, isSolanaAddress, toSmallestUnit } from './walletTools';
 
 export interface SendInput {
   /** The wallet sending. */
@@ -23,6 +23,8 @@ export function checkSendInput(i: SendInput): string | null {
   const target = i.target.trim();
   const amount = i.amountText.trim();
   if (!target) return 'Enter who to send to: an address, an @username, an email or a .sns name.';
+  const foreign = foreignNetwork(target);
+  if (foreign) return `That is a ${foreign} address. Aretia does not send on ${foreign}, and anything sent there from here is lost.`;
   if (/^0x[0-9a-fA-F]{40}$/.test(target)) return 'That is an Ethereum-style address. This sends on Solana, so it needs a Solana address or a .sns name.';
   if (isSolanaAddress(target)) {
     if (target === i.from) return 'That is your own address. Enter the address you want to send to.';

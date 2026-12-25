@@ -49,6 +49,59 @@ export function depositNetworks(solana: string | null, evm: string | null): Depo
   return out;
 }
 
+export interface ExchangeGuide {
+  /** The network to pick on the exchange (one of depositNetworks' ids). */
+  network: string;
+  /** How that network is usually labelled on the exchange's own withdraw screen. */
+  label: string;
+  steps: string[];
+}
+
+/** The exchanges the guide knows, in the order shown. */
+export const EXCHANGES = ['Binance', 'Bybit', 'OKX', 'Coinbase', 'Kraken', 'Other'] as const;
+export type ExchangeName = (typeof EXCHANGES)[number];
+
+const NET_LABEL: Record<string, string> = {
+  solana: 'Solana (often shown as SOL)',
+  base: 'Base',
+  arbitrum: 'Arbitrum One',
+  bnb: 'BNB Smart Chain (often BSC or BEP20)',
+  polygon: 'Polygon (often Polygon POS)',
+  ethereum: 'Ethereum (ERC20)',
+};
+
+/**
+ * The fund-from-an-exchange guide (owner 2026-12-25): one exchange's steps with the cheapest network this wallet can take, so the
+ * person never has to work out which network matches which address. Solana first when the wallet has it (cheap on every big
+ * exchange); Coinbase prefers Base (its own network); otherwise Base, then Arbitrum. Null when the wallet shows no address. Pure.
+ */
+export function exchangeGuide(ex: ExchangeName, nets: DepositNetwork[]): ExchangeGuide | null {
+  const has = (id: string): boolean => nets.some((n) => n.id === id);
+  const order = ex === 'Coinbase' ? ['base', 'solana', 'arbitrum', 'polygon'] : ['solana', 'base', 'arbitrum', 'bnb', 'polygon'];
+  const network = order.find(has) ?? nets.find((n) => n.id !== 'hyperliquid')?.id;
+  if (!network) return null;
+  const label = NET_LABEL[network] ?? network;
+  const open: Record<ExchangeName, string> = {
+    Binance: 'In Binance, go to Assets, then Withdraw, and choose USDC.',
+    Bybit: 'In Bybit, go to Assets, then Withdraw, and choose USDC.',
+    OKX: 'In OKX, go to Assets, then Withdraw, choose USDC and pick On-chain withdrawal.',
+    Coinbase: 'In Coinbase, press Send (or Withdraw) and choose USDC.',
+    Kraken: 'In Kraken, press Withdraw and choose USDC.',
+    Other: 'In your exchange, open Withdraw (or Send) and choose USDC.',
+  };
+  return {
+    network,
+    label,
+    steps: [
+      open[ex],
+      'Paste your Aretia address below into the address box.',
+      `For the network, choose ${label}. It must match, or the USDC can be lost.`,
+      'Enter the amount, check the fee the exchange shows, and confirm. Exchanges may ask for an email or app code.',
+      'Usually a few minutes. Your phone tells you the moment it arrives.',
+    ],
+  };
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -185,18 +238,60 @@ export function openDeposit(o: DepositOptions): void {
         if (location.hash.startsWith('#/perps')) window.dispatchEvent(new HashChangeEvent('hashchange'));
         else location.hash = '#/perps';
       }),
-      option(ICONS.exchange, 'Exchanges', 'From Coinbase, Binance, Kraken and others', exchanges),
+      option(ICONS.exchange, 'Exchanges', 'Step by step from Binance, Bybit, OKX, Coinbase and others', exchanges),
     );
   }
 
+  let exName: ExchangeName = 'Binance';
   function exchanges(): void {
     setInsightTitle('From an exchange');
+    const src = receiveSources();
+    const nets = depositNetworks(src?.solana() ?? null, src?.evm() ?? null);
+    const chips = el('div', 'wdep__nets');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Your exchange');
+    for (const x of EXCHANGES) {
+      const b = el('button', 'wdep__net', x);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(x === exName));
+      b.addEventListener('click', () => {
+        exName = x;
+        exchanges();
+      });
+      chips.append(b);
+    }
+    const g = exchangeGuide(exName, nets);
+    if (!g) {
+      const connect = el('button', 'wapp__btn wapp__btn--primary wdep__wide', 'Connect a wallet');
+      connect.type = 'button';
+      connect.addEventListener('click', () => {
+        closeInsight();
+        document.querySelector<HTMLElement>('[data-connect]')?.click();
+      });
+      root.replaceChildren(backTo('Back', menu), chips, el('p', 'wdep__fine', 'Connect a wallet to see your address and the steps.'), connect);
+      return;
+    }
+    const pick = nets.find((n) => n.id === g.network)!;
     const steps = el('ol', 'wdep__steps');
-    for (const s of ['Open your exchange and choose Withdraw (or Send) USDC.', 'Pick Arbitrum, Solana or Base as the network: their fees are the lowest.', 'Paste your address for that same network from Crypto here.', 'Confirm. It usually arrives in a few minutes.']) steps.append(el('li', '', s));
-    const go = el('button', 'wapp__btn wapp__btn--primary wdep__wide', 'Show my address');
-    go.type = 'button';
-    go.addEventListener('click', crypto);
-    root.replaceChildren(backTo('Back', menu), steps, go, el('p', 'wdep__fine', 'The network you choose on the exchange must be the same one as the address you paste, or the USDC can be lost.'));
+    for (const s of g.steps) steps.append(el('li', '', s));
+    const netBox = el('div', 'wdep__guide-net');
+    const logo = el('img');
+    logo.src = `/assets/chains/${pick.id}.png`;
+    logo.alt = '';
+    logo.width = 22;
+    logo.height = 22;
+    const netText = el('span');
+    netText.append(el('small', '', 'Network to choose'), el('b', '', g.label));
+    netBox.append(logo, netText);
+    const addr = el('code', 'wdep__addr', pick.address);
+    const acts = addressRow(addr, pick.address, { title: `My ${pick.name} address`, text: `Send only USDC on ${pick.name} to: ${pick.address}` });
+    const other = el('button', 'wdep__back wdep__other', 'Use another network');
+    other.type = 'button';
+    other.addEventListener('click', () => {
+      net = g.network;
+      crypto();
+    });
+    root.replaceChildren(backTo('Back', menu), chips, steps, netBox, acts, el('p', 'wdep__warn', `Send only USDC on ${pick.name} to this address.`), other);
   }
 
   function crypto(): void {

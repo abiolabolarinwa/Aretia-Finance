@@ -60,3 +60,9 @@
 .wdep__frame iframe { display: block; border: 0; }
 .wdep__test { color: #7a4b00; background: #fff3d6; }
 :root[data-theme='dark'] .wdep__test { color: #ffd98a; background: #3a2c0c; }
+/* The fund-from-an-exchange guide (owner 2026-12-25): the network to pick, shown big beside its logo, right above the address. */
+.wdep__guide-net { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--by-line, rgba(127,127,127,.2)); border-left: 3px solid #2563eb; border-radius: 8px; }
+.wdep__guide-net span { display: grid; gap: 1px; }
+.wdep__guide-net small { font-size: 12px; color: var(--color-muted); }
+.wdep__guide-net b { font-size: 15px; }
+.wdep__other { justify-self: center; }

@@ -15,3 +15,17 @@ describe('Deposit: where USDC can be sent', () => {
     expect(depositNetworks(null, '0x1')).toHaveLength(6);
   });
 });
+
+import { exchangeGuide } from './walletDeposit';
+describe('Deposit: the fund-from-an-exchange guide', () => {
+  it('picks Solana first, Base for Coinbase, and says the network in the exchange’s words', () => {
+    const both = depositNetworks('SoL', '0xabc');
+    expect(exchangeGuide('Binance', both)!.network).toBe('solana');
+    expect(exchangeGuide('Binance', both)!.steps.join(' ')).toMatch(/SOL/);
+    expect(exchangeGuide('Coinbase', both)!.network).toBe('base');
+  });
+  it('falls back to an EVM network without Solana, never Hyperliquid, and is null with no wallet', () => {
+    expect(exchangeGuide('Bybit', depositNetworks(null, '0x1'))!.network).toBe('base');
+    expect(exchangeGuide('Other', [])).toBeNull();
+  });
+});

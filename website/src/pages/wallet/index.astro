@@ -6855,3 +6855,17 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-sheet .wpp-acct__act.is-save:hover { filter: brightness(1.07); }
   @media (max-width: 420px) { .wpp-sheet > form.wpp-acct__exits:not(.wpp-acct__adjust) { grid-template-columns: 1fr; } }
 </style>
+<style is:global>
+  /* The GiftCard claim page divided like Bybit (owner 2026-12-25), light and dark: the gift preview and the claimed card flat var(--by-panel)
+     panels with a blue top edge, squared chips, thin-bordered hints and empty boxes, the progress bar thin and square, figures between lines. */
+  :root .gc-preview, :root .gc-done { background: var(--by-panel) !important; border: 1px solid var(--by-line) !important; border-top: 2px solid #2563eb !important; border-radius: 8px !important; box-shadow: none !important; }
+  :root .gc-chip { border-radius: 6px !important; border-color: var(--by-field) !important; background: transparent !important; }
+  :root .gc-chip:is([aria-pressed='true'], [aria-checked='true']) { color: #fff !important; background: #2563eb !important; border-color: #2563eb !important; }
+  :root .gc-hint { border-radius: 6px !important; background: var(--by-hover) !important; border: 0 !important; }
+  :root .gc-empty { border-radius: 8px !important; border-color: var(--by-field) !important; }
+  :root .gc-bar { height: 4px !important; border-radius: 2px !important; background: var(--by-hover) !important; overflow: hidden; }
+  :root .gc-bar > * { border-radius: 0 !important; background: #2563eb !important; }
+  :root .gc-stats { gap: 0 !important; background: none !important; border-top: 1px solid var(--by-line); border-bottom: 1px solid var(--by-line); border-radius: 0 !important; }
+  :root .gc-stats .gc-stat { background: none !important; border-radius: 0 !important; border-left: 1px solid var(--by-line); }
+  :root .gc-stats .gc-stat:first-child { border-left: 0; }
+</style>

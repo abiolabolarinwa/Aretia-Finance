@@ -341,10 +341,11 @@ export async function handleGift(input: GiftInput): Promise<GiftOutput> {
       if (tier && units !== BigInt(tier.usd) * 1_000_000n) return json(400, { error: 'theme', message: `The ${tier.name} card is for exactly ${tier.usd.toLocaleString('en-US')} USDC.` }, headers);
       const message = cleanMessage(body.message);
       if (message === null) return json(400, { error: 'message', message: `Use up to ${MESSAGE_MAX} ordinary characters.` }, headers);
-      // The sender pays from one of their own proven wallets on this network's family.
+      // The sender pays from the wallet connected in their browser. It need not be on their profile (owner, 2026-12-25: a wallet
+      // already on another profile blocked the gift): the gift is only recorded once the chain shows it came from this address.
       const senderAddress = str(body.senderAddress);
-      const sw = await first(db, 'select address from profile_wallets where profile_id = ? and network = ? and address_norm = ?', me, view.family, view.family === 'evm' ? senderAddress.toLowerCase() : senderAddress);
-      if (!sw) return json(400, { error: 'sender-wallet', message: 'Add this wallet to your Aretia profile first.' }, headers);
+      const okAddress = view.family === 'evm' ? /^0x[0-9a-fA-F]{40}$/.test(senderAddress) : /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(senderAddress);
+      if (!okAddress) return json(400, { error: 'sender-wallet', message: 'That is not a wallet address on this network.' }, headers);
       // The recipient: an Aretia username, resolved here to a proven wallet of theirs on this family.
       const uname = str(body.recipient).replace(/^@/, '').toLowerCase();
       const rp = await first(db, "select id from profiles where username = ? and status = 'active'", uname);
@@ -359,8 +360,8 @@ export async function handleGift(input: GiftInput): Promise<GiftOutput> {
       const expiry = Math.floor(now / 1000) + days * 86_400;
       const chainGiftId = view.family === 'solana' ? randomU64().toString() : null;
       await run(db, 'insert into gift_cards (id, network, chain_gift_id, ref, sender_profile, recipient_profile, sender_address, recipient_address, amount_units, theme, message, expiry, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        id, network, chainGiftId, ref, me, rp.id, sw.address, rw.address, units.toString(), body.theme, message, expiry, now, now);
-      return json(200, { giftId: id, sign: { network, family: view.family, chainId: view.chainId, contract: view.contract, usdc: view.usdc, recipient: rw.address, sender: sw.address, amountUnits: units.toString(), expiry, ref, chainGiftId } }, headers);
+        id, network, chainGiftId, ref, me, rp.id, senderAddress, rw.address, units.toString(), body.theme, message, expiry, now, now);
+      return json(200, { giftId: id, sign: { network, family: view.family, chainId: view.chainId, contract: view.contract, usdc: view.usdc, recipient: rw.address, sender: senderAddress, amountUnits: units.toString(), expiry, ref, chainGiftId } }, headers);
     }
 
     if (op === 'funding') {

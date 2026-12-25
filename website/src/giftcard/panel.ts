@@ -598,7 +598,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         draft.balance = null;
       }
     }
-    body.append(el('h3', { class: 'gc-h3', text: usable.length === 1 ? 'Paying from' : 'Which network?' }), el('p', { class: 'gc-hint', text: usable.length === 1 ? `Gifts are sent in USDC on ${usable[0]!.name}, Circle's network, where the network fee is also paid in USDC (a fraction of a cent).` : 'Only native USDC issued by Circle. The gift stays on this network: it is accepted here too.' }));
+    body.append(el('h3', { class: 'gc-h3', text: usable.length === 1 ? 'Paying from' : 'Which network?' }), ...(usable.length === 1 ? [] : [el('p', { class: 'gc-hint', text: 'Only native USDC issued by Circle. The gift stays on this network: it is accepted here too.' })]));
     const grid = el('div', { class: 'gc-nets' });
     for (const n of networks) {
       const has = draft.recipient?.wallets.some((w) => w.network === n.family);
@@ -632,7 +632,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       // Owner, 2026-12-25: the connected wallet pays even when it is not on the profile (it may sit on another profile); the chain
       // proves the gift came from it, so there is no linking step to get stuck on.
       draft.senderAddress = address;
-      wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ' · checking your USDC…'));
+      wallet.replaceChildren(el('p', { class: 'gc-muted', text: 'Checking your balance…' }));
       try {
         const w = await import('./wallet.js');
         draft.balance = n.family === 'evm' ? await w.evmUsdcBalance(n, address) : await w.solUsdcBalance(n, address);
@@ -650,9 +650,9 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
         }
         const total = (units() ?? 0n) + feeOf(units() ?? 0n) + draft.tipUnits;
         const enough = draft.balance >= total + draft.gasUnits;
-        wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ` · $${formatUsdc(draft.balance)} USDC on ${n.name}`));
+        wallet.replaceChildren(el('p', {}, 'Your balance: ', el('strong', { text: `$${(Number(draft.balance) / 1e6).toFixed(2)} USDC` })));
         if (!enough) {
-          wallet.append(el('p', { class: 'gc-error', text: `You need $${formatUsdc(total + draft.gasUnits - draft.balance)} more USDC on ${n.name}. You pay $${formatUsdc(total)} in total, plus a network fee of under a cent.` }));
+          wallet.append(el('p', { class: 'gc-error', text: `Total to send: $${(Number(total) / 1e6).toFixed(2)}` }));
           // Owner, 2026-12-24: not a dead end. Move USDC from another network, or add funds with a card, right here.
           if (usdcGas) {
             const { topUpBox } = await import('./topup.js');

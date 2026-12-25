@@ -41,9 +41,15 @@ export function addPreloads(html, read) {
   const entries = [...html.matchAll(/<script[^>]*type="module"[^>]*src="(\/_astro\/[^"]+\.js)"/g)].map((m) => m[1]);
   if (entries.length === 0) return html;
   const already = new Set([...html.matchAll(/rel="modulepreload"[^>]*href="([^"]+)"/g)].map((m) => m[1]));
-  const links = preloadList(entries, read)
-    .filter((f) => !already.has(f))
-    .map((f) => `<link rel="modulepreload" href="${f}">`)
+  // The page's own entry scripts are asked for first and at high priority (owner 2026-12-25): they used to start only after the files
+  // they import, about a second late.
+  const first = entries.filter((f) => !already.has(f)).map((f) => `<link rel="modulepreload" href="${f}" fetchpriority="high">`);
+  const links = first
+    .concat(
+      preloadList(entries, read)
+        .filter((f) => !already.has(f))
+        .map((f) => `<link rel="modulepreload" href="${f}">`),
+    )
     .join('');
   return links && html.includes('</head>') ? html.replace('</head>', () => `${links}</head>`) : html;
 }

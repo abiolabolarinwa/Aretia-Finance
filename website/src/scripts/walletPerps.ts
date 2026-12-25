@@ -22,6 +22,8 @@ export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
 /** Each market's last order book seen in this visit, drawn at once when the market is opened again. */
 const keptBooks = new Map<string, { at: number; book: PerpBook }>();
+/** Each market's last trades seen in this visit, listed at once when the market is opened again (owner 2026-12-25). */
+const keptTrades = new Map<string, PerpTrade[]>();
 
 /** Where the address bar points inside Perps: the list, or one market ("#/perps/BTC"). Pure. */
 export function perpsRoute(hash: string): { coin: string | null } {
@@ -963,7 +965,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     tradesBody.append(tradeHeads, tradeList);
     tradeList.append(el('p', 'wpp__empty', 'Waiting for trades…'));
     let tradesShown: PerpTrade[] = [];
-    let tradesPending: PerpTrade[] = [];
+    let tradesPending: PerpTrade[] = [...(keptTrades.get(coin) ?? [])];
     let tradesFrame = 0;
     const clock = (t: number): string => new Date(t).toLocaleTimeString('en-GB', { hour12: false });
     const drawTrades = (): void => {
@@ -974,6 +976,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       const add = fresh.filter((t) => !seen.has(t.id)).sort((a, b) => b.time - a.time);
       if (add.length === 0) return;
       tradesShown = [...add, ...tradesShown].sort((a, b) => b.time - a.time).slice(0, 40);
+      keptTrades.set(coin, tradesShown);
       tradeList.replaceChildren(
         ...tradesShown.map((t) => {
           const r = el('div', `wpp-trades__row is-${t.side}${add.includes(t) && tradesShown.length > add.length ? ' is-new' : ''}`);
@@ -992,6 +995,7 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
         tradesFrame = 0;
       },
     );
+    if (tradesPending.length > 0) tradesFrame = requestAnimationFrame(drawTrades);
     const qty = (n: number): string => (n >= 1e6 ? `${(n / 1e6).toFixed(3)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(2)}K` : n.toLocaleString('en-US', { maximumFractionDigits: 4 }));
     // Buyers on the left and sellers on the right, best prices in the top row, each side's depth growing out from the middle.
     // Built once; each update only rewrites the text and depth that changed, so it can run on every frame.

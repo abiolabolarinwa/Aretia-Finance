@@ -620,3 +620,14 @@ export function isWsolAccount(data: Uint8Array): boolean {
   const c = tokenAccountControl(data);
   return c !== null && sameBytes(c.mint, base58Bytes(WSOL_MINT));
 }
+
+/**
+ * Addresses of networks Aretia does not send on (owner 2026-12-25, wrong-network guard): caught before anyone can paste one, because
+ * USDC sent to a Bitcoin or Tron address from here is lost. Pure.
+ */
+export function foreignNetwork(v: string): string | null {
+  if (/^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(v)) return 'Tron';
+  if (/^bc1[02-9ac-hj-np-z]{25,87}$/i.test(v) || (/^[13][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(v) && !isSolanaAddress(v))) return 'Bitcoin';
+  if (/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(v) && !isSolanaAddress(v)) return 'XRP';
+  return null;
+}

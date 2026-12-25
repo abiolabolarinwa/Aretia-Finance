@@ -9,7 +9,7 @@
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { loadBook, suitsNetwork, type SavedRecipient } from './walletAddressBook';
 import { closeInsight, openInsight } from './walletInsights';
-import { isSolanaAddress } from './walletTools';
+import { foreignNetwork, isSolanaAddress } from './walletTools';
 import { readClipboard } from './walletClipboard';
 import { canScan, parseScanned, scanQr } from './walletQrScan';
 import type { StorageLike } from '../swings/history.js';
@@ -36,6 +36,11 @@ export function checkRecipient(value: string, network: string, own: readonly str
   if (EMAIL.test(v)) return { tone: 'ok', text: 'An email: their Aretia wallet is shown at Review.' };
   if (!evm && SOL_NAME.test(v)) return { tone: 'bad', text: '.sol names are not looked up any more. Ask for their .sns name, @username or address.' };
   if (!evm && SNS.test(v)) return { tone: 'ok', text: 'A .sns name: the address it points to is shown at Review.' };
+  const foreign = foreignNetwork(v);
+  if (foreign) return { tone: 'bad', text: `That is a ${foreign} address. Aretia does not send on ${foreign}, and anything sent there from here is lost.` };
+  // The other family of address: name the network that would work instead of only saying "not valid".
+  if (evm && isSolanaAddress(v)) return { tone: 'bad', text: `That is a Solana address, not a ${name} one. Switch the network to Solana to send there.` };
+  if (!evm && EVM.test(v)) return { tone: 'bad', text: 'That is an Ethereum-style (0x) address, not a Solana one. Switch to Ethereum, Base, BNB Chain, Polygon or Arbitrum to send there.' };
   const valid = evm ? EVM.test(v) : isSolanaAddress(v);
   if (!valid) return { tone: 'bad', text: evm ? `Not a ${name} address (0x and 42 characters), @username or email.` : 'Not a Solana address, .sns name, @username or email.' };
   if (saved.some((s) => s.toLowerCase() === lower)) return { tone: 'ok', text: `A saved recipient · valid ${name} address.` };

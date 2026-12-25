@@ -47,3 +47,20 @@ describe('amounts', () => {
     expect(tokenText(0)).toBe('0');
   });
 });
+
+describe('the wrong-network guard', () => {
+  const sol = 'So11111111111111111111111111111111111111112';
+  const evm = '0x' + 'ab'.repeat(20);
+  it('names the network that would work when the address family is wrong', () => {
+    expect(checkRecipient(sol, 'base', [], [])).toMatchObject({ tone: 'bad', text: expect.stringMatching(/Solana address.*Switch the network to Solana/) });
+    expect(checkRecipient(evm, 'solana', [], [])).toMatchObject({ tone: 'bad', text: expect.stringMatching(/0x.*Switch to/) });
+  });
+  it('stops Bitcoin and Tron addresses, which Aretia never sends to', () => {
+    expect(checkRecipient('bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'base', [], []).text).toMatch(/Bitcoin address/);
+    expect(checkRecipient('TJYeasTPa6gpEEfYqNQ5uhm3gFqJr3hW4d', 'solana', [], []).text).toMatch(/Tron address/);
+  });
+  it('still accepts the right address for the network', () => {
+    expect(checkRecipient(sol, 'solana', [], []).tone).toBe('warn');
+    expect(checkRecipient(evm, 'base', [], []).tone).toBe('warn');
+  });
+});

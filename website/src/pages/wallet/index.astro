@@ -6869,3 +6869,23 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root .gc-stats .gc-stat { background: none !important; border-radius: 0 !important; border-left: 1px solid var(--by-line); }
   :root .gc-stats .gc-stat:first-child { border-left: 0; }
 </style>
+<style is:global>
+  /* Social, inside the panels, divided like Bybit (owner 2026-12-25), light and dark: rows on thin lines with a grey hover, the chosen tab
+     underlined in blue with square ends, squared chips, tags and Buy / Copy buttons, small-cornered pictures in the lists. */
+  :root .wso-grid { --wso-line: var(--by-line); }
+  :root :is(.wso-news, .wso-post, .wso-trend, .wso-whale) { border-color: var(--by-line) !important; }
+  :root :is(.wso-news, .wso-post, .wso-trend, .wso-whale):hover { background: var(--by-hover) !important; }
+  :root .wso-tab[aria-selected='true'] { color: var(--color-strong); }
+  :root .wso-tab[aria-selected='true']::after { border-radius: 0 !important; background: #2563eb !important; left: 12px; right: 12px; }
+  :root .wso-chip, :root .wso-copy { border-radius: 4px !important; border-color: var(--by-field) !important; }
+  :root .wso-chip[aria-pressed='true'] { color: #fff !important; background: #2563eb !important; border-color: #2563eb !important; }
+  :root .wso-buy { border-radius: 6px !important; background: #2563eb !important; }
+  :root .wso-buy:hover { filter: brightness(1.08); }
+  :root .wso-tag { border-radius: 3px !important; background: rgba(37, 99, 235, 0.12) !important; color: #2563eb !important; }
+  :root[data-theme='dark'] .wso-tag { color: #60a5fa !important; }
+  :root .wso-phonetabs { border-color: var(--by-line) !important; }
+  :root .wso-empty { border-radius: 6px !important; }
+  :root .wso-tok__pic, :root .wso-logo { border-radius: 50%; }
+  :root .wso-col--feed :is(textarea, input[type='text']) { background: transparent !important; border: 1px solid var(--by-field) !important; border-radius: 6px !important; }
+  :root .wso-col--feed :is(textarea, input[type='text']):focus { outline: 0; border-color: #2563eb !important; }
+</style>

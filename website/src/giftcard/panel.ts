@@ -714,9 +714,9 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       go({ kind: 'send', step: 5 });
     }, { role: 'radio', 'aria-checked': String(draft.expiryDays === d) }));
     body.append(
-      el('h3', { class: 'gc-h3', text: 'How long can they accept it?' }), opts,
-      el('p', { class: 'gc-hint', text: `If it is not accepted by ${dateText(Date.now() + draft.expiryDays * 86_400_000)}, the gift expires and the USDC becomes refundable to you, by the smart contract's rules: anyone can trigger the refund, and it always goes back to your wallet.` }),
-      el('p', { class: 'gc-hint', text: `@${draft.recipient!.username} is told in Aretia as soon as the gift is confirmed on-chain.` }),
+      el('h3', { class: 'gc-h3', text: 'Expiry' }),
+      el('label', { class: 'gc-label', text: 'Time to accept' }), opts,
+      el('p', { class: 'gc-hint', text: `Expires on ${dateText(Date.now() + draft.expiryDays * 86_400_000)}. If not accepted by then, you can take the full amount back.` }),
       nextBtn('Review', true, () => go({ kind: 'send', step: 6 })),
     );
   }

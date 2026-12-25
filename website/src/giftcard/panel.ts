@@ -242,8 +242,6 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
   /** One automatic attempt per visit with the wallet Aretia is already signed in with; a button after that. */
   let autoTried = false;
   let profileWatch = false;
-  /** Wallets already added automatically once this visit (a refusal shows a button instead of asking again). */
-  const linkTried = new Set<string>();
   async function signInBox(): Promise<HTMLElement> {
     const box = el('div', { class: 'gc-wallets' });
     const w = await import('./wallet.js');
@@ -621,7 +619,6 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
     body.append(...(usable.length === 1 ? [] : [el('h3', { class: 'gc-h3', text: 'Paying from' })]), wallet);
     const cont = nextBtn('Continue', false, () => go({ kind: 'send', step: 4 }));
     body.append(cont);
-    const mineOnFamily = (session?.profile.wallets ?? []).filter((w) => w.network === n.family).map((w) => (n.family === 'evm' ? w.address.toLowerCase() : w.address));
     /** After a top-up: read the balance again a few times, as it lands a moment after the move says it arrived. */
     const settleSoon = async (address: string): Promise<void> => {
       for (const ms of [0, 4000, 8000, 15000]) {
@@ -632,27 +629,8 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       }
     };
     const settle = async (address: string): Promise<void> => {
-      const norm = n.family === 'evm' ? address.toLowerCase() : address;
-      if (!mineOnFamily.includes(norm)) {
-        // Owner, 2026-12-20: a wallet the person is signed in with is added to their profile without a button. Its own signer is used
-        // (the Solana one used to be picked first, so an Ethereum-style wallet was refused). A button shows only if the wallet refused.
-        const link = async (): Promise<void> => {
-          const w = await import('./wallet.js');
-          const signer = w.connectedSigner(n.family);
-          const same = signer && (n.family === 'evm' ? signer.address.toLowerCase() === norm : signer.address === norm);
-          if (!signer || !same) return fail(new Error(`Connect ${short(address)} in your wallet, then try again.`));
-          await signInWith(async () => signer, true);
-          if (session && (session.profile.wallets ?? []).some((x) => (n.family === 'evm' ? x.address.toLowerCase() : x.address) === norm)) go({ kind: 'send', step: 3 });
-        };
-        if (!linkTried.has(norm)) {
-          linkTried.add(norm);
-          wallet.replaceChildren(el('p', { class: 'gc-muted', text: `Adding ${short(address)} to your Aretia profile…` }));
-          void link();
-          return;
-        }
-        wallet.replaceChildren(el('p', { class: 'gc-muted', text: `${short(address)} is not on your Aretia profile yet.` }), btn('Try again', 'gc-btn gc-btn--line', () => void link()));
-        return;
-      }
+      // Owner, 2026-12-25: the connected wallet pays even when it is not on the profile (it may sit on another profile); the chain
+      // proves the gift came from it, so there is no linking step to get stuck on.
       draft.senderAddress = address;
       wallet.replaceChildren(el('p', {}, el('strong', { text: short(address) }), ' · checking your USDC…'));
       try {

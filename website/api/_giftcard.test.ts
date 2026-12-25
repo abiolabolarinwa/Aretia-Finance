@@ -160,7 +160,7 @@ describe('draft', () => {
     expect((await gift(null, draftBody())).status).toBe(401);
     expect((await gift(ada.token, draftBody({ recipient: 'nobody' }))).status).toBe(404);
     expect((await gift(ada.token, draftBody({ recipient: 'ada' }))).status).toBe(400);
-    expect((await gift(ada.token, draftBody({ senderAddress: bob.evm }))).data.error).toBe('sender-wallet');
+    expect((await gift(ada.token, draftBody({ senderAddress: '0x123' }))).data.error).toBe('sender-wallet');
     expect((await gift(ada.token, draftBody({ amount: '999999' }))).status).toBe(400);
     expect((await gift(ada.token, draftBody({ amount: '10000000001' }))).status).toBe(400);
     expect((await gift(ada.token, draftBody({ amount: '1.5' }))).status).toBe(400);

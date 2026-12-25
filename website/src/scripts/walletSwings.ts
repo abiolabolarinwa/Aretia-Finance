@@ -611,7 +611,47 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   // ------------------------------------------------------------------ token selection
 
+  /**
+   * A token's checked decimals (and, on EVM networks, its symbol and name) never change, so each check is kept on the device and a token
+   * seen before fills the swap box at once (owner 2026-12-25). Reads still under way are shared, so a row touched just before is joined.
+   */
+  const FACTS_KEY = 'aretia-token-facts-v1';
+  const factsInFlight = new Map<string, Promise<TokenInfo | null>>();
+  const factsKey = (chain: ChainId, mint: string): string => `${chain}:${isEvm(chain) ? mint.toLowerCase() : mint}`;
+  function readFacts(): Record<string, { mint: string; symbol?: string; name?: string; decimals: number }> {
+    try {
+      const v = JSON.parse(localStorage.getItem(FACTS_KEY) ?? '{}') as unknown;
+      return v && typeof v === 'object' ? (v as Record<string, { mint: string; symbol?: string; name?: string; decimals: number }>) : {};
+    } catch {
+      return {};
+    }
+  }
+  function keepFacts(chain: ChainId, t: TokenInfo): void {
+    try {
+      const all = readFacts();
+      all[factsKey(chain, t.mint)] = { mint: t.mint, decimals: t.decimals, ...(isEvm(chain) ? { symbol: t.symbol, name: t.name } : {}) };
+      const keys = Object.keys(all);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 400))) delete all[k];
+      localStorage.setItem(FACTS_KEY, JSON.stringify(all));
+    } catch {
+      // storage full or blocked: the chain is asked next time
+    }
+  }
   async function describeToken(chain: ChainId, info: TokenInfo): Promise<TokenInfo | null> {
+    const key = factsKey(chain, info.mint);
+    const kept = readFacts()[key];
+    if (kept && Number.isInteger(kept.decimals) && kept.decimals >= 0) return { ...info, mint: kept.mint, decimals: kept.decimals, ...(kept.symbol ? { symbol: kept.symbol } : {}), ...(kept.name ? { name: kept.name } : {}) };
+    const running = factsInFlight.get(key);
+    const read = running ?? describeOnChain(chain, info);
+    if (!running) {
+      factsInFlight.set(key, read);
+      void read.finally(() => factsInFlight.delete(key)).catch(() => undefined);
+    }
+    const got = await read;
+    if (got) keepFacts(chain, got);
+    return got ? { ...info, mint: got.mint, decimals: got.decimals, ...(isEvm(chain) ? { symbol: got.symbol, name: got.name } : {}) } : null;
+  }
+  async function describeOnChain(chain: ChainId, info: TokenInfo): Promise<TokenInfo | null> {
     if (!isEvm(chain)) {
       const decimals = await (await liveEngine()).onchainDecimals(info.mint).catch(() => null);
       return decimals === null ? null : { ...info, decimals };
@@ -2719,6 +2759,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         warmed.add(k);
         setTimeout(() => warmed.delete(k), 15_000);
         tokenPage.prefetch(chain, k.slice(at + 1));
+        // The swap box's on-chain check of the token, so it fills the moment the page opens.
+        void describeToken(chain, { mint: k.slice(at + 1), symbol: '', name: '', decimals: 0, icon: null, verified: null }).catch(() => undefined);
       },
       { passive: true, capture: true },
     );

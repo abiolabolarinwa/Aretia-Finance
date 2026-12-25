@@ -47,13 +47,13 @@ describe('the vault gate', () => {
     expect(gate.stats.skipped).toBe(3); // 2 on the second look, 1 on the third
   });
 
-  it('reads a hundred pools in one call and 250 in three', async () => {
+  it('reads fifty pools in one call and 250 in five (a public node refuses more than 50)', async () => {
     const balances = new Map<string, bigint | null>();
     const pools = Array.from({ length: 250 }, (_, i) => pool(String(i)));
     for (const p of pools) balances.set(p.quoteVault!, 5n);
     const { rpc, calls } = node(balances);
     await new VaultGate().select(rpc, pools, NOW);
-    expect(calls).toEqual(['getMultipleAccounts', 'getMultipleAccounts', 'getMultipleAccounts']);
+    expect(calls).toEqual(Array(5).fill('getMultipleAccounts'));
   });
 
   it('follows a pool again if it was followed with a missing transaction, so nothing is lost', async () => {

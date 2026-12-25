@@ -679,7 +679,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
 
   function stepTheme(body: HTMLElement): void {
     const preview = el('div', { class: 'gc-preview' });
-    const paint = (): void => preview.replaceChildren(giftCardVisual({ theme: draft.theme, amount: formatUsdc(units()!), message: draft.message, from: `@${session!.profile.username}`, to: `@${draft.recipient!.username}`, network: draft.network!.name }));
+    const paint = (): void => preview.replaceChildren(giftCardVisual({ theme: draft.theme, amount: formatUsdc(units()!), message: draft.message, from: `@${session!.profile.username}`, to: `@${draft.recipient!.username}`, network: 'USDC' }));
     const themes = el('div', { class: 'gc-themes' });
     for (const t of draft.tier ? [] : FREE_THEMES) {
       const b = btn('', 'gc-theme', () => {
@@ -690,7 +690,7 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       b.append(el('span', { class: `gc-swatch gc-card--${t}` }, svg(THEME_MARK[t], 16)), el('small', { text: THEME_LABEL[t] }));
       themes.append(b);
     }
-    const msg = el('textarea', { class: 'gc-input gc-text', attrs: { maxlength: String(MESSAGE_MAX), rows: '3', placeholder: 'Happy Birthday! Wishing you an amazing year ahead.', 'aria-label': 'Personal message' } });
+    const msg = el('textarea', { class: 'gc-input gc-text', attrs: { maxlength: String(MESSAGE_MAX), rows: '3', placeholder: 'Write a short note (optional)', 'aria-label': 'Personal message' } });
     msg.value = draft.message;
     const count = el('small', { class: 'gc-count', text: `${draft.message.length}/${MESSAGE_MAX}` });
     msg.addEventListener('input', () => {
@@ -699,7 +699,12 @@ export function initGiftCard(root: HTMLElement): { onShow(hash: string): void } 
       paint();
     });
     paint();
-    body.append(el('h3', { class: 'gc-h3', text: 'Make it theirs' }), preview, draft.tier ? el('p', { class: 'gc-hint', text: `The ${draft.tier.name} design stays with this card. Add a message below.` }) : themes, el('label', { class: 'gc-label', text: 'Personal message (optional, kept by Aretia, not on-chain)' }), msg, count, nextBtn('Continue', true, () => go({ kind: 'send', step: 5 })));
+    body.append(
+      el('h3', { class: 'gc-h3', text: 'Personalise your gift' }), preview,
+      ...(draft.tier ? [] : [el('label', { class: 'gc-label', text: 'Design' }), themes]),
+      el('label', { class: 'gc-label', text: 'Message' }), msg, count,
+      nextBtn('Continue', true, () => go({ kind: 'send', step: 5 })),
+    );
   }
 
   function stepExpiry(body: HTMLElement): void {

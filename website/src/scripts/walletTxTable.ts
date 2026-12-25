@@ -51,10 +51,28 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: st
 const shortId = (id: string): string => (id.length <= 11 ? id : `${id.slice(0, 4)}…${id.slice(-4)}`);
 
 /** Draws the table into `host` and keeps it fresh until disposed. */
+/** Each pool's last trades seen in this visit, so a token opened again shows its table at once (owner 2026-12-25). */
+const seenTrades = new Map<string, Trade[]>();
+/** Trades read before the page opened (a finger on the token's row), joined by the table's first read. */
+const earlyTrades = new Map<string, { at: number; promise: Promise<Trade[]> }>();
+const tradesKey = (chain: string, pool: string, side: string): string => `${chain}|${pool}|${side}`;
+
+/** Starts reading a pool's trades before its page opens. Safe to call often and to ignore. */
+export function prefetchTrades(chain: TradesOptions['chain'], pool: string, side: TradeSide = 'base'): void {
+  const key = tradesKey(chain, pool, side);
+  const hit = earlyTrades.get(key);
+  if (hit && Date.now() - hit.at < 10_000) return;
+  const promise = fetchTrades(chain, pool, side);
+  promise.catch(() => earlyTrades.delete(key));
+  earlyTrades.set(key, { at: Date.now(), promise });
+  if (earlyTrades.size > 30) earlyTrades.delete(earlyTrades.keys().next().value as string);
+}
+
 export function mountTrades(host: HTMLElement, o: TradesOptions, deps: { fetchImpl?: typeof fetch; now?: () => number } = {}): TradesTable {
   const now = deps.now ?? Date.now;
   const side = o.token ?? 'base';
-  let rows: Trade[] | null = null;
+  const key = tradesKey(o.chain, o.pool, side);
+  let rows: Trade[] | null = o.source === 'aretia' ? null : (seenTrades.get(key) ?? null);
   let problem: string | null = null;
   let filter: Filter = 'all';
   let view: View = rememberedView;
@@ -177,7 +195,13 @@ export function mountTrades(host: HTMLElement, o: TradesOptions, deps: { fetchIm
     loading = true;
     loadedAt = now();
     try {
-      const next = o.source === 'aretia' ? await fetchIndexedTrades(o.chain, o.pool, o.quoteIsDollar === true, deps.fetchImpl, active.signal) : await fetchTrades(o.chain, o.pool, side, deps.fetchImpl, active.signal, now);
+      const early = o.source !== 'aretia' && !deps.fetchImpl ? earlyTrades.get(key) : undefined;
+      if (early) earlyTrades.delete(key);
+      const next = o.source === 'aretia' ? await fetchIndexedTrades(o.chain, o.pool, o.quoteIsDollar === true, deps.fetchImpl, active.signal) : early && now() - early.at < 10_000 ? await early.promise : await fetchTrades(o.chain, o.pool, side, deps.fetchImpl, active.signal, now);
+      if (o.source !== 'aretia') {
+        seenTrades.set(key, next);
+        if (seenTrades.size > 30) seenTrades.delete(seenTrades.keys().next().value as string);
+      }
       if (disposed) return;
       failures = 0;
       retryAt = 0;

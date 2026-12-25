@@ -4833,7 +4833,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wpp-tk.is-v2 .wpp-tk__problem { font-size: 13px; line-height: 1.4; text-align: center; color: var(--ap-red, #ea3943); }
   .wpp-tk.is-v2 .wpp-tk__go:disabled { opacity: 1; color: var(--color-muted); background: var(--ap-fill, var(--color-bg-alt)); }
   .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: scale(0.98); }
-  @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { scale: none; } }
+  @media (prefers-reduced-motion: reduce) { .wpp-tk.is-v2 .wpp-tk__go:not(:disabled):active { transform: none; } }
   /* Phone ticket, redesigned (2026-12-04): a Long / Short switch under the head, an amount that shrinks as it grows, TP/SL cards that
      stay inside the screen, and a calm empty-account note with Add funds as the button. */
   .wpp-tk.is-v2 > * { min-width: 0; max-width: 100%; }

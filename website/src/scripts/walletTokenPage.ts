@@ -13,7 +13,7 @@ import { poolDetailsGroup } from './walletMarketPanel.js';
 import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { loadChartingLibrary, mountTvChart, type TvChart } from './walletTvChart';
 import { createPoolDatafeed } from '../swings/charts/tvDatafeed.js';
-import { mountTrades, type TradesTable } from './walletTxTable';
+import { mountTrades, prefetchTrades, type TradesTable } from './walletTxTable';
 import { compactCount, compactUsd, formatAge, formatChange, formatPrice } from '../swings/market/types.js';
 import { cachedLogo, ensureLogos, fallbackLogo, nativeLogo } from '../swings/tokens/logos.js';
 import { verifiedBadge } from '../lib/verifiedBadge.js';
@@ -642,6 +642,8 @@ export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new Aret
         } catch {
           // Not needed: the chart reads them itself.
         }
+        // And its trades table.
+        prefetchTrades(chain, info.pool);
         return pairDetail(chain, info.pool);
       })
       .catch(() => undefined);

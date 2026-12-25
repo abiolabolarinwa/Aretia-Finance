@@ -6760,4 +6760,42 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :root:not([data-theme='dark']) .lh[data-chain='bnb'] { --color-brand-bright: #9a7400; }
   :root:not([data-theme='dark']) .lh[data-chain='robinhood'] .lh-linkbtn, :root:not([data-theme='dark']) .lh[data-chain='bnb'] .lh-linkbtn { color: var(--color-brand-bright); }
 </style>
-
+<style is:global>
+  /* Perps position actions in a window in the middle of the screen (owner 2026-12-25), light and dark: blurred backdrop, a soft rise-in,
+     the position's coin, side and figures on top, then the form; Close is edged in red and asks first. */
+  .wpp-sheet { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 0; border: 1px solid var(--by-line, rgba(127,127,127,.2)); border-radius: 14px; background: var(--by-panel, #fff); color: inherit; box-shadow: 0 30px 80px -20px rgba(0,0,0,.45); }
+  .wpp-sheet[open] { animation: wpp-sheet-in 220ms cubic-bezier(.2,.9,.3,1.2); }
+  .wpp-sheet.is-leaving { animation: wpp-sheet-out 160ms ease forwards; }
+  .wpp-sheet::backdrop { background: rgba(8, 10, 16, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  @keyframes wpp-sheet-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes wpp-sheet-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+  @media (prefers-reduced-motion: reduce) { .wpp-sheet[open], .wpp-sheet.is-leaving { animation: none; } }
+  .wpp-sheet__head { display: flex; align-items: center; gap: 12px; padding: 16px 16px 12px; border-top: 3px solid #2563eb; }
+  .wpp-sheet.is-danger .wpp-sheet__head { border-top-color: var(--ap-red, #ef454a); }
+  .wpp-sheet__who { flex: 1; display: grid; gap: 2px; }
+  .wpp-sheet__who small { font-size: 12px; color: var(--color-muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .wpp-sheet__line { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+  .wpp-sheet__x { width: 34px; height: 34px; border: 0; border-radius: 8px; font-size: 22px; line-height: 1; color: var(--color-muted); background: var(--by-hover, rgba(127,127,127,.1)); cursor: pointer; }
+  .wpp-sheet__x:hover { color: var(--color-strong); }
+  .wpp-sheet__facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 10px 16px; border-top: 1px solid var(--by-line); border-bottom: 1px solid var(--by-line); background: var(--by-hover, transparent); }
+  .wpp-sheet__facts > div { display: grid; gap: 2px; min-width: 0; }
+  .wpp-sheet__facts dt { font-size: 11px; color: var(--color-muted); }
+  .wpp-sheet__facts dd { margin: 0; font-size: 13px; font-weight: 600; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wpp-sheet__facts .is-up dd { color: var(--ap-green, #20b26c); }
+  .wpp-sheet__facts .is-down dd { color: var(--ap-red, #ef454a); }
+  .wpp-sheet > form, .wpp-sheet > .wpp-sheet__ask { display: grid !important; gap: 12px; padding: 16px; margin: 0; }
+  .wpp-sheet .wpp-acct__exit { display: grid; gap: 6px; }
+  .wpp-sheet .wpp-acct__exit input { min-height: 46px; padding: 0 12px; font: inherit; font-size: 16px; color: inherit; background: transparent; border: 1px solid var(--by-field); border-radius: 8px; }
+  .wpp-sheet .wpp-acct__exit input:focus { outline: 0; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.18); }
+  .wpp-sheet .wpp-acct__act.is-save { min-height: 46px; font-size: 15px; font-weight: 700; color: #fff; background: #2563eb; border: 0; border-radius: 8px; }
+  .wpp-sheet > .wpp-acct__said { margin: 0; padding: 0 16px 16px; font-size: 13px; color: var(--color-muted); }
+  .wpp-sheet > .wpp-acct__said:empty { display: none; }
+  .wpp-sheet__q { margin: 0; font-size: 18px; font-weight: 700; color: var(--color-strong); }
+  .wpp-sheet__fine { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-muted); }
+  .wpp-sheet__btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+  .wpp-sheet__btns button { min-height: 46px; font: inherit; font-size: 15px; font-weight: 700; border-radius: 8px; cursor: pointer; }
+  .wpp-sheet__keep { color: var(--color-strong); background: transparent; border: 1px solid var(--by-field); }
+  .wpp-sheet__yes { color: #fff; background: var(--ap-red, #ef454a); border: 0; }
+  .wpp-sheet__btns button:disabled { opacity: .6; cursor: progress; }
+  @media (max-width: 480px) { .wpp-sheet__facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
+</style>

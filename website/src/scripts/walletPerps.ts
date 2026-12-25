@@ -20,6 +20,9 @@ import { appHash } from './walletRoute';
 
 export { PERPS_LAB_KEY, perpsListed } from './walletPerpsFlag';
 
+/** Each market's last order book seen in this visit, drawn at once when the market is opened again. */
+const keptBooks = new Map<string, { at: number; book: PerpBook }>();
+
 /** Where the address bar points inside Perps: the list, or one market ("#/perps/BTC"). Pure. */
 export function perpsRoute(hash: string): { coin: string | null } {
   const m = /^#\/perps(?:\/([A-Za-z0-9:_-]{1,32}))?\/?$/.exec(hash);
@@ -1082,6 +1085,10 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
     };
     let built = false;
     const drawBook = (b: PerpBook): void => {
+      if (b !== keptBooks.get(coin)?.book) {
+        live = true;
+        keptBooks.set(coin, { at: Date.now(), book: b });
+      }
       if (ladder) return drawLadder(b);
       const v = bookView(b, levels);
       if (!built) {
@@ -1105,8 +1112,12 @@ export function initPerps(root: HTMLElement, o: { client?: HlClient; stream?: Hl
       bestAsk = b.asks[0]?.px ?? bestAsk;
       drawPrices();
     };
-    bookBody.append(listSkeleton(6, 'Loading the order book'));
-    void client.book(coin, ctl.signal).then((b) => b && !built && drawBook(b), () => undefined);
+    // A market opened again in this visit shows its last book at once (owner 2026-12-25); the live one replaces it within a moment.
+    const kept = keptBooks.get(coin);
+    let live = false;
+    if (kept && Date.now() - kept.at < 120_000) drawBook(kept.book);
+    else bookBody.append(listSkeleton(6, 'Loading the order book'));
+    void client.book(coin, ctl.signal).then((b) => b && !live && drawBook(b), () => undefined);
     // Every update from Hyperliquid is shown: the newest book is drawn on the next screen frame (several arriving within one frame are
     // drawn once, as the last). Nothing is dropped, so the book never sits on an old picture after a burst.
     let pendingBook: PerpBook | null = null;

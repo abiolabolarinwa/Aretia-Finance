@@ -103,6 +103,25 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
         adding = false;
       });
   };
+  // The busiest pools of each chain are always followed, as if on screen, so their charts have no gap when someone opens them
+  // (MI_FOLLOW_TOP per chain, default 20; 0 turns it off). The list is re-read every five minutes.
+  const followTop = int(d.env.MI_FOLLOW_TOP, 20, 0, 100);
+  const top = { at: 0, keys: [] as string[] };
+  const topKeys = async (): Promise<string[]> => {
+    if (followTop === 0 || d.now() - top.at < 300_000) return top.keys;
+    top.at = d.now();
+    const keys: string[] = [];
+    for (const chain of MI_CHAINS) {
+      try {
+        const page = await d.store.listPools({ chain, states: ['active'], sort: 'volume24h', limit: followTop });
+        for (const p of page.pools) if (!p.paused) keys.push(p.key);
+      } catch {
+        // One chain's list failing leaves the others.
+      }
+    }
+    top.keys = keys;
+    return keys;
+  };
   const watch = { at: 0, byAdapter: new Map<string, MiPool[]>(), onScreen: new Set<string>(), shown: new Set<string>() };
   const refreshWatch = async (): Promise<void> => {
     if (!d.watched || d.now() - watch.at < 2_000) return;
@@ -111,7 +130,7 @@ export function buildTasks(d: TaskDeps): WorkerTask[] {
       // Each chain's dollar reference pools are always followed (and added if the index lacks them), so a chart's dollar candles never
       // wait for someone to open the reference pool itself.
       const shown = await d.watched();
-      const keys = [...new Set([...shown, ...REFERENCE_KEYS])];
+      const keys = [...new Set([...shown, ...REFERENCE_KEYS, ...(await topKeys())])];
       const got = keys.length > 0 ? await d.store.getPools(keys.slice(0, 300)) : new Map<string, MiPool>();
       const found = [...got.values()];
       // A chart is showing a pool the index does not know (the site could not add it: on BNB the free nodes refuse the history reads

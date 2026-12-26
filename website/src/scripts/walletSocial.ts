@@ -76,7 +76,8 @@ export function cleanTrending(list: readonly Trend[], max = 6): Trend[] {
   return out;
 }
 
-const TRADES_EVERY = 5_000;
+// Big trades are asked for every 2 seconds while the page is open (owner 2026-12-26: "updated at the speed of light").
+const TRADES_EVERY = 2_000;
 const TREND_EVERY = 30_000;
 const NEWS_EVERY = 60_000;
 
@@ -105,10 +106,23 @@ export function walletHue(a: string): number {
   return h;
 }
 
+const ADJ = ['Swift', 'Bold', 'Calm', 'Bright', 'Lucky', 'Clever', 'Brave', 'Quiet', 'Sharp', 'Steady', 'Sunny', 'Rapid', 'Noble', 'Keen', 'Cosmic', 'Golden'];
+const NOUN = ['Falcon', 'Tiger', 'Otter', 'Comet', 'Lion', 'Fox', 'Hawk', 'Panda', 'Wolf', 'Orca', 'Eagle', 'Lynx', 'Raven', 'Bison', 'Cobra', 'Jaguar'];
+
+/** A friendly name of its own for each wallet in place of its address (owner 2026-12-26), e.g. "Swift Falcon 42". Always the same for the
+ *  same wallet, so a trader is recognisable down the feed; the full address is still copied with a tap. Pure. */
+export function traderName(a: string): string {
+  let h = 2166136261;
+  const k = a.toLowerCase();
+  for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619) >>> 0;
+  return `${ADJ[h % 16]} ${NOUN[(h >>> 4) % 16]} ${(h >>> 8) % 100}`;
+}
+
+/** The Aretia mark on a circle in the wallet's own colour (owner 2026-12-26), so the brand is what people see down the feed. */
 function avatar(account: string): HTMLElement {
-  const a = el('span', 'wso-ava', account.replace(/^0x/i, '').slice(0, 2).toUpperCase());
+  const a = el('span', 'wso-ava');
   const h = walletHue(account);
-  a.style.background = `linear-gradient(135deg, hsl(${h} 70% 55%), hsl(${(h + 40) % 360} 70% 40%))`;
+  a.style.background = `linear-gradient(135deg, hsl(${h} 72% 52%), hsl(${(h + 40) % 360} 72% 38%))`;
   a.setAttribute('aria-hidden', 'true');
   return a;
 }
@@ -130,9 +144,9 @@ function post(t: LiveTrade, fresh: boolean): HTMLElement {
   left.append(avatar(t.account));
   const main = el('div', 'wso-post__main');
   const head = el('div', 'wso-post__head');
-  const who = el('button', 'wso-who', short(t.account));
+  const who = el('button', 'wso-who', traderName(t.account));
   who.type = 'button';
-  who.title = 'Copy wallet address';
+  who.title = `Copy wallet address (${short(t.account)})`;
   who.addEventListener('click', () => copyText(t.account, who));
   head.append(who, el('span', 'wso-dot', '·'), el('span', 'wso-time', ago(t.unix * 1000)), el('span', 'wso-dot', '·'), el('span', 'wso-net', CHAINS[t.chain]?.name ?? t.chain));
   const text = el('p', 'wso-post__text');
@@ -334,7 +348,7 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
         ? top.map(([acct, w]) => {
             const row = el('div', 'wso-whale');
             const names = el('div', 'wso-whale__names');
-            names.append(el('strong', '', short(acct)), el('span', '', `${w.n} trade${w.n === 1 ? '' : 's'} · ${CHAINS[w.chain]?.name ?? w.chain}`));
+            names.append(el('strong', '', traderName(acct)), el('span', '', `${w.n} trade${w.n === 1 ? '' : 's'} · ${CHAINS[w.chain]?.name ?? w.chain}`));
             const copy = el('button', 'wso-copy', 'Copy');
             copy.type = 'button';
             copy.title = 'Copy wallet address';

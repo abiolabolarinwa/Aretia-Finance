@@ -6923,3 +6923,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   :is(button, [role='button'], [role='tab']):not(:disabled):active { scale: 0.97; transition: scale 60ms ease; }
   @media (prefers-reduced-motion: reduce) { :is(button, [role='button'], [role='tab']):not(:disabled):active { scale: none; } }
 </style>
+<style is:global>
+  /* Social: the Aretia mark, white, on each wallet's own colour (owner 2026-12-26). */
+  .wso-ava { position: relative; overflow: hidden; }
+  .wso-ava::before { content: ''; position: absolute; inset: 22%; background: #fff; -webkit-mask: url('/assets/logo-mark.svg') center / contain no-repeat; mask: url('/assets/logo-mark.svg') center / contain no-repeat; }
+</style>

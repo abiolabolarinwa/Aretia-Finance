@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanTrending } from './walletSocial';
+import { cleanTrending, traderName } from './walletSocial';
 
 const t = (symbol: string, address: string, h24: number | null, vol: number, trades: number) => ({
   chain: 'bnb' as never,
@@ -23,5 +23,14 @@ describe('trending on Social', () => {
       t('RUG', '0x8', -100, 9_000_000, 900),
     ]);
     expect(out.map((p) => p.base.address)).toEqual(['0x1', '0x6']);
+  });
+});
+
+describe('traderName', () => {
+  it('gives each wallet the same friendly name every time, whatever the letter case, and different wallets different names', () => {
+    const a = '0x88aA000000000000000000000000000000000904';
+    expect(traderName(a)).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+ \d{1,2}$/);
+    expect(traderName(a.toLowerCase())).toBe(traderName(a));
+    expect(traderName('0x76000000000000000000000000000000000006b6a')).not.toBe(traderName(a));
   });
 });

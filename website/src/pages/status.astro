@@ -1,0 +1,86 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/typography/PageHero.astro';
+---
+
+<Base title="Status" description="Live status of Aretia: the app, prices and charts on every network.">
+  <PageHero eyebrow="Status" title="Aretia status" lead="Whether the app is up, and how up to date prices and charts are on each network. Checked live when you open this page." align="center" />
+
+  <section class="section st" aria-label="Status">
+    <div class="container st__wrap">
+      <div class="st__overall" data-st-overall data-state="checking">
+        <span class="st__dot" aria-hidden="true"></span>
+        <strong data-st-headline>Checking…</strong>
+      </div>
+
+      <ul class="st__list" data-st-list aria-live="polite">
+        <li class="st__row" data-state="checking"><span class="st__dot" aria-hidden="true"></span><span class="st__name">App and sign-in</span><span class="st__note" data-st-app>Checking…</span></li>
+      </ul>
+
+      <p class="st__foot">Updated <span data-st-time>now</span>. <button type="button" class="st__again" data-st-again>Check again</button></p>
+      <p class="st__help">
+        "Delayed" means new trades on that network can take longer than usual to show in prices and charts. Your money is never affected: balances
+        and trades go straight to the network. Something wrong? <a href="/support">Get help</a>.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { networkName, describe, overall, type Net } from '../scripts/statusPage';
+
+  const list = document.querySelector<HTMLElement>('[data-st-list]')!;
+  const head = document.querySelector<HTMLElement>('[data-st-headline]')!;
+  const box = document.querySelector<HTMLElement>('[data-st-overall]')!;
+  const time = document.querySelector<HTMLElement>('[data-st-time]')!;
+
+  const row = (name: string, state: string, note: string): string =>
+    `<li class="st__row" data-state="${state}"><span class="st__dot" aria-hidden="true"></span><span class="st__name">${name}</span><span class="st__note">${note}</span></li>`;
+
+  async function check(): Promise<void> {
+    box.dataset.state = 'checking';
+    head.textContent = 'Checking…';
+    let app: boolean;
+    let nets: Net[] = [];
+    try {
+      const r = await fetch('/api/swings-data?route=mi&path=status', { cache: 'no-store' });
+      app = r.ok;
+      if (r.ok) {
+        const j = (await r.json()) as { data?: { networks?: Net[] }; networks?: Net[] };
+        nets = j.data?.networks ?? j.networks ?? [];
+      }
+    } catch {
+      app = false;
+    }
+    const now = Date.now();
+    list.innerHTML =
+      row('App and sign-in', app ? 'live' : 'down', app ? 'Working' : 'Not answering') +
+      nets.map((n) => row(networkName(n.id), n.state, describe(n, now))).join('');
+    const o = overall(app, nets);
+    box.dataset.state = o.state;
+    head.textContent = o.text;
+    time.textContent = new Date(now).toLocaleTimeString();
+  }
+
+  document.querySelector('[data-st-again]')?.addEventListener('click', () => void check());
+  void check();
+  setInterval(() => void check(), 60_000);
+</script>
+
+<style>
+  .st__wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+  .st__overall { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--color-border, #e5e7eb); font-size: 18px; }
+  .st__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--color-border, #e5e7eb); border-radius: 14px; overflow: hidden; }
+  .st__list :global(.st__row) { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--color-border, #e5e7eb); }
+  .st__list :global(.st__row:first-child) { border-top: 0; }
+  .st__list :global(.st__name) { font-weight: 600; }
+  .st__list :global(.st__note) { color: var(--color-muted, #6b7280); font-size: 14px; text-align: right; }
+  .st__dot, .st__list :global(.st__dot) { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; flex: none; }
+  [data-state='live'] > .st__dot, .st__list :global([data-state='live'] > .st__dot) { background: #16a34a; }
+  [data-state='delayed'] > .st__dot, .st__list :global([data-state='delayed'] > .st__dot) { background: #f59e0b; }
+  [data-state='down'] > .st__dot, .st__list :global([data-state='down'] > .st__dot) { background: #dc2626; }
+  .st__foot, .st__help { margin: 0; color: var(--color-muted, #6b7280); font-size: 14px; }
+  .st__again { border: 0; background: none; color: #2563eb; font: inherit; cursor: pointer; padding: 0; }
+  .st__help a { color: #2563eb; }
+  @media (max-width: 480px) { .st__list :global(.st__row) { grid-template-columns: auto 1fr; } .st__list :global(.st__note) { grid-column: 2; text-align: left; } }
+</style>

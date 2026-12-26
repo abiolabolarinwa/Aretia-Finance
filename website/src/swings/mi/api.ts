@@ -390,7 +390,7 @@ async function liveTrades(store: MiStore, req: ApiRequest): Promise<ApiResponse>
     });
     if (out.length >= limit) break;
   }
-  return ok(out, req.now, 5, { limit, min, chain: chainQ ?? null });
+  return ok(out, req.now, 2, { limit, min, chain: chainQ ?? null });
 }
 
 async function poolTrades(store: MiStore, req: ApiRequest, ref: Ref): Promise<ApiResponse> {

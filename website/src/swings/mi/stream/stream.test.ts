@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { InMemoryMiStore } from '../store.js';
 import type { MiPool, PoolStats } from '../types.js';
 import { StreamHub } from './hub.js';
-import { publishing, StreamPublisher, updateOf } from './publisher.js';
+import { publishing, StreamPublisher, tradesSignal, updateOf } from './publisher.js';
 import { cleanUpdate, createStreamServer } from './server.js';
 
 const KEY = 'bnb:0x' + 'ab'.repeat(20);
@@ -91,6 +91,27 @@ describe('what the worker announces', () => {
     expect(sent).toEqual([KEY]);
     expect((await store.getPools([KEY])).get(KEY)!.stats!.priceUsd).toBe(2); // the write reached the real store
     expect(await store.countPools({})).toBe(1);
+  });
+});
+
+describe('the Big trades signal', () => {
+  it('sends one "trades:live" signal when new trades are saved, none when nothing new was saved, and passes the server check', async () => {
+    const sent: string[] = [];
+    const publisher = { push: (u: { key: string }) => void sent.push(u.key) } as unknown as StreamPublisher;
+    const store = publishing(new InMemoryMiStore(), publisher, () => 5);
+    await store.putTrades('a1', []);
+    expect(sent).toEqual([]);
+    const trade = { chain: 'bnb', pool: '0x' + 'ab'.repeat(20), id: '0x1:0', block: 1, blockHash: '0x', time: 1, side: 'buy', baseAmount: '1', quoteAmount: '1', price: '1', maker: '0x' + 'cd'.repeat(20) };
+    await store.putTrades('a1', [trade as never]);
+    expect(sent).toEqual(['trades:live']);
+    expect(cleanUpdate(tradesSignal(5))?.key).toBe('trades:live');
+    expect(cleanUpdate({ ...tradesSignal(5), key: 'trades:other' })).toBeNull();
+  });
+
+  it('is never handed to the worker as a pool to keep current', () => {
+    const hub = new StreamHub();
+    hub.subscribe(['trades:live'], { write: () => true, end: () => undefined });
+    expect(hub.watchedKeys(10)).toEqual([]);
   });
 });
 

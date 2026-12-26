@@ -409,9 +409,47 @@ export function initSocial(host: HTMLElement): { onShow(): void } {
     }
   }
 
+  // Live (owner 2026-12-26): the data server says "new trades were just saved" on its stream, and the feed fetches them at once instead
+  // of waiting for the next 2-second check (which stays, in case the stream is down). At most one fetch a second.
+  let live: EventSource | null = null;
+  let lastPull = 0;
+  let pullTimer: ReturnType<typeof setTimeout> | null = null;
+  const pullSoon = (): void => {
+    if (!visible()) {
+      // Social is no longer on screen: stop listening until it is opened again.
+      live?.close();
+      live = null;
+      return;
+    }
+    if (pullTimer !== null) return;
+    const wait = Math.max(0, 1000 - (Date.now() - lastPull));
+    pullTimer = setTimeout(() => {
+      pullTimer = null;
+      lastPull = Date.now();
+      void loadTrades();
+    }, wait);
+  };
+  const openLive = (): void => {
+    if (live || typeof EventSource === 'undefined' || document.hidden) return;
+    const base = String(import.meta.env.PUBLIC_MARKET_STREAM_URL ?? 'https://data.aretiafinance.org/stream');
+    try {
+      live = new EventSource(`${base}?keys=trades:live`);
+      live.addEventListener('u', pullSoon);
+    } catch {
+      live = null;
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      live?.close();
+      live = null;
+    } else if (timers) openLive();
+  });
+
   let timers: ReturnType<typeof setInterval>[] | null = null;
   return {
     onShow() {
+      openLive();
       void loadTrades();
       void loadTrending();
       void loadNews();

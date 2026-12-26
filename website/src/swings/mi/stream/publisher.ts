@@ -41,6 +41,11 @@ export function updateOf(key: string, stats: PoolStats, lastTradeAt: number | nu
   };
 }
 
+/** The "new trades were just saved" signal: the trades key with no numbers. */
+export function tradesSignal(at: number): LiveUpdate {
+  return { key: 'trades:live', at, p_usd: null, rp: null, chg: null, buys: null, sells: null, vol: null, ro: null, mk: null, cp: null, last_trade_at: null, liquidity_usd: null };
+}
+
 export class StreamPublisher {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
@@ -122,6 +127,15 @@ export function publishing(store: MiStore, publisher: StreamPublisher, now: () =
   return new Proxy(store, {
     get(target, prop, receiver) {
       const value = Reflect.get(target, prop, receiver) as unknown;
+      // New trades saved: one small "trades:live" signal, so the Big trades feed fetches them at once (owner 2026-12-26). It carries no
+      // trade itself; the page reads them from the API as before. Collected like any update, so many saves in a moment send one signal.
+      if (prop === 'putTrades' && typeof value === 'function') {
+        return async (adapterId: string, trades: Parameters<MiStore['putTrades']>[1]): Promise<number> => {
+          const n = await (value as MiStore['putTrades']).call(target, adapterId, trades);
+          if (n > 0) publisher.push(tradesSignal(now()));
+          return n;
+        };
+      }
       if (prop !== 'updatePool' || typeof value !== 'function') return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
       return async (key: string, patch: Partial<MiPool>): Promise<void> => {
         await (value as MiStore['updatePool']).call(target, key, patch);

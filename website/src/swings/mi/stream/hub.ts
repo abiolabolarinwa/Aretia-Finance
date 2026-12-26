@@ -89,7 +89,9 @@ export class StreamHub {
 
   /** The pools somebody is watching right now, the most watched first, at most `max`. The worker keeps these current ahead of the rest. */
   watchedKeys(max: number): string[] {
+    // The Big trades signal is not a pool: nothing to keep current for it.
     return [...this.byKey.entries()]
+      .filter(([k]) => k !== 'trades:live')
       .sort((a, b) => b[1].size - a[1].size)
       .slice(0, Math.max(0, max))
       .map(([k]) => k);

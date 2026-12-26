@@ -14,6 +14,7 @@
  *   GET /api/v1/pools/{chain}/{address}/candles         OHLCV from trades (tf, limit, before)
  *   GET /api/v1/tokens/{chain}/{address}                a token and every market it is in
  */
+import { networkFreshness } from './freshness.js';
 import { FEATURED } from '../../data/featured.js';
 import { sharedPoolHealth } from '../rpc/pool.js';
 import { FEATURED_LABEL, FEATURED_NOTE, featuredNow, tokenHref } from '../../lib/featured.js';
@@ -180,7 +181,8 @@ async function status(store: MiStore, req: ApiRequest): Promise<ApiResponse> {
     };
   });
   // How each shared node of the RPC Pool has been doing in this process (host names only), so a failing or cooling node can be seen.
-  return ok({ chains, dexes, rpc: sharedPoolHealth(), notIndexed: SOLANA_PLANNED.map((p) => ({ id: p.id, name: p.name, program: p.program, evidence: p.status, note: p.note })), states: POOL_STATES }, req.now, 15);
+  // One plain verdict per network, counting how far behind the chain each exchange is (freshness.ts), for the status page.
+  return ok({ chains, networks: networkFreshness(dexes, req.now), dexes, rpc: sharedPoolHealth(), notIndexed: SOLANA_PLANNED.map((p) => ({ id: p.id, name: p.name, program: p.program, evidence: p.status, note: p.note })), states: POOL_STATES }, req.now, 15);
 }
 
 async function tokensFor(store: MiStore, pools: readonly MiPool[]): Promise<Map<string, MiToken>> {

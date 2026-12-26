@@ -489,6 +489,11 @@ function lazyApi<A>(load: () => Promise<A>, eager = true): { get(): A | null; ru
   return { get: () => api, run: async (fn) => fn(await ready()), warm: () => void ready().catch(() => undefined) };
 }
 const lazyStarters: (() => void)[] = [];
+/** True on a slow mobile connection (2G/3G) or with the browser's data saver on, where code is fetched only when its page opens. */
+function slowConnection(): boolean {
+  const c = (navigator as unknown as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+  return !!c && (c.saveData === true || /(^|-)(2g|3g)$/.test(c.effectiveType ?? ''));
+}
 
 /**
  * A page opened before a new version went live asks for code files that no longer exist (each version names its files afresh), and the
@@ -1909,7 +1914,9 @@ export function initWalletApp(): void {
       void swingsLoad.run((a) => a.warmDiscover());
     };
     const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
-    setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);
+    // Not on a slow connection or with data saver on (owner 2026-12-26): there the balances and prices come first, and each page's code
+    // is fetched when it is opened.
+    if (!slowConnection()) setTimeout(() => (idle ? idle(warm, { timeout: 4000 }) : warm()), 3000);
   }
 
   // Perps alerts (phase 5): while Perps is listed and an account is followed, it is read once a minute from anywhere in the wallet, so a

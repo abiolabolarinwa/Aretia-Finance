@@ -49,20 +49,16 @@ html[data-theme='dark'] .nav__trigger:hover, html[data-theme='dark'] .nav__item:
 html[data-theme='dark'] .wapp { --wapp-indigo: #151516; --wapp-indigo-line: #262628; --wapp-line: #262628; }
 html[data-theme='dark'] .wapp-mp { --wapp-indigo: #151516; --wapp-indigo-line: #262628; --color-border-strong: #333336; --color-muted: #9a9aa0; }
 html[data-theme='dark'] :is(.wapp-mt__chart-frame, .wapp-tp__frame, .wapp__chart-frame) { background: #000000; color-scheme: dark; }
-html[data-theme='dark'] .wapp-mp__tab:hover, html[data-theme='dark'] .wapp-mp__watch:hover { background: #26262b; }
-html[data-theme='dark'] .wapp-mp__lock, html[data-theme='dark'] .wapp-mt__lock { color: #4ade80; }
-html[data-theme='dark'] .wapp-mp__lock.is-timed, html[data-theme='dark'] .wapp-mt__lock.is-timed { color: #fbbf5a; }
+html[data-theme='dark'] .wapp-mp__tab:hover { background: #26262b; }
+html[data-theme='dark'] .wapp-mt__lock { color: #4ade80; }
+html[data-theme='dark'] .wapp-mt__lock.is-timed { color: #fbbf5a; }
 html[data-theme='dark'] :is(.wapp-mp__cell.is-up, .wapp-mp__tab.is-up, .wapp-tp__stat.is-up) :is(.wapp-mp__v, .wapp-tp__v) { color: #4ade80; }
 html[data-theme='dark'] :is(.wapp-mp__cell.is-down, .wapp-mp__tab.is-down, .wapp-tp__stat.is-down) :is(.wapp-mp__v, .wapp-tp__v) { color: #ff8a80; }
 html[data-theme='dark'] .wapp-mt__num.is-up { color: #4ade80; }
-html[data-theme='dark'] .wapp-mt__num.is-down, html[data-theme='dark'] .nav__price-chg.is-down { color: #ff8a80; }
-html[data-theme='dark'] .wapp-mp__headline--bad { color: #ff9b93; }
-html[data-theme='dark'] .wapp-mp__headline--warn { color: #fbbf5a; }
+html[data-theme='dark'] .wapp-mt__num.is-down { color: #ff8a80; }
 html[data-theme='dark'] .wapp-mt__star[aria-pressed='true'], html[data-theme='dark'] .wapp-mt__star:hover { color: #ffc233; }
 html[data-theme='dark'] .wapp-lb__note { color: #f3d78e; background: rgba(240, 190, 0, 0.1); border-color: rgba(240, 213, 138, 0.35); }
 html[data-theme='dark'] .wapp-lb__imitates { background: rgba(96, 165, 250, 0.16); }
-html[data-theme='dark'] .wapp-svc__tile:hover { background: var(--color-surface-2); }
-html[data-theme='dark'] .wapp-sh__go:hover { background: var(--wapp-indigo); }
 html[data-theme='dark'] .wapp-swapdlg { background: rgba(0, 0, 0, 0.7); }
 
 /* Inputs and selects */
@@ -94,19 +90,13 @@ html[data-theme='dark'] .lh-det__status.is-bad { color: #ffb4b4; }
 
 /* Contrast pass (UX audit, 2026-11): indigo text and hard-coded light fills that
    fell below 4.5:1 on the dark canvas. Selected states keep their white-on-brand look. */
-html[data-theme='dark'] .wapp-svc__tile { background: var(--color-surface-2); border-color: var(--color-border); }
-html[data-theme='dark'] .wapp-svc__tile:hover { border-color: var(--color-border-strong); }
 html[data-theme='dark'] .wapp__chip:not([aria-pressed='true']):not([aria-selected='true']):not(.is-on):not(.is-active),
 html[data-theme='dark'] .lh-linkbtn,
 html[data-theme='dark'] :is(.wapp__fine, .wapp__list) a { color: var(--color-brand-bright); }
-html[data-theme='dark'] .wapp-sh__tab:not([aria-selected='true']) { color: var(--color-muted); }
 
 /* Wallet surfaces that were drawn white whatever the theme. */
 html[data-theme='dark'] .wapp-feat { background: var(--color-surface); border-color: var(--color-border); }
-html[data-theme='dark'] .wapp-svc__tile { background: var(--color-surface-3); }
-@media (hover: hover) { html[data-theme='dark'] .wapp-svc__tile:hover { background: #2a2a2d; border-color: var(--color-border-strong); box-shadow: none; } }
 html[data-theme='dark'] :is(.wapp-sh__input, .wapp-po__form select, .wapp-po__form input) { background: var(--color-surface-3); }
-html[data-theme='dark'] .wapp-sh__go:hover { background: #e5e5e7; }
 html[data-theme='dark'] .wapp-island__rating { color: #fff; background: var(--color-surface-3); }
 html[data-theme='dark'] .wapp-lb__note { color: #ffd60a; background: rgba(255, 214, 10, 0.08); border-color: rgba(255, 214, 10, 0.25); }
 html[data-theme='dark'] .lh-pos__lock.is-open { color: #fbbf5a; background: rgba(251, 191, 90, 0.12); }

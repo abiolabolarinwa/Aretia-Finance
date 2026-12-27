@@ -2,7 +2,7 @@
  * Live numbers for Launch Box rows: a pool's price, change, volume and liquidity from DexScreener (by token address, in batches), and an
  * Aretia Curve's status and progress read from the chain. Nothing is invented: a token with no pool has no price, and the row says so.
  */
-import { EVM_CURVE, selector, type CurveView, type EvmLaunchChain, type LaunchChain, type LaunchView, type PoolView } from './core.js';
+import { EVM_CURVE, selector, type CurveView, type LaunchChain, type LaunchView, type PoolView } from './core.js';
 import type { StoredLaunch } from './store.js';
 import { choosePricePool, majorsOf } from '../charts/pool.js';
 import { cleanText } from '../tokens/safeText.js';
@@ -208,8 +208,6 @@ export async function readCurves(fetchImpl: typeof fetch, rpcUrl: string, tokens
   }
   return out;
 }
-
-export const evmChainOf = (c: LaunchChain): c is EvmLaunchChain => c !== 'solana';
 
 // ---------------------------------------------------------------- merge
 

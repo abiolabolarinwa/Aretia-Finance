@@ -103,7 +103,6 @@ export function moveSize(pct: number): number {
 }
 /** The face for the wallet's current mood (the sidebar's avatar uses it). */
 export const moodFace = (): string => FACES[mood];
-export const currentMood = (): Mood => mood;
 
 const SVG = 'http://www.w3.org/2000/svg';
 

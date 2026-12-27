@@ -13,7 +13,6 @@ export interface CrossQuote {
   coinUsd?: number;
   seconds: number | null;
 }
-export const CROSS_CHAINS = ['ethereum', 'bnb', 'polygon', 'base', 'robinhood', 'arc'] as const;
 export const SOLANA_STABLES: Record<string, string> = { EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v: 'USDC', Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB: 'USDT' };
 
 async function post<T>(body: unknown): Promise<T> {
@@ -30,13 +29,6 @@ export function crossBuyAvailable(): Promise<boolean> {
     .then((r) => r.ok)
     .catch(() => false);
   return available;
-}
-
-/** "$12.34" typed -> 6-decimal units, or null. */
-export function dollarsToUnits(text: string): bigint | null {
-  const m = /^\s*\$?\s*(\d{1,7})(?:\.(\d{0,6}))?\s*$/.exec(text);
-  if (!m) return null;
-  return BigInt(m[1]!) * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0') || '0');
 }
 
 export const crossQuote = (q: { user: string; recipient: string; chain: string; token: string; mint: string; units: bigint; coin?: string }): Promise<CrossQuote> =>
@@ -66,13 +58,4 @@ export async function crossWait(requestId: string): Promise<'done' | 'failed' | 
     if (s.status === 'failed') return 'failed';
   }
   return 'slow';
-}
-
-/** "0.473727406266562924" -> "0.4737": a short amount to show. */
-export function shortTokens(formatted: string): string {
-  const n = Number(formatted);
-  if (!Number.isFinite(n)) return formatted;
-  if (n >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
-  if (n >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  return n.toPrecision(4);
 }

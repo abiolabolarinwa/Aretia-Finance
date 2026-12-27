@@ -59,7 +59,7 @@ import { checkSendInput, sendAssetLabel, explainSendError } from './walletSendIn
 import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances, parseTokenAccountsResult, portfolioTotal, priceWithLiquidity, splitByPrice, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, type DexPricePair, type RawBalance } from './walletHoldings';
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
-import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, type AccountSnapshot } from './walletTools';
+import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings } from './walletTools';
 import { appHash, installCleanUrls, marketsHash } from './walletRoute';
 
 /**
@@ -346,13 +346,6 @@ export interface ActivityItem {
 export async function loadActivity(address: string): Promise<ActivityItem[]> {
   const sigs = await rpcCall<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 25 }]);
   return sigs.map((s) => ({ signature: s.signature, time: s.blockTime, ok: s.err === null }));
-}
-
-/** One `getAccountInfo` read with no data, enough to tell a wallet from a program or an unused address. */
-export async function loadAccountSnapshot(address: string): Promise<AccountSnapshot> {
-  const result = await rpcCall<{ value: { executable: boolean; owner: string } | null }>('getAccountInfo', [address, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }]);
-  const v = result.value;
-  return v ? { exists: true, executable: v.executable, owner: v.owner } : { exists: false, executable: false, owner: null };
 }
 
 // ---------------------------------------------------------------- DOM helpers

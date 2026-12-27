@@ -71,9 +71,3 @@ export function onAretiaChecks(fn: () => void): () => void {
   window.addEventListener(CHECKS_EVENT, fn);
   return () => window.removeEventListener(CHECKS_EVENT, fn);
 }
-
-/** For tests: replaces the list. */
-export function setAretiaChecksForTest(list: { chain: string; address: string; at: number }[]): void {
-  checks = fromList(list);
-  loading = Promise.resolve();
-}

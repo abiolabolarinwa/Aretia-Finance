@@ -54,10 +54,6 @@ export function sellUnits(dollars: number, heldUsd: number, balance: bigint): bi
   return u > 0n ? u : null;
 }
 
-/** One-tap amounts: dollars to buy; shares of the holding to sell (100 = all of it). */
-export const BUY_AMOUNTS = [10, 25, 50, 100] as const;
-export const SELL_SHARES = [25, 50, 75, 100] as const;
-
 /** Seconds, as the button shows them while a trade is on its way: 0.0s … 9.9s, then whole seconds. */
 export function secondsLabel(ms: number): string {
   const s = Math.max(0, ms) / 1000;

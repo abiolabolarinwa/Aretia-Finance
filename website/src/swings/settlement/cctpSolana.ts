@@ -65,7 +65,6 @@ export const hexToBytes = (hex: string): Uint8Array => {
   if (h.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(h)) throw new SwingsError('invalid', 'That is not valid hexadecimal data.');
   return Uint8Array.from(h.match(/../g) ?? [], (b) => Number.parseInt(b, 16));
 };
-const toHex = (b: Uint8Array): string => '0x' + [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
 
 /** An EVM address as the 32-byte value CCTP uses (left-padded with zeros). */
 export function evmAddressBytes32(address: string): Uint8Array {
@@ -320,6 +319,3 @@ export function buildReceiveMessage(web3: typeof Web3, a: ReceiveArgs): { transa
   tx.add(ix);
   return { transaction: tx, recipient: a.recipientOwner, amount: m.amount };
 }
-
-/** Hex of a message's nonce (the 32 bytes the source chain's event also carries), for matching against Circle's service. */
-export const nonceHex = (message: string): string => toHex(hexToBytes(message).subarray(NONCE_AT, SENDER_AT));

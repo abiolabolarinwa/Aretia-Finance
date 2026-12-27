@@ -392,9 +392,6 @@ async function v4LockerEntries(read: LockRead, cfg: V4LockerConfig, now: number)
   return entries;
 }
 
-/** Forgets the remembered V4 lock lists (for tests). */
-export const clearV4LockIndexes = (): void => v4Indexes.clear();
-
 const byId = (sig: string, id: string): string => '0x' + selector(sig) + id.replace(/^0x/, '');
 
 /**

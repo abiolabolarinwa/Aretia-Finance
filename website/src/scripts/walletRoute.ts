@@ -42,8 +42,6 @@ const PATH_OF_VIEW: Readonly<Record<string, string>> = {
   search: 'search',
 };
 const VIEW_OF_PATH: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(PATH_OF_VIEW).map(([v, p]) => [p, v]));
-/** The paths the site serves the wallet page at (public/_redirects must list the same). */
-export const CLEAN_PATHS: readonly string[] = Object.values(PATH_OF_VIEW);
 
 /** "/perps/BTC" -> "#/perps/BTC", "/discover" -> "#/swings", "/giftcard?gift=x" -> "#/giftcard/x"; null when the path is not one of them. */
 export function pathHash(pathname: string, search = ''): string | null {

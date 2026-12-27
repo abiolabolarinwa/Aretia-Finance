@@ -14,7 +14,6 @@ import type { LiveUpdate } from '../../market/liveFields.js';
 import type { StreamHub } from './hub.js';
 
 // `trades:live` (owner 2026-12-26) is the "new trades were just saved" signal the Social page's Big trades listens for.
-export const TRADES_KEY = 'trades:live';
 export const KEY_PATTERN = /^(?:(solana|ethereum|base|bnb|polygon|robinhood):[A-Za-z0-9]{20,90}|trades:live)$/;
 const MAX_PUBLISH_BYTES = 2_000_000;
 const MAX_PUBLISH_ITEMS = 2_000;

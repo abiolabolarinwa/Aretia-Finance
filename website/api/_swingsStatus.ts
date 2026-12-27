@@ -24,7 +24,7 @@ export interface StatusEnv extends ProxyEnv {
    * SHA-256 hashes are sent to the page, so the first group is not published.
    */
   SWINGS_CANARY_WALLETS?: string;
-  /** Set to "on" to offer protected (Jito) sending for Solana swaps. Off unless set. */
+  /** Set to "off" to stop protected (Jito) sending for Solana swaps. On unless set. */
   SWINGS_PROTECTED_SUBMIT?: string;
 }
 
@@ -63,7 +63,7 @@ export function handleStatus(input: { method: string; origin: string | null; env
     analytics: env.PUBLIC_SWINGS_ANALYTICS === '1',
     aggregators: env.SWINGS_AGGREGATORS !== 'off',
     canary: canaryHashes(env.SWINGS_CANARY_WALLETS),
-    protectedSubmit: env.SWINGS_PROTECTED_SUBMIT === 'on',
+    protectedSubmit: env.SWINGS_PROTECTED_SUBMIT !== 'off',
   };
   return { status: 200, body: JSON.stringify(body), headers };
 }

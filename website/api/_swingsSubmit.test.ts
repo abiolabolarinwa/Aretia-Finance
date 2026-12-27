@@ -47,8 +47,8 @@ describe('protected submission relay', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ method: 'sendTransaction', params: [expect.any(String), { encoding: 'base64' }] });
   });
 
-  it('is off unless switched on, and only answers the Aretia origin', async () => {
-    const off = input({ env: {} as never });
+  it('can be switched off, and only answers the Aretia origin', async () => {
+    const off = input({ env: { SWINGS_PROTECTED_SUBMIT: 'off' } as never });
     expect((await handleSubmit(off)).status).toBe(503);
     expect(calls(off)).toBe(0);
     expect((await handleSubmit(input({ origin: 'https://evil.example' }))).status).toBe(403);
@@ -93,6 +93,19 @@ describe('protected submission relay', () => {
       throw new Error('network');
     }) as unknown as typeof fetch;
     for (const f of [down, nonsense, throws]) expect((await handleSubmit(input({ fetchImpl: f }))).status).toBe(502);
+  });
+
+  it('tries another of Jito\'s doors when one is busy, and says plainly when nothing was taken', async () => {
+    const busyOnce = vi.fn().mockResolvedValueOnce(new Response('{}', { status: 429 })).mockResolvedValue(new Response(JSON.stringify({ result: SIG }), { status: 200 }));
+    expect((await handleSubmit(input({ fetchImpl: busyOnce as unknown as typeof fetch }))).status).toBe(200);
+    expect(busyOnce).toHaveBeenCalledTimes(2);
+    const busy = (async () => new Response('{}', { status: 429 })) as unknown as typeof fetch;
+    expect((await handleSubmit(input({ fetchImpl: busy }))).status).toBe(422);
+    const no = (async () => new Response(JSON.stringify({ error: { code: -32602 } }), { status: 400 })) as unknown as typeof fetch;
+    expect((await handleSubmit(input({ fetchImpl: no }))).status).toBe(422);
+    // Unclear first, refused after: the first may have gone through.
+    const unclear = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue(new Response(JSON.stringify({ error: { code: -1 } }), { status: 400 }));
+    expect((await handleSubmit(input({ fetchImpl: unclear as unknown as typeof fetch }))).status).toBe(502);
   });
 
   it('is rate limited per caller and size limited', async () => {

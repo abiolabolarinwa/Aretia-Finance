@@ -191,6 +191,8 @@ export class DirectSolanaProvider implements DexProvider {
     const built = await this.buildPlain(web3, user, legs, o, blockhash);
     // Gas-free: a wallet with almost no SOL paying in USDC/USDT has Aretia pay the network fee, and pays it back in that coin (sponsor.ts).
     // Sells too (owner 2026-12-19): a token sold for USDC/USDT pays the fee back from what the sale gives, later in the same transaction.
+    // A gas-free trade is sent by Aretia's fee payer, the public way, so protected sending never becomes one.
+    if (o.tip) return built;
     const first = legs[0]?.tokenIn.address;
     const last = o.nativeOut ? undefined : legs[legs.length - 1]?.tokenOut.address;
     let mint = first;

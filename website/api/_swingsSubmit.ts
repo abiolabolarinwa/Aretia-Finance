@@ -4,10 +4,10 @@
  * It holds no key and cannot change the transaction: any change would break the user's signature. Before it
  * forwards anything it checks that the transaction is signed, small enough, and carries a tip to one of Jito's own
  * tip accounts paid by the signer and within the cap, so it cannot be used as a free relay or to move other funds.
- * Off unless SWINGS_PROTECTED_SUBMIT is "on". The transaction is never stored or logged.
+ * On unless SWINGS_PROTECTED_SUBMIT is "off". The transaction is never stored or logged.
  */
 import { isOriginAllowed, overLimit, type ProxyEnv } from './_rpcProxy.js';
-import { findTip, JITO_SEND_URL, MAX_TIP_LAMPORTS, MIN_TIP_LAMPORTS } from '../src/swings/solana/jito.js';
+import { findTip, JITO_SEND_URLS, MAX_TIP_LAMPORTS, MIN_TIP_LAMPORTS } from '../src/swings/solana/jito.js';
 
 export interface SubmitEnv extends ProxyEnv {
   SWINGS_PROTECTED_SUBMIT?: string;
@@ -40,7 +40,7 @@ export async function handleSubmit(input: SubmitInput): Promise<{ status: number
   if (input.method === 'OPTIONS') return { status: allowed ? 204 : 403, body: '', headers };
   if (input.method !== 'POST') return reply(405, 'method');
   if (!allowed) return reply(403, 'origin');
-  if (input.env.SWINGS_PROTECTED_SUBMIT !== 'on') return reply(503, 'not-enabled');
+  if (input.env.SWINGS_PROTECTED_SUBMIT === 'off') return reply(503, 'not-enabled');
   if (!(input.contentType ?? '').toLowerCase().includes('json')) return reply(415, 'content-type');
   if (new TextEncoder().encode(input.body).length > MAX_BODY) return reply(413, 'too-large');
   if (overLimit(`submit:${input.ip}`, input.now)) return reply(429, 'rate-limit');
@@ -69,13 +69,19 @@ export async function handleSubmit(input: SubmitInput): Promise<{ status: number
     return reply(400, 'transaction');
   }
 
-  try {
-    const res = await input.fetchImpl(JITO_SEND_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'sendTransaction', params: [b64, { encoding: 'base64' }] }) });
-    if (!res.ok) return reply(502, 'relay');
-    const out = (await res.json()) as { result?: unknown; error?: unknown };
-    if (typeof out.result !== 'string' || !SIGNATURE.test(out.result)) return reply(502, 'relay');
-    return reply(200, undefined, { signature: out.result });
-  } catch {
-    return reply(502, 'relay');
+  // 'relay' (502) means it may or may not have reached Jito; 'refused' (422) means every answer was a clear no, so nothing was sent.
+  let unsure = false;
+  for (const url of JITO_SEND_URLS) {
+    try {
+      const res = await input.fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'sendTransaction', params: [b64, { encoding: 'base64' }] }), signal: AbortSignal.timeout(4_000) });
+      if (res.status === 429) continue; // busy: not taken
+      const out = (await res.json()) as { result?: unknown; error?: unknown };
+      if (res.ok && typeof out.result === 'string' && SIGNATURE.test(out.result)) return reply(200, undefined, { signature: out.result });
+      if (res.status < 500 && out.error) return unsure ? reply(502, 'relay') : reply(422, 'refused');
+      unsure = true;
+    } catch {
+      unsure = true;
+    }
   }
+  return unsure ? reply(502, 'relay') : reply(422, 'refused');
 }

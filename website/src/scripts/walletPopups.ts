@@ -10,7 +10,7 @@ import { pickTrend, type TrendState } from '../swings/alerts/trendPop.js';
 import type { HlAccountClient, HlStream, PerpPosition } from '../swings/perps/hyperliquid.js';
 import { fetchIndexPage } from '../swings/market/pagedList.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
-import { hasShade, LIQ_ACTION_EVENT, serverAlertsHere, toShade } from './walletShade.js';
+import { hasShade, LIQ_ACTION_EVENT, liqWatch, serverAlertsHere, toShade } from './walletShade.js';
 
 export const LIQ_POP_KEY = 'aretia-pop-liquidation';
 export const TREND_POP_KEY = 'aretia-pop-trending';
@@ -319,6 +319,7 @@ export function watchLiquidation(o: { address: () => string | null; testnet: boo
       const acc = await o.client.account(a);
       if (acc) {
         positions = acc.positions;
+        liqWatch.at = Date.now();
         await follow(new Set(positions.filter((p) => p.liquidationPx !== null).map((p) => p.coin)));
         check();
       }

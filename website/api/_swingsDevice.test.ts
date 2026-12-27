@@ -91,6 +91,19 @@ describe('a phone with the app and no wallet', () => {
     expect(out).toMatchObject({ owners: 1, tokens: 4, sent: 1, failed: 0 });
     expect(f.find(SEND)[0]!.body).toMatchObject({ message: { token: PHONE, notification: { title: 'AAA ▲ +20.0%' } } });
   });
+  it('keeps the perps account it follows when the price alerts tidy up', async () => {
+    const owner = await deviceOwner(PHONE);
+    const f = fake([
+      [/GET .*notify_channels/, () => [{ id: 9, owner, kind: 'fcm', ref: PHONE, secret: null }]],
+      [/GET .*notify_state/, () => [{ owner, token_key: `perp:${FAV}`, baseline: 1 }, { owner, token_key: 'base:0xgone', baseline: 1 }]],
+      [/hyperliquid/, () => new Response('', { status: 500 })],
+    ]);
+    const out = JSON.parse((await handleAlertsRun(input({ fetchImpl: f.fetchImpl, method: 'GET', authorization: 'Bearer cron-secret' }))).body) as Record<string, number>;
+    expect(out).toMatchObject({ perpAccounts: 1, perpUnread: 1 });
+    const gone = f.find(/DELETE .*notify_state/).map((c) => c.url).join(' ');
+    expect(gone).toContain('base:0xgone');
+    expect(gone).not.toContain('perp:');
+  });
   it('says why a send failed', async () => {
     const owner = await deviceOwner(PHONE);
     const f = fake([

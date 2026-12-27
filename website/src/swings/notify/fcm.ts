@@ -93,6 +93,8 @@ export interface PhoneMessage {
   url: string;
   /** The token's picture (https), shown large on the right of the notification, as other trading apps do. */
   image?: string | null;
+  /** A liquidation warning: worth nothing once it is old, so a phone that was offline does not get it late; and the open app, which warns by itself, leaves it out. */
+  urgent?: boolean;
 }
 
 /**
@@ -112,10 +114,10 @@ export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, devic
       message: {
         token: deviceToken,
         notification: { title: m.title.slice(0, 120), body: m.body.slice(0, 240), ...(image ? { image } : {}) },
-        data: { url: m.url, ...(image ? { image } : {}) },
+        data: { url: m.url, ...(m.urgent ? { kind: 'liquidation' } : {}), ...(image ? { image } : {}) },
         // 'alerts' is the channel the app creates when phone alerts are turned on (walletAppPush.ts). The small icon is the
         // white Aretia mark (ic_stat_aretia) tinted blue; the token's picture shows on the right.
-        android: { priority: 'HIGH', notification: { channel_id: 'alerts', icon: 'ic_stat_aretia', default_sound: true, color: '#2563eb', ...(image ? { image } : {}) } },
+        android: { priority: 'HIGH', ...(m.urgent ? { ttl: '600s' } : {}), notification: { channel_id: 'alerts', icon: 'ic_stat_aretia', default_sound: true, color: '#2563eb', ...(image ? { image } : {}) } },
         apns: { payload: { aps: { sound: 'default', ...(image ? { 'mutable-content': 1 } : {}) } }, ...(image ? { fcm_options: { image } } : {}) },
       },
     }),

@@ -281,7 +281,7 @@ export function settingsPage(): HTMLElement {
   };
   page.append(
     section('Pop-ups', [
-      row('Liquidation warnings', 'A loud alarm and pop-up when a perps position is 1% and 0.5% from liquidation.', toggle(popOn(LIQ_POP_KEY), 'Liquidation warnings', () => setPopOn(LIQ_POP_KEY, !popOn(LIQ_POP_KEY)))),
+      row('Liquidation warnings', isNativeApp() ? 'An alarm at 1% and 0.5% from liquidation while Aretia is open, and a notification at 3% and 1% while it is closed.' : 'A loud alarm and pop-up when a perps position is 1% and 0.5% from liquidation.', toggle(popOn(LIQ_POP_KEY), 'Liquidation warnings', () => setPopOn(LIQ_POP_KEY, !popOn(LIQ_POP_KEY)))),
       row('Trending tokens', 'Now and then, a token rising sharply. At most one every few minutes.', toggle(popOn(TREND_POP_KEY), 'Trending tokens', () => setPopOn(TREND_POP_KEY, !popOn(TREND_POP_KEY)))),
     ]),
   );

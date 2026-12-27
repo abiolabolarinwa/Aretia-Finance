@@ -5,6 +5,8 @@
  */
 import { FAVOURITES_EVENT, FavouriteStore } from '../swings/account/favourites.js';
 import { MAX_DEVICE_FAVOURITES } from '../swings/notify/device.js';
+import { WATCHED_ADDRESS_KEY } from './walletPerpsFlag';
+import { LIQ_POP_KEY, popOn } from './walletPopups';
 import { canRegisterPhone, phonePermission, registerPhone } from './walletAppPush';
 
 const NOTIFY = '/api/swings-notify';
@@ -64,15 +66,30 @@ const watchlist = (): { chain: string; address: string; symbol: string }[] =>
   new FavouriteStore(typeof localStorage === 'undefined' ? null : localStorage).list().slice(0, MAX_DEVICE_FAVOURITES).map((f) => ({ chain: f.chain, address: f.address, symbol: f.symbol }));
 
 let token: string | null = null;
+let followed: () => string | null = () => null;
+
+/**
+ * The perps account the server should warn about, or null. A wallet that has not reconnected yet is not a wallet that was signed out: the
+ * last account stays watched until the person signs out (forgetPerpsAccount clears it) or turns liquidation warnings off.
+ */
+export function perpsToWatch(now: string | null, kept: string | null, on: boolean): string | null {
+  return on ? (now ?? kept)?.toLowerCase() ?? null : null;
+}
+
+/** Tells the server again at the next check, whatever was sent before (this phone has just been linked to a wallet, or unlinked). */
+export const resendDevice = (): void => put(SENT, null);
 
 async function send(force: boolean): Promise<void> {
   if (!token) return;
   const favourites = watchlist();
-  const what = `${token.slice(-24)}|${favourites.map((f) => `${f.chain}:${f.address}`).join(',')}`;
+  const seen = followed();
+  if (seen) put(WATCHED_ADDRESS_KEY, seen);
+  const perps = perpsToWatch(seen, get(WATCHED_ADDRESS_KEY), popOn(LIQ_POP_KEY));
+  const what = `${token.slice(-24)}|${favourites.map((f) => `${f.chain}:${f.address}`).join(',')}|${perps ?? ''}`;
   const last = get(SENT);
   const cut = last?.indexOf('|') ?? -1;
   if (!force && last && cut > 0 && Date.now() - Number(last.slice(0, cut)) < RESEND_MS && last.slice(cut + 1) === what) return;
-  const r = await post({ op: 'device-subscribe', token, favourites });
+  const r = await post({ op: 'device-subscribe', token, favourites, perps });
   // A phone already linked to a wallet keeps that wallet's alerts and settings; it is not told everything twice.
   markDevice(r.linked ? null : (r.id ?? null));
   put(SENT, `${Date.now()}|${what}`);
@@ -104,9 +121,18 @@ export function mayAutoRegister(s: { off: boolean; trying: boolean; permission: 
   return !s.off && !s.trying && (s.permission === 'granted' || s.permission === 'prompt');
 }
 
-/** Called once when the app starts. */
-export async function initDeviceAlerts(): Promise<void> {
+/** Called once when the app starts. `perps` gives the perps account being followed, or null. */
+export async function initDeviceAlerts(o: { perps?: () => string | null } = {}): Promise<void> {
   if (!canRegisterPhone()) return;
+  if (o.perps) followed = o.perps;
+  // A wallet connected, signed out, or the warnings switched: noticed here. Nothing is sent while nothing has changed.
+  let waitUntil = 0;
+  setInterval(() => {
+    if (get(OFF) !== null || Date.now() < waitUntil) return;
+    // One at a time, and a minute's rest after a failure.
+    waitUntil = Date.now() + 60_000;
+    void send(false).then(() => (waitUntil = 0), () => undefined);
+  }, 10_000);
   let timer: ReturnType<typeof setTimeout> | undefined;
   window.addEventListener(FAVOURITES_EVENT, () => {
     clearTimeout(timer);

@@ -22,6 +22,9 @@ const LIQ_ACTIONS = 'aretia-liq';
 /** Fired when a liquidation warning in the phone's notifications is tapped or one of its buttons pressed; walletPopups.ts opens the position. */
 export const LIQ_ACTION_EVENT = 'aretia:liq-action';
 
+/** When the open app last read the followed perps account (walletPopups.ts): while that is recent, it warns about liquidation itself. */
+export const liqWatch = { at: 0 };
+
 /** What a liquidation notification's tap or button asks for, or null. Pure. */
 export function liqAction(actionId: string | undefined, extra: Record<string, string> | undefined): { coin: string; act: 'adjust' | 'close' | 'open' } | null {
   const coin = extra?.liqCoin;

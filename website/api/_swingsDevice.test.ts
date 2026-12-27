@@ -38,7 +38,7 @@ function fake(routes: [RegExp, () => unknown][]) {
       const out = h();
       return out instanceof Response ? out : new Response(JSON.stringify(out), { status: 200 });
     }
-    if (c.url.includes('oauth2.googleapis.com')) return new Response('{"access_token":"t","expires_in":3600}', { status: 200 });
+    if (new URL(url).hostname === 'oauth2.googleapis.com') return new Response('{"access_token":"t","expires_in":3600}', { status: 200 });
     return new Response('[]', { status: 200 });
   }) as unknown as typeof fetch;
   return { fetchImpl, find: (re: RegExp) => calls.filter((c) => re.test(`${c.method} ${c.url}`)) };

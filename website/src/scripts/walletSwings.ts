@@ -97,7 +97,7 @@ import { HUB_TOKENS } from '../swings/dex/hubs.js';
 import { summarizeQuote } from '../swings/core/summary.js';
 import { knownSponsorTerms, sponsorTerms } from '../swings/solana/sponsor';
 import { setSheetVerb, mountSwapSheet, rateLabel, stageFor, type SheetModel } from './walletSwapSheet';
-import { assessMevExposure } from '../swings/core/mev.js';
+import { assessMevExposure, wantsPrivate } from '../swings/core/mev.js';
 import { normalizeTokenRef } from '../swings/core/token.js';
 import type { EvmWalletAdapter } from '../swings/chains/evmWallet.js';
 import { evmGasProblem, EvmSession, publicRead, readBalance, readErc20 } from '../swings/chains/evmSession.js';
@@ -579,8 +579,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     slippageTouched: loadSlippage(browserStorage()) !== null,
     /** Opened from a token's Markets page: the slippage worked out from how that token is behaving, and why (autoSlippage). */
     marketSlippage: null as { bps: number; reason: string | null } | null,
-    /** Solana only: send privately through Jito, with a small tip, to lower the chance of being sandwiched. */
-    protect: false,
+    /** Solana only: send privately through Jito, with a small tip. null: decided for each trade (only those bots are likely to target). */
+    protect: null as boolean | null,
     phase: 'idle' as Phase,
     quote: null as Quote | null,
     alternatives: [] as Quote[],
@@ -1076,15 +1076,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         amountIn,
         slippageBps: s.slippageBps,
         account: { chain, address },
-        ...(s.protect && chain === 'solana' && runtime.protectedSubmit ? { execution: { protect: true } } : {}),
+        ...(s.protect === true && canProtect() ? { execution: { protect: true } } : {}),
       });
       if (mySeq !== s.seq) return;
       // Protected sending only exists on Aretia's own Solana routes. Other providers' routes would go the normal way,
       // so while it is on they are not offered at all: it must never look protected when it is not.
-      const protectedOnly = s.protect && chain === 'solana' && runtime.protectedSubmit;
+      const protectedOnly = s.protect === true && canProtect();
       // Aretia Router is used whenever it has a route; Jupiter and 0x only as a backup.
       const routes = AretiaRouter.preferOwn(protectedOnly ? search.routes.filter((r) => r.providerId === 'aretia-sol') : search.routes);
-      const best = routes[0];
+      let best = routes[0];
+      // Not chosen by hand: a trade bots are likely to target goes privately by itself, when it is on Aretia's own route.
+      if (best && s.protect === null && best.providerId === 'aretia-sol' && canProtect() && wantsPrivate(s.slippageBps, best.priceImpactBps)) best = { ...best, request: { ...best.request, execution: { protect: true } } };
       if (!best) {
         if (silent && s.quote) return;
         s.failures = search.failures.map((f) => ({ text: `${providerLabel(f.providerId)}: ${f.message}`, answered: f.answered === true }));
@@ -1124,6 +1126,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       render();
     }
   }
+
+  /** Private sending is possible: Solana, switched on, and enough SOL to pay its own fee (a gas-free trade goes out through Aretia's fee payer). */
+  const canProtect = (): boolean => s.chain === 'solana' && runtime.protectedSubmit === true && s.gas.lamports !== null && s.gas.lamports >= SOLANA_GAS_MIN_LAMPORTS;
+  const isPrivate = (q: Quote): boolean => q.providerId === 'aretia-sol' && q.request.execution?.protect === true;
 
   /** Builds and checks the transaction for a price already read, so a click on Swap goes straight to the wallet. */
   async function prepareQuote(mySeq: number, quote: Quote, silent: boolean, alternatives: Quote[] = s.alternatives): Promise<void> {
@@ -1172,6 +1178,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     } catch (e) {
       if (mySeq !== s.seq) return;
       if (silent && s.prepared) return;
+      // Private sending was Aretia's choice and this route could not be built with it: built the normal way, and the screen says so.
+      if (s.protect === null && isPrivate(quote)) {
+        const plain: Quote = { ...quote, request: { ...quote.request, execution: undefined } };
+        s.quote = plain;
+        return prepareQuote(mySeq, plain, silent, alternatives);
+      }
       // The route could not be built: the next one is tried at once when it pays no less, so the person never has to pick a
       // backup by hand. A route that pays less is still only offered, never used automatically.
       const next = alternatives[0];
@@ -2032,14 +2044,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const info = CHAINS[quote.request.chain];
     const fmt = (raw: bigint, d: number) => shortAmount(fromSmallestUnit(raw, d));
     const impactBps = s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000);
-    const mev = assessMevExposure(quote.request.slippageBps, impactBps);
+    const mev = assessMevExposure(quote.request.slippageBps, impactBps, isPrivate(quote));
     const rows: [string, string][] = [
       ['You pay', `${fmt(sum.swap.amountIn + sum.aretiaFee.amount, from.decimals)} ${from.symbol}`],
       ['You receive (expected)', `${fmt(sum.swap.expectedOut, to.decimals)} ${to.symbol}`],
       ['Minimum you will receive', `${fmt(sum.swap.minOut, to.decimals)} ${to.symbol}`],
       ['Slippage allowed', `${(quote.request.slippageBps / 100).toFixed(2)}%`],
       ['Price impact (your trade size)', impactBps === null ? 'Not available' : `${(impactBps / 100).toFixed(2)}%`],
-      ['Sandwich exposure', mev.level],
+      ['Sandwich exposure', isPrivate(quote) ? 'lowered: sent privately' : mev.level],
       ['Route', sum.swap.route.join(' + ') || 'Not reported'],
       ['Network fee', sum.network ? `About ${fmt(sum.network.amount, info.nativeDecimals)} ${info.nativeSymbol}` : gasFreeFeeCoin() ? `Paid by Aretia, taken back in ${gasFreeFeeCoin()!.symbol}; no SOL needed` : `Paid in ${info.nativeSymbol}; shown by your wallet before you sign`],
       ['DEX / provider fee', sum.provider ? 'Included' : 'Included in the quoted price'],
@@ -2206,7 +2218,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       });
       card.append(el('p', { class: 'wapp__allin', text: all.text }));
       if (all.warn) card.append(banner('warn', all.warn));
-      // A trade bots could sandwich is said in the main view, not only in Details.
+      // A trade bots could sandwich is said in the main view, not only in Details; so is one sent privately because of it.
+      else if (isPrivate(s.quote)) card.append(banner('info', 'This trade is sent privately, so bots are less likely to trade against it.'));
       else if (assessMevExposure(s.quote.request.slippageBps, s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000)).level === 'high') card.append(banner('warn', 'Bots could take part of this trade (high sandwich risk). A smaller amount or lower slippage protects you.'));
     }
     if (ready && s.quote?.notes) for (const n of s.quote.notes) card.append(banner('info', n));
@@ -2311,17 +2324,17 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     if (!s.slippageTouched && s.marketSlippage?.reason && s.slippageBps === s.marketSlippage.bps) {
       more.append(el('p', { class: 'wapp__fine', text: `Set to ${s.marketSlippage.bps / 100}% for you because this is ${s.marketSlippage.reason}. Choose another to change it.` }));
     }
-    if (s.chain === 'solana' && runtime.protectedSubmit) {
+    if (canProtect()) {
       const label = el('label', { class: 'wapp__fine' });
       const box = el('input', { attrs: { type: 'checkbox' } });
-      box.checked = s.protect;
+      box.checked = s.protect ?? (s.quote !== null && isPrivate(s.quote));
       box.addEventListener('change', () => {
         s.protect = box.checked;
         resetQuote();
         render();
         scheduleAuto();
       });
-      label.append(box, el('span', { text: ' Protected sending (Jito): sent privately, with a tip of about 0.00001 SOL, to lower the chance of being sandwiched. Not a guarantee.' }));
+      label.append(box, el('span', { text: ' Send privately (through Jito): bots are less likely to trade against you. It adds about 0.00001 SOL and is not a guarantee. It turns on by itself for trades bots often target.' }));
       more.append(label);
     }
     for (const f of s.failures) more.append(el('p', { class: 'wapp__fine', text: f.text.startsWith('Preparing: ') ? f.text : f.answered ? `${f.text}${s.quote ? ' Other routes were used.' : ''}` : `A provider did not answer (${f.text}).${s.quote ? ' Other routes were used.' : ''}` }));
@@ -2334,7 +2347,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         for (const alt of s.alternatives) others.append(el('p', { class: 'wapp__fine', text: `${providerLabel(alt.providerId)}: ${fromSmallestUnit(alt.expectedOut, s.to!.decimals)} ${s.to!.symbol}` }));
         more.append(others);
       }
-      const mev = assessMevExposure(q.request.slippageBps, s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000));
+      const mev = assessMevExposure(q.request.slippageBps, s.sizeImpact === null ? null : Math.round(s.sizeImpact * 10_000), isPrivate(q));
       if (mev.level !== 'low') more.append(banner('warn', mev.note));
       if (s.prepared) for (const w of s.prepared.simulation.warnings) more.append(banner('info', w));
       for (const n of summarizeQuote(q).notes) if (!n.startsWith('No Aretia fee')) more.append(el('p', { class: 'wapp__fine', text: n }));

@@ -10,7 +10,7 @@
  *  - the tip is a plain SOL transfer to one of Jito's published tip accounts, capped here;
  *  - the user's signed transaction passes through Aretia's server on its way to Jito (it holds no key and cannot
  *    change the transaction: any change would break the user's signature);
- *  - it is optional and off by default. If protected sending fails, the swap is NOT sent the public way instead:
+ *  - trades bots are likely to target use it by themselves, and the person can turn it on or off. If protected sending fails, the swap is NOT sent the public way instead:
  *    that would quietly defeat what the user asked for.
  */
 import type * as Web3 from '@solana/web3.js';
@@ -35,6 +35,8 @@ export const MAX_TIP_LAMPORTS = 1_000_000;
 export const DEFAULT_TIP_LAMPORTS = 10_000;
 /** Where the signed transaction is sent. `bundleOnly` keeps it out of the public transaction path. */
 export const JITO_SEND_URL = 'https://mainnet.block-engine.jito.wtf/api/v1/transactions?bundleOnly=true';
+/** Jito's own doors, tried in turn when one is busy. The same signed bytes can land only once, whichever door they go through. */
+export const JITO_SEND_URLS: readonly string[] = [JITO_SEND_URL, ...['ny', 'frankfurt', 'amsterdam'].map((r) => JITO_SEND_URL.replace('//mainnet', `//${r}.mainnet`))];
 
 const SYSTEM_PROGRAM = '11111111111111111111111111111111';
 

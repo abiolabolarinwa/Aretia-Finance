@@ -14,6 +14,7 @@
  * Data leaving the page: the token pair, amount and wallet address go to Jupiter (quote and swap
  * build) and to Aretia's RPC proxy.
  */
+import { base58Encode } from './solanaWcCore';
 import type * as Web3 from '@solana/web3.js';
 import { fetchAccount, loadWeb3, rpcCall } from './walletSend';
 import { readU32, readU64, sendSponsored, shouldSponsor, SOL_OUT, solChargeInstruction, withU64 } from '../swings/solana/sponsor.js';
@@ -503,8 +504,10 @@ interface SigningContext {
  * Signed swaps that went out through the public path, kept so a swap the network has not picked up can be sent again.
  * Sending the same signed bytes twice is harmless: the signature is the same, so it can land only once.
  */
-const SENT = new Map<string, { wire: string; at: number; lastResend: number }>();
+const SENT = new Map<string, { wire: string; at: number; lastResend: number; protectedOnly?: boolean }>();
 const RESEND_EVERY_MS = 2_000;
+/** Jito takes about one request a second from each server, so protected swaps are repeated less often. */
+const PROTECTED_RESEND_MS = 5_000;
 
 /**
  * Sends a swap again if it was submitted here, is still unconfirmed and was last sent over 2 seconds ago. The caller polls the status
@@ -512,9 +515,11 @@ const RESEND_EVERY_MS = 2_000;
  */
 export async function resendSwap(signature: string, now: number = Date.now()): Promise<boolean> {
   const sent = SENT.get(signature);
-  if (!sent || now - sent.lastResend < RESEND_EVERY_MS) return false;
+  if (!sent || now - sent.lastResend < (sent.protectedOnly ? PROTECTED_RESEND_MS : RESEND_EVERY_MS)) return false;
   sent.lastResend = now;
   try {
+    // A protected swap is only ever repeated the protected way.
+    if (sent.protectedOnly) return (await postProtected(sent.wire)).ok;
     // Preflight is skipped: the first send already passed it, and a second one would only add delay.
     await rpcCall<string>('sendTransaction', [sent.wire, { encoding: 'base64', skipPreflight: true, maxRetries: 0 }]);
     return true;
@@ -528,6 +533,27 @@ export function forgetSwap(signature: string): void {
   SENT.delete(signature);
 }
 
+const postProtected = (wire: string): Promise<Response> => fetch('/api/swings-submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: wire }) });
+
+/**
+ * Sends a signed swap through Aretia's relay to Jito. A clear no throws, and nothing was sent. An unclear end (the connection dropped,
+ * the relay did not hear back) does not: the swap may be on its way, so its own signature is returned and it is followed like any other,
+ * instead of telling the person to try again and risking a second trade.
+ */
+export async function submitProtected(signedBytes: Uint8Array): Promise<string> {
+  const wire = toBase64(signedBytes);
+  // The first signature is the transaction's id: one count byte, then 64 bytes.
+  const signature = base58Encode(signedBytes.slice(1, 65));
+  const res = await postProtected(wire).catch(() => null);
+  // 5xx other than 503 (switched off) is unclear; everything else that is not a yes is a clear no.
+  if (res && !res.ok && (res.status < 500 || res.status === 503)) {
+    throw new Error('Protected sending failed, so nothing was sent. Try again, or turn protected sending off to send it the normal way.');
+  }
+  const now = Date.now();
+  SENT.set(signature, { wire, at: now, lastResend: now, protectedOnly: true });
+  return signature;
+}
+
 /** Asks the connected wallet to sign, checks it returned the same transaction, and submits it. Returns the signature. */
 export async function signAndSubmitSwap(plan: SwapPlan, opts: { protectedSubmit?: boolean } = {}): Promise<string> {
   const ctx = window.AretiaWallet?.getWalletContextState() as SigningContext | undefined;
@@ -538,20 +564,8 @@ export async function signAndSubmitSwap(plan: SwapPlan, opts: { protectedSubmit?
   if (!checked.ok) throw new Error(`The wallet returned a different transaction from the one shown (${checked.reason}). Nothing was sent.`);
   // Gas-free swaps go through Aretia's server, which checks them again and adds the fee payer's signature.
   if (plan.sponsored) return sendSponsored(signed.serialize());
-  if (opts.protectedSubmit) {
-    // Protected sending goes through Aretia's relay to Jito. If it cannot, nothing is sent the public way instead:
-    // that would quietly defeat what the user asked for.
-    const stop = 'Protected sending failed, so nothing was sent. Try again, or turn protected sending off to send it the normal way.';
-    let res: Response;
-    try {
-      res = await fetch('/api/swings-submit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ transaction: toBase64(signed.serialize()) }) });
-    } catch {
-      throw new Error(stop);
-    }
-    const out = (await res.json().catch(() => null)) as { signature?: unknown } | null;
-    if (!res.ok || typeof out?.signature !== 'string') throw new Error(stop);
-    return out.signature;
-  }
+  // Protected sending goes through Aretia's relay to Jito, and is never sent the public way instead: that would quietly defeat it.
+  if (opts.protectedSubmit) return submitProtected(signed.serialize());
   const wire = toBase64(signed.serialize());
   const signature = await rpcCall<string>('sendTransaction', [wire, { encoding: 'base64', skipPreflight: false, preflightCommitment: 'confirmed', maxRetries: 3 }]);
   const now = Date.now();

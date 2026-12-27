@@ -1,13 +1,13 @@
 import { resolveEndpoint } from '../../api/_cfLocal';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ago, chartPlan, launchStats, tokenHref } from './walletLaunchBox';
+import { ago, launchStats, tokenHref } from './walletLaunchBox';
 import { verifiedChecker } from './launchBoxVerified';
 
 describe('Launch Box page', () => {
-  it('links each row to the public token page', () => {
-    expect(tokenHref({ chain: 'bnb', address: '0xABCDEF0000000000000000000000000000000001' })).toBe('/token#/bnb/0xabcdef0000000000000000000000000000000001');
-    expect(tokenHref({ chain: 'solana', address: 'AbCd1234' })).toBe('/token#/solana/AbCd1234');
+  it('links each row to the token page Discover opens, never to the retired /token page', () => {
+    expect(tokenHref({ chain: 'bnb', address: '0xABCDEF0000000000000000000000000000000001' })).toBe('#/swings/bnb/0xabcdef0000000000000000000000000000000001');
+    expect(tokenHref({ chain: 'solana', address: 'AbCd1234' })).toBe('#/swings/solana/AbCd1234');
   });
 
   it('says how old data is in plain words', () => {
@@ -68,22 +68,10 @@ describe('the headline numbers', () => {
   });
 });
 
-describe('the chart beside the list', () => {
-  it('charts a token that has a pool, by its pool address', () => {
-    expect(chartPlan({ pool: { dex: 'raydium', address: 'PoolAddr', url: 'https://x' }, curve: null })).toEqual({ kind: 'pool', pool: 'PoolAddr' });
+describe('the list on its own', () => {
+  it('draws no chart of its own: a token opens on its page', () => {
+    const src = readFileSync(new URL('./walletLaunchBox.ts', import.meta.url), 'utf8');
+    expect(src).not.toContain('mountTvChart');
+    expect(src).not.toContain('wapp-lb__chart');
   });
-  it('says plainly why a token on a curve, or with no market, has no chart', () => {
-    const onCurve = chartPlan({ pool: null, curve: { status: 'trading', progressPct: 12 } });
-    expect(onCurve.kind).toBe('none');
-    expect(onCurve.kind === 'none' && onCurve.why).toContain('Aretia Curve');
-    const none = chartPlan({ pool: null, curve: null });
-    expect(none.kind === 'none' && none.why).toContain('no trading pool');
-  });
-  it('lays the list out full width with the chart of the chosen token under it', () => {
-    const page = readFileSync(new URL('../pages/wallet/index.astro', import.meta.url), 'utf8');
-    expect(page).toContain('.wapp-lb__split');
-    expect(page).toMatch(/\.wapp-lb__split \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/);
-    expect(page).not.toMatch(/\.wapp-lb__split \{ grid-template-columns: minmax\(0, 1\.15fr\)/);
-  });
-
 });

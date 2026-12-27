@@ -13,6 +13,7 @@ interface Listener {
   remove(): Promise<void> | void;
 }
 interface PushPlugin {
+  checkPermissions?(): Promise<{ receive: string }>;
   requestPermissions(): Promise<{ receive: string }>;
   register(): Promise<void>;
   unregister?(): Promise<void>;
@@ -30,6 +31,15 @@ const plugin = (): PushPlugin | null => (isNativeApp() ? (window as unknown as {
 
 /** Whether this is the app with its push plugin (an older app build has no plugin). */
 export const canRegisterPhone = (): boolean => plugin() !== null;
+
+/** What the person has said about notifications ("granted", "prompt" when never asked, "denied"...), or null when it cannot be read. */
+export async function phonePermission(): Promise<string | null> {
+  try {
+    return (await Promise.resolve(plugin()?.checkPermissions?.()))?.receive ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Only a path on this site is opened from a notification. Pure. */
 export function safeAlertPath(url: unknown): string | null {

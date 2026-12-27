@@ -10,7 +10,7 @@ import { pickTrend, type TrendState } from '../swings/alerts/trendPop.js';
 import type { HlAccountClient, HlStream, PerpPosition } from '../swings/perps/hyperliquid.js';
 import { fetchIndexPage } from '../swings/market/pagedList.js';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications.js';
-import { hasShade, LIQ_ACTION_EVENT, toShade } from './walletShade.js';
+import { hasShade, LIQ_ACTION_EVENT, serverAlertsHere, toShade } from './walletShade.js';
 
 export const LIQ_POP_KEY = 'aretia-pop-liquidation';
 export const TREND_POP_KEY = 'aretia-pop-trending';
@@ -342,6 +342,8 @@ const TREND_STATE_KEY = 'aretia-trend-pop';
 export function watchTrending(o: { paused?: () => boolean } = {}): () => void {
   const tick = async (): Promise<void> => {
     if (!popOn(TREND_POP_KEY) || document.visibilityState === 'hidden' || o.paused?.()) return;
+    // In the app, a phone the server alerts gets its trending tokens from there, open or closed: one source, not two.
+    if (hasShade() && serverAlertsHere()) return;
     let prev: TrendState | null;
     try {
       prev = JSON.parse(localStorage.getItem(TREND_STATE_KEY) ?? 'null') as TrendState | null;

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rememberView, sidebarItemFor, tokenOpenMode, viewToResume } from './walletNav';
+import { holdEarlyTokenClicks, OPEN_TOKEN_EVENT, rememberView, sidebarItemFor, tokenOpenMode, viewToResume } from './walletNav';
 
 describe('sidebarItemFor', () => {
   it('keeps Markets marked while the Swap page is open', () => {
@@ -28,9 +28,9 @@ describe('tokenOpenMode', () => {
     expect(tokenOpenMode('#/swap')).toBe('swap-page');
   });
 
-  it('goes to the Swap page from any other page', () => {
-    for (const hash of ['#/dashboard', '#/send', '#/activity', '#/shield', '', '#/unknown']) {
-      expect(tokenOpenMode(hash)).toBe('go-to-swap');
+  it('opens the Discover token page from any other page, so the chart is the same from Social as from Discover', () => {
+    for (const hash of ['#/social', '#/search', '#/launch', '#/dashboard', '#/send', '#/activity', '#/shield', '', '#/unknown']) {
+      expect(tokenOpenMode(hash)).toBe('go-to-discover');
     }
   });
 });
@@ -69,5 +69,27 @@ describe('opening the wallet where the person left off', () => {
     rememberView(s, 'dashboard');
     expect(seen).toEqual(['swings', '']);
     expect(() => rememberView({ getItem: () => null, setItem: () => { throw new Error('blocked'); } }, 'send')).not.toThrow();
+  });
+});
+
+describe('a token clicked before the swap code has loaded', () => {
+  it('opens once it has, and only the last one clicked', async () => {
+    const target = new EventTarget();
+    let api = false;
+    let arrive = (): void => undefined;
+    const arrived = new Promise<void>((r) => (arrive = r));
+    const opened: unknown[] = [];
+    holdEarlyTokenClicks(target, () => api, () => arrived);
+    const click = (detail: string): void => void target.dispatchEvent(new CustomEvent(OPEN_TOKEN_EVENT, { detail }));
+    click('A');
+    click('B');
+    target.addEventListener(OPEN_TOKEN_EVENT, (e) => opened.push((e as CustomEvent).detail));
+    api = true;
+    arrive();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(opened).toEqual(['B']);
+    click('C');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(opened).toEqual(['B', 'C']);
   });
 });

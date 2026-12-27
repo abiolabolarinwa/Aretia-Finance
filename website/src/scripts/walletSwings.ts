@@ -16,7 +16,7 @@ import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletR
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
-import { clearTokenOrigin, tokenOrigin } from './walletRoute.js';
+import { clearTokenOrigin, openTokenFrom, tokenOrigin } from './walletRoute.js';
 import { keptLaunch } from './launchRows.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
@@ -4128,8 +4128,23 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       },
       /** A token from a notification: its details and chart open in the panel, or as the token page on a narrow screen. */
-      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>): Promise<void> {
-        let got = await rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
+      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>, clicked = false): Promise<void> {
+        const reading = rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
+        const bare = (): MarketRow => ({ chain: t.chain, address: t.address, symbol: t.symbol, quoteSymbol: '', name: t.name, icon: t.icon, decimals: null, pool: '', priceUsd: null, capUsd: null, ageMs: null, txns24h: null, volume24hUsd: null, traders24h: null, change: { m5: null, h1: null, h6: null, h24: null }, liquidityUsd: null, risk: null, fresh: false });
+        // Clicked on another page, which already named it: the page opens at once, and the figures the swap card's slippage needs follow.
+        if (clicked && t.symbol) {
+          // After onShow has finished choosing its tab: that takes the swap card back out of any token page.
+          await Promise.resolve();
+          const row = bare();
+          if (isMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', walletTokenPath(row.chain, row.address));
+          pick(row);
+          const full = (await reading)[0];
+          if (!full) return;
+          Object.assign(row, { liquidityUsd: full.liquidityUsd, ageMs: full.ageMs, change: full.change, decimals: full.decimals, priceUsd: full.priceUsd });
+          retuneSlippage(row);
+          return;
+        }
+        let got = await reading;
         // Opened from an address alone: the pool's row names the token; only when it cannot is the name looked up elsewhere.
         if (nameOf && !got[0]?.symbol) {
           const n = await nameOf().catch(() => undefined);
@@ -4138,7 +4153,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
           got = got.map((r) => ({ ...r, symbol: t.symbol, name: r.name || t.name, icon: r.icon ?? t.icon }));
         }
         // A token the market service has no pool for still opens, with what is known and dashes for the rest.
-        const row: MarketRow = got[0] ?? { chain: t.chain, address: t.address, symbol: t.symbol, quoteSymbol: '', name: t.name, icon: t.icon, decimals: null, pool: '', priceUsd: null, capUsd: null, ageMs: null, txns24h: null, volume24hUsd: null, traders24h: null, change: { m5: null, h1: null, h6: null, h24: null }, liquidityUsd: null, risk: null, fresh: false };
+        const row: MarketRow = got[0] ?? bare();
         const [rated] = applyRatings([row], await fetchRatings([row]).catch(() => []));
         const shown = rateRows([rated ?? row])[0]!;
         if (!favPage && isMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', walletTokenPath(shown.chain, shown.address));
@@ -4407,6 +4422,15 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       unmountSwap: releaseSwap,
     });
   }
+  const slippageFor = (r: MarketRow): ReturnType<typeof autoSlippage> => autoSlippage({ liquidityUsd: r.liquidityUsd, ageMs: r.ageMs, change5mPct: r.change.m5 ?? null, change1hPct: r.change.h1 ?? null });
+  /** The token's figures arrived after its page opened: the suggested slippage follows them, unless the person chose one or moved on. */
+  function retuneSlippage(r: MarketRow): void {
+    // Only before a price has been asked for: a quote on screen, or a trade under way, keeps the slippage it was made with.
+    if (!swapEmbedded || embedToken !== r.address || s.chain !== r.chain || s.phase !== 'idle') return;
+    s.marketSlippage = slippageFor(r);
+    if (!s.slippageTouched) s.slippageBps = s.marketSlippage.bps;
+    render();
+  }
   /** Puts the swap card into a token page. 'sell' has the token on the paying side instead (the token page's Sell button). */
   function embedSwap(host: HTMLElement, r: MarketRow, rec: { logo?: string | null; decimals?: number | null } | undefined, side: 'buy' | 'sell' = 'buy'): void {
     closeSwapDialog();
@@ -4421,7 +4445,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     swapPanel.hidden = false;
     selectChain(r.chain);
     // The slippage this token needs, from its pool and how it is moving, unless the person has chosen one already.
-    s.marketSlippage = autoSlippage({ liquidityUsd: r.liquidityUsd, ageMs: r.ageMs, change5mPct: r.change.m5 ?? null, change1hPct: r.change.h1 ?? null });
+    s.marketSlippage = slippageFor(r);
     // Market rows often carry no decimals; pick() reads them from the chain, so the placeholder is never used.
     const chosen = pick('to', { mint: r.address, symbol: r.symbol, name: r.name, decimals: r.decimals ?? rec?.decimals ?? 0, icon: r.icon ?? rec?.logo ?? null, verified: null }, r.chain);
     // Selling: once the token is chosen, the two sides are switched as the card's own switch button does.
@@ -4562,9 +4586,12 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     const t = (e as CustomEvent<SearchHit>).detail;
     void (async () => {
       const mode = tokenOpenMode(hashNow());
-      if (mode === 'go-to-swap') {
-        location.hash = '#/swap';
-        await new Promise<void>((r) => window.addEventListener('hashchange', () => r(), { once: true }));
+      // From any other page (Social, Search, Launch) it opens the same Discover page, through its own address, so the chart is the same everywhere.
+      if (mode === 'go-to-discover') {
+        openedElsewhere = { key: `${t.chain}:${t.address}`.toLowerCase(), hit: t };
+        marketLinkHandled = '';
+        openTokenFrom(t.chain, t.address, hashNow());
+        return;
       }
       // From Markets or Favourites a chosen token opens as the whole page, its chart with the swap beside it; on the Swap page the swap is already in place.
       if (mode === 'markets-dialog') {
@@ -4600,6 +4627,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   let linkHandled = '';
   let marketLinkHandled = '';
+  /** What is known of the token just clicked on another page. Read once by openLinkedMarket. */
+  let openedElsewhere: { key: string; hit: SearchHit } | null = null;
   /** Opens the swap for a token named only by chain and address: name and symbol from the search indexes, else from the chain. */
   async function openLinkedToken(chain: ChainId, address: string): Promise<void> {
     if (!runtime.loaded) await loadRuntime();
@@ -4620,6 +4649,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       markets.showRow(launched);
       return releaseQuiet();
     }
+    const known = openedElsewhere?.key === `${chain}:${address}`.toLowerCase() ? openedElsewhere.hit : null;
+    openedElsewhere = null;
     if (!runtime.loaded) await loadRuntime();
     const same = (a: string): boolean => (chain === 'solana' ? a === address : a.toLowerCase() === address);
     // The pool's own row names the token; the wider search (Aretia's list, then the chain) runs only when it cannot.
@@ -4627,7 +4658,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const hit = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
       return hit ?? (await lookupAddress(address)).find((h) => h.chain === chain);
     };
-    await markets.showToken({ chain, address, symbol: '', name: '', icon: null }, nameOf).finally(() => releaseQuiet());
+    await markets.showToken({ chain, address, symbol: known?.symbol ?? '', name: known?.name ?? '', icon: known?.icon ?? null }, known?.symbol ? undefined : nameOf, !!known).finally(() => releaseQuiet());
   }
 
   return {

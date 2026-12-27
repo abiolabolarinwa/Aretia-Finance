@@ -29,7 +29,7 @@ describe('token page address scheme', () => {
     expect(parseSwapHash('#/swap')).toBeNull();
     expect(parseSwapHash('#/swap/solana/x')).toBeNull();
     expect(tokenOpenMode(swapHash('solana', MINT))).toBe('swap-page');
-    expect(tokenOpenMode('#/launch')).toBe('go-to-swap');
+    expect(tokenOpenMode('#/launch')).toBe('go-to-discover');
   });
   it('shortens', () => expect(shortAddress(MINT)).toBe('So1111…1112'));
 });

@@ -54,7 +54,7 @@ import { SHOW_MARKET_EVENT, timeAgo } from './walletNotifications';
 import { listSkeleton } from '../lib/loader';
 import { guardRecipient } from '../swings/shield/guard';
 import { sendConfirmDisabled, sendRecipientGuard } from './walletSendGuard';
-import { rememberView, sidebarItemFor, viewToResume } from './walletNav';
+import { holdEarlyTokenClicks, rememberView, sidebarItemFor, viewToResume } from './walletNav';
 import { checkSendInput, sendAssetLabel, explainSendError } from './walletSendInput';
 import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances, parseTokenAccountsResult, portfolioTotal, priceWithLiquidity, splitByPrice, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, type DexPricePair, type RawBalance } from './walletHoldings';
 import { majorsOf } from '../swings/charts/pool.js';
@@ -632,6 +632,7 @@ export function initWalletApp(): void {
     if (address) api.onWalletChange();
     return api;
   });
+  holdEarlyTokenClicks(window, () => swingsLoad.get() !== null, () => swingsLoad.run(() => undefined));
   const swings = {
     onShow: (v: 'swings' | 'swap' | 'favourites') => void swingsLoad.run((a) => a.onShow(v)),
     onPayShow: () => void swingsLoad.run((a) => a.onPayShow()),

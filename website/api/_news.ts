@@ -10,12 +10,14 @@ export interface NewsItem {
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** The character a numeric entity stands for; nothing for a number that is no character, so one bad headline does not lose the feed. */
+const char = (code: number): string => (code <= 0x10ffff ? String.fromCodePoint(code) : '');
 function decode(s: string): string {
   return s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/<[^>]+>/g, '')
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n: string) => char(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => char(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, n: string) => ENTITIES[n.toLowerCase()] ?? m)
     .replace(/\s+/g, ' ')
     .trim();

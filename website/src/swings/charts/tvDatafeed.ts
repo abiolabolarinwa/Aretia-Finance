@@ -228,12 +228,18 @@ export function sideFromMeta(body: unknown, target: string | undefined, asked: '
   return other === t ? (asked === 'base' ? 'quote' : 'base') : asked;
 }
 
+/** A time in seconds as a date, or null for one no calendar has (formatting such a date throws). */
+const dateOf = (seconds: unknown): Date | null => {
+  const d = new Date(typeof seconds === 'number' ? seconds * 1000 : Number.NaN);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
 export function metaFromBody(body: unknown, fallback: CandleSource): CandleMeta {
   const meta = metaOf(body, fallback);
   // A quiet market: the index sent its last trades before the window asked for, and says when the last one was.
-  const last = (body as { lastTradeAt?: unknown } | null)?.lastTradeAt;
-  if (typeof last !== 'number' || !Number.isFinite(last)) return meta;
-  const when = new Date(last * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const last = dateOf((body as { lastTradeAt?: unknown } | null)?.lastTradeAt);
+  if (!last) return meta;
+  const when = last.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   return { ...meta, note: `No trades since ${when}: the chart shows the last ones.${meta.note ? ` ${meta.note}` : ''}` };
 }
 
@@ -241,8 +247,9 @@ function metaOf(body: unknown, fallback: CandleSource): CandleMeta {
   const b = body as { source?: unknown; unit?: unknown; reference?: { label?: unknown; price?: unknown; at?: unknown } } | null;
   const source: CandleSource = b?.source === 'aretia-index' || b?.source === 'geckoterminal' || b?.source === 'geckoterminal-stale' ? b.source : fallback;
   const ref = b?.reference;
-  if (source === 'aretia-index' && b?.unit === 'usd-converted' && typeof ref?.label === 'string' && typeof ref.price === 'number' && Number.isFinite(ref.price) && typeof ref.at === 'number' && Number.isFinite(ref.at)) {
-    const at = new Date(ref.at * 1000).toISOString().slice(11, 16);
+  const refAt = dateOf(ref?.at);
+  if (source === 'aretia-index' && b?.unit === 'usd-converted' && typeof ref?.label === 'string' && typeof ref.price === 'number' && Number.isFinite(ref.price) && refAt) {
+    const at = refAt.toISOString().slice(11, 16);
     const label = ref.label.slice(0, 40);
     return { source, note: `Aretia's market index. Dollar prices are converted from the pool's quote coin with the ${label} pool's price at the time of each candle (latest reference $${ref.price.toPrecision(5)} at ${at} UTC).` };
   }

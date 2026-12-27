@@ -59,7 +59,7 @@ export async function signedAssertion(sa: ServiceAccount, now: number): Promise<
 let cached: { email: string; token: string; until: number } | null = null;
 
 /** An access token for sending, reused until five minutes before it runs out. */
-export async function accessToken(sa: ServiceAccount, fetchImpl: typeof fetch, now: number): Promise<string | null> {
+export async function accessToken(sa: ServiceAccount, fetchImpl: typeof fetch, now: number, why?: (reason: string) => void): Promise<string | null> {
   if (cached && cached.email === sa.clientEmail && cached.until > now) return cached.token;
   const assertion = await signedAssertion(sa, now);
   const res = await fetchImpl(TOKEN_URL, {
@@ -67,12 +67,19 @@ export async function accessToken(sa: ServiceAccount, fetchImpl: typeof fetch, n
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${assertion}`,
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: unknown } | null;
+    why?.(`google-sign-in ${res.status} ${reasonCode(err?.error)}`.trim());
+    return null;
+  }
   const body = (await res.json().catch(() => null)) as { access_token?: string; expires_in?: number } | null;
   if (!body?.access_token) return null;
   cached = { email: sa.clientEmail, token: body.access_token, until: now + Math.max(60, (body.expires_in ?? 3600) - 300) * 1000 };
   return body.access_token;
 }
+
+/** Only a short code such as SENDER_ID_MISMATCH or invalid_grant is ever passed on, never text an outside service wrote. Pure. */
+export const reasonCode = (v: unknown): string => (typeof v === 'string' && /^[A-Za-z_]{3,40}$/.test(v) ? v : '');
 
 /** Test seam: forget the access token. */
 export function forgetAccessToken(): void {
@@ -92,8 +99,8 @@ export interface PhoneMessage {
  * Sends one notification. Returns the HTTP status, with 404 also meaning "this phone is no longer registered" (Firebase answers
  * UNREGISTERED or an invalid token that way), so the caller can forget it.
  */
-export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, deviceToken: string, m: PhoneMessage, now: number): Promise<number> {
-  const token = await accessToken(sa, fetchImpl, now);
+export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, deviceToken: string, m: PhoneMessage, now: number, why?: (reason: string) => void): Promise<number> {
+  const token = await accessToken(sa, fetchImpl, now, why);
   if (!token) return 401;
   const image = notificationImage(m.image);
   const res = await fetchImpl(`https://fcm.googleapis.com/v1/projects/${sa.projectId}/messages:send`, {
@@ -111,10 +118,11 @@ export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, devic
       },
     }),
   });
-  if (res.status === 400) {
-    const err = (await res.json().catch(() => null)) as { error?: { details?: { errorCode?: string }[]; message?: string } } | null;
+  if (!res.ok) {
+    const err = (await res.json().catch(() => null)) as { error?: { status?: string; details?: { errorCode?: string }[]; message?: string } } | null;
     const code = err?.error?.details?.find((d) => d.errorCode)?.errorCode ?? '';
-    if (code === 'INVALID_ARGUMENT' && /registration token/i.test(err?.error?.message ?? '')) return 404;
+    why?.(`firebase ${res.status} ${reasonCode(code) || reasonCode(err?.error?.status)}`.trim());
+    if (res.status === 400 && code === 'INVALID_ARGUMENT' && /registration token/i.test(err?.error?.message ?? '')) return 404;
   }
   if (res.status === 404) return 404;
   return res.status;

@@ -485,6 +485,9 @@ export function createPoolDatafeed(
   const INDEXER_HEAD_START_MS = deps.indexerHeadStartMs ?? 600;
   /** True once the index has given an indexed pool's chart candles: from then on no outside source is asked for it. */
   let indexHadBars = false;
+  /** Windows the index answered for and said it holds no trades in: a real answer, not a failed load, so the chart is not started again for it. */
+  const indexEmpty = new Set<string>();
+  const windowKey = (res: Resolution, beforeSec: number): string => `${res.tf}|${res.aggregate}|${currency}|${beforeSec}`;
 
   /** The pool's price right now, from DexScreener's pair service (it updates within seconds and allows plenty of requests). Null on any failure. */
   async function fetchLivePrice(): Promise<number | null> {
@@ -523,7 +526,10 @@ export function createPoolDatafeed(
       if (bars.length > 0) return { bars, meta: metaFromBody(json, 'aretia-index') };
       // No dollar candles (the index has no dollar price for the pool's other token yet): the candles in that token are better than an
       // empty chart, labelled with the unit so nobody reads them as dollars.
-      if (currency !== 'usd') return null;
+      if (currency !== 'usd') {
+        indexEmpty.add(windowKey(res, beforeSec));
+        return null;
+      }
       q.set('currency', 'token');
       const inQuote = await fetchImpl(`${deps.viaServer}?${q}`, { headers: { accept: 'application/json' } });
       if (!inQuote.ok) return null;
@@ -531,6 +537,7 @@ export function createPoolDatafeed(
       const quoteBars = parseBars(body);
       const unit = (body as { quoteSymbol?: unknown } | null)?.quoteSymbol;
       const sym = typeof unit === 'string' && unit ? unit : 'the paired token';
+      if (quoteBars.length === 0) indexEmpty.add(windowKey(res, beforeSec));
       return quoteBars.length > 0 ? { bars: quoteBars, meta: { source: 'aretia-index', badge: `Price in ${sym}`, note: `Aretia's index has no dollar price for this market yet, so the candles are priced in ${sym}.` } } : null;
     } catch {
       return null;
@@ -645,6 +652,8 @@ export function createPoolDatafeed(
       if (e instanceof CancelledRead) throw e;
       const last = await fromTrades(res, beforeSec);
       if (last) return keep(last);
+      // The index did answer, with no trades: the market is empty rather than out of reach.
+      if (indexEmpty.has(windowKey(res, beforeSec))) return [];
       throw e;
     }
   }
@@ -722,6 +731,8 @@ export function createPoolDatafeed(
     const first = await Promise.race([indexed, tooSlow]);
     clearTimeout(headStart);
     if (first !== 'late' && first !== null) return withOlder(res, beforeSec, limit, attempts, first);
+    // On the site there is no outside source to ask (charts read Aretia's index only), so the index's "no trades" is the answer.
+    if (first !== 'late' && indexEmpty.has(windowKey(res, beforeSec)) && !deps.directBackup) return { bars: [], meta: { source: 'aretia-index' } };
     const usualRead = usualSources(res, beforeSec, limit, attempts);
     // Keeps an early failure of the usual read from being reported as unhandled while the index answers first.
     usualRead.catch(() => undefined);
@@ -870,7 +881,7 @@ export function createPoolDatafeed(
             deps.onStatus?.(
               inRange.length > 0
                 ? { kind: 'ok', ...(lastMeta ? { source: lastMeta.source, ...(lastMeta.note ? { note: lastMeta.note } : {}), ...(lastMeta.badge ? { badge: lastMeta.badge } : {}) } : {}), wideRange: hasWideRange(inRange) }
-                : { kind: 'empty', message: 'No candles yet for this market. It may be only minutes old, or no price source has trades for it. They appear here as soon as one does.' },
+                : { kind: 'empty', message: 'There are no recorded trades for this market, so there is no chart to draw. It appears here after the next trade.' },
             );
           }
           onResult(inRange, { noData: inRange.length === 0 });

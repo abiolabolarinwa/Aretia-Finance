@@ -685,7 +685,17 @@ describe('when no price service has candles', () => {
     expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
     expect(statuses).toHaveLength(1);
     expect(statuses[0]!.kind).toBe('empty');
-    expect(statuses[0]!.message).toMatch(/No candles yet/);
+    expect(statuses[0]!.message).toMatch(/no recorded trades/);
+  });
+
+  it("takes the index's empty answer as final: empty at once, with no failed load and no restart", async () => {
+    const statuses: import('./tvDatafeed.js').ChartStatus[] = [];
+    const failures: string[] = [];
+    const empty = vi.fn(async () => new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WSOL' }))) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'solana', pool: `${POOL}Empty`, label: 'X / USD' }, { fetchImpl: empty, viaServer: '/api/swings-ohlcv', now: () => NOW, sleep: async () => undefined, tradesImpl: async () => [], onStatus: (s) => statuses.push(s), onLoadFailed: (m) => failures.push(m) });
+    expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
+    expect(statuses.map((s) => s.kind)).toEqual(['empty']);
+    expect(failures).toEqual([]);
   });
 
   it('still reports a failed load, with the reason, when the trades cannot make candles either', async () => {

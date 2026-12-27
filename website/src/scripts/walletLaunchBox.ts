@@ -17,7 +17,7 @@ import { cleanText } from '../swings/tokens/safeText.js';
 import { imitationChip } from '../lib/imitationChip';
 import { trackMarket } from '../swings/mi/clientRows.js';
 import { listSkeleton, loadingBlock } from '../lib/loader';
-import { appHash, marketsHash } from './walletRoute';
+import { appHash, marketsHash, openTokenFrom } from './walletRoute';
 
 export interface LaunchBoxIndexRow {
   chain: LaunchChain;
@@ -476,7 +476,8 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   const openRow = (r: LaunchView): void => {
     // A market the index does not follow yet is added to it (once), so its chart and trades can be read from the chain from then on.
     if (r.pool?.address) trackMarket({ chain: r.chain, pool: r.pool.address, address: r.address });
-    location.hash = tokenHref(r);
+    // The token page's arrow comes back to this list (or to this creator's list).
+    openTokenFrom(r.chain, r.address, appHash());
   };
   function drawTop(): void {
     topHost.replaceChildren();

@@ -16,6 +16,7 @@ import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletR
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
+import { tokenOrigin } from './walletRoute.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
@@ -3562,7 +3563,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         },
         favourite: { on: () => favourites.has(r.chain, r.address), toggle: () => toggleFavourite(r) },
         unmountSwap: releaseSwap,
-        onBack: back,
+        onBack: () => {
+          const from = tokenOrigin(r.chain, r.address);
+          if (from) location.hash = from;
+          else back();
+        },
       });
     }
 

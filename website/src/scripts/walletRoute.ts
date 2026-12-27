@@ -9,6 +9,15 @@ import { normalizeTokenRef } from '../swings/core/token.js';
 /** Markets with a token open: "#/swings/<chain>/<address>", so the address is in the link and the link opens the same token. */
 export const marketsHash = (chain: ChainId, address: string): string => `#/swings/${chain}/${CHAINS[chain].kind === 'evm' ? address.toLowerCase() : address}`;
 
+/** The page a token was opened from, when it was not Discover: the token page's back arrow returns there (owner 2026-12-27). */
+let origin: { token: string; hash: string } | null = null;
+export function openTokenFrom(chain: ChainId, address: string, from: string): void {
+  origin = { token: marketsHash(chain, address), hash: from };
+  location.hash = origin.token;
+}
+/** Where this token's back arrow goes, or null for Discover. */
+export const tokenOrigin = (chain: ChainId, address: string): string | null => (origin?.token === marketsHash(chain, address) ? origin.hash : null);
+
 /**
  * Where the wallet page is, as the hash its router reads. A hash in the address wins ("#/send"); with none, a clean token
  * path ("/wallet/<chain>/<address>") means Markets with that token, which is the same as "#/swings/<chain>/<address>".

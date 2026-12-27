@@ -26,8 +26,9 @@ import {
   isPrivyAppId,
   type Eip1193,
 } from './walletEmailCore';
+import { restoreWithRetries, waitOrBack } from './emailRestore';
 import { SignRefused, solanaRefusal } from '../swings/wallet/signGuard';
-import { CONNECT_EVM_EVENT, DISCONNECT_EVM_EVENT } from './walletEvmConnect';
+import { CONNECT_EVM_EVENT, DISCONNECT_EVM_EVENT, readSaved } from './walletEvmConnect';
 
 type PrivyMod = typeof import('@privy-io/js-sdk-core');
 type PrivyClient = InstanceType<PrivyMod['default']>;
@@ -106,10 +107,13 @@ function loadPrivy(): Promise<{ mod: PrivyMod; privy: PrivyClient }> {
     console.info('[email wallet] privy initialised');
     return { mod, privy };
   })();
+  // A failed start is made again next time. A slow one is kept: the next try joins it, instead of starting a second client beside it.
+  const started = privyP;
+  started.catch(() => {
+    if (privyP === started) privyP = null;
+  });
   // A sign-in service that never answers must not leave the person waiting forever.
-  privyP = Promise.race([privyP, new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 25_000))]);
-  privyP.catch(() => (privyP = null));
-  return privyP;
+  return Promise.race([started, new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 25_000))]);
 }
 
 /** Makes sure the signed-in person has both wallets, creating whichever is missing. */
@@ -147,7 +151,10 @@ async function exposeWallets(mod: PrivyMod, privy: PrivyClient, user: User): Pro
 
   if (sol && !solRegistered) {
     solRegistered = true;
-    const provider = await privy.embeddedWallet.getSolanaProvider(sol, ent.entropyId, ent.entropyIdVerifier);
+    const provider = await privy.embeddedWallet.getSolanaProvider(sol, ent.entropyId, ent.entropyIdVerifier).catch((e: unknown) => {
+      solRegistered = false; // not registered after all: the next try does it
+      throw e;
+    });
     // Speed (owner 2026-12-19): connect the secure frame and load the key now, not on the first signature, which otherwise waits
     // for it (and after a refresh could time out). Again when the tab comes back after a while. Errors are left to the real request.
     const warm = (): void => {
@@ -243,9 +250,12 @@ function connectBoth(): void {
 }
 
 let signingOut = false;
+/** Signed in or out by hand on this page: a restore still being tried steps aside. */
+let byHand = false;
 async function signOut(): Promise<void> {
   if (signingOut) return;
   signingOut = true;
+  byHand = true;
   store.set(false);
   // The username session goes with the sign-out (src/profile/client.ts keeps it on this device).
   try {
@@ -268,7 +278,10 @@ async function signOut(): Promise<void> {
 }
 
 /** What happens once someone is signed in, by email or Google: both wallets made, connected, and Add money shown first. */
-async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User): Promise<void> {
+async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User, isNew: boolean): Promise<void> {
+  byHand = true;
+  // Remembered from here, not once the wallets are ready: a refresh during the set-up carries on with it instead of asking again.
+  store.set(true);
   const user = await ensureWallets(mod, privy, signedIn);
   // Private user record (api/_records.ts) for email and Google sign-in alike; the server keeps the email only if Privy confirms it.
   {
@@ -277,10 +290,9 @@ async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User): P
     for (const a of accs) if (a.type === 'wallet' && a.address && (a.chain_type === 'ethereum' || a.chain_type === 'solana')) void import('../lib/records').then((r) => r.recordWallet(a.address, a.chain_type === 'solana' ? 'solana' : 'evm', mail));
   }
   await exposeWallets(mod, privy, user);
-  store.set(true);
   connectBoth();
-  // A new wallet is empty: show how to add money first.
-  setTimeout(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click(), 900);
+  // A new wallet is empty: show how to add money first. Someone coming back is left where they were.
+  if (isNew) setTimeout(() => document.querySelector<HTMLElement>('[data-dash-deposit]')?.click(), 900);
 }
 
 // ---------------------------------------------------------------- Google
@@ -327,7 +339,7 @@ async function finishGoogle(params: URLSearchParams): Promise<void> {
   try {
     const { mod, privy } = await loadPrivy();
     const session = await privy.auth.oauth.loginWithCode(code, state, 'google');
-    await afterSignIn(mod, privy, session.user);
+    await afterSignIn(mod, privy, session.user, session.is_new_user === true);
     done();
   } catch (e) {
     done();
@@ -632,6 +644,7 @@ const CSS = `
 .aem p{margin:0;font-size:14px;color:var(--color-muted,#475569)}
 .aem p.aem__sent{font-size:clamp(11px,3.3vw,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aem__link.aem__link--center{justify-self:center}
+.aem__link[disabled]{opacity:.6;cursor:default}
 .aem input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--color-border,#cbd5e1);border-radius:12px;background:transparent;color:inherit}
 .aem input[data-code]{letter-spacing:.4em;text-align:center;font-size:22px}
 .aem__go{font:inherit;font-weight:600;font-size:15px;padding:12px;border:0;border-radius:12px;background:var(--color-brand,#2563eb);color:#fff;cursor:pointer}
@@ -804,8 +817,41 @@ function openSheet(): void {
     const again = el('button', 'aem__link aem__link--center', 'Use a different email');
     again.type = 'button';
     again.addEventListener('click', () => askEmail());
+    let signedIn: Awaited<ReturnType<PrivyClient['auth']['email']['loginWithCode']>> | null = null;
+    // Another code, once the first has had time to arrive.
+    const resend = el('button', 'aem__link aem__link--center');
+    resend.type = 'button';
+    const hold = (): void => {
+      let left = 30;
+      resend.disabled = true;
+      const tick = (): void => {
+        resend.textContent = left > 0 ? `Send a new code in ${left}s` : 'Send a new code';
+        resend.disabled = left > 0;
+        if (left-- > 0 && (resend.isConnected || left === 29)) setTimeout(tick, 1000);
+      };
+      tick();
+    };
+    resend.addEventListener('click', () => {
+      resend.disabled = true;
+      resend.textContent = 'Sending…';
+      err.textContent = '';
+      void (async () => {
+        try {
+          const { privy } = await loadPrivy();
+          await privy.auth.email.sendCode(email);
+          input.value = '';
+          input.focus();
+          hold();
+        } catch (x) {
+          err.textContent = emailError(x);
+          resend.disabled = false;
+          resend.textContent = 'Send a new code';
+        }
+      })();
+    });
+    hold();
     form.append(input, err, go);
-    box.append(p, form, again);
+    box.append(p, form, resend, again);
     input.addEventListener('input', () => {
       input.value = cleanCode(input.value);
       if (input.value.length === 6) form.requestSubmit();
@@ -823,7 +869,8 @@ function openSheet(): void {
       void (async () => {
         try {
           const { mod, privy } = await loadPrivy();
-          const session = await privy.auth.email.loginWithCode(email, code);
+          // A code works once. When only the set-up after it failed, Continue carries on from there.
+          const session = (signedIn ??= await privy.auth.email.loginWithCode(email, code));
           // Only the part before the @ is kept, on this device, to suggest an Aretia username (src/profile/onboard.ts).
           try {
             localStorage.setItem('aretia-username-hint', email.split('@')[0] ?? '');
@@ -835,12 +882,12 @@ function openSheet(): void {
             if (acc.type === 'wallet' && acc.address && (acc.chain_type === 'ethereum' || acc.chain_type === 'solana')) void import('../lib/records').then((r) => r.recordWallet(acc.address, acc.chain_type === 'solana' ? 'solana' : 'evm', email));
           }
           go.textContent = 'Setting up your wallet…';
-          await afterSignIn(mod, privy, session.user);
+          await afterSignIn(mod, privy, session.user, session.is_new_user === true);
           close();
         } catch (x) {
           go.disabled = false;
           go.textContent = 'Continue';
-          err.textContent = emailError(x);
+          err.textContent = signedIn ? 'You are signed in, but your wallet is not ready yet. Press Continue to try again.' : emailError(x);
         }
       })();
     });
@@ -872,22 +919,42 @@ export function initEmailWallet(id: unknown): void {
   // A returning visitor: bring the wallets back without asking again. Each step is logged, so a restore that fails can be read in the console.
   const t0 = performance.now();
   const log = (step: string, detail?: unknown): void => console.info(`[email wallet] ${step} +${Math.round(performance.now() - t0)}ms`, detail ?? '');
-  void (async () => {
-    try {
+  void restoreWithRetries({
+    attempt: async () => {
       log('restoring');
       const { mod, privy } = await loadPrivy();
       log('privy ready');
       const { user } = await privy.user.get();
       log(user ? 'session found' : 'no session');
-      if (!user) return store.set(false);
-      await exposeWallets(mod, privy, user);
+      if (!user) return false;
+      // Signed out while this was under way: nothing is brought back.
+      if (byHand) return true;
+      await exposeWallets(mod, privy, await ensureWallets(mod, privy, user));
       log('wallets ready');
       connectBoth();
       log('connected');
-    } catch (e) {
-      console.warn('[email wallet] restore failed', e);
-    }
-  })();
+      return true;
+    },
+    wait: waitOrBack,
+    stopped: () => byHand,
+    onFail: (e, tries) => console.warn(`[email wallet] restore try ${tries} failed`, e),
+  }).then((end) => {
+    log(`restore ${end}`);
+    if (end === 'ended') sessionOver();
+    if (end === 'gave-up') toast('Could not reach the sign-in service. Refresh the page to try again.', 'error');
+  });
+}
+
+/** The service says this device is no longer signed in: what marked it as signed in is cleared, and the person is told why. */
+function sessionOver(): void {
+  store.set(false);
+  try {
+    if (localStorage.getItem('aretia:lastWalletName') === EMAIL_WALLET_NAME) localStorage.removeItem('aretia:lastWalletName');
+    if (readSaved(localStorage)?.name === EMAIL_WALLET_NAME) window.dispatchEvent(new Event(DISCONNECT_EVM_EVENT));
+  } catch {
+    // storage blocked: nothing was kept
+  }
+  toast('Your sign-in has ended. Please sign in again.', 'error');
 }
 
 /**

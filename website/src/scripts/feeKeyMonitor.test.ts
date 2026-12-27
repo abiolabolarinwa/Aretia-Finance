@@ -81,7 +81,7 @@ describe('the fee-key monitor, re-audit', () => {
 });
 
 describe('the fee-key monitor workflow', () => {
-  const yml = readFileSync(new URL('../../../.github/workflows/fee-key-monitor.yml', import.meta.url), 'utf8');
+  const yml = readFileSync(new URL('../../../.github/workflows/fee-key-monitor.yml', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   it('reads node URLs from secrets, may write issues, and opens a security issue and fails on an alert or a blind monitor', () => {
     expect(yml).not.toMatch(/\bvars\./);
     for (const name of ['ETHEREUM_RPC_URL', 'BNB_RPC_URL', 'POLYGON_RPC_URL']) expect(yml).toContain(`${name}: \${{ secrets.${name} }}`);

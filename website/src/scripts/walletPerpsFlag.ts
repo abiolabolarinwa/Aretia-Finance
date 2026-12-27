@@ -56,6 +56,8 @@ export function mainnetCapUsd(): number | null {
 
 /** Where a pasted Hyperliquid address to follow is kept on this device. */
 export const SAVED_ADDRESS_KEY = 'aretia-perps-address';
+/** The perps account the server watches for liquidation while the app is closed (walletDeviceAlerts.ts). */
+export const WATCHED_ADDRESS_KEY = 'aretia-perps-watched';
 
 /** The Hyperliquid account Perps follows: the connected Ethereum-style wallet, else an address pasted on the Perps page. */
 export function perpsAddress(evmAccount: string | null): string | null {
@@ -77,7 +79,7 @@ export function forgetPerpsAccount(): void {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
-      if (k && (k === SAVED_ADDRESS_KEY || k.startsWith('aretia-perps-agent:') || k.startsWith('aretia:perps-acct:'))) localStorage.removeItem(k);
+      if (k && (k === SAVED_ADDRESS_KEY || k === WATCHED_ADDRESS_KEY || k.startsWith('aretia-perps-agent:') || k.startsWith('aretia:perps-acct:'))) localStorage.removeItem(k);
     }
   } catch {
     // storage blocked: nothing kept to forget

@@ -6,7 +6,7 @@
 import { PCT_CHOICES } from '../swings/account/priceAlerts.js';
 import { isNativeApp } from '../lib/nativeApp';
 import { canRegisterPhone, registerPhone } from './walletAppPush';
-import { deviceAlertsOn, markDevice, setPhoneAlertsOff, turnOffDevice, turnOnDevice } from './walletDeviceAlerts';
+import { deviceAlertsOn, markDevice, resendDevice, setPhoneAlertsOff, turnOffDevice, turnOnDevice } from './walletDeviceAlerts';
 import type { AccountClient, Session } from '../swings/account/client.js';
 import { b64uDecode } from '../swings/notify/vapid.js';
 import { BIG_BUY_CHOICES, LAUNCH_MIN_LIQ_CHOICES, LIQ_DROP_CHOICES, MARKET_PREFS_OFF, MAX_MARKET_PER_HOUR, MAX_MARKET_PER_RUN, type MarketPrefs } from '../swings/notify/market.js';
@@ -258,7 +258,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
           ? button('Turn off', 'ghost', busy !== '', () => run('unlink-phone', turnOffDevice))
           : button(busy === 'phone' ? 'Setting up…' : 'Turn on', 'primary', busy !== '' || !canRegisterPhone(), () => run('phone', async () => { await turnOnDevice(); message = 'Phone alerts are on. They arrive even when Aretia is closed.'; }), busy === 'phone');
         const tiles = el('div', 'wapp-pa__chs');
-        tiles.append(channelTile('phone', 'This phone', on, on ? 'On: price moves, trending and new tokens' : canRegisterPhone() ? 'Off' : 'Update the app to turn this on', action));
+        tiles.append(channelTile('phone', 'This phone', on, on ? 'On: prices, liquidation warnings, trending and new tokens' : canRegisterPhone() ? 'Off' : 'Update the app to turn this on', action));
         body.append(tiles);
       }
       const cta = el('div', 'wapp-pa__cta');
@@ -285,6 +285,7 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
                 const r = await deps.account.call<{ id: number }>(session, { op: 'fcm-subscribe', token }, NOTIFY);
                 setMine(session.owner, r.id);
                 markDevice(null);
+                resendDevice();
                 setPhoneAlertsOff(false);
                 await loadStatus(deps);
                 message = 'Phone alerts are on. Press "Send a test" to see one.';

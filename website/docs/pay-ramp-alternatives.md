@@ -4,7 +4,7 @@ Written 2026-11-13 from a short web search. **None of the providers below has be
 
 ## First, find out why MoonPay is not working
 Pay > Cash out or top up already reports what is wrong. Open DevTools > Network on that tab and find the `POST /api/ramp` call with body `{"action":"status"}`:
-- `enabled: false` means `RAMP_ENABLED` / `PUBLIC_PAY_BUY` is not set on the server or the build (see `docs/ramp.md`).
+- `enabled: false` means `RAMP_ENABLED` is not set on the server (see `docs/ramp.md`).
 - `keyCheck` shows the key prefixes: `pk_test_` and `sk_test_` for sandbox. A wrong prefix is a key in the wrong field.
 - A catalog or quote that returns nothing for a country usually means MoonPay does not serve that country or asset.
 Send me that response (it holds no secret) and I can say whether it is a setup fault. That is cheaper than a new provider.

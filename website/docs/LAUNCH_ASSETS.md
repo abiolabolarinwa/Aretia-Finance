@@ -1,12 +1,12 @@
 # Launch assets: token pictures, descriptions and links
 
-The Launch page lets a creator add a picture, a short description and website / X / Telegram links to a token. They are stored in one **public Cloudflare R2 bucket**. Setting it up (bucket, API token, custom domain, CORS, Vercel variables) is in [R2_LAUNCH_ASSETS.md](R2_LAUNCH_ASSETS.md). Until it is set up the Launch page says **"Image upload is not set up yet"** and every other part of the page works. Creating a token without a picture, description or links never needs the bucket.
+The Launch page lets a creator add a picture, a short description and website / X / Telegram links to a token. They are stored in one **public Cloudflare R2 bucket**. Setting it up (bucket, API token, custom domain, CORS, the site's variables) is in [R2_LAUNCH_ASSETS.md](R2_LAUNCH_ASSETS.md). Until it is set up the Launch page says **"Image upload is not set up yet"** and every other part of the page works. Creating a token without a picture, description or links never needs the bucket.
 
 (Earlier versions used a Supabase Storage bucket. That path is gone; only the address of old files is still understood when reading, see below.)
 
 ## How it works
 
-- **Route.** No separate function file: `api/swings-data.ts` has two `route=` values, rewritten in `vercel.json`: `/api/swings-upload` (POST) and `/api/swings-meta` (GET). The code is in `api/_swingsUpload.ts`; the rules (types, sizes, names, the details file) are in `src/swings/launchmeta/core.ts`; the signer is `src/swings/launchmeta/r2sign.ts`.
+- **Route.** No separate function file: `api/swings-data.ts` has two `route=` values, mapped in `api/_cfLocal.ts`: `/api/swings-upload` (POST) and `/api/swings-meta` (GET). The code is in `api/_swingsUpload.ts`; the rules (types, sizes, names, the details file) are in `src/swings/launchmeta/core.ts`; the signer is `src/swings/launchmeta/r2sign.ts`.
 - **Sign-in.** `sign` needs the wallet sign-in session the rest of the site uses (one plain message signed once; no transaction, no key). It is checked against the site database (`SUPABASE_URL`). Without a session the answer is 401.
 - **What may be uploaded.** A JPG, PNG or GIF up to 10 MB, or a details JSON up to 4 KB. The server refuses anything else before signing a link, the link itself is bound to that file type and size, and the page also reads the picture's first bytes so a renamed file is refused.
 - **Limits.** 12 upload links per wallet per hour, 40 per IP per hour, plus the general per-IP limit. These counters are in memory per server instance (see `docs/operations-2026-10-security.md`).

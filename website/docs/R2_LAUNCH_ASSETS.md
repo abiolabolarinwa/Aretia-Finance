@@ -69,16 +69,16 @@ You should see: `assets.aretiafinance.org` listed as Active. (A file address wil
 
 If you ever test from another address, such as a preview deployment, that address must be added to `AllowedOrigins` too, or the upload fails with a "CORS" error in the browser.
 
-## Step 6. Set the Vercel variables
+## Step 6. Set the site's variables
 
-1. Open https://vercel.com, your **Aretia** project, **Settings**, **Environment Variables**.
-2. Add these five, one at a time (**Add New**), for **Production** (tick Preview too only if you test there):
+1. Open https://dash.cloudflare.com, **Workers & Pages**, the site's project, **Settings**, **Variables and Secrets**.
+2. Add these five, one at a time, for **Production** (add them to Preview too only if you test there):
 
 | Name | Value |
 |---|---|
 | `R2_ACCOUNT_ID` | the Account ID from Step 2 |
 | `R2_ACCESS_KEY_ID` | the Access Key ID from Step 3 |
-| `R2_SECRET_ACCESS_KEY` | the Secret Access Key from Step 3 (tick **Sensitive**) |
+| `R2_SECRET_ACCESS_KEY` | the Secret Access Key from Step 3 (type **Secret**) |
 | `R2_BUCKET` | `launch-assets` |
 | `R2_PUBLIC_BASE` | `https://assets.aretiafinance.org` (no slash at the end) |
 
@@ -131,19 +131,19 @@ Check in Cloudflare: bucket **Objects** tab shows folders `img/`, `meta/` (and `
 
 ## Step 8. Switch over and test one upload
 
-1. In Vercel, **Deployments**, open the latest deployment's **...** menu, click **Redeploy**. Wait until it says Ready.
+1. In Cloudflare, the project's **Deployments** tab, open the latest production deployment's **...** menu and click **Retry deployment**. Wait until it succeeds.
 2. Open https://aretiafinance.org, go to the wallet's **Launch** page, connect a wallet and sign the sign-in message.
 3. Fill the name and symbol, choose a small PNG as the picture, and press **Review**. The files upload at this point, before anything is signed or paid for. **Do not confirm the creation** unless you want a real token.
 4. You should see no red error and no "Image upload is not set up yet". In Cloudflare, open the bucket's **Objects**: a new file under `img/` and one under `meta/`.
 5. Open `https://assets.aretiafinance.org/img/` followed by that file's name in a browser: the picture shows.
 
-If the picture field says "not set up yet": a variable is missing or wrong (the `R2_PUBLIC_BASE` must end in `.aretiafinance.org`, start with `https://` and have no path). If the browser console shows "CORS": redo Step 5 and check the origin spelling. If the upload answers an error about a signature or length, set a Vercel variable `R2_SIGN_CONTENT_LENGTH` to `0`, redeploy, try again, and tell the developer (it means R2 does not accept a size-bound link; the file type is still bound).
+If the picture field says "not set up yet": a variable is missing or wrong (the `R2_PUBLIC_BASE` must end in `.aretiafinance.org`, start with `https://` and have no path). If the browser console shows "CORS": redo Step 5 and check the origin spelling. If the upload answers an error about a signature or length, set the variable `R2_SIGN_CONTENT_LENGTH` to `0`, redeploy, try again, and tell the developer (it means R2 does not accept a size-bound link; the file type is still bound).
 
 ## Step 9. What can be deleted, and when
 
 Only after Step 8 worked **and** you have decided about old tokens (next section):
 
-- In Vercel delete `STORAGE_URL`, `STORAGE_SERVICE_ROLE_KEY` and `LAUNCH_ASSETS_BUCKET` (if present).
+- In Cloudflare Pages delete `STORAGE_URL`, `STORAGE_SERVICE_ROLE_KEY` and `LAUNCH_ASSETS_BUCKET` (if present).
 - Delete the old Supabase project: Supabase dashboard, the project, **Settings**, **General**, **Delete project**. This is permanent. First download a backup if you want one (the copy in R2 is already a backup of the Launch files).
 - Anything else on your list that still reads the old Supabase project should be gone already, since the database moved to `data.aretiafinance.org`.
 

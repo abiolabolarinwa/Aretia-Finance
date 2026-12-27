@@ -28,14 +28,14 @@ scheduler container does the same job with 60 lines of code and no database exte
 
 **How the site switches.** The site already talks to `SUPABASE_URL` + `/rest/v1/...` with `SUPABASE_SERVICE_ROLE_KEY`. Caddy serves
 the same `/rest/v1/...` paths and `make-keys.mjs` makes a key in the same format (starts with `eyJ`). So switching is changing those
-two Vercel variables, no code change. Pictures (the Launch Box bucket) are the exception: they stay on Supabase Storage for now.
+two variables on Cloudflare Pages, no code change. Pictures (the Launch Box bucket) are the exception: they stay on Supabase Storage for now.
 
 ## Part 1. What to buy
 
 - **Provider:** Hetzner Cloud (hetzner.com/cloud) is the suggestion: cheap, fast, simple. Any provider with Ubuntu works. **Check the current price yourself before paying; prices and plan names change and I could not look them up.**
 - **Size:** 4 vCPU, 8 GB RAM, 160 GB NVMe disk (budget about 15 US dollars a month; a plan of this size is typically below that, but verify).
 - **System:** Ubuntu 24.04 LTS.
-- **Region:** US East (Ashburn, Virginia), close to Vercel's default region `iad1`, so the site's requests to the database are fast. If your Vercel functions run elsewhere, pick the nearest.
+- **Region:** US East (Ashburn, Virginia), a central place for the site's functions, which run on Cloudflare near each visitor.
 - **Options to tick:** IPv4 address (needed), backups off (you make your own, Part 6), your **ssh public key** (Part 2).
 - **A name:** in your domain's DNS add an **A record**, e.g. `data.aretiafinance.org` → the server's IP address. (If the domain is on Cloudflare, set the record to **DNS only**, the grey cloud, so Caddy can get its certificate.)
 
@@ -86,13 +86,13 @@ public half and paste it into the provider's "ssh key" box: `type $env:USERPROFI
 ```bash
 cd /opt/aretia/server
 node bin/make-keys.mjs          # needs Node 18+; if missing: sudo apt-get install -y nodejs   (or run it on your own computer and copy the .env over, then chmod 600)
-nano .env                       # fill in DATA_HOSTNAME, ACME_EMAIL, CRON_SECRET, MI_CRON_SECRET (the same values the site has on Vercel) and the backup lines
+nano .env                       # fill in DATA_HOSTNAME, ACME_EMAIL, CRON_SECRET, MI_CRON_SECRET (the same values the site has on Cloudflare Pages) and the backup lines
 docker compose up -d --build
 docker compose ps               # postgres, postgrest, caddy, scheduler running; migrate "exited (0)" is correct
 ```
 
 `make-keys.mjs` writes `.env` with random database passwords, a random signing secret and a signed `SERVICE_ROLE_KEY`. It prints nothing
-secret. To see the key you will paste into Vercel later: `node bin/make-keys.mjs --print-key` (do this on the server only, never in chat).
+secret. To see the key you will paste into Cloudflare Pages later: `node bin/make-keys.mjs --print-key` (do this on the server only, never in chat).
 
 ## Part 5. Check each piece
 
@@ -154,8 +154,8 @@ direct connection address is IPv6-only: use the "Session pooler" string.
 
 ## Part 9. Roll back to Supabase
 
-Nothing is deleted from Supabase by this kit. To go back: in Vercel set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` back to the
-Supabase values and redeploy (the old values are in Vercel's history of the variable, and you wrote them down before the switch, Part 8 of the doc).
+Nothing is deleted from Supabase by this kit. To go back: in Cloudflare Pages set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` back to the
+Supabase values and redeploy (you wrote the old values down before the switch, Part 8 of the doc; Cloudflare does not show a secret again).
 Rows written to the new server since the switch are not in Supabase; if that matters, copy them back before you stop the new server
 (the copy script works in the other direction by swapping the two connection strings, ask for help the first time). The Supabase project
 must still exist and be paid up (or within its limits) for rollback to work.

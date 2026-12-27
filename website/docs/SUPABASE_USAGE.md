@@ -10,13 +10,13 @@ The quota is counted per billing cycle. 13.70 GB has already been used in this c
 
 ## What produces the traffic
 
-Every Supabase call here is a PostgREST request (`/rest/v1`) with the service key, made from the Vercel functions in `website/api` and `website/src/swings`. Storage, auth, realtime and edge functions are not used for anything heavy, which matches the usage page.
+Every Supabase call here is a PostgREST request (`/rest/v1`) with the service key, made from the site's functions in `website/api` and `website/src/swings`. Storage, auth, realtime and edge functions are not used for anything heavy, which matches the usage page.
 
 | Source | Schedule | Heavy? |
 | --- | --- | --- |
 | Market Indexer run (`/api/mi-run`, `src/swings/mi/*`) | pg_cron, was every minute, 19 adapters per run | **Yes, almost all of it** |
 | Alerts (`/api/swings-alerts-run`) | pg_cron, every minute | No: one page of channels and one `aretia_prune` call; grows with the number of people with a linked channel |
-| Launch Box indexer (`/api/launchbox-run`) | pg_cron every 5 minutes plus Vercel daily | Small (cursor rows, a batch existence check) |
+| Launch Box indexer (`/api/launchbox-run`) | The data server's scheduler, every 5 minutes | Small (cursor rows, a batch existence check) |
 | Launch Box list (`/api/launchbox`) | on visit, cached 60 s | Small: 300 rows once a minute at most |
 | Public Markets API (`/api/v1/...`) | on visit, cached 8 s in memory and at the edge | Moderate, bounded: at most 100 pool rows a page |
 | Token discovery and price ticks (`swings-discover`, `swings-candles`) | on demand | Small |

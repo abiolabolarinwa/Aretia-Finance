@@ -7,14 +7,14 @@ Goal: prove the buy flow once, end to end, with **sandbox** keys and no real mon
 ## 0. What you need
 - A MoonPay partner account with **sandbox** keys: a publishable key (`pk_test_…`) and a secret key (`sk_test_…`).
 - A Solana wallet (for USDC/USDT on Solana) and, to also try the Ethereum-style networks, a wallet with an Ethereum-style account (MetaMask has both).
-- Access to the Vercel project's environment variables.
+- Access to the site's variables on Cloudflare Pages.
 
-## 1. Switch it on in the sandbox (Vercel, Runtime environment)
+## 1. Switch it on in the sandbox (Cloudflare Pages variables)
 | Variable | Value |
 |---|---|
 | `RAMP_ENABLED` | `1` |
 | `MOONPAY_PUBLISHABLE_KEY` | your `pk_test_…` |
-| `MOONPAY_SECRET_KEY` | your `sk_test_…` (mark **Sensitive**) |
+| `MOONPAY_SECRET_KEY` | your `sk_test_…` (type **Secret**) |
 | `MOONPAY_ENV` | leave **unset** (unset means the sandbox widget, `buy-sandbox.moonpay.com`) |
 | `MOONPAY_SELL_ENABLED` | leave **unset** (sell stays off) |
 

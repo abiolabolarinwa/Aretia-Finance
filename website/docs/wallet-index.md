@@ -1,5 +1,7 @@
 # Aretia wallet index
 
+> **Not in use.** The scanner below was removed on 2026-12-20 because nothing ran it. The tables (migration `0023`) remain. This page keeps the design and the owner's decision, for when it is picked up again.
+
 Aretia's own answer to "which tokens does this wallet hold", instead of a paid provider.
 
 ## Decision (owner, 2026-11-14)
@@ -20,12 +22,12 @@ archive node. This design needs neither for new activity.
 ## What is built
 
 - Tables `wallet_watch`, `wallet_tokens`, `wallet_cursor` (migration `0023`), allowed through the data server's web entry.
-- `src/swings/walletIndex/scan.ts`: the range scanner, tested against a fake node.
 
 ## What is not built yet
 
+- The range scanner (one was written and later removed; it is in git before 2026-12-20).
 - The worker that runs the scan on a timer and writes the tables (reuses the Market Indexer's per-chain node settings, `MI_RPC_<CHAIN>`).
-- The routes that register a wallet and return its tokens (in the shared `swings-data` function; the site is at Vercel's 12-function limit).
+- The routes that register a wallet and return its tokens (in the shared `swings-data` function).
 - The dashboard using the index (as one more source beside the on-chain scan).
 
 ## Known limits

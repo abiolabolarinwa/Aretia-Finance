@@ -27,7 +27,7 @@ The mechanism a neighboring wallet or fintech product could not truthfully copy:
 ## Operating Context
 
 - ACT is live on Solana mainnet today; the transfer fee and treasury split are active.
-- Website is live at `aretiafinance.org`, built on Astro, deployed via Vercel with auto-deploy from `main`.
+- Website is live at `aretiafinance.com`, built on Astro, deployed on Cloudflare Pages (the API runs there too, as Pages Functions) with auto-deploy from `main`.
 - Wallet and the other named sub-products are pre-release (in development / roadmap) as of this writing — confirm current status per-product in `site.ts` before any copy claims otherwise.
 - Legal entity: Aretia Finance LLC; a Delaware entity amendment was, as of the last checklist pass, still unconfirmed as filed/effective (`LAUNCH_CHECKLIST.md` step 6) — do not imply it is resolved.
 

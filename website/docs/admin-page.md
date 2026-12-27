@@ -11,8 +11,8 @@ as a path that does not exist, and no data. The page itself is a static shell th
 | Where | What |
 |---|---|
 | Optional: `ETH_RPC_URL`, `BNB_RPC_URL`, `POLYGON_RPC_URL` | Your own provider URLs (Alchemy, Infura, QuickNode…). Free nodes often refuse wide log queries, so the EVM income may cover fewer days than asked; the page says so. Used only for read-only queries on the server. |
-| Vercel env var `ADMIN_WALLETS` | Your wallet address(es), comma-separated: `0x…` (any case), `evm:0x…`, `solana:<address>` or a bare Solana address. Without it every request is a 404. |
-| Vercel env vars already needed | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SWINGS_SESSION_SECRET` (the wallet sign-in the site already uses). |
+| Variable `ADMIN_WALLETS` (Cloudflare Pages) | Your wallet address(es), comma-separated: `0x…` (any case), `evm:0x…`, `solana:<address>` or a bare Solana address. Without it every request is a 404. |
+| Variables already needed | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SWINGS_SESSION_SECRET` (the wallet sign-in the site already uses). |
 | Supabase | Apply `supabase/migrations/0016_admin_counters.sql` (the table and the `admin_bump` function). The sign-in also needs 0014 (nonces, sessions). Sections whose table is missing show "Not set up" instead of failing. |
 
 Then open `/owner-admin`, sign in with the owner wallet (a free signed message, not a transaction).
@@ -21,7 +21,7 @@ Then open `/owner-admin`, sign in with the owner wallet (a free signed message, 
 
 | Figure | Source | Honest limit |
 |---|---|---|
-| Visits, country | `admin_counters`, one count per browser tab session; country from Vercel's `x-vercel-ip-country` header | Counted only from the day 0016 is applied. Self-reported: anyone can call the endpoint, so it can be inflated. Not counted: Do Not Track / Global Privacy Control, blockers. Country is the network's, not proof of residence. |
+| Visits, country | `admin_counters`, one count per browser tab session; country from Cloudflare's `cf-ipcountry` header | Counted only from the day 0016 is applied. Self-reported: anyone can call the endpoint, so it can be inflated. Not counted: Do Not Track / Global Privacy Control, blockers. Country is the network's, not proof of residence. |
 | Wallet types | Name of the wallet app, counted when a swap ends | Only wallets that finished or failed a swap, not wallets merely connected. |
 | Traders | Distinct signed-in wallets in `user_trades` (people who chose to save swap history) | A floor. Swaps without that sign-in are not tied to a wallet, and the beacon stores no wallet. |
 | Coins traded | Coin symbols of confirmed swaps (counter) and of saved histories | Symbols are labels; two tokens can share one. |

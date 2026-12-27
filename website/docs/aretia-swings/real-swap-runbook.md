@@ -39,7 +39,7 @@ Repeat step 4, one chain at a time: Ethereum (gas is dear, use the smallest sens
 Splits trigger only for large trades on thin pools, so they are best proven by one deliberate test on a thin pair, small in absolute terms. Confirm one transaction, two legs, and that both legs' minimums are respected.
 
 ## 7. The Aretia fee (0.58%, when paying with a coin or stablecoin)
-- Set `PUBLIC_ARETIA_EVM_FEE_ADDRESS` in Vercel (the address that receives EVM fees) and redeploy.
+- Set `PUBLIC_ARETIA_EVM_FEE_ADDRESS` in Cloudflare Pages (the address that receives EVM fees) and redeploy.
 - With the canary wallet and tiny amounts: swap SOL on Solana and confirm 0.58% of the SOL entered arrives at the fee wallet, in the same transaction; swap a little USDC for SOL and confirm the fee arrives in USDC; sell a token and confirm NO fee is taken (the whole amount is swapped); on one EVM network confirm the fee transaction is sent and confirmed before the swap (or in the same batch), and arrives at the EVM fee address.
 
 ## 8. Optional features

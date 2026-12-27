@@ -47,7 +47,7 @@ What changed since the milestone-25 checklist further down: wallet abstraction a
 Sell checked in the sandbox; a real fast-transfer move; an independent review of the wallet, settlement, orchestrator and ramp code; a content security policy with subresource integrity; a named incident owner and a written plan, including how to switch everything off (`SWINGS_EVM_CHAINS=none`, `RAMP_ENABLED` unset, `SWINGS_CANARY_WALLETS` set to an address nobody holds).
 
 ### How to switch things off quickly
-Set the variable in Vercel and redeploy: `SWINGS_EVM_CHAINS=none` turns every EVM network off; `SWINGS_CANARY_WALLETS` to an address nobody holds stops everyone signing; removing `RAMP_ENABLED` turns off buying and selling; `MOONPAY_SELL_ENABLED` unset turns off selling. The code cannot be rolled back by a setting, so keep the previous deployment available.
+Set the variable in Cloudflare Pages and redeploy: `SWINGS_EVM_CHAINS=none` turns every EVM network off; `SWINGS_CANARY_WALLETS` to an address nobody holds stops everyone signing; removing `RAMP_ENABLED` turns off buying and selling; `MOONPAY_SELL_ENABLED` unset turns off selling. The code cannot be rolled back by a setting, so keep the previous deployment available.
 
 ---
 

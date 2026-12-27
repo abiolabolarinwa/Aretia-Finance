@@ -13,8 +13,6 @@ export const TRIGGER_SLIPPAGE = 0.1;
 /** Hyperliquid's base trading fees on perps (the lowest-volume tier), as fractions of the trade. */
 export const TAKER_FEE = 0.00045;
 export const MAKER_FEE = 0.00015;
-/** Builder fee caps on perps: 0.1% (the fee is given to Hyperliquid in tenths of a basis point: 100). */
-export const MAX_BUILDER_FEE_PCT = 0.1;
 
 /** A size cut down (never up) to the market's allowed decimals, as Hyperliquid wants it written. Pure. */
 export function roundSize(size: number, szDecimals: number): string {

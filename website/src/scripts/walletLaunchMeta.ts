@@ -170,19 +170,6 @@ export function checkDetails(): { ok: true; details: LaunchDetails } | { ok: fal
 
 // ---------------------------------------------------------------- reading back
 
-const metaMemo = new Map<string, Promise<TokenMeta | null>>();
-
-/** The picture, description and links of a token, from Aretia's store. Null for none. Asked once per token per page. */
-export function fetchTokenMeta(chain: string, address: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<TokenMeta | null> {
-  const key = `${chain}:${address}`;
-  let p = metaMemo.get(key);
-  if (!p) {
-    p = fetchTokenMetas(chain, [address], fetchImpl).then((m) => m.get(address) ?? null);
-    metaMemo.set(key, p);
-  }
-  return p;
-}
-
 /** Several tokens of one chain at once (up to 20 per request). Answers the ones that have details. */
 export async function fetchTokenMetas(chain: string, addresses: readonly string[], fetchImpl: typeof fetch = (...a) => fetch(...a)): Promise<Map<string, TokenMeta>> {
   const out = new Map<string, TokenMeta>();

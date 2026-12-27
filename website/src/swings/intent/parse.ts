@@ -8,7 +8,7 @@
  *
  * Text is treated as data: only the words the grammar recognises are used. Instructions hidden in the text do nothing.
  */
-import { CHAIN_IDS, type ChainId } from '../core/types.js';
+import type { ChainId } from '../core/types.js';
 
 export interface TokenQuery {
   symbol: string;
@@ -142,5 +142,3 @@ export function parseIntent(input: string): ParseResult {
 
 /** True when nothing more is needed from the user to go on to planning. */
 export const isComplete = (r: ParseResult): boolean => r.ok && r.missing.length === 0;
-
-export const SUPPORTED_CHAIN_WORDS = [...CHAIN_IDS];

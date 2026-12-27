@@ -34,34 +34,7 @@ export interface Subject {
   name?: string | null;
 }
 
-export interface Fact {
-  label: string;
-  value: string;
-}
-
-export interface Verdict {
-  subject: Subject;
-  band: Band;
-  /** One sentence a person can act on. */
-  headline: string;
-  findings: Finding[];
-  /** What Shield could not look at, said plainly. Never counted as a pass. */
-  couldNot: string[];
-  facts: Fact[];
-  /** Links to read more: a block explorer, the chart. */
-  /** `inApp: 'chart'` marks the link that opens the token's own chart inside the wallet; the url is the fallback. */
-  links: { label: string; url: string; inApp?: 'chart' }[];
-  checkedAt: number;
-  /** For a token: the rating word ("Unverified", "High risk"), so the chip matches the Markets list. */
-  ratingLabel?: string;
-}
-
 export const BAND_ORDER: readonly Band[] = ['green', 'yellow', 'orange', 'red'];
-
-/** How bad a band is, so the worse of two can be picked. Grey (unknown) sits below yellow: it asserts nothing. */
-export const bandRank = (b: Band): number => (b === 'grey' ? -1 : BAND_ORDER.indexOf(b));
-
-export const worseBand = (a: Band, b: Band): Band => (bandRank(b) > bandRank(a) ? b : a);
 
 export interface KnownAddress {
   /** Exactly as it is saved (Solana is case-sensitive; EVM is stored lower-case). */

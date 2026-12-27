@@ -99,13 +99,6 @@ export class RecordMirror {
   }
 }
 
-export interface MirrorStatus {
-  /** Records whose latest version is on the server. */
-  saved: number;
-  /** Uploads that failed, so the recovery copy is behind. */
-  behind: number;
-}
-
 /** An execution store that also sends each new version to the server, when the user has switched that on. Never blocks. */
 export function mirroredExecutionStore(inner: ExecutionStore, mirror: RecordMirror, enabled: () => boolean, onResult?: (r: MirrorResult, id: string) => void): ExecutionStore {
   const send = (saved: ExecutionRecord, expected: number): void => {

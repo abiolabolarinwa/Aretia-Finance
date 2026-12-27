@@ -228,12 +228,6 @@ export const hasMeta = (m: TokenMeta | null): m is TokenMeta => m !== null && (m
 // ---------------------------------------------------------------- upload policy
 
 export const EVM_META_CHAINS = ['bnb', 'ethereum', 'polygon'] as const;
-export type EvmMetaChain = (typeof EVM_META_CHAINS)[number];
-
-export type UploadRequest =
-  | { kind: 'image'; contentType: string; size: number; sha256: string }
-  | { kind: 'json'; size: number; sha256: string }
-  | { kind: 'evm-meta'; chain: EvmMetaChain; address: string; size: number };
 
 export type UploadPlan = { ok: true; path: string; contentType: string; immutableName: boolean } | { ok: false; message: string };
 

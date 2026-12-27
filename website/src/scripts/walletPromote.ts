@@ -409,11 +409,3 @@ export function openPromote(start: RequestKind = 'featured', prefill: Prefill = 
   document.body.append(dlg);
   dlg.showModal();
 }
-
-/** A small text button that opens the dialog, for the Markets and Launch screens. It is there whether or not anything is featured. */
-export function promoteButton(label = 'Promote your token', kind: RequestKind = 'featured'): HTMLButtonElement {
-  const b = h('button', 'lh-linkbtn wapp-promote', label);
-  b.type = 'button';
-  b.addEventListener('click', () => openPromote(kind));
-  return b;
-}

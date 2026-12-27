@@ -26,11 +26,8 @@
 .wdep__tile canvas { display: block; width: 200px; height: 200px; }
 .wdep__qrlogo { position: absolute; top: 50%; left: 50%; width: 38px; height: 38px; transform: translate(-50%, -50%); border: 4px solid #fff; border-radius: 50%; background: #fff; }
 .wdep__addr { justify-self: center; max-width: 100%; font-size: 12.5px; text-align: center; word-break: break-all; color: var(--color-strong); }
-.wdep__acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* From a friend: the username, big, and one button to share it. */
-.wdep__friend { display: grid; gap: 10px; text-align: center; }
-.wdep__big { margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; color: var(--color-strong); }
 
 /* "Move to Perps": once the money has arrived, one tap opens Perps with Add funds ready. */
 .wdep__perps { display: block; width: 100%; margin-top: 12px; padding: 13px 16px; border: 0; border-radius: 999px; background: #2563eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
@@ -49,9 +46,6 @@
 .wdep__tile { width: 160px; height: 160px; padding: 6px; border-radius: 14px; }
 .wdep__tile canvas { width: 160px; height: 160px; }
 .wdep__qrlogo { width: 30px; height: 30px; border-width: 3px; }
-.wdep__acts { gap: 6px; }
-.wdep__friend { gap: 6px; }
-.wdep__big { font-size: 22px; }
 .wdep__perps { margin-top: 6px; padding: 10px 14px; }
 
 /* Circle's card window: the frame fills this box, so it needs a height of its own. */

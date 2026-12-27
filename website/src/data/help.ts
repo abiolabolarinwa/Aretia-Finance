@@ -24,20 +24,3 @@ export const FAQS: Faq[] = [
   { id: 'sec-sites', category: 'Security', q: 'How do I disconnect a website?', a: 'Open Settings → Connected sites in the wallet and remove it. Each site only ever sees the accounts you connected it to.' },
   { id: 'sec-support', category: 'Security', q: 'Will Aretia support ever ask for my recovery phrase?', a: 'Never. Anyone asking for your recovery phrase or private key is attempting to steal your funds.' },
 ];
-
-export interface DocSection {
-  id: string;
-  title: string;
-  summary: string;
-  body: string[];
-  links?: { label: string; href: string }[];
-}
-
-export const DOCS: DocSection[] = [
-  { id: 'getting-started', title: 'Getting started', summary: 'What Aretia is and where to begin.', body: ['Aretia Finance is a self-custody wallet where you can create tokens, trade thousands of others, pay, and check what you sign with Shield.', 'The wallet extension is in development. Until it is published, these docs describe the built software and label what is roadmap.'], links: [{ label: 'Features', href: '/features' }] },
-  { id: 'wallet', title: 'Wallet', summary: 'Accounts, networks and signing.', body: ['One recovery phrase derives accounts for Solana and every supported EVM network. Assets, activity and custom tokens are tracked per network.', 'All signing happens inside the extension after a decoded review screen.'], links: [{ label: 'Wallet overview', href: '/wallet' }] },
-  { id: 'pay', title: 'Aretia Pay', summary: 'ENS and SNS name resolution.', body: ['Recipients can be ENS names (.eth) or Solana Name Service names (.sol). Names are resolved before review and the resulting address is always shown.'] },
-  { id: 'developer-apis', title: 'Developer APIs', summary: 'Standard wallet interfaces, today.', body: ['Aretia exposes an EIP-1193 provider (announced via EIP-6963) and implements the Solana Wallet Standard, so existing dApp integrations work without Aretia-specific code.', 'Dedicated Aretia service APIs and SDKs are on the roadmap.'] },
-  { id: 'smart-contracts', title: 'Smart contracts', summary: 'On-chain components and where they run.', body: ['Aretia’s own contracts and where they run are listed in the protocol source on GitHub.'], links: [{ label: 'Protocol source on GitHub', href: 'https://github.com/abiolabolarinwa/Aretia-Finance' }] },
-  { id: 'security', title: 'Security', summary: 'How keys and requests are protected.', body: ['Recovery phrases are encrypted with AES-256-GCM under a PBKDF2-HMAC-SHA256-derived key and never leave the device. The wallet auto-locks after inactivity.', 'Website requests queue for explicit approval, and each site only sees the accounts it was granted. To report a vulnerability, use the contact page with the “Developers” category.'], links: [{ label: 'Contact', href: '/contact' }] },
-];

@@ -398,12 +398,3 @@ export function openAlerts(): boolean {
   opener();
   return true;
 }
-
-/** Test seam: forget what the card remembered. */
-export function resetAlertsCard(): void {
-  config = null;
-  configAsk = null;
-  status = null;
-  busy = '';
-  message = '';
-}

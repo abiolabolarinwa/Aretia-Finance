@@ -74,7 +74,5 @@ export function adminTransition(current: PoolState, action: 'suspend' | 'resume'
   return current === 'suspended' ? 'validating' : null;
 }
 
-/** States whose pools appear in public lists. */
-export const LISTED_STATES: readonly PoolState[] = ['active'];
 /** States whose pools still have swaps followed. */
 export const FOLLOWED_STATES: readonly PoolState[] = ['validating', 'awaiting_liquidity', 'active', 'inactive'];

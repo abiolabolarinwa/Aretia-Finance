@@ -84,8 +84,6 @@ export interface SplitRoute {
   improvementBps: number;
 }
 
-export type ExecutionStatus = 'PENDING' | 'SIGNED' | 'SUBMITTED' | 'CONFIRMED' | 'FAILED' | 'EXPIRED' | 'UNKNOWN';
-
 export type DexStatus = 'ACTIVE' | 'DEGRADED' | 'DISABLED' | 'MAINTENANCE';
 
 export interface LiquiditySnapshot {

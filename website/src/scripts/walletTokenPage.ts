@@ -3,7 +3,8 @@
  * its own timeframe and drawing toolbars) filling the width, and beside it the numbers that matter: price, liquidity,
  * value, the 5M to 24H changes, buys and sells, volume, the pool's age and the project's own links. No advertising.
  */
-import { appHash, viewTitle, marketsHash } from './walletRoute';
+import { appHash, viewTitle, marketsHash, openTokenFrom, tokenOrigin } from './walletRoute';
+import { keptLaunches, readLaunches } from './launchRows';
 import { CHAINS, type ChainId } from '../swings/core/types.js';
 import { AretiaPoolFinder, type PoolFinder } from '../swings/charts/dexscreener.js';
 import { KeptPoolFinder } from '../swings/charts/keptPool.js';
@@ -45,6 +46,8 @@ export interface TokenPageOptions {
   onBack(): void;
   /** True on the Swap page itself, which has no list to go back to: the button is left out. */
   hideBack?: boolean;
+  /** Opened from Launch Box: the left list shows the tokens created on Aretia instead of the network's busiest. */
+  launched?: boolean;
 }
 
 const LABEL: Record<Win, string> = { m5: '5M', h1: '1H', h6: '6H', h24: '24H' };
@@ -198,7 +201,7 @@ export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new Aret
     side.id = 'wapp-tp-side';
     grid.append(chart, side);
     root.append(bar, grid);
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1600px)').matches) mountRail(grid, o.chain, o.address);
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1600px)').matches) mountRail(grid, o.chain, o.address, o.launched === true);
     const nameEl = el('strong', 'wapp-tp__name', o.symbol);
     const placeCheck = (): void => {
       if (title.querySelector('.avb')) return;
@@ -660,19 +663,21 @@ export function createTokenPage(finder: PoolFinder = new KeptPoolFinder(new Aret
 /** The side list's last rows per network, so another token page opens with it already full. */
 const railCache = new Map<ChainId, MarketRow[]>();
 
-function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
+function mountRail(grid: HTMLElement, chain: ChainId, current: string, launched = false): void {
   grid.classList.add('has-rail');
   const rail = el('nav', 'wpd-rail wapp-tp__rail');
-  rail.setAttribute('aria-label', 'Tokens');
+  rail.setAttribute('aria-label', launched ? 'Tokens created on Aretia' : 'Tokens');
   const find = el('input', 'wpd-rail__find');
   find.type = 'search';
-  find.placeholder = 'Search tokens';
-  find.setAttribute('aria-label', 'Search tokens');
+  find.placeholder = launched ? 'Search Aretia tokens' : 'Search tokens';
+  find.setAttribute('aria-label', find.placeholder);
   const tabs = el('div', 'wpd-rail__tabs');
-  const kinds = ['volume', 'gainers', 'losers'] as const;
-  let sortBy: (typeof kinds)[number] = 'volume';
+  type RailSort = 'new' | 'volume' | 'gainers' | 'losers';
+  const TAB_NAME: Readonly<Record<RailSort, string>> = { new: 'New', volume: 'Volume', gainers: 'Gainers', losers: 'Losers' };
+  const kinds: readonly RailSort[] = launched ? ['new', 'volume', 'gainers'] : ['volume', 'gainers', 'losers'];
+  let sortBy: RailSort = kinds[0]!;
   const btns = kinds.map((k) => {
-    const b = el('button', 'wpd-rail__tab', k === 'volume' ? 'Volume' : k === 'gainers' ? 'Gainers' : 'Losers');
+    const b = el('button', 'wpd-rail__tab', TAB_NAME[k]);
     b.type = 'button';
     b.addEventListener('click', () => {
       sortBy = k;
@@ -682,20 +687,21 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
   });
   tabs.append(...btns);
   const list = el('div', 'wpd-rail__list');
-  rail.append(find, tabs, list);
+  rail.append(...(launched ? [el('strong', 'wpd-rail__head', 'Created on Aretia')] : []), find, tabs, list);
   grid.prepend(rail);
   let rows: MarketRow[] = [];
-  const same = (a: string): boolean => a.toLowerCase() === current.toLowerCase();
+  const same = (r: MarketRow): boolean => r.chain === chain && r.address.toLowerCase() === current.toLowerCase();
   const draw = (): void => {
     btns.forEach((b, i) => b.setAttribute('aria-pressed', String(kinds[i] === sortBy)));
     const q = find.value.trim().toLowerCase();
     const seen = new Set<string>();
     const shown = rows
-      .filter((r) => !seen.has(r.address.toLowerCase()) && seen.add(r.address.toLowerCase()))
+      .filter((r) => !seen.has(`${r.chain}:${r.address.toLowerCase()}`) && seen.add(`${r.chain}:${r.address.toLowerCase()}`))
       .filter((r) => !q || r.symbol.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.address.toLowerCase() === q)
       .sort((a, b) => {
         const ca = a.change.h24 ?? null;
         const cb = b.change.h24 ?? null;
+        if (sortBy === 'new') return (a.ageMs ?? Infinity) - (b.ageMs ?? Infinity) || 0;
         if (sortBy === 'volume') return (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0);
         if (sortBy === 'gainers') return (cb ?? -1e9) - (ca ?? -1e9);
         return (ca ?? 1e9) - (cb ?? 1e9);
@@ -707,13 +713,16 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
     }
     list.replaceChildren(
       ...shown.map((r) => {
-        const a = el('a', `wpd-rail__row${same(r.address) ? ' is-on' : ''}`);
+        const a = el('a', `wpd-rail__row${same(r) ? ' is-on' : ''}`);
         a.setAttribute('href', walletTokenPath(r.chain, r.address));
         // Opens in place (owner 2026-12-24): the chart and the swap box change, the page does not load again. A new tab still works.
         a.addEventListener('click', (e) => {
           if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          location.hash = marketsHash(r.chain, r.address);
+          // In the Aretia list the next token keeps this list and the way back to Launch Box.
+          const from = launched ? tokenOrigin(chain, current) : null;
+          if (from) openTokenFrom(r.chain, r.address, from);
+          else location.hash = marketsHash(r.chain, r.address);
         });
         const pic = el('span', 'wpp-pic');
         pic.style.width = pic.style.height = '24px';
@@ -731,7 +740,7 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
         } else letters();
         const c = r.change.h24 ?? null;
         const name = el('span', 'wpd-rail__name');
-        name.append(el('strong', '', r.symbol), el('small', '', `Vol ${compactUsd(r.volume24hUsd ?? 0)}`));
+        name.append(el('strong', '', r.symbol), el('small', '', launched && r.volume24hUsd === null ? 'No trades yet' : `Vol ${compactUsd(r.volume24hUsd ?? 0)}`));
         const nums = el('span', 'wpd-rail__nums');
         nums.append(el('strong', '', r.priceUsd === null ? '—' : formatPrice(r.priceUsd)), el('small', c === null ? '' : c >= 0 ? 'is-up' : 'is-down', c === null ? '—' : formatChange(c)));
         a.append(pic, name, nums);
@@ -756,12 +765,28 @@ function mountRail(grid: HTMLElement, chain: ChainId, current: string): void {
   const logos = (): void => {
     // The index has no pictures for most tokens: fetch the missing ones (cached for the session), then redraw.
     const missing = [...rows].sort((x, y) => (y.volume24hUsd ?? 0) - (x.volume24hUsd ?? 0)).filter((x) => !x.icon && !cachedLogo(x.chain, x.address)).map((x) => x.address).slice(0, 80);
+    if (launched) {
+      // Aretia's tokens are on several networks: each network's pictures are asked for on their own.
+      for (const c of new Set(rows.map((x) => x.chain))) {
+        const own = rows.filter((x) => x.chain === c && missing.includes(x.address)).map((x) => x.address);
+        if (own.length) void ensureLogos(c, own).then((got) => got && draw()).catch(() => undefined);
+      }
+      return;
+    }
     if (missing.length) void ensureLogos(chain, missing).then((got) => got && draw()).catch(() => undefined);
   };
   // Shown at once from the last read of this network (owner 2026-12-18: the side list was slow); trending (small, fast) draws as soon as
   // it lands, and the index's pools (up to 300) join it after, instead of waiting for both.
-  rows = railCache.get(chain) ?? [];
+  rows = launched ? [...keptLaunches()] : railCache.get(chain) ?? [];
   const load = (): void => {
+    if (launched) {
+      void readLaunches().then((r) => {
+        rows = [...r];
+        draw();
+        logos();
+      });
+      return;
+    }
     fresh = [];
     const t = fetchIndexedRows('trending', chain, Date.now()).catch(() => [] as MarketRow[]).then(merge);
     const all = fetchIndexedPages(chain, Date.now(), { max: 300 }).catch(() => [] as MarketRow[]).then((r) => {

@@ -1,8 +1,9 @@
 import { resolveEndpoint } from '../../api/_cfLocal';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { openTokenFrom, tokenOrigin } from './walletRoute';
+import { clearTokenOrigin, onLaunchedToken, openTokenFrom, tokenOrigin } from './walletRoute';
 import { ago, launchStats, tokenHref } from './walletLaunchBox';
+import { keptLaunch, readLaunches } from './launchRows';
 import { verifiedChecker } from './launchBoxVerified';
 
 describe('Launch Box page', () => {
@@ -77,13 +78,29 @@ describe('the list on its own', () => {
   });
 });
 
+describe('the token page list for someone from Launch Box', () => {
+  const launch = { chain: 'bnb' as const, address: '0xAb', symbol: 'AAA', name: 'A', decimals: 18, createdAt: 1_000, priceUsd: null, change24h: null, volume24hUsd: null, liquidityUsd: null, capUsd: null, capKind: null, pool: null };
+  it('is the tokens created on Aretia, and keeps the last list when a read fails', async () => {
+    const good = (async () => new Response(JSON.stringify({ launches: [launch] }))) as unknown as typeof fetch;
+    expect((await readLaunches(good)).map((r) => r.symbol)).toEqual(['AAA']);
+    expect(keptLaunch('bnb', '0xAB')?.decimals).toBe(18);
+    expect(keptLaunch('ethereum', '0xAB')).toBeUndefined();
+    const bad = (async () => new Response('', { status: 502 })) as unknown as typeof fetch;
+    expect(await readLaunches(bad)).toHaveLength(1);
+  });
+});
+
 describe('the token page arrow', () => {
   it('returns to where the token was opened from, and to Discover for any other token', () => {
-    vi.stubGlobal('location', { hash: '' });
+    vi.stubGlobal('location', { hash: '', pathname: '/launchbox', search: '' });
+    vi.stubGlobal('document', { documentElement: { classList: { add: () => undefined, remove: () => undefined } } });
     openTokenFrom('bnb', '0xABCDEF0000000000000000000000000000000001', '#/launchbox');
     expect(location.hash).toBe('#/swings/bnb/0xabcdef0000000000000000000000000000000001');
     expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000001')).toBe('#/launchbox');
     expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000002')).toBeNull();
+    expect(onLaunchedToken()).toBe(true);
+    clearTokenOrigin();
+    expect(onLaunchedToken()).toBe(false);
     vi.unstubAllGlobals();
   });
 });

@@ -11,7 +11,7 @@ import { clearRecent, loadRecent } from './walletRecentTokens';
 import { readClipboard } from './walletClipboard';
 import { discoverBlock } from './walletSearchDiscover';
 
-export const OPEN_TOKEN_EVENT = 'aretia:open-token';
+export { OPEN_TOKEN_EVENT } from './walletNav.js';
 
 const usd = (n: number | null): string => (n === null ? '' : n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`);
 const short = (a: string): string => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);

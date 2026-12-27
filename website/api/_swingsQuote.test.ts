@@ -55,7 +55,8 @@ describe('public quote API', () => {
 
   it('is rate limited per caller', async () => {
     let last = 0;
-    for (let i = 0; i < 125; i++) last = (await handleQuote(input())).status;
+    // A request with a bad chain counts like any other but stops before a quote is worked out: 125 real ones took up to a minute on a busy machine.
+    for (let i = 0; i < 125; i++) last = (await handleQuote(input({ query: { chain: 'moon' } }))).status;
     expect(last).toBe(429);
     expect((await handleQuote(input({ ip: '9.9.9.9' }))).status).not.toBe(429);
   });

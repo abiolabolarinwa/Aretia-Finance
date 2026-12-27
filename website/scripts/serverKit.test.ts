@@ -124,7 +124,7 @@ describe.skipIf(bash.status !== 0)('server/bin/backup.sh (with stand-ins for doc
     expect(daily).not.toContain('aretia-20260101T023000Z.dump.age'); // the oldest went
     expect(existsSync(join(root, 'local'))).toBe(true);
     expect(readdirSync(join(root, 'local')).filter((f) => f.startsWith('.aretia-'))).toEqual([]); // no unencrypted dump is left behind
-  });
+  }, 180_000); // it starts dozens of small programs, which is slow on a busy Windows machine
 });
 
 describe('the worker and stream Dockerfile', () => {

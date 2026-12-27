@@ -364,18 +364,16 @@ describe('the datafeed', () => {
     });
 
     it('reads GeckoTerminal directly as well when the endpoint is slow, and takes the answer that comes first', async () => {
+      // The endpoint answers only once the chart has its candles, so this passes only if the direct read brought them.
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
       const f = vi.fn(async (u: unknown) => {
-        if (isServer(u)) {
-          await delay(300);
-          return okBody();
-        }
+        if (isServer(u)) await held;
         return okBody();
       }) as unknown as typeof fetch;
-      const started = Date.now();
       const r = await getBars(make(f, { hedgeMs: 20 }), '15', first);
       expect('bars' in r && r.bars).toHaveLength(3);
-      // The direct read won; the slow endpoint did not hold the chart up for its 300ms.
-      expect(Date.now() - started).toBeLessThan(250);
+      release();
       expect((f as unknown as ReturnType<typeof vi.fn>).mock.calls.some((c) => !isServer(c[0]))).toBe(true);
     });
 

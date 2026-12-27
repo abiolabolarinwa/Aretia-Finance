@@ -1916,12 +1916,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .wapp-book__ask { display: flex; flex-wrap: wrap; gap: 8px; }
   .wapp-book__ask input { flex: 1 1 200px; min-width: 0; }
   .wapp-book__note { margin: 0; min-height: 1em; }
-  .wapp-lb__split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
-  .wapp-lb__list, .wapp-lb__chart { min-width: 0; }
-  .wapp-lb__chart { display: grid; gap: 10px; padding: 12px; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 14px; }
-  .wapp-lb__chartempty { margin: 0; padding: 40px 12px; text-align: center; }
+  .wapp-lb__list { min-width: 0; }
   .wapp-lb__row { cursor: pointer; }
-  .wapp-lb__row.is-selected td { background: var(--color-brand-soft); }
   @media (max-width: 720px) {
     .wapp-lb__sort { display: block; }
     .wapp-lb__chains, .wapp-lb__tabs { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding-bottom: 2px; }
@@ -2249,7 +2245,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp-lb__tools { gap: 8px; }
     .wapp-lb__tools .wapp-lb__search { flex: 1 1 0; flex-basis: 0; min-width: 0; }
     .wapp-lb__sort { flex: none; max-width: 46%; }
-    .wapp-lb__chart { padding: 10px; }
   }
   /* Phones: the Create a token form in four steps (src/scripts/launchSteps.ts adds the step bar and the Back / Next buttons). */
   .wapp-ln__form[data-ln-step='1'] > [data-ln-page]:not([data-ln-page='1']),
@@ -2421,7 +2416,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp-lb__row { gap: 4px 8px; padding: 10px 12px; border-radius: 12px; }
     .wapp-lb__row td { font-size: 12.5px; }
     .wapp-lb__row td::before { font-size: 9.5px; }
-    .wapp-lb__chart:has(> .wapp-lb__chartempty:only-child) { display: none; }
   }
   /* Phones: the wallet's value and Deposit (or Connect) in the site bar, and search as a round button beside the bottom bar
      (src/scripts/walletTopBar.ts). Wider screens keep their bar. */
@@ -2649,7 +2643,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .wapp-lb__note { padding: 0 2px; font-size: 11.5px; line-height: 1.4; color: var(--color-muted); background: none; border: 0; border-radius: 0; }
     .wapp-lb__note p::before { content: '\26A0\FE0E  '; color: #d99a00; }
 
-    .wapp-lb__chart { display: none; }
     .wapp-lb__table thead { display: none; }
     .wapp-lb__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: 'tok tok price price' 'tok tok chg chg' 'age cap liq vol'; align-items: center; gap: 2px 8px; padding: 12px 2px; }
     .wapp-lb__row td { gap: 1px; }
@@ -6665,9 +6658,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
      var(--by-panel) panels on 4px seams. */
   :root .wapp:has(.wapp-lb) { background: var(--by-page) !important; }
   :root .wapp-lb { gap: 4px !important; }
-  :root .wapp-lb__split { gap: 4px !important; }
   :root .wapp-lb__hero, :root .wapp-lb__bar { background: var(--by-panel); padding: 14px 16px !important; border-radius: 0 !important; }
-  :root .wapp-lb__table, :root .wapp-lb__chart { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  :root .wapp-lb__table { background: var(--by-panel) !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
   :root .wapp-lb__table .wapp-mt__row > * { border-color: var(--by-line) !important; }
   :root .wapp-lb .wapp-tx__scroll { background: transparent !important; border-color: var(--by-line) !important; border-radius: 0 !important; }
 

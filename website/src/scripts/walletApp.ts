@@ -60,7 +60,7 @@ import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances,
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
 import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings } from './walletTools';
-import { appHash, installCleanUrls, marketsHash } from './walletRoute';
+import { appHash, installCleanUrls, marketsHash, onLaunchedToken } from './walletRoute';
 
 /**
  * Aretia web wallet (aretiafinance.com/wallet).
@@ -696,7 +696,7 @@ export function initWalletApp(): void {
     if (title) title.textContent = TITLES[view];
     // Only the sidebar entries show a current page; other [data-nav] buttons are plain shortcuts.
     document.querySelectorAll<HTMLElement>('.wapp__nav [data-nav]').forEach((b) => {
-      if (b.dataset.nav === sidebarItemFor(view)) b.setAttribute('aria-current', 'page');
+      if (b.dataset.nav === (onLaunchedToken() ? 'launchbox' : sidebarItemFor(view))) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     // The Swap page shows the same panel the Markets page is built on.

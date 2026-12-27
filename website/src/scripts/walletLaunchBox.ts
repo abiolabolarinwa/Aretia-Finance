@@ -17,6 +17,7 @@ import { cleanText } from '../swings/tokens/safeText.js';
 import { imitationChip } from '../lib/imitationChip';
 import { trackMarket } from '../swings/mi/clientRows.js';
 import { listSkeleton, loadingBlock } from '../lib/loader';
+import { keepLaunches } from './launchRows';
 import { appHash, marketsHash, openTokenFrom } from './walletRoute';
 
 export interface LaunchBoxIndexRow {
@@ -342,6 +343,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       if (!res.ok) throw new Error(String(res.status));
       data = (await res.json()) as LaunchBoxData;
       failed = false;
+      keepLaunches(data.launches);
       void askNames();
     } catch {
       failed = true;

@@ -16,7 +16,8 @@ import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletR
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
-import { tokenOrigin } from './walletRoute.js';
+import { clearTokenOrigin, tokenOrigin } from './walletRoute.js';
+import { keptLaunch } from './launchRows.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
 import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
@@ -3563,6 +3564,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         },
         favourite: { on: () => favourites.has(r.chain, r.address), toggle: () => toggleFavourite(r) },
         unmountSwap: releaseSwap,
+        launched: tokenOrigin(r.chain, r.address)?.startsWith('#/launchbox') ?? false,
         onBack: () => {
           const from = tokenOrigin(r.chain, r.address);
           if (from) location.hash = from;
@@ -4142,6 +4144,10 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         if (!favPage && isMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', walletTokenPath(shown.chain, shown.address));
         pick(shown);
       },
+      /** A token whose row is already known (chosen in Launch Box): its page opens at once, with nothing to look up first. */
+      showRow(r: MarketRow): void {
+        openRow(r);
+      },
       /** The network logo the user clicked becomes this list's network filter (they can still choose All networks). */
       setChain(id: ChainId | ''): void {
         if (m.chain === id) return;
@@ -4607,6 +4613,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   /** Opens Markets on a token named only in the link ("#/swings/<chain>/<address>"): name and symbol from the search indexes, else from the chain. */
   async function openLinkedMarket(chain: ChainId, address: string): Promise<void> {
+    const launched = tokenOrigin(chain, address)?.startsWith('#/launchbox') ? keptLaunch(chain, address) : undefined;
+    if (launched) {
+      markets.showRow(launched);
+      return releaseQuiet();
+    }
     if (!runtime.loaded) await loadRuntime();
     const same = (a: string): boolean => (chain === 'solana' ? a === address : a.toLowerCase() === address);
     // The pool's own row names the token; the wider search (Aretia's list, then the chain) runs only when it cannot.
@@ -4626,12 +4637,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         marketLinkHandled = '';
         // Discover asked for while a token page is open (the top bar's Discover): the list shows. Back returns to the token, because
         // the token's address is still the entry before this one.
-        if (view === 'swings') markets.leavePage();
+        if (view === 'swings') {
+          markets.leavePage();
+          clearTokenOrigin();
+        }
+        document.documentElement.classList.remove('pre-token');
       }
       else if (marketLinkHandled !== `${marketLink.chain}:${marketLink.address}`) {
         marketLinkHandled = `${marketLink.chain}:${marketLink.address}`;
         void openLinkedMarket(marketLink.chain, marketLink.address);
-      }
+      } else document.documentElement.classList.remove('pre-token'); // its page is still open
       // "#/swap/<chain>/<address>" (the Buy button on a public token page) opens the swap with that token to receive.
       const link = view === 'swap' ? parseSwapHash(hashNow()) : null;
       if (!link) linkHandled = '';

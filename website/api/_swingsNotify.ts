@@ -127,14 +127,20 @@ interface Channel {
  * browser is woken with an empty push; it collects the text itself. An app that was removed, or a browser that has gone,
  * is removed so it is not tried again. Returns whether it was handed over.
  */
-export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest, ch: Channel, m: PlannedMessage, now: number): Promise<boolean> {
+export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest, ch: Channel, m: PlannedMessage, now: number, why?: (reason: string) => void): Promise<boolean> {
   // Telegram was removed (Dec 2026); a row left from it is skipped.
-  if ((ch.kind as string) !== 'webpush' && ch.kind !== 'fcm') return false;
+  if ((ch.kind as string) !== 'webpush' && ch.kind !== 'fcm') {
+    why?.('old channel');
+    return false;
+  }
   try {
     if (ch.kind === 'fcm') {
       const sa = parseServiceAccount(env.FCM_SERVICE_ACCOUNT);
-      if (!sa) return false;
-      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url, image: m.image ?? null }, now);
+      if (!sa) {
+        why?.('firebase not set up');
+        return false;
+      }
+      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url, image: m.image ?? null }, now, why);
       // The app was removed, or the phone's registration changed: forget it.
       if (status === 404) {
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
@@ -155,6 +161,7 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
       if (image) await db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ ...row, image }) }).catch(() => db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(row) }));
       else await db.call('notify_inbox', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(row) });
       const status = await sendPush(fetchImpl, keys, ch.ref, now);
+      if (status < 200 || status >= 300) why?.(`browser push ${status}`);
       if (status === 404 || status === 410) {
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
         return false;
@@ -164,6 +171,7 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
     await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ last_ok_at: now }) });
     return true;
   } catch {
+    why?.(`${ch.kind} error`);
     return false;
   }
 }
@@ -379,7 +387,13 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
   const base = database(input.env, input.fetchImpl);
   if (!base) return json(503, { error: 'not-configured' }, headers);
   const { db } = base;
-  const stats: Record<string, number | string> = { owners: 0, tokens: 0, sent: 0, failed: 0, ordersReached: 0 };
+  const stats: Record<string, unknown> = { owners: 0, tokens: 0, sent: 0, failed: 0, ordersReached: 0 };
+  // Why sends failed, counted by a short code, so a run that delivers nothing says so instead of only "failed: 3".
+  const reasons: Record<string, number> = {};
+  const why = (reason: string): void => {
+    reasons[reason] = (reasons[reason] ?? 0) + 1;
+    stats.reasons = reasons;
+  };
   // Old link codes, inbox messages, tracked pools and records are removed by the database (migration 0014); best-effort.
   await db.call('rpc/aretia_prune', { method: 'POST', body: JSON.stringify({ now_ms: input.now }) }).catch(() => undefined);
   try {
@@ -447,7 +461,7 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
       let delivered = plan.messages.length === 0;
       for (const m of plan.messages) {
         let any = false;
-        for (const ch of byOwner.get(owner) ?? []) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now)) any = true;
+        for (const ch of byOwner.get(owner) ?? []) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now, why)) any = true;
         if (any) {
           stats.sent = Number(stats.sent) + 1;
           delivered = true;
@@ -479,7 +493,7 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
         favourites: (o) => favs.get(o) ?? [],
         send: async (o, m) => {
           let any = false;
-          for (const ch of byOwner.get(o) ?? []) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now)) any = true;
+          for (const ch of byOwner.get(o) ?? []) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now, why)) any = true;
           return any;
         },
       }));

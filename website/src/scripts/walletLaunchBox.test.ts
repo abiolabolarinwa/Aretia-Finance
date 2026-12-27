@@ -1,6 +1,7 @@
 import { resolveEndpoint } from '../../api/_cfLocal';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { openTokenFrom, tokenOrigin } from './walletRoute';
 import { ago, launchStats, tokenHref } from './walletLaunchBox';
 import { verifiedChecker } from './launchBoxVerified';
 
@@ -73,5 +74,16 @@ describe('the list on its own', () => {
     const src = readFileSync(new URL('./walletLaunchBox.ts', import.meta.url), 'utf8');
     expect(src).not.toContain('mountTvChart');
     expect(src).not.toContain('wapp-lb__chart');
+  });
+});
+
+describe('the token page arrow', () => {
+  it('returns to where the token was opened from, and to Discover for any other token', () => {
+    vi.stubGlobal('location', { hash: '' });
+    openTokenFrom('bnb', '0xABCDEF0000000000000000000000000000000001', '#/launchbox');
+    expect(location.hash).toBe('#/swings/bnb/0xabcdef0000000000000000000000000000000001');
+    expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000001')).toBe('#/launchbox');
+    expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000002')).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

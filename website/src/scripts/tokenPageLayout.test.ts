@@ -42,9 +42,8 @@ describe('the token page numbers', () => {
 
 describe('the chart opens on 15-minute candles, every time (owner 2026-12-18)', () => {
   const read = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
-  it('on the token page, the Launch Box chart and as the default of the chart itself', () => {
+  it('on the token page and as the default of the chart itself', () => {
     expect(read('./walletTokenPage.ts')).toContain("interval: '15', toolbar: !phone, minimal: phone");
-    expect(read('./walletLaunchBox.ts')).toContain("interval: '15', toolbar: true");
     const tv = read('./walletTvChart.ts');
     expect(tv).toContain("o.interval ?? '15'");
     expect(tv).not.toContain("o.interval ?? '1'\n");

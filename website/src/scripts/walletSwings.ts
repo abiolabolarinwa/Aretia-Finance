@@ -16,9 +16,11 @@ import { flushReferrals, registerReferralSigner, swapConfirmed } from './walletR
 import { registerProfileSigner } from '../profile/onboard';
 import { createCrossChainRuntime } from './crossChainRuntime.js';
 import { mountTokenSearch, OPEN_TOKEN_EVENT } from './walletSearch.js';
+import { clearTokenOrigin, openTokenFrom, tokenOrigin } from './walletRoute.js';
+import { keptLaunch } from './launchRows.js';
 import { SWAP_TOKEN_EVENT, type SwapTokenRequest } from './walletHoldingActions';
 import { lookupAddress } from './walletAddressLookup.js';
-import { isMarketsHash, marketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
+import { isMarketsHash, parseMarketsHash, parseSwapHash, routeHash, walletTokenPath } from './tokenPageCore.js';
 import { stockRows } from '../swings/market/stocks.js';
 import { looksJunk } from '../swings/market/junk.js';
 import { assetSwitch, takeRequestedAsset } from './walletMarketKinds.js';
@@ -2971,8 +2973,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     }
 
     /** A token picked from a list opens the whole page: its chart and trades, with the numbers and the swap beside them. */
-    function pick(r: MarketRow, from = ''): void {
-      openRow(r, from);
+    function pick(r: MarketRow): void {
+      openRow(r);
     }
 
     /** What Aretia's own index holds for this list and network (its busiest, then its newest markets), ranked for the tab. Empty when it has nothing. */
@@ -3527,8 +3529,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         : null;
     }
 
-    /** A row was clicked: the token page opens in place of the list, with a way back. `from` is the page (its hash) it was opened from when that was not this list. */
-    function openRow(r: MarketRow, from = ''): void {
+    /** A row was clicked: the token page opens in place of the list, with a way back. */
+    function openRow(r: MarketRow): void {
       const rec = records.get(rowKey(r.chain, r.address));
       page = true;
       draw();
@@ -3562,9 +3564,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         },
         favourite: { on: () => favourites.has(r.chain, r.address), toggle: () => toggleFavourite(r) },
         unmountSwap: releaseSwap,
+        launched: tokenOrigin(r.chain, r.address)?.startsWith('#/launchbox') ?? false,
         onBack: () => {
-          back();
+          const from = tokenOrigin(r.chain, r.address);
           if (from) location.hash = from;
+          else back();
         },
       });
     }
@@ -4124,14 +4128,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         }
       },
       /** A token from a notification: its details and chart open in the panel, or as the token page on a narrow screen. */
-      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>, from = ''): Promise<void> {
+      async showToken(t: { chain: ChainId; address: string; symbol: string; name: string; icon: string | null }, nameOf?: () => Promise<{ symbol: string; name: string; icon: string | null } | undefined>, clicked = false): Promise<void> {
         const reading = rowsFromFavourites([{ ...t, addedAt: Date.now() }]).catch(() => [] as MarketRow[]);
         const bare = (): MarketRow => ({ chain: t.chain, address: t.address, symbol: t.symbol, quoteSymbol: '', name: t.name, icon: t.icon, decimals: null, pool: '', priceUsd: null, capUsd: null, ageMs: null, txns24h: null, volume24hUsd: null, traders24h: null, change: { m5: null, h1: null, h6: null, h24: null }, liquidityUsd: null, risk: null, fresh: false });
         // Clicked on another page, which already named it: the page opens at once, and the figures the swap card's slippage needs follow.
-        if (from && t.symbol) {
+        if (clicked && t.symbol) {
+          // After onShow has finished choosing its tab: that takes the swap card back out of any token page.
+          await Promise.resolve();
           const row = bare();
           if (isMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', walletTokenPath(row.chain, row.address));
-          pick(row, from);
+          pick(row);
           const full = (await reading)[0];
           if (!full) return;
           Object.assign(row, { liquidityUsd: full.liquidityUsd, ageMs: full.ageMs, change: full.change, decimals: full.decimals, priceUsd: full.priceUsd });
@@ -4151,7 +4157,11 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const [rated] = applyRatings([row], await fetchRatings([row]).catch(() => []));
         const shown = rateRows([rated ?? row])[0]!;
         if (!favPage && isMarketsHash(hashNow())) window.history.replaceState(window.history.state, '', walletTokenPath(shown.chain, shown.address));
-        pick(shown, from);
+        pick(shown);
+      },
+      /** A token whose row is already known (chosen in Launch Box): its page opens at once, with nothing to look up first. */
+      showRow(r: MarketRow): void {
+        openRow(r);
       },
       /** The network logo the user clicked becomes this list's network filter (they can still choose All networks). */
       setChain(id: ChainId | ''): void {
@@ -4578,9 +4588,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const mode = tokenOpenMode(hashNow());
       // From any other page (Social, Search, Launch) it opens the same Discover page, through its own address, so the chart is the same everywhere.
       if (mode === 'go-to-discover') {
-        openedElsewhere = { key: `${t.chain}:${t.address}`.toLowerCase(), from: hashNow(), hit: t };
+        openedElsewhere = { key: `${t.chain}:${t.address}`.toLowerCase(), hit: t };
         marketLinkHandled = '';
-        location.hash = marketsHash(t.chain, t.address);
+        openTokenFrom(t.chain, t.address, hashNow());
         return;
       }
       // From Markets or Favourites a chosen token opens as the whole page, its chart with the swap beside it; on the Swap page the swap is already in place.
@@ -4617,8 +4627,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   let linkHandled = '';
   let marketLinkHandled = '';
-  /** The token just clicked on another page: what is known of it, and the page to go back to. Read once by openLinkedMarket. */
-  let openedElsewhere: { key: string; from: string; hit: SearchHit } | null = null;
+  /** What is known of the token just clicked on another page. Read once by openLinkedMarket. */
+  let openedElsewhere: { key: string; hit: SearchHit } | null = null;
   /** Opens the swap for a token named only by chain and address: name and symbol from the search indexes, else from the chain. */
   async function openLinkedToken(chain: ChainId, address: string): Promise<void> {
     if (!runtime.loaded) await loadRuntime();
@@ -4632,7 +4642,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
 
   /** Opens Markets on a token named only in the link ("#/swings/<chain>/<address>"): name and symbol from the search indexes, else from the chain. */
   async function openLinkedMarket(chain: ChainId, address: string): Promise<void> {
-    const clicked = openedElsewhere?.key === `${chain}:${address}`.toLowerCase() ? openedElsewhere : null;
+    const launched = tokenOrigin(chain, address)?.startsWith('#/launchbox') ? keptLaunch(chain, address) : undefined;
+    if (launched) {
+      // After onShow has finished choosing its tab: that takes the swap card back out of any token page.
+      await Promise.resolve();
+      markets.showRow(launched);
+      return releaseQuiet();
+    }
+    const known = openedElsewhere?.key === `${chain}:${address}`.toLowerCase() ? openedElsewhere.hit : null;
     openedElsewhere = null;
     if (!runtime.loaded) await loadRuntime();
     const same = (a: string): boolean => (chain === 'solana' ? a === address : a.toLowerCase() === address);
@@ -4641,8 +4658,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const hit = (await searchEverywhere(address, undefined, undefined, { accept: (h) => h.chain === chain && same(h.address), limit: 1 }).catch(() => []))[0];
       return hit ?? (await lookupAddress(address)).find((h) => h.chain === chain);
     };
-    const known = clicked?.hit;
-    await markets.showToken({ chain, address, symbol: known?.symbol ?? '', name: known?.name ?? '', icon: known?.icon ?? null }, known?.symbol ? undefined : nameOf, clicked?.from).finally(() => releaseQuiet());
+    await markets.showToken({ chain, address, symbol: known?.symbol ?? '', name: known?.name ?? '', icon: known?.icon ?? null }, known?.symbol ? undefined : nameOf, !!known).finally(() => releaseQuiet());
   }
 
   return {
@@ -4654,12 +4670,16 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         marketLinkHandled = '';
         // Discover asked for while a token page is open (the top bar's Discover): the list shows. Back returns to the token, because
         // the token's address is still the entry before this one.
-        if (view === 'swings') markets.leavePage();
+        if (view === 'swings') {
+          markets.leavePage();
+          clearTokenOrigin();
+        }
+        document.documentElement.classList.remove('pre-token');
       }
       else if (marketLinkHandled !== `${marketLink.chain}:${marketLink.address}`) {
         marketLinkHandled = `${marketLink.chain}:${marketLink.address}`;
         void openLinkedMarket(marketLink.chain, marketLink.address);
-      }
+      } else document.documentElement.classList.remove('pre-token'); // its page is still open
       // "#/swap/<chain>/<address>" (the Buy button on a public token page) opens the swap with that token to receive.
       const link = view === 'swap' ? parseSwapHash(hashNow()) : null;
       if (!link) linkHandled = '';

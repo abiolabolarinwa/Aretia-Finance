@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cloudflareFiles } from './cloudflare-config';
 
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+/** With plain line ends, whatever git wrote on this machine. */
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 describe('Cloudflare Pages config', () => {
   const out = cloudflareFiles(JSON.parse(read('../site-routes.json')));

@@ -10,6 +10,70 @@ import { normalizeTokenRef } from '../swings/core/token.js';
 export const marketsHash = (chain: ChainId, address: string): string => `#/swings/${chain}/${CHAINS[chain].kind === 'evm' ? address.toLowerCase() : address}`;
 
 /**
+ * The page a token was opened from, when it was not Discover (owner 2026-12-27): the token page's back arrow returns there, and from
+ * Launch Box its left list shows the tokens created on Aretia. Kept for the browser tab, so a refresh of the token page keeps it.
+ */
+interface Origin {
+  token: string;
+  hash: string;
+}
+const ORIGIN_KEY = 'aretia:token-origin';
+const session = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+let origin: Origin | null = null;
+let originRead = false;
+function readOrigin(): Origin | null {
+  if (originRead) return origin;
+  originRead = true;
+  try {
+    const o = JSON.parse(session()?.getItem(ORIGIN_KEY) ?? 'null') as Partial<Origin> | null;
+    if (o && typeof o.token === 'string' && typeof o.hash === 'string' && o.hash.startsWith('#/')) origin = { token: o.token, hash: o.hash };
+  } catch {
+    // Unreadable: treated as opened from Discover.
+  }
+  return origin;
+}
+function saveOrigin(o: Origin | null): void {
+  origin = o;
+  originRead = true;
+  try {
+    if (o) session()?.setItem(ORIGIN_KEY, JSON.stringify(o));
+    else session()?.removeItem(ORIGIN_KEY);
+  } catch {
+    // Blocked storage: kept until the page is refreshed.
+  }
+}
+export function openTokenFrom(chain: ChainId, address: string, from: string): void {
+  const token = marketsHash(chain, address);
+  // Discover's list, which the token page is drawn in place of, stays out of sight until the token page is up.
+  if (!appHash().startsWith('#/swings/')) {
+    const c = document.documentElement.classList;
+    c.add('pre-token');
+    setTimeout(() => c.remove('pre-token'), 8000);
+  }
+  saveOrigin({ token, hash: from });
+  location.hash = token;
+}
+/** Where this token's back arrow goes, or null for Discover. */
+export const tokenOrigin = (chain: ChainId, address: string): string | null => {
+  const o = readOrigin();
+  return o?.token === marketsHash(chain, address) ? o.hash : null;
+};
+export const clearTokenOrigin = (): void => {
+  if (readOrigin()) saveOrigin(null);
+};
+/** True while the page shows a token that was opened from Launch Box. */
+export const onLaunchedToken = (hash = appHash()): boolean => {
+  const o = readOrigin();
+  return !!o && o.token === hash && o.hash.startsWith('#/launchbox');
+};
+
+/**
  * Where the wallet page is, as the hash its router reads. A hash in the address wins ("#/send"); with none, a clean token
  * path ("/wallet/<chain>/<address>") means Markets with that token, which is the same as "#/swings/<chain>/<address>".
  */
@@ -42,8 +106,6 @@ const PATH_OF_VIEW: Readonly<Record<string, string>> = {
   search: 'search',
 };
 const VIEW_OF_PATH: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(PATH_OF_VIEW).map(([v, p]) => [p, v]));
-/** The paths the site serves the wallet page at (public/_redirects must list the same). */
-export const CLEAN_PATHS: readonly string[] = Object.values(PATH_OF_VIEW);
 
 /** "/perps/BTC" -> "#/perps/BTC", "/discover" -> "#/swings", "/giftcard?gift=x" -> "#/giftcard/x"; null when the path is not one of them. */
 export function pathHash(pathname: string, search = ''): string | null {

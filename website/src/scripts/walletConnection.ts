@@ -59,9 +59,6 @@ async function check(): Promise<void> {
   }, 2500);
 }
 
-/** True while the page believes it is offline (pull to refresh waits instead of reloading). */
-export const isOffline = (): boolean => offline || navigator.onLine === false;
-
 export function initConnection(): void {
   window.addEventListener('offline', goneOffline);
   window.addEventListener('online', () => void check());

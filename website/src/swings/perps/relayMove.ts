@@ -88,8 +88,9 @@ export interface CheckedMove {
 
 export function parseAmount(typed: string, decimals: number): bigint | null {
   const s = typed.replace(/,/g, '').trim();
-  const m = new RegExp(`^(\\d+)(?:\\.(\\d{1,${Math.min(decimals, 6)}}))?$`).exec(s);
-  if (!m) return null;
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(s);
+  // At most 6 places, and none for a token that has no decimals.
+  if (!m || (m[2] ?? '').length > Math.min(decimals, 6)) return null;
   const units = BigInt(m[1]!) * 10n ** BigInt(decimals) + BigInt((m[2] ?? '').padEnd(decimals, '0') || '0');
   return units > 0n ? units : null;
 }
@@ -105,6 +106,9 @@ export function formatUnits(units: bigint, decimals: number, maxDp = 2): string 
 export const toSix = (units: bigint, decimals: number): bigint => (decimals >= 6 ? units / 10n ** BigInt(decimals - 6) : units * 10n ** BigInt(6 - decimals));
 
 const rec = (v: unknown): Record<string, unknown> | null => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
+/** A number, or NaN for anything that is not one (`Number` itself throws on some objects). */
+const numeric = (v: unknown): number => (typeof v === 'number' || typeof v === 'string' ? Number(v) : Number.NaN);
+const scalar = (v: unknown): string => (typeof v === 'number' || typeof v === 'string' ? String(v) : '');
 const lower = (v: unknown): string => (typeof v === 'string' ? v.toLowerCase() : '');
 const word = (data: string, i: number): string => data.slice(10 + i * 64, 10 + (i + 1) * 64);
 const wordAddr = (w: string): string | null => (/^0{24}[0-9a-f]{40}$/.test(w) ? '0x' + w.slice(24) : null);
@@ -137,26 +141,26 @@ export function checkMove(json: unknown, source: MoveSource, amount: bigint, acc
   if (buy) {
     // Solana addresses are exact; Ethereum-style ones are compared without case.
     const same = (a: unknown, b: string): boolean => (buy.chainId === 792703809 ? a === b : lower(a) === b.toLowerCase());
-    if (Number(outCur?.chainId) !== buy.chainId || !same(outCur?.address, buy.currency)) bad('Relay would pay a different token than the one you chose.');
+    if (numeric(outCur?.chainId) !== buy.chainId || !same(outCur?.address, buy.currency)) bad('Relay would pay a different token than the one you chose.');
     if (!same(details?.recipient, buy.recipient)) bad('Relay would pay a different wallet than yours.');
     const expected = typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.');
     const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) : expected;
     if (min <= 0n) bad('Relay would pay nothing.');
-    const inUsd = Number(rec(details?.currencyIn)?.amountUsd);
-    const outUsd = Number(out?.amountUsd);
+    const inUsd = numeric(rec(details?.currencyIn)?.amountUsd);
+    const outUsd = numeric(out?.amountUsd);
     if (!(inUsd > 0) || !(outUsd >= 0)) bad('Relay gave no dollar value to check the price against.');
     // Some of the amount may arrive as the network's own coin, for selling later. It counts as value only on that network, as that coin.
     const top = rec(details?.currencyGasTopup);
     const topCur = rec(top?.currency);
-    const topUsd = Number(top?.amountUsd);
-    const coinUsd = Number(topCur?.chainId) === buy.chainId && lower(topCur?.address) === '0x0000000000000000000000000000000000000000' && topUsd > 0 && topUsd <= 5 ? topUsd : 0;
+    const topUsd = numeric(top?.amountUsd);
+    const coinUsd = numeric(topCur?.chainId) === buy.chainId && lower(topCur?.address) === '0x0000000000000000000000000000000000000000' && topUsd > 0 && topUsd <= 5 ? topUsd : 0;
     if (outUsd + coinUsd < inUsd * MIN_BUY_SHARE) bad('Too much would be lost on this buy (fees and price impact). Try a larger amount or another token.');
     return { ...checkSteps(o, source, amount, me, bad, requestId), expectedOut: expected, minOut: min, feeUsd: Math.max(0, inUsd - outUsd - coinUsd), coinUsd };
   }
   // Every move lands in the perps balance (owner 2026-12-19).
   const toPerps = true;
   const dest = toPerps ? PERPS_DESTINATION : MOVE_DESTINATION;
-  if (Number(outCur?.chainId) !== dest.chainId || lower(outCur?.address) !== dest.usdc) bad(toPerps ? 'Relay would pay something other than perps USDC.' : 'Relay would pay a different token than USDC.');
+  if (numeric(outCur?.chainId) !== dest.chainId || lower(outCur?.address) !== dest.usdc) bad(toPerps ? 'Relay would pay something other than perps USDC.' : 'Relay would pay a different token than USDC.');
   const recipient = lower(details?.recipient);
   if (recipient && recipient !== me) bad('Relay would pay a different wallet than yours.');
   // Perps USDC has 8 decimals; everything here is counted in 6.
@@ -193,7 +197,7 @@ function checkSteps(o: Record<string, unknown>, source: MoveSource, amount: bigi
       const to = lower(d.to);
       const data = typeof d.data === 'string' && /^0x([0-9a-fA-F]{2})*$/.test(d.data) ? d.data.toLowerCase() : bad('Relay sent unreadable transaction data.');
       const value = typeof d.value === 'string' && /^\d+$/.test(d.value) ? BigInt(d.value) : d.value === undefined ? 0n : bad('Relay sent an unreadable amount.');
-      if (Number(d.chainId) !== source.chainId) bad(`Relay asked for a transaction on a network other than ${source.name}.`);
+      if (numeric(d.chainId) !== source.chainId) bad(`Relay asked for a transaction on a network other than ${source.name}.`);
       if (d.from !== undefined && lower(d.from) !== me) bad('Relay asked for a transaction from a different wallet.');
       // Paid in the network's own coin (owner 2026-12-22: ETH and BNB buy too): only to Relay's own contracts, never more than entered.
       const native = source.usdc === '0x0000000000000000000000000000000000000000';
@@ -246,7 +250,7 @@ function checkSign(d: Record<string, unknown>, source: MoveSource, amount: bigin
   if (sign.signatureKind !== undefined && sign.signatureKind !== 'eip712') bad('Relay asked for a kind of signature Aretia does not support.');
   if (primaryType === 'PermitBatchWitnessTransferFrom' && source.chainId === 56) return checkPermit2(sign, post, domain, types, message, source, amount, bad);
   if (!AUTH_TYPES.has(primaryType)) bad('Relay asked for a signature that is not a USDC authorization.');
-  if (lower(domain.verifyingContract) !== source.usdc || Number(domain.chainId) !== source.chainId) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
+  if (lower(domain.verifyingContract) !== source.usdc || numeric(domain.chainId) !== source.chainId) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
   if (lower(message.from) !== me) bad('Relay asked to sign for a different wallet.');
   const to = lower(message.to);
   if (to !== RELAY_SOLVER && !RELAY_CONTRACTS.has(to)) bad('Relay asked to authorize an address Aretia does not recognise.');
@@ -296,7 +300,7 @@ export function checkWithdraw(json: unknown, amount: bigint, account: string): C
   const details = rec(o.details);
   const out = rec(details?.currencyOut);
   const outCur = rec(out?.currency);
-  if (Number(outCur?.chainId) !== MOVE_DESTINATION.chainId || lower(outCur?.address) !== MOVE_DESTINATION.usdc) bad('Relay would pay something other than USDC on Arbitrum.');
+  if (numeric(outCur?.chainId) !== MOVE_DESTINATION.chainId || lower(outCur?.address) !== MOVE_DESTINATION.usdc) bad('Relay would pay something other than USDC on Arbitrum.');
   if (lower(details?.recipient) !== me) bad('Relay would pay a different wallet than yours.');
   const expected = typeof out?.amount === 'string' && /^\d+$/.test(out.amount) ? BigInt(out.amount) : bad('Relay gave no amount out.');
   const min = typeof out?.minimumAmount === 'string' && /^\d+$/.test(out.minimumAmount) ? BigInt(out.minimumAmount) : expected;
@@ -343,8 +347,8 @@ export function checkWithdraw(json: unknown, amount: bigint, account: string): C
   if (destination === me) bad('Relay asked to send to your own wallet.');
   const sent = typeof prm!.amount === 'string' ? toUnitsSix(prm!.amount) : null;
   if (sent === null || sent !== amount) bad('Relay asked to send a different amount than you entered.');
-  const nonce = Number(prm!.nonce);
-  if (!Number.isSafeInteger(nonce) || nonce <= 0 || String(message.nonce) !== String(prm!.nonce) || String(authBody.nonce) !== String(prm!.nonce)) bad('Relay sent steps that do not match each other.');
+  const nonce = numeric(prm!.nonce);
+  if (!Number.isSafeInteger(nonce) || nonce <= 0 || scalar(message.nonce) !== scalar(prm!.nonce) || scalar(authBody.nonce) !== scalar(prm!.nonce)) bad('Relay sent steps that do not match each other.');
   return { requestId, typed: { domain, types: t, primaryType: 'NonceMapping', message }, authBody, send: { destination, token, amount: prm!.amount as string, nonce }, expectedOut: expected, minOut: min };
 }
 
@@ -365,7 +369,7 @@ export const PERMIT2 = '0x000000000022d473030f116ddee9f6b43ac78ba3';
  * by a Relay contract, for Relay's solver, every call it makes aimed at a Relay contract, and posted to Relay's permit endpoint.
  */
 function checkPermit2(sign: Record<string, unknown>, post: Record<string, unknown>, domain: Record<string, unknown>, types: Record<string, unknown>, message: Record<string, unknown>, source: MoveSource, amount: bigint, bad: (why: string) => never): { typed: { domain: Record<string, unknown>; types: Record<string, { name: string; type: string }[]>; primaryType: string; message: Record<string, unknown> }; post: { endpoint: string; body: Record<string, unknown> } } {
-  if (domain.name !== 'Permit2' || lower(domain.verifyingContract) !== PERMIT2 || Number(domain.chainId) !== source.chainId) bad('Relay asked to sign for a contract other than Permit2.');
+  if (domain.name !== 'Permit2' || lower(domain.verifyingContract) !== PERMIT2 || numeric(domain.chainId) !== source.chainId) bad('Relay asked to sign for a contract other than Permit2.');
   const permitted = Array.isArray(message.permitted) ? message.permitted.map(rec) : [];
   if (permitted.length !== 1 || lower(permitted[0]?.token) !== source.usdc) bad(`Relay asked to sign for a token other than USDC on ${source.name}.`);
   const v = String(permitted[0]!.amount ?? '');

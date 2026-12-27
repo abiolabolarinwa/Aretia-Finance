@@ -66,18 +66,6 @@ export function withMarketReading(r: MarketRow, now = Date.now()): MarketRow {
 
 export const bandOf = (status: string): Band => (status === 'high' || status === 'restricted' ? 'red' : status === 'elevated' || status === 'new' ? 'orange' : status === 'established' || status === 'verified' ? 'green' : status === 'unverified' ? 'yellow' : 'grey');
 
-/** The band for a full assessment: a token whose issuer still holds admin powers is never drawn green. */
-export const riskBand = (risk: TokenRisk): Band => {
-  const band = bandOf(risk.status);
-  return band === 'green' && hasAdminPowerWarning(risk) ? 'yellow' : band;
-};
-
-/** The label for a full assessment, naming the issuer's control when the track record alone would read as safe. */
-export const riskLabel = (risk: TokenRisk): string => {
-  const label = RISK_LABELS[risk.status] ?? risk.status;
-  return bandOf(risk.status) === 'green' && hasAdminPowerWarning(risk) ? `${label}, issuer controls` : label;
-};
-
 const toneOf = (status: string): Tone => (status === 'high' || status === 'restricted' ? 'bad' : status === 'elevated' ? 'warn' : status === 'established' || status === 'verified' ? 'on' : 'off');
 
 /** How a row's rating is drawn and explained. */

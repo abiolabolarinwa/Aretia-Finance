@@ -59,8 +59,8 @@ import { checkSendInput, sendAssetLabel, explainSendError } from './walletSendIn
 import { countsTowardTotal, dexScreenerPrices, lamportsToBalance, mergeBalances, parseTokenAccountsResult, portfolioTotal, priceWithLiquidity, splitByPrice, TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, type DexPricePair, type RawBalance } from './walletHoldings';
 import { majorsOf } from '../swings/charts/pool.js';
 import { loadWeb3, planSend, rpcCall, resolveName, sendPlanChanged, signAndSubmit, simulatePlan, waitForConfirmation, type SendPlan, type SendRequest, type Simulation } from './walletSend';
-import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings, type AccountSnapshot } from './walletTools';
-import { appHash, installCleanUrls, marketsHash } from './walletRoute';
+import { BASE_FEE_LAMPORTS, fromSmallestUnit, isSolanaAddress, shieldFindings } from './walletTools';
+import { appHash, installCleanUrls, marketsHash, onLaunchedToken } from './walletRoute';
 
 /**
  * Aretia web wallet (aretiafinance.com/wallet).
@@ -346,13 +346,6 @@ export interface ActivityItem {
 export async function loadActivity(address: string): Promise<ActivityItem[]> {
   const sigs = await rpcCall<{ signature: string; blockTime: number | null; err: unknown }[]>('getSignaturesForAddress', [address, { limit: 25 }]);
   return sigs.map((s) => ({ signature: s.signature, time: s.blockTime, ok: s.err === null }));
-}
-
-/** One `getAccountInfo` read with no data, enough to tell a wallet from a program or an unused address. */
-export async function loadAccountSnapshot(address: string): Promise<AccountSnapshot> {
-  const result = await rpcCall<{ value: { executable: boolean; owner: string } | null }>('getAccountInfo', [address, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }]);
-  const v = result.value;
-  return v ? { exists: true, executable: v.executable, owner: v.owner } : { exists: false, executable: false, owner: null };
 }
 
 // ---------------------------------------------------------------- DOM helpers
@@ -704,7 +697,7 @@ export function initWalletApp(): void {
     if (title) title.textContent = TITLES[view];
     // Only the sidebar entries show a current page; other [data-nav] buttons are plain shortcuts.
     document.querySelectorAll<HTMLElement>('.wapp__nav [data-nav]').forEach((b) => {
-      if (b.dataset.nav === sidebarItemFor(view)) b.setAttribute('aria-current', 'page');
+      if (b.dataset.nav === (onLaunchedToken() ? 'launchbox' : sidebarItemFor(view))) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     // The Swap page shows the same panel the Markets page is built on.
@@ -2233,6 +2226,8 @@ export function initWalletApp(): void {
   initBrowserBackClosesOverlays();
   initDiscoverFooter();
   initShadeTaps();
+  // The app: this phone gets alerts while Aretia is closed, with no wallet needed (owner 2026-12-27). After the start, so it never slows it.
+  if (isNativeApp()) setTimeout(() => void import('./walletDeviceAlerts').then((d) => d.initDeviceAlerts({ perps: () => (perpsListed() && !perpsTestnet() ? perpsAddress(evmAccount) : null) })).catch(() => undefined), 4_000);
   // Discover scrolls like the Perps page now (owner, 2026-12-03): the balance bar, the trend line, Deposit and the bottom bar stay put
   // while the list scrolls, instead of sliding away. walletBarHide.ts is kept, switched off, in case it is wanted back.
   void initBarHide;

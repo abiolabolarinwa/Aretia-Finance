@@ -6,6 +6,7 @@
 import { PCT_CHOICES } from '../swings/account/priceAlerts.js';
 import { isNativeApp } from '../lib/nativeApp';
 import { canRegisterPhone, registerPhone } from './walletAppPush';
+import { deviceAlertsOn, markDevice, resendDevice, setPhoneAlertsOff, turnOffDevice, turnOnDevice } from './walletDeviceAlerts';
 import type { AccountClient, Session } from '../swings/account/client.js';
 import { b64uDecode } from '../swings/notify/vapid.js';
 import { BIG_BUY_CHOICES, LAUNCH_MIN_LIQ_CHOICES, LIQ_DROP_CHOICES, MARKET_PREFS_OFF, MAX_MARKET_PER_HOUR, MAX_MARKET_PER_RUN, type MarketPrefs } from '../swings/notify/market.js';
@@ -250,9 +251,19 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
     } else if (!config.webpush && !(inApp && config.app)) {
       body.append(el('p', 'wapp-pa__empty', 'Alerts to your phone are not switched on yet. They will appear here as soon as Aretia finishes setting them up.'));
     } else if (!session) {
+      if (inApp && config.app) {
+        // No wallet needed: this phone hears about its watchlist, the big coins, what is trending and new tokens.
+        const on = deviceAlertsOn();
+        const action = on
+          ? button('Turn off', 'ghost', busy !== '', () => run('unlink-phone', turnOffDevice))
+          : button(busy === 'phone' ? 'Setting up…' : 'Turn on', 'primary', busy !== '' || !canRegisterPhone(), () => run('phone', async () => { await turnOnDevice(); message = 'Phone alerts are on. They arrive even when Aretia is closed.'; }), busy === 'phone');
+        const tiles = el('div', 'wapp-pa__chs');
+        tiles.append(channelTile('phone', 'This phone', on, on ? 'On: prices, liquidation warnings, trending and new tokens' : canRegisterPhone() ? 'Off' : 'Update the app to turn this on', action));
+        body.append(tiles);
+      }
       const cta = el('div', 'wapp-pa__cta');
       const why = el('div', 'wapp-pa__cta-text');
-      why.append(el('strong', '', deps.canSign() ? 'Sign once to start' : 'Connect a wallet to start'), el('span', 'wapp-pa__hint', deps.canSign() ? 'Aretia needs to know whose favourites to watch. You sign a free message: it is not a transaction and cannot move funds.' : 'Alerts follow the favourites saved to your wallet.'));
+      why.append(el('strong', '', deps.canSign() ? (inApp ? 'Sign once to choose your alerts' : 'Sign once to start') : inApp ? 'Connect a wallet to choose your alerts' : 'Connect a wallet to start'), el('span', 'wapp-pa__hint', deps.canSign() ? 'Aretia needs to know whose favourites to watch. You sign a free message: it is not a transaction and cannot move funds.' : 'Alerts follow the favourites saved to your wallet.'));
       const waiting = busy === 'signin';
       cta.append(why, button(waiting ? 'Check your wallet…' : 'Turn on alerts', 'primary', !deps.canSign() || busy !== '', () => run('signin', async () => { await deps.signIn(); await loadStatus(deps); }), waiting));
       body.append(cta);
@@ -267,12 +278,15 @@ export function alertsCard(deps: AlertsDeps): HTMLElement {
       if (inApp && config.app) {
         const phone = channels.find((c) => c.kind === 'fcm' && c.id === here);
         const action = phone
-          ? button('Turn off', 'ghost', busy !== '', () => run('unlink-phone', async () => { await deps.account.call(session, { op: 'unlink', id: phone.id }, NOTIFY); setMine(session.owner, null); await loadStatus(deps); }))
+          ? button('Turn off', 'ghost', busy !== '', () => run('unlink-phone', async () => { await deps.account.call(session, { op: 'unlink', id: phone.id }, NOTIFY); setPhoneAlertsOff(true); setMine(session.owner, null); await loadStatus(deps); }))
           : button(busy === 'phone' ? 'Setting up…' : 'Turn on', 'primary', busy !== '' || !canRegisterPhone(), () =>
               run('phone', async () => {
                 const token = await registerPhone();
                 const r = await deps.account.call<{ id: number }>(session, { op: 'fcm-subscribe', token }, NOTIFY);
                 setMine(session.owner, r.id);
+                markDevice(null);
+                resendDevice();
+                setPhoneAlertsOff(false);
                 await loadStatus(deps);
                 message = 'Phone alerts are on. Press "Send a test" to see one.';
               }), busy === 'phone');
@@ -384,13 +398,4 @@ export function openAlerts(): boolean {
   if (!opener) return false;
   opener();
   return true;
-}
-
-/** Test seam: forget what the card remembered. */
-export function resetAlertsCard(): void {
-  config = null;
-  configAsk = null;
-  status = null;
-  busy = '';
-  message = '';
 }

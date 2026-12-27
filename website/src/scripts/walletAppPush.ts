@@ -7,12 +7,13 @@
 import { isNativeApp } from '../lib/nativeApp';
 import { notify, SHOW_MARKET_EVENT } from './walletNotifications';
 import { createToaster } from './walletToast';
-import { hasShade } from './walletShade';
+import { hasShade, liqWatch, toShade } from './walletShade';
 
 interface Listener {
   remove(): Promise<void> | void;
 }
 interface PushPlugin {
+  checkPermissions?(): Promise<{ receive: string }>;
   requestPermissions(): Promise<{ receive: string }>;
   register(): Promise<void>;
   unregister?(): Promise<void>;
@@ -30,6 +31,15 @@ const plugin = (): PushPlugin | null => (isNativeApp() ? (window as unknown as {
 
 /** Whether this is the app with its push plugin (an older app build has no plugin). */
 export const canRegisterPhone = (): boolean => plugin() !== null;
+
+/** What the person has said about notifications ("granted", "prompt" when never asked, "denied"...), or null when it cannot be read. */
+export async function phonePermission(): Promise<string | null> {
+  try {
+    return (await Promise.resolve(plugin()?.checkPermissions?.()))?.receive ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** Only a path on this site is opened from a notification. Pure. */
 export function safeAlertPath(url: unknown): string | null {
@@ -92,6 +102,15 @@ export function initAppPushTaps(): void {
     let toaster: ReturnType<typeof createToaster> | null = null;
     void Promise.resolve(p.addListener('pushNotificationReceived', (n) => {
       if (!n?.title) return;
+      if (n.data?.kind === 'liquidation') {
+        // The open app watches the position itself, live, and gives its own warning (walletPopups.ts). When it is not watching, because the
+        // wallet has not reconnected yet, this one is shown: a warning must never be lost.
+        if (Date.now() - liqWatch.at < 20_000) return;
+        const coin = /^\/wallet#\/perps\/([A-Za-z0-9:_-]{1,32})$/.exec(n.data.url ?? '')?.[1];
+        notify({ title: n.title.slice(0, 120), detail: (n.body ?? '').slice(0, 240), tone: 'down' }, { bellOnly: true });
+        toShade({ title: n.title, body: n.body ?? '', ...(coin ? { liqCoin: coin } : {}) });
+        return;
+      }
       const title = n.title.slice(0, 120);
       const detail = (n.body ?? '').slice(0, 240);
       const tone = /▲/.test(title) ? 'up' : /▼/.test(title) ? 'down' : 'info';

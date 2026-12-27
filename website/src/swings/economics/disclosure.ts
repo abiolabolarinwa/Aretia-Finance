@@ -13,7 +13,7 @@
  *    fee and the Aretia fee, each in its own asset.
  */
 import { LIVE_FEE_CONFIG, planAretiaFee } from '../core/fee.js';
-import { CHAINS, type AretiaFeeConfig, type ChainId } from '../core/types.js';
+import type { AretiaFeeConfig, ChainId } from '../core/types.js';
 import { formatUnits } from '../crosschain/view.js';
 import type { ExecutionLeg, ExecutionQuote, FeeKind } from '../plan/executionQuote.js';
 
@@ -68,5 +68,3 @@ export function disclose(q: ExecutionQuote): DisclosureLine[] {
   }
   return out;
 }
-
-export const chainNames = (chains: readonly ChainId[]): string => chains.map((c) => CHAINS[c].name).join(', ');

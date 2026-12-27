@@ -128,10 +128,6 @@ export interface Candle {
   trades: number;
 }
 
-/** Candle lengths, in seconds. */
-export const CANDLE_SECONDS = { '1m': 60, '5m': 300, '15m': 900, '1h': 3_600, '4h': 14_400, '1d': 86_400 } as const;
-export type CandleFrame = keyof typeof CANDLE_SECONDS;
-
 /**
  * Candles from swap records: one per period that had a swap, oldest first. A period with no swaps has no candle, the
  * same as GeckoTerminal. Open is the first swap's price and close the last, ordered by time then `seq` then id, so the

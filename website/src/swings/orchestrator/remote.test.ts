@@ -12,6 +12,7 @@ const intent = { sourceChain: 'ethereum' as const, sourceAsset: { chain: 'ethere
 /** The real server code behind an in-memory table, so the client and server are tested against each other. */
 function server() {
   const rows = new Map<string, { version: number; body: unknown; kind: string }>();
+  let caller = 0;
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const u = new URL(String(url), 'https://aretiafinance.org');
     const db = (async (dbUrl: string, dbInit?: RequestInit) => {
@@ -31,7 +32,7 @@ function server() {
       rows.set(id!, { ...cur, version: body!.version as number, body: body!.body });
       return new Response(JSON.stringify([{ id }]));
     }) as unknown as typeof fetch;
-    const out = await handleRecords({ method: init?.method ?? 'GET', origin: 'https://aretiafinance.org', ip: `1.1.1.${Math.floor(Math.random() * 250)}`, contentType: 'application/json', query: Object.fromEntries(u.searchParams), body: (init?.body as string) ?? '', env: { SUPABASE_URL: 'https://db.example.co', SUPABASE_SERVICE_ROLE_KEY: 'k' }, fetchImpl: db, now: NOW });
+    const out = await handleRecords({ method: init?.method ?? 'GET', origin: 'https://aretiafinance.org', ip: `1.1.1.${caller++ % 250}`, contentType: 'application/json', query: Object.fromEntries(u.searchParams), body: (init?.body as string) ?? '', env: { SUPABASE_URL: 'https://db.example.co', SUPABASE_SERVICE_ROLE_KEY: 'k' }, fetchImpl: db, now: NOW });
     return new Response(out.body, { status: out.status });
   }) as unknown as typeof fetch;
   return { rows, fetchImpl };

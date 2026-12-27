@@ -69,7 +69,7 @@ let privyP: Promise<{ mod: PrivyMod; privy: PrivyClient }> | null = null;
 /** One Privy client and its hidden secure frame, made the first time they are needed. */
 function loadPrivy(): Promise<{ mod: PrivyMod; privy: PrivyClient }> {
   privyP ??= (async () => {
-    const [mod, chains] = await Promise.all([import('@privy-io/js-sdk-core'), import('viem/chains')]);
+    const [mod, chains] = await Promise.all([import('@privy-io/js-sdk-core'), import('./walletEmailChains')]);
     const privy = new mod.default({
       appId,
       storage: new mod.LocalStorage(),

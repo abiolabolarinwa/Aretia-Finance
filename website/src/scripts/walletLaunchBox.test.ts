@@ -1,13 +1,15 @@
 import { resolveEndpoint } from '../../api/_cfLocal';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { ago, chartPlan, launchStats, tokenHref } from './walletLaunchBox';
+import { describe, expect, it, vi } from 'vitest';
+import { clearTokenOrigin, onLaunchedToken, openTokenFrom, tokenOrigin } from './walletRoute';
+import { ago, launchStats, tokenHref } from './walletLaunchBox';
+import { keptLaunch, readLaunches } from './launchRows';
 import { verifiedChecker } from './launchBoxVerified';
 
 describe('Launch Box page', () => {
-  it('links each row to the public token page', () => {
-    expect(tokenHref({ chain: 'bnb', address: '0xABCDEF0000000000000000000000000000000001' })).toBe('/token#/bnb/0xabcdef0000000000000000000000000000000001');
-    expect(tokenHref({ chain: 'solana', address: 'AbCd1234' })).toBe('/token#/solana/AbCd1234');
+  it('links each row to the token page Discover opens, never to the retired /token page', () => {
+    expect(tokenHref({ chain: 'bnb', address: '0xABCDEF0000000000000000000000000000000001' })).toBe('#/swings/bnb/0xabcdef0000000000000000000000000000000001');
+    expect(tokenHref({ chain: 'solana', address: 'AbCd1234' })).toBe('#/swings/solana/AbCd1234');
   });
 
   it('says how old data is in plain words', () => {
@@ -68,22 +70,37 @@ describe('the headline numbers', () => {
   });
 });
 
-describe('the chart beside the list', () => {
-  it('charts a token that has a pool, by its pool address', () => {
-    expect(chartPlan({ pool: { dex: 'raydium', address: 'PoolAddr', url: 'https://x' }, curve: null })).toEqual({ kind: 'pool', pool: 'PoolAddr' });
+describe('the list on its own', () => {
+  it('draws no chart of its own: a token opens on its page', () => {
+    const src = readFileSync(new URL('./walletLaunchBox.ts', import.meta.url), 'utf8');
+    expect(src).not.toContain('mountTvChart');
+    expect(src).not.toContain('wapp-lb__chart');
   });
-  it('says plainly why a token on a curve, or with no market, has no chart', () => {
-    const onCurve = chartPlan({ pool: null, curve: { status: 'trading', progressPct: 12 } });
-    expect(onCurve.kind).toBe('none');
-    expect(onCurve.kind === 'none' && onCurve.why).toContain('Aretia Curve');
-    const none = chartPlan({ pool: null, curve: null });
-    expect(none.kind === 'none' && none.why).toContain('no trading pool');
-  });
-  it('lays the list out full width with the chart of the chosen token under it', () => {
-    const page = readFileSync(new URL('../pages/wallet/index.astro', import.meta.url), 'utf8');
-    expect(page).toContain('.wapp-lb__split');
-    expect(page).toMatch(/\.wapp-lb__split \{ display: grid; grid-template-columns: minmax\(0, 1fr\)/);
-    expect(page).not.toMatch(/\.wapp-lb__split \{ grid-template-columns: minmax\(0, 1\.15fr\)/);
-  });
+});
 
+describe('the token page list for someone from Launch Box', () => {
+  const launch = { chain: 'bnb' as const, address: '0xAb', symbol: 'AAA', name: 'A', decimals: 18, createdAt: 1_000, priceUsd: null, change24h: null, volume24hUsd: null, liquidityUsd: null, capUsd: null, capKind: null, pool: null };
+  it('is the tokens created on Aretia, and keeps the last list when a read fails', async () => {
+    const good = (async () => new Response(JSON.stringify({ launches: [launch] }))) as unknown as typeof fetch;
+    expect((await readLaunches(good)).map((r) => r.symbol)).toEqual(['AAA']);
+    expect(keptLaunch('bnb', '0xAB')?.decimals).toBe(18);
+    expect(keptLaunch('ethereum', '0xAB')).toBeUndefined();
+    const bad = (async () => new Response('', { status: 502 })) as unknown as typeof fetch;
+    expect(await readLaunches(bad)).toHaveLength(1);
+  });
+});
+
+describe('the token page arrow', () => {
+  it('returns to where the token was opened from, and to Discover for any other token', () => {
+    vi.stubGlobal('location', { hash: '', pathname: '/launchbox', search: '' });
+    vi.stubGlobal('document', { documentElement: { classList: { add: () => undefined, remove: () => undefined } } });
+    openTokenFrom('bnb', '0xABCDEF0000000000000000000000000000000001', '#/launchbox');
+    expect(location.hash).toBe('#/swings/bnb/0xabcdef0000000000000000000000000000000001');
+    expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000001')).toBe('#/launchbox');
+    expect(tokenOrigin('bnb', '0xabcdef0000000000000000000000000000000002')).toBeNull();
+    expect(onLaunchedToken()).toBe(true);
+    clearTokenOrigin();
+    expect(onLaunchedToken()).toBe(false);
+    vi.unstubAllGlobals();
+  });
 });

@@ -59,30 +59,12 @@ export const PRODUCTS: Product[] = [
   },
 ];
 
-export const CLIMATE = {
-  functionalAllocation: [
-    { label: 'Climate mitigation', percent: 60 },
-    { label: 'Climate adaptation', percent: 20 },
-    { label: 'Ecosystem development', percent: 10 },
-    { label: 'MRV / verification', percent: 5 },
-    { label: 'Emergency reserve', percent: 5 },
-  ],
-  allocationNote: 'Illustrative starting weights; governance can revise them.',
-};
-
 export const SECURITY = [
   { title: 'Encrypted on your device', detail: 'Your recovery phrase is encrypted with AES-256-GCM using a key derived from your password (PBKDF2-HMAC-SHA256). It never leaves the browser.' },
   { title: 'Every request needs you', detail: 'Connections, signatures and transactions from websites wait in an approval queue until you accept or reject them.' },
   { title: 'Per-site permissions', detail: 'Each website sees only the accounts you connected it to, and you can revoke a site at any time.' },
   { title: 'Auto-lock', detail: 'The wallet locks itself after a period of inactivity.' },
   { title: 'Readable review screens', detail: 'Transactions are decoded before you sign; anything the wallet cannot decode is labelled as such, never guessed.' },
-];
-
-export const DEVELOPERS = [
-  { title: 'EVM provider', status: 'built' as Status, detail: 'EIP-1193 provider, discoverable through EIP-6963 alongside other installed wallets.' },
-  { title: 'Solana Wallet Standard', status: 'built' as Status, detail: 'Connect, sign transactions, sign-and-send and sign messages through the standard Solana wallet interface.' },
-  { title: 'Pluggable bridge providers', status: 'built' as Status, detail: 'A provider-agnostic bridge interface: integrations hand back unsigned transactions; they never hold keys.' },
-  { title: 'Public APIs & SDKs', status: 'roadmap' as Status, detail: 'Developer APIs for Aretia services.' },
 ];
 
 export const NETWORKS =['Solana', 'Ethereum', 'Base', 'BNB Smart Chain', 'Polygon'];

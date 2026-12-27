@@ -155,11 +155,6 @@ export function quoteSell(c: CurveMath, curveTokens: bigint, tokensIn: bigint, f
   return { gross, fee, net: gross - fee, next: { vSol: newVs, vTok: newVt, realSol: c.realSol - gross, realTok } };
 }
 
-/** Lamports per one whole token at the curve's current marginal price (the next lamport buys at about this). */
-export function priceLamportsPerToken(c: Pick<CurveMath, 'vSol' | 'vTok'>, decimals: number): bigint {
-  return (c.vSol * 10n ** BigInt(decimals)) / c.vTok;
-}
-
 const isqrt = (n: bigint): bigint => {
   if (n < 2n) return n;
   let x = n;
@@ -414,11 +409,6 @@ export const canAbort = (c: CurveState, nowSecs: number): boolean => c.status ==
 /** Minimum a buyer will accept, `slippageBps` below the quote. */
 export const minOut = (quoted: bigint, slippageBps: number): bigint => (quoted * (BPS - BigInt(slippageBps))) / BPS;
 
-export interface TradeInput {
-  sol: bigint | null;
-  tokens: bigint | null;
-}
-
 /** Whole tokens text -> raw units. Null unless valid and above zero. */
 export function tokensToRaw(text: string, decimals: number): bigint | null {
   const raw = toSmallestUnit(text.replace(/,/g, '').trim(), decimals);
@@ -428,13 +418,6 @@ export function tokensToRaw(text: string, decimals: number): bigint | null {
 }
 
 // ---------------------------------------------------------------- costs and plain-language notes
-
-export interface CurveCost {
-  /** Aretia's fee, in lamports, for the part of the transaction that pays it. Zero when there is none. */
-  aretiaFee: bigint;
-  /** Everything else the transaction takes from the wallet that is not the trade itself. */
-  network: bigint;
-}
 
 export function curveDisclosures(kind: 'create' | 'buy' | 'sell' | 'migrate' | 'abort' | 'claim-fees'): { severity: 'info' | 'caution'; text: string }[] {
   const fee = { severity: 'info' as const, text: `Aretia takes ${CURVE_FEE_BPS / 100}% of the SOL side of every trade on the curve, paid in the same transaction.` };

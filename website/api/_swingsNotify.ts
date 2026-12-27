@@ -5,6 +5,8 @@
  *                             { op: 'status' }                               the person's linked channels and settings
  *                             { op: 'push-subscribe', endpoint }             remember this browser for push
  *                             { op: 'fcm-subscribe', token }                 remember this phone (the Android/iPhone app, Firebase)
+ *                             { op: 'device-subscribe', token, favourites, perps? } a phone with the app and no wallet (no sign-in: its token is its key)
+ *                             { op: 'device-unsubscribe', token }            stop that phone's alerts
  *                             { op: 'unlink', id }                           remove one channel
  *                             { op: 'prefs', movePct, enabled, favourites?, bought? }
  *                                                                            how big a move to report, on/off, and which tokens: favourites,
@@ -37,6 +39,8 @@ import { sendPush, validPushEndpoint, type VapidKeys } from '../src/swings/notif
 import { parseServiceAccount, sendFcm, validFcmToken } from '../src/swings/notify/fcm.js';
 import type { TokensEnv, TokensOutput } from './_swingsTokens.js';
 import { cleanMarketPrefs, MARKET_PREFS_OFF, type MarketPrefs } from '../src/swings/notify/market.js';
+import { deviceOwner, DEVICE_COINS, isDeviceOwner, MAX_DEVICE_FAVOURITES } from '../src/swings/notify/device.js';
+import { cleanPerpAddress, isPerpKey, runLiqAlerts, setPerpWatch } from './_swingsLiqAlerts.js';
 import { runMarketAlerts, type MarketAlertsEnv } from './_swingsMarketAlerts.js';
 
 export interface NotifyEnv extends TokensEnv, MarketAlertsEnv {
@@ -140,10 +144,11 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
         why?.('firebase not set up');
         return false;
       }
-      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url, image: m.image ?? null }, now, why);
+      const status = await sendFcm(fetchImpl, sa, ch.ref, { title: m.title, body: m.body, url: m.url, image: m.image ?? null, urgent: m.kind === 'liquidation' }, now, why);
       // The app was removed, or the phone's registration changed: forget it.
       if (status === 404) {
         await db.call(`notify_channels?id=eq.${ch.id}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
+        if (isDeviceOwner(ch.owner)) await forgetDevice(db, ch.owner);
         return false;
       }
       if (status < 200 || status >= 300) return false;
@@ -174,6 +179,66 @@ export async function deliver(env: NotifyEnv, fetchImpl: typeof fetch, db: Rest,
     why?.(`${ch.kind} error`);
     return false;
   }
+}
+
+/** Removes what was kept for a phone without a wallet: its watchlist copy, price baselines and channel. */
+async function forgetDevice(db: Rest, owner: string): Promise<void> {
+  const q = encodeURIComponent(owner);
+  for (const table of ['notify_channels', 'user_favourites', 'notify_state', 'notify_market_sent']) await db.call(`${table}?owner=eq.${q}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
+}
+
+/** A phone's watchlist as the app sends it, checked token by token. Pure. */
+export function cleanDeviceFavourites(v: unknown): { chain: ChainId; address: string; symbol: string }[] {
+  const out = new Map<string, { chain: ChainId; address: string; symbol: string }>();
+  for (const x of Array.isArray(v) ? v.slice(0, MAX_DEVICE_FAVOURITES) : []) {
+    const o = obj(x);
+    const chain = typeof o.chain === 'string' && isChainId(o.chain) ? o.chain : null;
+    const ref = chain ? normalizeTokenRef(chain, typeof o.address === 'string' ? o.address : '') : null;
+    const symbol = cleanText(o.symbol, 24);
+    if (chain && ref && symbol) out.set(watchKey(chain, ref.address), { chain, address: ref.address, symbol });
+  }
+  return [...out.values()];
+}
+
+/** Turns alerts on or off for a phone that has the app but no wallet signed in. The phone's own Firebase token is the only credential. */
+async function handleDevice(input: NotifyInput, db: Rest, body: Record<string, unknown>, headers: Record<string, string>): Promise<TokensOutput> {
+  const sa = parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT);
+  if (!sa) return json(503, { error: 'not-configured', message: 'Phone alerts are not set up on this server yet.' }, headers);
+  const token = body.token;
+  if (!validFcmToken(token)) return json(400, { error: 'bad-request' }, headers);
+  const owner = await deviceOwner(token);
+  const q = encodeURIComponent(owner);
+  if (body.op === 'device-unsubscribe') {
+    await forgetDevice(db, owner);
+    return json(200, { ok: true }, headers);
+  }
+  const rows = (await db.call(`notify_channels?kind=eq.fcm&ref=eq.${encodeURIComponent(token)}&select=id,owner`)) as { id: number; owner: string }[];
+  // The perps account to warn about: an address, null for none any more, or left out by an app page that does not send it yet.
+  const watchPerps = async (o: string): Promise<void> => {
+    const address = cleanPerpAddress(body.perps);
+    if (address || body.perps === null) await setPerpWatch(db, o, address, input.now);
+  };
+  const wallet = rows.find((r) => !isDeviceOwner(r.owner));
+  if (wallet) {
+    // Linked to a wallet: its alerts follow that wallet, and nothing is sent twice.
+    if (rows.some((r) => isDeviceOwner(r.owner))) await forgetDevice(db, owner);
+    await watchPerps(wallet.owner);
+    return json(200, { linked: true }, headers);
+  }
+  let id = rows[0]?.id;
+  if (id === undefined) {
+    // Firebase is asked whether the token is a real phone of this app before it is kept, so made-up tokens cannot fill the table.
+    const status = await sendFcm(input.fetchImpl, sa, token, { title: 'Aretia', body: 'Check', url: '/wallet' }, input.now, undefined, true);
+    if (status === 404 || status === 400) return json(400, { error: 'bad-token' }, headers);
+    if (status < 200 || status >= 300) return json(502, { error: 'firebase', message: 'Phone alerts could not be turned on. Try again in a moment.' }, headers);
+    const made = (await db.call('notify_channels?select=id&on_conflict=owner,kind,ref', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ owner, kind: 'fcm', ref: token, created_at: input.now }) })) as { id: number }[];
+    id = made[0]?.id;
+  }
+  const favs = cleanDeviceFavourites(body.favourites);
+  await db.call(`user_favourites?owner=eq.${q}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
+  if (favs.length > 0) await db.call('user_favourites?on_conflict=owner,chain,address', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(favs.map((f) => ({ owner, chain: f.chain, address: f.address, symbol: f.symbol, name: '', icon: null, added_at: input.now }))) });
+  await watchPerps(owner);
+  return json(200, { id }, headers);
 }
 
 type PrefRow = { owner?: string; move_pct: number; enabled: boolean; favourites?: boolean; bought?: boolean };
@@ -257,6 +322,13 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
 
   if (!base) return json(503, { error: 'not-configured', message: 'Alerts to your phone are not set up on this server yet.' }, headers);
   if (overLimit(`notify:${input.ip}`, input.now)) return json(429, { error: 'rate-limit' }, { ...headers, 'retry-after': '60' });
+  if (op === 'device-subscribe' || op === 'device-unsubscribe') {
+    try {
+      return await handleDevice(input, base.db, body, headers);
+    } catch {
+      return json(502, { error: 'database', message: 'Phone alerts could not be reached. Try again in a moment.' }, headers);
+    }
+  }
   let owner: string | null;
   try {
     owner = await sessionOwner(base.secret, input.authorization, input.now, base.db);
@@ -280,6 +352,8 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
     if (op === 'fcm-subscribe') {
       if (!parseServiceAccount(input.env.FCM_SERVICE_ACCOUNT)) return json(503, { error: 'not-configured', message: 'Phone alerts are not set up on this server yet.' }, headers);
       if (!validFcmToken(body.token)) return json(400, { error: 'bad-request' }, headers);
+      // The phone's own alerts (no wallet) end here: from now on it follows this wallet, and nothing is sent twice.
+      await forgetDevice(db, await deviceOwner(body.token)).catch(() => undefined);
       const existing = await channels();
       const same = existing.find((c) => c.kind === 'fcm' && c.ref === body.token);
       if (same) return json(200, { id: same.id }, headers);
@@ -442,8 +516,27 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
       const f = pref.favourites ? favs.get(o) ?? [] : [];
       const have = new Set(f.map((x) => watchKey(x.chain, x.address)));
       const b = pref.bought ? (bought.get(o) ?? []).filter((x) => !have.has(watchKey(x.chain, x.address))) : [];
-      return [...f, ...b];
+      const coins = isDeviceOwner(o) ? DEVICE_COINS.filter((x) => !have.has(watchKey(x.chain, x.address))) : [];
+      return [...f, ...b, ...coins];
     };
+
+    // Liquidation warnings go first: they cannot wait for the rest. A failure here leaves the other alerts as they were.
+    try {
+      Object.assign(stats, await runLiqAlerts({
+        db,
+        fetchImpl: input.fetchImpl,
+        now: input.now,
+        owners: owners.filter((o) => (prefs.get(o) ?? { enabled: true }).enabled),
+        state: (o) => states.get(o) ?? {},
+        send: async (o, m) => {
+          let any = false;
+          for (const ch of byOwner.get(o) ?? []) if (await deliver(input.env, input.fetchImpl, db, ch, m, input.now, why)) any = true;
+          return any;
+        },
+      }));
+    } catch (e) {
+      stats.liquidation = e instanceof Error ? e.message.slice(0, 120) : 'failed';
+    }
 
     // One price lookup for every token anyone watches, however many people watch it, within a budget shared fairly.
     const tokens = fairTokens(owners, (o) => [
@@ -472,7 +565,7 @@ export async function handleAlertsRun(input: NotifyInput): Promise<TokensOutput>
       const q = encodeURIComponent(owner);
       const rows = Object.entries(plan.baselines).map(([token_key, baseline]) => ({ owner, token_key, baseline, updated_at: input.now }));
       if (rows.length > 0) await db.call('notify_state?on_conflict=owner,token_key', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows) });
-      const old = Object.keys(states.get(owner) ?? {}).filter((k) => !(k in plan.baselines));
+      const old = Object.keys(states.get(owner) ?? {}).filter((k) => !(k in plan.baselines) && !isPerpKey(k));
       if (old.length > 0) await db.call(`notify_state?owner=eq.${q}&token_key=${encodeURIComponent(inList(old))}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } });
       for (const h of plan.hitOrders) {
         await db.call(`user_price_orders?owner=eq.${q}&id=eq.${encodeURIComponent(h.id)}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ hit_at: input.now, hit_price: h.price }) });

@@ -31,7 +31,7 @@ export const positionKey = (p: Pick<PerpPosition, 'coin' | 'side' | 'size'>): st
 
 const price = (n: number): string => `$${n.toLocaleString('en-US', { maximumSignificantDigits: 6 })}`;
 
-export function liqWarnings(prev: LiqWarnState, positions: readonly PerpPosition[], mids: Readonly<Record<string, number>>): { warnings: LiqWarning[]; state: LiqWarnState } {
+export function liqWarnings(prev: LiqWarnState, positions: readonly PerpPosition[], mids: Readonly<Record<string, number>>, levels: readonly [number, number] = LIQ_LEVELS, rearm = LIQ_REARM): { warnings: LiqWarning[]; state: LiqWarnState } {
   const state: LiqWarnState = {};
   const warnings: LiqWarning[] = [];
   for (const p of positions) {
@@ -43,9 +43,9 @@ export function liqWarnings(prev: LiqWarnState, positions: readonly PerpPosition
       if (fired) state[key] = fired;
       continue;
     }
-    if (d > LIQ_REARM) fired = 0;
+    if (d > rearm) fired = 0;
     // The deepest level reached; a jump straight past 1% to under 0.5% gives one warning, the 0.5% one.
-    const reached = d <= LIQ_LEVELS[1] ? 2 : d <= LIQ_LEVELS[0] ? 1 : 0;
+    const reached = d <= levels[1] ? 2 : d <= levels[0] ? 1 : 0;
     if (reached > fired) {
       fired = reached;
       const level = reached as 1 | 2;

@@ -91,15 +91,6 @@ const { walletConnect = false } = Astro.props;
   .nav.is-hidden { transform: translateY(-100%); }
   .nav { transition: transform 450ms var(--ease-out), background-color var(--duration-base), border-color var(--duration-base); }
   .nav__bar { display: flex; align-items: center; gap: var(--space-lg); height: var(--nav-bar-height); max-width: 1360px; }
-  .nav__notice { display: block; height: var(--nav-notice-height); padding: 0 var(--gutter); overflow: hidden; text-align: center; font-size: 13px; line-height: var(--nav-notice-height); white-space: nowrap; text-overflow: ellipsis; color: #fff; background: var(--color-brand); }
-  .nav__notice span { text-decoration: underline; text-underline-offset: 0.2em; margin-left: 4px; }
-  .nav__notice b { font-weight: 400; }
-  .nav__notice-short { display: none; }
-  @media (max-width: 760px) {
-    .nav__notice { font-size: 12px; }
-    .nav__notice-long { display: none; }
-    .nav__notice-short { display: inline; }
-  }
   .nav__brand { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; letter-spacing: -0.02em; color: var(--color-strong); flex: none; }
   .nav__brand img { width: 28px; height: 28px; border-radius: 8px; }
   .nav__menu { flex: 1; }
@@ -116,14 +107,6 @@ const { walletConnect = false } = Astro.props;
   .nav__item-label { font-size: 0.9rem; font-weight: 600; color: var(--color-strong); }
   .nav__item-desc { font-size: 0.8rem; color: var(--color-faint); }
   .nav__actions { display: flex; align-items: center; gap: 0.9rem; flex: none; }
-  .nav__secondary { font-size: 0.875rem; font-weight: 600; color: var(--color-muted); padding: 0.5rem; transition: color var(--duration-fast); }
-  .nav__price { display: inline-flex; align-items: baseline; gap: 6px; padding: 0.4rem 0.75rem; font-size: 0.8125rem; font-family: var(--font-numbers); font-variant-numeric: tabular-nums; color: var(--color-strong); background: var(--color-brand-soft); border-radius: var(--radius-pill); white-space: nowrap; }
-  .nav__price[hidden] { display: none; }
-  .nav__price-label { font-weight: 700; color: var(--color-brand); }
-  .nav__price-chg { font-size: 0.75rem; font-weight: 600; color: var(--color-muted); }
-  .nav__price-chg.is-up { color: var(--color-ok); }
-  .nav__price-chg.is-down { color: #b3261e; }
-  .nav__price--mobile { justify-content: center; padding: 0.7rem 1rem; font-size: 1rem; }
   .nav__toggle { display: none; width: 44px; height: 44px; margin-left: auto; position: relative; }
   .nav__toggle span { position: absolute; left: 12px; right: 12px; height: 1.5px; background: var(--color-strong); transition: transform 400ms var(--ease-out), top 400ms var(--ease-out); }
   .nav__toggle span:first-child { top: 18px; }
@@ -141,14 +124,11 @@ const { walletConnect = false } = Astro.props;
   .mobile details[open] summary::after { transform: rotate(45deg); }
   .mobile details ul { list-style: none; margin: 0; padding: 0 0 1rem; }
   .mobile details a { display: block; padding: 0.6rem 0; color: var(--color-muted); font-size: 1.05rem; min-height: 44px; }
-  .mobile__actions { display: grid; gap: 0.75rem; }
-  .mobile__actions :global(.btn) { width: 100%; }
   .mobile:not([hidden]) .mobile__group { animation: item-in 600ms var(--ease-out) both; }
   .mobile:not([hidden]) .mobile__group:nth-child(2) { animation-delay: 50ms; }
   .mobile:not([hidden]) .mobile__group:nth-child(3) { animation-delay: 100ms; }
   .mobile:not([hidden]) .mobile__group:nth-child(4) { animation-delay: 150ms; }
   .mobile:not([hidden]) .mobile__group:nth-child(5) { animation-delay: 200ms; }
-  .mobile:not([hidden]) .mobile__actions { animation: item-in 600ms 260ms var(--ease-out) both; }
   @keyframes item-in { from { opacity: 0; transform: translateY(14px); } }
 
   .nav__connect { flex: none; }
@@ -157,7 +137,7 @@ const { walletConnect = false } = Astro.props;
   .nav__connect ~ .nav__toggle { margin-left: 0; }
   .nav--wallet .nav__actions :global(.btn) { display: none; }
   /* The wallet app is its own screen: no site menu, just the connect button. */
-  .nav--wallet .nav__menu, .nav--wallet .nav__secondary, .nav--wallet .nav__toggle { display: none; }
+  .nav--wallet .nav__menu, .nav--wallet .nav__toggle { display: none; }
   .nav--wallet .nav__actions { margin-left: auto; }
   /* The wallet on a phone (and in the app): the logo alone, without the word. */
   @media (max-width: 720px) { .nav--wallet .nav__brand span { display: none; } }
@@ -175,7 +155,6 @@ const { walletConnect = false } = Astro.props;
   @media (hover: hover) and (pointer: fine) {
     .nav__trigger:hover, .nav__trigger[aria-expanded='true'] { color: var(--color-strong); background: rgba(0, 0, 0, 0.05); }
     .nav__item:hover { background: rgba(0, 0, 0, 0.05); }
-    .nav__secondary:hover { color: var(--color-strong); }
   }
 </style>
 

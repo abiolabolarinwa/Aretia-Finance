@@ -12,7 +12,6 @@ export const finePointer = (): boolean => window.matchMedia('(hover: hover) and 
 export const isDesktop = (): boolean => window.matchMedia('(min-width: 1024px)').matches;
 
 let lenis: Lenis | null = null;
-export const getLenis = (): Lenis | null => lenis;
 
 /** Inertial smooth scrolling on fine-pointer devices only; touch keeps native scrolling. */
 function initSmoothScroll(): void {

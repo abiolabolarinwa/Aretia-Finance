@@ -545,9 +545,17 @@ export function mountTvChart(
     } else {
       const retryable = s.kind === 'failed' && restarts < MAX_RESTARTS && !!library;
       el.style.cssText = 'position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;font:14px/1.45 var(--font-body,system-ui),sans-serif;color:var(--tvc-text);background:var(--tvc-veil)';
+      // Solid, so the library's own faint "No data here" does not show through the message.
+      el.style.background = PALETTE[currentTheme()].bg;
+      if (s.kind === 'empty') {
+        const title = host.ownerDocument.createElement('strong');
+        title.textContent = 'No trades yet';
+        title.style.fontSize = '16px';
+        el.append(title);
+      }
       const text = host.ownerDocument.createElement('div');
       text.style.maxWidth = '420px';
-      text.textContent = s.kind === 'empty' ? (s.message ?? 'No candles yet for this market.') : retryable ? 'Loading the chart…' : 'No trades recorded for this market yet. The price above is live.';
+      text.textContent = s.kind === 'empty' ? (s.message ?? 'There is no chart to draw until this market trades.') : retryable ? 'Loading the chart…' : 'No trades recorded for this market yet. The price above is live.';
       el.append(text);
       if (!retryable) {
         const b = host.ownerDocument.createElement('button');
@@ -588,6 +596,7 @@ export function mountTvChart(
     if (t === shownTheme) return;
     shownTheme = t;
     paintPalette();
+    if (overlay?.style.inset) overlay.style.background = PALETTE[t].bg;
     if (fallbackFrame && o.fallbackUrl) fallbackFrame.src = themedFallback(o.fallbackUrl, t);
     const w = widget;
     if (!w || !chartReady) return;

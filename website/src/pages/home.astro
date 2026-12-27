@@ -199,8 +199,6 @@ const slides = house.slice(0, 1);
   /* The top bar floats over the advert as white pills, so it reads on any background. */
   .bar { position: absolute; inset: 0 0 auto var(--rail); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 14px clamp(1rem, 3vw, 2.25rem); pointer-events: none; }
   .bar > * { pointer-events: auto; }
-  .bar__brand { display: inline-flex; align-items: center; gap: 0.6rem; padding: 7px 16px 7px 9px; background: #fff; border-radius: 999px; box-shadow: 0 6px 20px rgba(17, 17, 20, 0.12); font-family: var(--font-display); font-size: 0.95rem; font-weight: 600; line-height: 1.05; letter-spacing: -0.01em; color: var(--color-strong); }
-  .bar__brand img { width: 28px; height: 28px; border-radius: 8px; }
   .bar__nav { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; padding: 6px 8px; background: #fff; border-radius: 999px; box-shadow: 0 6px 20px rgba(17, 17, 20, 0.12); }
   .bar__nav ul { list-style: none; margin: 0; padding: 0; }
   .bar__nav > ul { display: flex; gap: 0.1rem; }
@@ -212,8 +210,7 @@ const slides = house.slice(0, 1);
   .menu__panel a { display: flex; flex-direction: column; gap: 1px; padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); }
   .menu__panel b { font-size: 0.875rem; font-weight: 600; color: var(--color-strong); }
   .menu__panel span { font-size: 0.78rem; color: var(--color-faint); }
-  .bar__cta { margin-left: 0.25rem; padding: 0.42rem 0.95rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; color: #fff; background: var(--color-strong); transition: background-color var(--duration-fast); }
-  .bar__cta:focus-visible, .menu__btn:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 2px; }
+  .menu__btn:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 2px; }
 
   .stage { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; align-items: center; padding: 84px clamp(1rem, 3vw, 2.25rem) 64px calc(var(--rail) + clamp(1rem, 3vw, 2.25rem)); }
 
@@ -265,16 +262,6 @@ const slides = house.slice(0, 1);
   .ad--tall .ad__tag { left: calc(max(500px, 38%) + 12px); top: 100px; }
   .ad--tall .ad__copy { position: absolute; left: calc(max(500px, 38%) + min(30%, 440px) + 3rem); right: clamp(1rem, 3vw, 2.25rem); top: 50%; transform: translateY(-50%); display: grid; gap: 1.1rem; max-width: 30rem; }
   .ad--tall .ad__badge { left: calc(max(500px, 38%) + min(30%, 440px) - 48px); bottom: 100px; }
-  .canvas__foot { position: absolute; z-index: 2; inset: auto clamp(1rem, 3vw, 2.25rem) 22px; display: flex; align-items: center; justify-content: flex-end; gap: 1.25rem; pointer-events: none; }
-  .canvas__foot > * { pointer-events: auto; }
-  .canvas__dots { display: flex; gap: 8px; }
-  .canvas__dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: rgba(17, 17, 20, 0.25); cursor: pointer; transition: background-color 160ms, transform 160ms; }
-  .canvas__dots button[aria-selected='true'] { background: #111114; transform: scale(1.3); }
-  .canvas__dots button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
-  .canvas__dots button { position: relative; }
-  .canvas__dots button::after { content: ''; position: absolute; inset: -6px; }
-  @media (pointer: coarse) { .canvas__dots { gap: 14px; } .canvas__dots button::after { inset: -7px; } }
-  .canvas__sell { font-size: 0.72rem; font-weight: 600; color: #111114; text-decoration: underline; text-underline-offset: 3px; opacity: 0.9; }
 
   /* The card over the advert: Aretia's front door. */
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -301,10 +288,6 @@ const slides = house.slice(0, 1);
   @media (max-height: 800px) and (min-width: 900px) { .tile { padding: 12px 8px 10px; gap: 6px; } .card__hint { padding: 10px 18px 2px; } .card__rows a { padding: 11px 0; } .card__bar { padding-top: 10px; } .card__go { padding: 0.8rem; } }
   .card__go { display: block; margin: 12px 14px 14px; padding: 1rem; font-size: 1.1rem; font-weight: 600; text-align: center; color: #fff; background: var(--color-brand); border-radius: 24px; transition: background-color var(--duration-fast), transform var(--duration-fast); }
   @media (hover: hover) { .tile:hover { transform: translateY(-2px); background: #dde0f9; } .card__rows a:hover { color: #111114; padding-left: 4px; } .card__go:hover { background: var(--color-brand-bright); transform: translateY(-1px); } .pill:hover, .dots:hover { background: var(--c-card); } }
-  .card__btn { display: block; padding: 0.8rem 1rem; font-size: 0.88rem; font-weight: 600; text-align: center; color: var(--color-brand); background: var(--c-card); border-radius: 12px; transition: background-color var(--duration-fast), transform var(--duration-base) var(--ease-out); }
-  .card__btn--primary { color: #fff; background: var(--color-brand); }
-  .card__btn:focus-visible { outline: 2px solid var(--color-brand-bright); outline-offset: 3px; }
-  @media (hover: hover) { .card__btn:hover { transform: translateY(-2px); background: #eeeef0; } .card__btn--primary:hover { background: var(--color-brand-bright); } }
 
   @media (max-width: 899px) {
     body.console { --rail: 0px; }
@@ -330,10 +313,9 @@ const slides = house.slice(0, 1);
     .ad__credit { display: none; }
     .ad--wide .ad__badge, .ad--tall .ad__badge, .ad--duo .ad__badge { top: auto; left: 1.25rem; bottom: 52px; width: 84px; height: 84px; font-size: 0.78rem; }
     .ad--wide .ad__tag, .ad--tall .ad__tag, .ad--duo .ad__tag { left: auto; right: 12px; top: 12px; color: #111114; background: rgba(17, 17, 20, 0.08); }
-    .canvas__foot { inset: auto 1rem 12px 1rem; }
     .card { width: 100%; box-shadow: 0 10px 30px rgba(17, 17, 20, 0.12); border: 1px solid var(--c-line); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .ad, .rail__item, .card__btn, .ad__badge, .menu__panel { transition: none; }
+    .ad, .rail__item, .ad__badge, .menu__panel { transition: none; }
   }
 </style>

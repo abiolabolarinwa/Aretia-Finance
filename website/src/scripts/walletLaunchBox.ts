@@ -2,7 +2,7 @@
  * Launch Box on the web wallet: a Markets-style list of every token created through Aretia Launch, on every chain.
  *
  * The list comes from /api/launchbox (Aretia's own index of the chains plus DexScreener market data and curve progress read from the chain).
- * The table reuses the Markets table's look (the wapp-mt styles and its number formats); the list takes the full width and choosing a row shows that token's chart under it, and the symbol and Trade button open the public token page. Every number is
+ * The table reuses the Markets table's look (the wapp-mt styles and its number formats); only the list is shown, and a row, a symbol or a Trade button opens that token's page (list on the left, chart in the middle, swap on the right), the same one Discover opens. Every number is
  * the server's; a token with no pool shows "No market yet", and data that could not be refreshed is marked old.
  */
 import { CHAINS } from '../swings/core/types.js';
@@ -15,12 +15,10 @@ import { LAUNCH_CHAINS, creatorPageUrl, creatorStats, sameCreator, defaultSort, 
 import { verifiedChecker } from './launchBoxVerified';
 import { cleanText } from '../swings/tokens/safeText.js';
 import { imitationChip } from '../lib/imitationChip';
-import { embedUrl, GECKO_NETWORK } from '../swings/charts/pool.js';
 import { trackMarket } from '../swings/mi/clientRows.js';
 import { listSkeleton, loadingBlock } from '../lib/loader';
-import { mountTvChart, type TvChart } from './walletTvChart';
-import { mountTrades, type TradesTable } from './walletTxTable';
-import { appHash } from './walletRoute';
+import { keepLaunches } from './launchRows';
+import { appHash, marketsHash, openTokenFrom } from './walletRoute';
 
 export interface LaunchBoxIndexRow {
   chain: LaunchChain;
@@ -78,7 +76,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 }
 
 /** The token page for a row, on this site. */
-export const tokenHref = (r: Pick<LaunchView, 'chain' | 'address'>): string => `/token#/${r.chain}/${r.chain === 'solana' ? r.address : r.address.toLowerCase()}`;
+export const tokenHref = (r: Pick<LaunchView, 'chain' | 'address'>): string => marketsHash(r.chain, r.address);
 
 export function ago(ms: number | null, now: number): string {
   if (ms === null) return 'never';
@@ -147,19 +145,11 @@ function liquidityCell(r: LaunchView): HTMLTableCellElement {
   return td;
 }
 
-/** What the chart pane shows for a token: its pool's chart, or the plain reason there is none. Pure. */
-export function chartPlan(r: Pick<LaunchView, 'pool' | 'curve'>): { kind: 'pool'; pool: string } | { kind: 'none'; why: string } {
-  if (r.pool?.address) return { kind: 'pool', pool: r.pool.address };
-  return { kind: 'none', why: r.curve ? 'This token is still sold on an Aretia Curve and has no trading pool yet, so there is no price chart. Its page shows how much of the curve is sold.' : 'This token has no trading pool yet, so there is no chart to show.' };
-}
-
 export interface TableHandlers {
   sort: Sort;
   onSort(key: SortKey): void;
-  /** A row was chosen: its chart is shown beside the list. */
+  /** A row was chosen: its token page opens. */
   open(r: LaunchView): void;
-  /** The row whose chart is showing, marked in the list. */
-  selectedKey?: string | null;
   isVerified: ((chain: LaunchChain, address: string) => boolean) | null;
   /** The description and links the token's creator saved with Aretia, when known. */
   meta?: (r: LaunchView) => TokenMeta | undefined;
@@ -191,14 +181,13 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
   const body = el('tbody');
   rows.forEach((r, i) => {
     const key = tokenKey(r.chain, r.address);
-    const tr = el('tr', `wapp-mt__row wapp-lb__row${h.selectedKey === key ? ' is-selected' : ''}`);
+    const tr = el('tr', 'wapp-mt__row wapp-lb__row');
     tr.tabIndex = 0;
     tr.dataset.k = key;
     tr.setAttribute('role', 'button');
-    tr.setAttribute('aria-pressed', String(h.selectedKey === key));
     const symbol = cleanText(r.symbol, 32);
     const name = cleanText(r.name, 64);
-    tr.setAttribute('aria-label', `${symbol || 'Token'} on ${CHAINS[r.chain].name}: show chart`);
+    tr.setAttribute('aria-label', `${symbol || 'Token'} on ${CHAINS[r.chain].name}: open chart and swap`);
     tr.addEventListener('click', () => h.open(r));
     tr.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -206,6 +195,13 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
         h.open(r);
       }
     });
+    // The symbol and Trade are real links (open in a new tab works); a plain click opens the token the same way as the row.
+    const openHere = (e: MouseEvent): void => {
+      e.stopPropagation();
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      h.open(r);
+    };
     tr.append(el('td', 'wapp-mt__rank', String(i + 1)));
     const tok = el('td', 'wapp-mt__token');
     const chain = el('img', 'wapp-mt__chain');
@@ -219,7 +215,7 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     const link = el('a', 'wapp-lb__link');
     link.href = tokenHref(r);
     link.append(el('strong', '', symbol || '?'));
-    link.addEventListener('click', (e) => e.stopPropagation());
+    link.addEventListener('click', openHere);
     line.append(link);
     if (h.isVerified?.(r.chain, r.address)) {
       const v = el('span', 'wapp-lb__verified', '✓');
@@ -290,7 +286,7 @@ export function launchTable(rows: readonly LaunchView[], h: TableHandlers): HTML
     go.append(bolt, document.createTextNode('Trade'));
     go.href = tokenHref(r);
     go.setAttribute('aria-label', `Open ${symbol || 'token'} to trade`);
-    go.addEventListener('click', (e) => e.stopPropagation());
+    go.addEventListener('click', openHere);
     act.append(go);
     tr.append(act);
     body.append(tr);
@@ -347,6 +343,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       if (!res.ok) throw new Error(String(res.status));
       data = (await res.json()) as LaunchBoxData;
       failed = false;
+      keepLaunches(data.launches);
       void askNames();
     } catch {
       failed = true;
@@ -473,77 +470,16 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
   }
 
   const listHost = el('div', 'wapp-lb__list');
-  /** The chart of the chosen token, beside the list. */
-  const chartHost = el('aside', 'wapp-lb__chart');
-  chartHost.setAttribute('aria-label', 'Token chart');
-  let chosen: LaunchView | null = null;
-  let chosenKey: string | null = null;
-  let tvChart: TvChart | null = null;
-  let tradesTable: TradesTable | null = null;
-
-  function disposeChart(): void {
-    tvChart?.dispose();
-    tradesTable?.dispose();
-    tvChart = null;
-    tradesTable = null;
-    shownChart = null;
-  }
-  /** What the chart pane is drawn for, so a refresh of the list does not rebuild a chart that is already showing. */
-  let shownChart: string | null = null;
-
-  /** Shows the chosen token's chart (or says why there is none) in the pane beside the list. */
-  function showChosen(): void {
-    const r = chosen;
-    if (!r) {
-      disposeChart();
-      chartHost.replaceChildren(el('p', 'wapp__fine wapp-lb__chartempty', 'Choose a token in the list to see its chart.'));
-      return;
-    }
-    const symbol = cleanText(r.symbol, 32) || '?';
-    const quote = cleanText(r.pool?.quoteSymbol ?? '', 20);
-    const key = `${tokenKey(r.chain, r.address)}:${r.pool?.address ?? 'none'}`;
-    if (shownChart === key) return;
-    disposeChart();
-    shownChart = key;
-    const head = el('div', 'wapp-mt__chart-head');
-    const title = el('strong', 'wapp-mt__chart-title', `${symbol}${quote ? ` / ${quote}` : ''} · ${CHAINS[r.chain].name}`);
-    const open = el('a', 'wapp__btn wapp__btn--ghost', 'Open token page');
-    open.href = tokenHref(r);
-    head.append(title, open);
-    const plan = chartPlan(r);
-    if (plan.kind === 'none') {
-      chartHost.replaceChildren(head, el('p', 'wapp__fine', plan.why));
-      return;
-    }
-    const pool = plan.pool;
-    // A market the index does not follow yet is added to it (once), so its chart and trades can be read from the chain from then on.
-    trackMarket({ chain: r.chain, pool, address: r.address });
-    const plot = el('div', 'wapp-mt__chart-frame');
-    plot.setAttribute('role', 'img');
-    plot.setAttribute('aria-label', `${symbol} price chart`);
-    const trades = el('div', 'wapp-mt__trades');
-    chartHost.replaceChildren(head, plot, trades);
-    tvChart = mountTvChart(plot, { chain: r.chain, pool, symbol, ...(quote ? { quoteSymbol: quote } : {}), priceHint: r.priceUsd, interval: '15', toolbar: true, fallbackUrl: embedUrl({ network: GECKO_NETWORK[r.chain], pool }), title: `${symbol} price chart` });
-    tradesTable = mountTrades(trades, { chain: r.chain, pool, symbol, ...(quote ? { quoteSymbol: quote } : {}) });
-  }
-
-  /** A row was chosen: it is marked in the list and its chart is drawn. The chart sits under the list, so it is scrolled to. */
-  function choose(r: LaunchView, scroll = true): void {
-    chosen = r;
-    chosenKey = tokenKey(r.chain, r.address);
-    renderList();
-    showChosen();
-    if (scroll) chartHost.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }
-
   const statsHost = el('div', 'wapp-lb__stats');
   /** Phones: the launched tokens rising most today, as cards to swipe through (after the owner's reference). */
   const topHost = el('section', 'wapp-lb__top');
   topHost.setAttribute('aria-label', 'Top today');
   topHost.hidden = true;
   const openRow = (r: LaunchView): void => {
-    if (window.matchMedia('(max-width: 720px)').matches) location.hash = `#/swings/${r.chain}/${r.chain === 'solana' ? r.address : r.address.toLowerCase()}`;
-    else choose(r);
+    // A market the index does not follow yet is added to it (once), so its chart and trades can be read from the chain from then on.
+    if (r.pool?.address) trackMarket({ chain: r.chain, pool: r.pool.address, address: r.address });
+    // The token page's arrow comes back to this list (or to this creator's list).
+    openTokenFrom(r.chain, r.address, appHash());
   };
   function drawTop(): void {
     topHost.replaceChildren();
@@ -607,9 +543,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
           sort = { key, dir: cur.key === key ? (cur.dir === 'desc' ? 'asc' : 'desc') : 'desc' };
           renderList();
         },
-        // Phones: a token opens its full page in Markets (chart, Sell and Buy), as a token does there; wider screens draw its chart beside the list.
-        open: (r) => (window.matchMedia('(max-width: 720px)').matches ? void (location.hash = `#/swings/${r.chain}/${r.chain === 'solana' ? r.address : r.address.toLowerCase()}`) : choose(r)),
-        selectedKey: chosenKey,
+        open: openRow,
         isVerified: verified,
         meta: (r) => metas.get(`${r.chain}:${r.address}`),
         creatorName: (a) => names.get(nameKey(a)) ?? null,
@@ -718,25 +652,11 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     root!.textContent = '';
     const head = el('div', 'wapp-lb__hero');
     const title = el('div', 'wapp-lb__titles');
-    title.append(el('h2', 'wapp-lb__headline', 'Tokens launched with Aretia'), el('p', 'wapp-lb__sub', 'Every token created with Aretia Launch, on every network. Pick one to see its chart, or trade it in a click.'));
+    title.append(el('h2', 'wapp-lb__headline', 'Tokens launched with Aretia'), el('p', 'wapp-lb__sub', 'Every token created with Aretia Launch, on every network. Pick one to open its chart and trade it.'));
     head.append(title, statsHost);
-    // The list on one side, the chart of the chosen token on the other (stacked on a narrow screen).
-    const split = el('div', 'wapp-lb__split');
-    split.append(listHost, chartHost);
-    root!.append(head, creatorHost, topHost, controls(), statusHost, split, footHost);
+    root!.append(head, creatorHost, topHost, controls(), statusHost, listHost, footHost);
     drawCreator();
-    // The chart node was taken out of the page with the rest; it is drawn again for the same token.
-    shownChart = null;
-    disposeChart();
-    showChosen();
     refreshData();
-  }
-
-  /** With nothing chosen yet, the first token that has a pool is shown, so the pane is not empty. A choice already made stays. */
-  function pickDefault(): void {
-    if (chosen || !data || data.setup !== 'ok') return;
-    const first = viewLaunches(data.launches, filter, sort).find((r) => r.pool) ?? null;
-    if (first) choose(first, false);
   }
 
   /** Everything that comes from the server: the count, the notes, the list and the time it was made. The controls are left alone. */
@@ -753,7 +673,6 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
     }
     statusHost.replaceChildren(...[status()].filter((n): n is HTMLElement => n !== null));
     drawCreator();
-    pickDefault();
     renderList();
     footHost.textContent = '';
     if (data?.setup === 'ok') {
@@ -768,7 +687,6 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       const key = c ? ('name' in c ? `@${c.name}` : c.wallet) : '';
       if (key !== creatorRoute) {
         creatorRoute = key;
-        chosen = null;
         creatorName = c && 'name' in c ? c.name : null;
         filter.creators = c ? ('wallet' in c ? [c.wallet] : []) : undefined;
         // A page at @name: that person's wallets, then the list and figures again.

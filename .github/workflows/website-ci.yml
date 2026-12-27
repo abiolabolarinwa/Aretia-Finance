@@ -1,8 +1,10 @@
 name: website-ci
 
-# Runs on every push and pull request that touches the website. Nothing here deploys.
+# Runs on every pull request that touches the website and on every such push to main (a branch with a pull request used to run twice).
+# Nothing here deploys.
 on:
   push:
+    branches: [main]
     paths: ['website/**', 'server/**', '.github/workflows/website-ci.yml']
   pull_request:
     paths: ['website/**', 'server/**', '.github/workflows/website-ci.yml']
@@ -10,7 +12,32 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the run still going for the older one. Runs on main always finish.
+concurrency:
+  group: website-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The tests run beside the other checks. Both reuse the installed packages while package-lock.json is unchanged, and install otherwise.
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: packages
+        with:
+          path: website/node_modules
+          key: website-packages-${{ runner.os }}-node24-${{ hashFiles('website/package-lock.json') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
+      - run: npm test
+
   checks:
     runs-on: ubuntu-latest
     defaults:
@@ -21,10 +48,13 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-      - run: npm ci
-      - run: npm test
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: packages
+        with:
+          path: website/node_modules
+          key: website-packages-${{ runner.os }}-node24-${{ hashFiles('website/package-lock.json') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci
       - run: npm run typecheck
       - run: npm run typecheck:api
       - run: npm run lint

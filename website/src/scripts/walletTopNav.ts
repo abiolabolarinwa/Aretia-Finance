@@ -3,6 +3,8 @@
  * Discover, Perps, Pay, Launch, Launch Box, GiftCard and More (Watchlist, Invite friends, Transactions, Settings, Lock wallet).
  * Each link presses the sidebar's own button, so routing stays in one place; the sidebar itself is hidden by CSS on computers.
  */
+import { onLaunchedToken } from './walletRoute';
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -212,7 +214,7 @@ export function initTopNav(): void {
   // The open section is underlined; More is marked when one of its sections is open.
   const mark = (): void => {
     const page = root.dataset.page ?? '';
-    for (const { key, b } of items) b.classList.toggle('is-on', key === page);
+    for (const { key, b } of items) b.classList.toggle('is-on', key === (onLaunchedToken() ? 'launchbox' : page));
     moreBtn.classList.toggle('is-on', moreKeys.includes(page));
   };
   mark();

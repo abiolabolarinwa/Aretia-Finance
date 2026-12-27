@@ -364,18 +364,16 @@ describe('the datafeed', () => {
     });
 
     it('reads GeckoTerminal directly as well when the endpoint is slow, and takes the answer that comes first', async () => {
+      // The endpoint answers only once the chart has its candles, so this passes only if the direct read brought them.
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
       const f = vi.fn(async (u: unknown) => {
-        if (isServer(u)) {
-          await delay(300);
-          return okBody();
-        }
+        if (isServer(u)) await held;
         return okBody();
       }) as unknown as typeof fetch;
-      const started = Date.now();
       const r = await getBars(make(f, { hedgeMs: 20 }), '15', first);
       expect('bars' in r && r.bars).toHaveLength(3);
-      // The direct read won; the slow endpoint did not hold the chart up for its 300ms.
-      expect(Date.now() - started).toBeLessThan(250);
+      release();
       expect((f as unknown as ReturnType<typeof vi.fn>).mock.calls.some((c) => !isServer(c[0]))).toBe(true);
     });
 
@@ -685,7 +683,17 @@ describe('when no price service has candles', () => {
     expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
     expect(statuses).toHaveLength(1);
     expect(statuses[0]!.kind).toBe('empty');
-    expect(statuses[0]!.message).toMatch(/No candles yet/);
+    expect(statuses[0]!.message).toMatch(/no recorded trades/);
+  });
+
+  it("takes the index's empty answer as final: empty at once, with no failed load and no restart", async () => {
+    const statuses: import('./tvDatafeed.js').ChartStatus[] = [];
+    const failures: string[] = [];
+    const empty = vi.fn(async () => new Response(JSON.stringify({ data: { attributes: { ohlcv_list: [] } }, source: 'aretia-index', unit: 'quote', quoteSymbol: 'WSOL' }))) as unknown as typeof fetch;
+    const feed = createPoolDatafeed({ chain: 'solana', pool: `${POOL}Empty`, label: 'X / USD' }, { fetchImpl: empty, viaServer: '/api/swings-ohlcv', now: () => NOW, sleep: async () => undefined, tradesImpl: async () => [], onStatus: (s) => statuses.push(s), onLoadFailed: (m) => failures.push(m) });
+    expect(await getBars(feed, '15', first)).toEqual({ bars: [], noData: true });
+    expect(statuses.map((s) => s.kind)).toEqual(['empty']);
+    expect(failures).toEqual([]);
   });
 
   it('still reports a failed load, with the reason, when the trades cannot make candles either', async () => {

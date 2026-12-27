@@ -23,9 +23,10 @@ export function parseRelayFees(body: unknown): RelayFees {
   };
   const lines: RelayFeeLine[] = [];
   for (const raw of Array.isArray(b.balances) ? b.balances : []) {
+    if (typeof raw !== 'object' || raw === null) continue;
     const r = raw as { currency?: { chainId?: number; symbol?: string }; amountFormatted?: unknown; amountUsd?: unknown };
-    const chainId = Number(r.currency?.chainId);
-    lines.push({ chain: CHAIN_NAMES[chainId] ?? `Chain ${chainId}`, symbol: String(r.currency?.symbol ?? '?'), amount: n(r.amountFormatted) ?? 0, usd: n(r.amountUsd) });
+    const chainId = n(r.currency?.chainId);
+    lines.push({ chain: (chainId !== null && CHAIN_NAMES[chainId]) || `Chain ${chainId ?? '?'}`, symbol: typeof r.currency?.symbol === 'string' ? r.currency.symbol : '?', amount: n(r.amountFormatted) ?? 0, usd: n(r.amountUsd) });
   }
   const total = n(b.totalBalanceUsd) ?? lines.reduce((t, l) => t + (l.usd ?? 0), 0);
   return { totalUsd: total, availableUsd: n(b.availableBalanceUsd) ?? total, lines };

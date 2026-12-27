@@ -66,18 +66,20 @@ interface RawPair {
   info?: { imageUrl?: string; websites?: { label?: string; url?: string }[]; socials?: { type?: string; url?: string }[] };
 }
 
+const listOf = <T>(v: readonly T[] | undefined): readonly T[] => (Array.isArray(v) ? v : []);
+
 /** Reads DexScreener's answer for one pair. Pure. */
 export function parsePairDetail(body: unknown, now: number): PairDetail | null {
   const p = (body as { pairs?: RawPair[] } | null)?.pairs?.[0];
   if (!p || typeof p.pairAddress !== 'string' || !p.baseToken || !p.quoteToken) return null;
   const links: PairDetail['links'] = [];
-  for (const w of p.info?.websites ?? []) {
-    const url = httpsOnly(w.url);
+  for (const w of listOf(p.info?.websites)) {
+    const url = httpsOnly(w?.url);
     if (url) links.push({ label: text(w.label, 20) || 'Website', url });
   }
-  for (const s of p.info?.socials ?? []) {
-    const url = httpsOnly(s.url);
-    const type = text(s.type, 20);
+  for (const s of listOf(p.info?.socials)) {
+    const url = httpsOnly(s?.url);
+    const type = text(s?.type, 20);
     if (url && type) links.push({ label: type.charAt(0).toUpperCase() + type.slice(1), url });
   }
   const price = num(p.priceUsd);

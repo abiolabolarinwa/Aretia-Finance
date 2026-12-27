@@ -99,7 +99,7 @@ export interface PhoneMessage {
  * Sends one notification. Returns the HTTP status, with 404 also meaning "this phone is no longer registered" (Firebase answers
  * UNREGISTERED or an invalid token that way), so the caller can forget it.
  */
-export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, deviceToken: string, m: PhoneMessage, now: number, why?: (reason: string) => void): Promise<number> {
+export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, deviceToken: string, m: PhoneMessage, now: number, why?: (reason: string) => void, checkOnly = false): Promise<number> {
   const token = await accessToken(sa, fetchImpl, now, why);
   if (!token) return 401;
   const image = notificationImage(m.image);
@@ -107,6 +107,8 @@ export async function sendFcm(fetchImpl: typeof fetch, sa: ServiceAccount, devic
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({
+      // Firebase checks the message and the phone's token, and sends nothing.
+      ...(checkOnly ? { validate_only: true } : {}),
       message: {
         token: deviceToken,
         notification: { title: m.title.slice(0, 120), body: m.body.slice(0, 240), ...(image ? { image } : {}) },

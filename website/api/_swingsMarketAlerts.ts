@@ -9,7 +9,7 @@
  */
 import { supabaseBase, supabaseHeaders } from '../src/swings/tokens/supabaseAuth.js';
 import { postgrestReader } from '../src/swings/mi/marketList.js';
-import { isMiChain, type MiChain } from '../src/swings/mi/chains.js';
+import { isMiChain, MI_CHAINS, type MiChain } from '../src/swings/mi/chains.js';
 import {
   BUY_WINDOW_MS,
   cleanMarketPrefs,
@@ -29,6 +29,8 @@ import {
 } from '../src/swings/notify/market.js';
 import type { PlannedMessage } from '../src/swings/notify/plan.js';
 import { pickTrending, trendRows, type TrendRow } from '../src/swings/notify/trending.js';
+import { isDeviceOwner } from '../src/swings/notify/device.js';
+import { NEW_TOKEN_GAP_MS, NEW_TOKEN_MIN_LIQ, pickNewToken, type NewTokenRow } from '../src/swings/notify/newTokens.js';
 import type { Rest } from './_swingsAccount.js';
 
 export interface MarketAlertsEnv {
@@ -88,6 +90,56 @@ async function sendTrending(input: MarketRunInput, stats: MarketRunStats): Promi
   }
 }
 
+type IndexRead = (path: string) => Promise<Record<string, unknown>[]>;
+/** Reads Aretia's market index, or null when it is not set up. */
+function indexReader(input: MarketRunInput): IndexRead | null {
+  const own = Boolean(input.env.MI_DATA_URL?.trim() && input.env.MI_DATA_SERVICE_ROLE_KEY?.trim());
+  const url = supabaseBase(own ? input.env.MI_DATA_URL : input.env.SUPABASE_URL);
+  const key = (own ? input.env.MI_DATA_SERVICE_ROLE_KEY : input.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
+  if (!url || !key) return null;
+  const index = postgrestReader(url, supabaseHeaders(key), input.fetchImpl, AbortSignal.timeout(INDEX_DEADLINE_MS));
+  return async (path) => (await index.get(path, false)).rows as Record<string, unknown>[];
+}
+
+/** New tokens for phones with the app and no wallet, which chose no launch settings of their own (newTokens.ts). */
+async function sendNewTokens(input: MarketRunInput, stats: MarketRunStats): Promise<void> {
+  const { db, now } = input;
+  const devices = input.owners.filter(isDeviceOwner);
+  if (devices.length === 0) return;
+  const sentRows = (await db.call(`notify_market_sent?key=like.new:*&at=gte.${now - SENT_KEEP_MS}&select=owner,key,at&limit=20000`)) as { owner: string; key: string; at: number }[];
+  const sent = new Map<string, { keys: Set<string>; last: number }>();
+  for (const r of sentRows) {
+    const s = sent.get(r.owner) ?? { keys: new Set<string>(), last: 0 };
+    s.keys.add(r.key);
+    s.last = Math.max(s.last, Number(r.at));
+    sent.set(r.owner, s);
+  }
+  const due = devices.filter((o) => now - (sent.get(o)?.last ?? 0) >= NEW_TOKEN_GAP_MS);
+  const read = due.length > 0 ? indexReader(input) : null;
+  if (!read) return;
+  const rows = await read(`mi_pools?chain=in.(${MI_CHAINS.join(',')})&state=eq.active&created_at=gte.${now - LAUNCH_WINDOW_MS}&liquidity_usd=gte.${NEW_TOKEN_MIN_LIQ}&select=${POOL_COLS}&order=liquidity_usd.desc&limit=30`);
+  const bases = [...new Set(rows.map((r) => `${String(r.chain)}:${String(r.base)}`))];
+  if (bases.length === 0) return;
+  const known = new Map((await read(`mi_tokens?key=in.${inList(bases)}&select=key,symbol,first_seen_at&limit=100`)).map((t) => [String(t.key), t]));
+  const fresh: NewTokenRow[] = [];
+  for (const r of rows) {
+    const t = known.get(`${String(r.chain)}:${String(r.base)}`);
+    const pool = poolFromRow(r, String(t?.symbol ?? ''));
+    if (pool) fresh.push({ pool, firstSeenAt: num(t?.first_seen_at) });
+  }
+  for (const owner of due) {
+    const mine = sent.get(owner);
+    const pick = pickNewToken(fresh, mine?.keys ?? new Set(), mine ? mine.last : null, now);
+    if (!pick) continue;
+    if (!(await input.send(owner, pick.message))) {
+      stats.marketFailed++;
+      continue;
+    }
+    stats.newSent++;
+    await db.call('notify_market_sent?on_conflict=owner,key', { method: 'POST', headers: { prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify([{ owner, key: pick.key, at: now, msg: false }]) });
+  }
+}
+
 export interface MarketRunStats {
   marketOwners: number;
   launches: number;
@@ -96,6 +148,7 @@ export interface MarketRunStats {
   marketSent: number;
   marketFailed: number;
   trendSent: number;
+  newSent: number;
 }
 
 /** Favourite tokens whose pools are read per run, shared fairly between people (round-robin, rotating). */
@@ -135,7 +188,7 @@ export function fairFavourites(owners: readonly string[], keysOf: (owner: string
 }
 
 export async function runMarketAlerts(input: MarketRunInput): Promise<MarketRunStats> {
-  const stats: MarketRunStats = { marketOwners: 0, launches: 0, pools: 0, buys: 0, marketSent: 0, marketFailed: 0, trendSent: 0 };
+  const stats: MarketRunStats = { marketOwners: 0, launches: 0, pools: 0, buys: 0, marketSent: 0, marketFailed: 0, trendSent: 0, newSent: 0 };
   const { db, now } = input;
   if (input.owners.length === 0) return stats;
   const wanted = new Set(input.owners);
@@ -149,15 +202,12 @@ export async function runMarketAlerts(input: MarketRunInput): Promise<MarketRunS
   // Rows older than two days are of no further use; cheap with its index, and harmless when it fails.
   await db.call(`notify_market_sent?at=lt.${now - SENT_KEEP_MS}`, { method: 'DELETE', headers: { prefer: 'return=minimal' } }).catch(() => undefined);
   await sendTrending(input, stats).catch(() => undefined);
+  await sendNewTokens(input, stats).catch(() => undefined);
   stats.marketOwners = prefs.size;
   if (prefs.size === 0) return stats;
 
-  const own = Boolean(input.env.MI_DATA_URL?.trim() && input.env.MI_DATA_SERVICE_ROLE_KEY?.trim());
-  const url = supabaseBase(own ? input.env.MI_DATA_URL : input.env.SUPABASE_URL);
-  const key = (own ? input.env.MI_DATA_SERVICE_ROLE_KEY : input.env.SUPABASE_SERVICE_ROLE_KEY)?.trim();
-  if (!url || !key) return stats;
-  const index = postgrestReader(url, supabaseHeaders(key), input.fetchImpl, AbortSignal.timeout(INDEX_DEADLINE_MS));
-  const read = async (path: string): Promise<Record<string, unknown>[]> => (await index.get(path, false)).rows as Record<string, unknown>[];
+  const read = indexReader(input);
+  if (!read) return stats;
   const all = [...prefs.entries()];
 
   // New launches: one question for every network anyone chose, from the lowest minimum anyone chose.

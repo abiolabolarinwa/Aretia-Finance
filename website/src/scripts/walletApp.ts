@@ -2232,6 +2232,8 @@ export function initWalletApp(): void {
   initBrowserBackClosesOverlays();
   initDiscoverFooter();
   initShadeTaps();
+  // The app: this phone gets alerts while Aretia is closed, with no wallet needed (owner 2026-12-27). After the start, so it never slows it.
+  if (isNativeApp()) setTimeout(() => void import('./walletDeviceAlerts').then((d) => d.initDeviceAlerts()).catch(() => undefined), 4_000);
   // Discover scrolls like the Perps page now (owner, 2026-12-03): the balance bar, the trend line, Deposit and the bottom bar stay put
   // while the list scrolls, instead of sliding away. walletBarHide.ts is kept, switched off, in case it is wanted back.
   void initBarHide;

@@ -6,7 +6,7 @@ The Markets page lists tokens from Aretia's Market Indexer first. GeckoTerminal 
 
 - Read path: `GET /api/swings-market?src=index&kind=&chain=&window=&sort=&dir=&page=&size=&minLiq=&maxAgeHours=` (code: `src/swings/mi/marketList.ts`, handler `api/_swingsMarketIndex.ts`, no new function file).
 - It reads `mi_pools` and `mi_tokens` on the data server with a narrow select (a few columns plus five fields picked out of the `stats` document in the database, never the whole document). It answers `{ rows, total, page, size, pages, note, source: 'index' }`; rows have the same shape as GeckoTerminal rows (`MarketRow`).
-- Cache: 30 seconds in the function and at Vercel's edge (`s-maxage=30, stale-while-revalidate=600`). If the database fails, the last answer (up to an hour old) is returned marked stale; with none, `rows: []` and `error`, and the page uses its other source.
+- Cache: 30 seconds in the function and at Cloudflare's edge (`s-maxage=30, stale-while-revalidate=600`). If the database fails, the last answer (up to an hour old) is returned marked stale; with none, `rows: []` and `error`, and the page uses its other source.
 - Paging: `size` is 50 or 100, any page up to 10,000 rows deep. The chosen size is remembered in this browser (`aretia-market-page-size-v1`).
 
 ## Tabs

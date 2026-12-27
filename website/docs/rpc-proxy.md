@@ -1,7 +1,7 @@
 # Solana RPC proxy (`/api/rpc`)
 
-The web wallet (`/wallet`) reads the chain and submits transactions through a small Vercel
-function, `api/rpc.ts`, instead of calling a public endpoint directly. The function forwards to a
+The web wallet (`/wallet`) reads the chain and submits transactions through a small
+function on Cloudflare Pages, `api/rpc.ts`, instead of calling a public endpoint directly. The function forwards to a
 paid RPC provider using a key that lives only in a server environment variable, so the key never
 reaches the browser.
 
@@ -19,11 +19,11 @@ nothing until you add a key.
    (`aretiafinance.org`), a requests-per-second limit and a monthly cap. The proxy's own checks stop
    other websites in a browser, but a script can fake headers, so the provider-side limits are the
    real protection for your bill.
-3. In Vercel -> the project -> Settings -> Environment Variables, add:
-   - `SOLANA_RPC_URL` = the full provider URL including the key. Mark it **Sensitive**.
+3. In Cloudflare -> Workers & Pages -> the project -> Settings -> Variables and Secrets, add:
+   - `SOLANA_RPC_URL` = the full provider URL including the key. Type **Secret**.
      Add it for Production, and for Preview if you want previews to use it.
    - `RPC_ALLOWED_ORIGINS` (optional) = comma-separated extra origins that may call the proxy,
-     for example a preview URL: `https://aretia-finance-git-x.vercel.app`.
+     for example a preview address on `pages.dev`.
 4. Redeploy. Check it:
    ```bash
    curl -s https://aretiafinance.org/api/rpc -H 'origin: https://aretiafinance.org' \
@@ -31,11 +31,11 @@ nothing until you add a key.
      -d '{"jsonrpc":"2.0","id":1,"method":"getSlot","params":[]}'
    ```
    A number in `result` means it works. Rotate the key in the provider dashboard if it is ever
-   exposed, then update the Vercel variable.
+   exposed, then update the variable.
 
 ## What the proxy allows
 
-- `POST` only, from `https://aretiafinance.org` and `https://www.aretiafinance.org` (plus
+- `POST` only, from `aretiafinance.com` and `aretiafinance.org`, with or without `www` (plus
   `RPC_ALLOWED_ORIGINS`; `localhost` only outside production).
 - One JSON-RPC 2.0 object per request (no batches), at most 16 KB.
 - Only these methods: `getAccountInfo`, `getMultipleAccounts`, `getBalance`, `getBlockHeight`,
@@ -44,7 +44,7 @@ nothing until you add a key.
   `getTokenAccountBalance`, `getTokenAccountsByOwner`, `getTokenLargestAccounts`, `getTransaction`,
   `isBlockhashValid`, `sendTransaction`, `simulateTransaction`. `getProgramAccounts` and everything
   else is refused. Edit `ALLOWED_METHODS` in `api/_rpcProxy.ts` to change this.
-- 120 requests per minute per IP, held in memory per serverless instance, so it is a best-effort
+- 120 requests per minute per IP, held in memory per running instance, so it is a best-effort
   brake and not an exact limit.
 - Only the validated `jsonrpc`, `id`, `method` and `params` are forwarded. Upstream error pages are
   never relayed.
@@ -52,4 +52,4 @@ nothing until you add a key.
 ## What it does not cover
 
 - The Jupiter swap widget talks to its own endpoint directly (it uses methods outside the list).
-- Request bodies are not logged. Vercel's own function logs still record request metadata.
+- Request bodies are not logged. Cloudflare's own function logs still record request metadata.

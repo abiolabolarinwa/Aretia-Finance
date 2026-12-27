@@ -6,7 +6,7 @@ depends on Supabase-specific behaviour, and the order to move things so that not
 
 ## The configuration points (environment variables only, no code change)
 
-| Variable (Vercel) | Meaning | Falls back to |
+| Variable (Cloudflare Pages) | Meaning | Falls back to |
 |---|---|---|
 | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | the data service for **every** table (21 files read these). Set them to the new server (`https://data.<domain>` and the `eyJ...` key from `node server/bin/make-keys.mjs --print-key`) | the Supabase project |
 | `MI_DATA_URL` + `MI_DATA_SERVICE_ROLE_KEY` | the data service for the **indexer's tables only** (`mi_*`: the public `/api/v1/*` read API, `/api/mi-run`, the owner controls). Both must be set; one alone is ignored | `SUPABASE_URL` / key |
@@ -38,8 +38,8 @@ Each step is reversible by putting the previous value back and redeploying. Supa
    1. On the server, start the worker: `docker compose --profile worker up -d --build worker` with `MI_ADAPTERS` and a dedicated `MI_RPC_*` node. It writes to the *new* database from the start. Optionally `MI_BACKFILL_DAYS=7` for BNB Chain.
    2. Do **not** copy `mi_trades` (it holds days of data and costs Supabase egress); copy `mi_pools`/`mi_tokens` only if you do not want to wait for re-discovery: `SKIP_TABLES="mi_trades mi_block_hashes mi_checkpoints" ./bin/copy-from-supabase.sh` (without checkpoints the worker re-reads from its lookback).
    3. Compare for a day: `https://data.<domain>/rest/v1/mi_pools?select=key&limit=1` with the key, and the worker log. Check `/api/v1/status` lag on the new data once step 4 is done.
-   4. In Vercel set `MI_DATA_URL` and `MI_DATA_SERVICE_ROLE_KEY`, redeploy. The public read API now reads the new tables. Remove `mi` from the Supabase `pg_cron` job (`select cron.unschedule('aretia-market-indexer');`) so Supabase stops being called every minute.
-   5. The Launch Box link (`launchbox_tokens`) is read from Supabase by the Vercel route and from the new database by the worker. Until step 2 below, tokens launched on Aretia will not show their Launch Box badge from the worker's rows; the Vercel run is unaffected.
+   4. In Cloudflare Pages set `MI_DATA_URL` and `MI_DATA_SERVICE_ROLE_KEY`, redeploy. The public read API now reads the new tables. Remove `mi` from the Supabase `pg_cron` job (`select cron.unschedule('aretia-market-indexer');`) so Supabase stops being called every minute.
+   5. The Launch Box link (`launchbox_tokens`) is read from Supabase by the site's route and from the new database by the worker. Until step 2 below, tokens launched on Aretia will not show their Launch Box badge from the worker's rows; the site's own run is unaffected.
 2. **Other tables later**, in a quiet hour: pause writers (set the site's maintenance flag or accept a minute of lost writes), run `./bin/copy-from-supabase.sh --restart` for the remaining tables (resets id counters, prints row counts), check counts, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the new server, redeploy, and test: sign in, favourites, notifications, a referral, the admin page, Launch Box. Switch the `scheduler` jobs on (`SCHEDULER_JOBS=alerts,launchbox`) and unschedule the matching Supabase `pg_cron` jobs.
 3. **Pictures.** On R2, set up as in [R2_LAUNCH_ASSETS.md](R2_LAUNCH_ASSETS.md). They no longer depend on Supabase.
 4. **Retire Supabase** only after two weeks of clean running and two successful nightly backups restored once. Keep a final dump in the drive. Until then Supabase is the rollback.
@@ -68,4 +68,4 @@ Not yet tested against a real R2 bucket (needs the owner's bucket, domain and ke
 
 ## What was and was not verified
 
-Verified by tests: the `MI_DATA_*` and `STORAGE_*` variables pick the right address (`api/_dataSwitch.test.ts`, `api/_swingsUpload.test.ts`); a key from `make-keys.mjs` is sent the way Supabase keys are. **Not verified:** any request against a real PostgREST, Caddy or Postgres 16 (no Docker or server was available), and the migrations on the stock Postgres image.
+Verified by tests: the `MI_DATA_*` and `STORAGE_*` variables pick the right address (`api/_dataSwitch.test.ts`); a key from `make-keys.mjs` is sent the way Supabase keys are. **Not verified:** any request against a real PostgREST, Caddy or Postgres 16 (no Docker or server was available), and the migrations on the stock Postgres image.

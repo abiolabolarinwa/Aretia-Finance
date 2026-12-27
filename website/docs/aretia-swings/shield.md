@@ -1,5 +1,7 @@
 # Aretia Shield
 
+> **The Shield page was removed** (its last modules on 2026-12-20). What is still in use: the recipient **Guard** when sending (`guard.ts`, `lookalike.ts`, `addressBook.ts`) and the approval revoke (`approvals.ts`). The rest of this page describes what Shield did.
+
 "Know before you sign." The wallet's Shield page (`#/shield`) reads public data about something a person is about to trust and says what it found as a colour (the same five as the Aretia rating): green, yellow, orange, red, and grey for "could not tell". It never says "safe". Green means no problems were found among the things it could check, and every result lists what it could not.
 
 ## What it does
@@ -32,8 +34,4 @@ A note on the data: the public Solana node (`solana-rpc.publicnode.com`) silentl
 
 ## Tests
 
-`src/swings/shield/*.test.ts` (engine, look-alikes, links, health, approvals including the Multicall3 encoding, watching, the guard). `shield.live.ts` is the read-only proof against the real networks, including that Multicall3 gives the same allowances as asking the token directly:
-
-```
-npx vitest run --config vitest.live.config.ts src/swings/shield/shield.live.ts
-```
+`src/swings/shield/*.test.ts`.

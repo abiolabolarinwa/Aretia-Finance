@@ -12,7 +12,7 @@ A market of every token created through Aretia Launch, in the wallet (sidebar: L
 
 The creation count is also a check: the API reports, per chain, `expected` (what the factory has made) and `indexed` (what is stored), and the page says when they differ. Free public nodes refuse old log queries (BNB serves about the last 5,000 blocks), so for tokens older than a node's window the creator, time and transaction are unknown unless `EVM_RPC_BNB`, `EVM_RPC_ETHEREUM` or `EVM_RPC_POLYGON` point at a provider with history; the row then shows a dash for its age.
 
-Run it: `GET /api/launchbox-run` with `Authorization: Bearer $CRON_SECRET` (Vercel's cron sends that itself, once a day, `vercel.json`). It also catches up by itself when someone opens Launch Box and the index has been quiet for five minutes. For a five-minute schedule from Supabase, run `supabase/cron/launchbox-every-5-minutes.sql` once (optional).
+Run it: `GET /api/launchbox-run` with `Authorization: Bearer $CRON_SECRET` (the data server's scheduler sends it every five minutes, `server/worker/scheduler.mjs`). It also catches up by itself when someone opens Launch Box and the index has been quiet for five minutes. Without the data server, `supabase/cron/launchbox-every-5-minutes.sql` gives Supabase the same schedule.
 
 ## What the public list shows (Solana)
 
@@ -27,7 +27,7 @@ A Solana creation is two transactions, and the first leaves the creator holding 
 
 Nothing is ever deleted, so a node that answers wrongly once cannot take a token off the list, and a creator who finishes the second transaction after the three-day pending window is listed when that read comes. Every run re-checks stored Solana tokens with a share of the time of its own (35% of the run by default): pending, hidden, never-checked and never-minted rows first, then every row a hundred at a time, carrying on from where the last run stopped (`recheckAfter` in the cursor's stats), so a list of any length is covered.
 
-The schedule: Vercel's cron runs the indexer once a day (`0 4 * * *`). A more frequent Vercel cron needs a paid plan, so it is not set here; `supabase/cron/launchbox-every-5-minutes.sql` (optional) and the page-visit catch-up make it more often. The daily cadence is safe because `/api/launchbox` lists only rows that are not pending, not hidden and, on Solana, already read and found keeping the rule: an unchecked token waits for a run rather than being shown.
+The schedule: the data server's scheduler runs the indexer every five minutes, and a page visit catches up when it has been quiet. A missed run is safe because `/api/launchbox` lists only rows that are not pending, not hidden and, on Solana, already read and found keeping the rule: an unchecked token waits for a run rather than being shown.
 
 ## Set-up (owner)
 

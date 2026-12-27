@@ -18,14 +18,13 @@ It is built but **hidden and switched off** until you turn it on.
   and the provider pays fiat into their bank account or card. MoonPay does not allow selling from
   Nigeria; an African off-ramp such as Yellow Card would be a separate adapter.
 
-## Two switches, both default off
+## The switch, default off
 
 | Switch | Where | What it does |
 |---|---|---|
-| `PUBLIC_PAY_BUY=1` | (removed) | No longer read. The Cash out or top up tab is always in the page and shows "not switched on" until `RAMP_ENABLED` is set. |
-| `RAMP_ENABLED=1` | Vercel runtime environment | Lets `/api/ramp` answer. Without it the function replies `{"enabled":false}` to everything. |
+| `RAMP_ENABLED=1` | Cloudflare Pages variable | Lets `/api/ramp` answer. Without it the function replies `{"enabled":false}` to everything, and the Cash out or top up tab says "not switched on". |
 
-Turn on both, plus at least one provider's keys, to open it. Changing `PUBLIC_PAY_BUY` needs a redeploy.
+Turn it on, plus at least one provider's keys, to open it.
 
 ## Providers
 
@@ -35,7 +34,7 @@ A provider is listed only when its keys are set. Today one adapter is built.
 
 1. Create a MoonPay partner account and get a **publishable key** and a **secret key**
    (use `pk_test_` / `sk_test_` first; they use MoonPay's sandbox widget).
-2. In Vercel, set (mark the secret **Sensitive**):
+2. In Cloudflare Pages, set (the secret key as type **Secret**):
    - `MOONPAY_PUBLISHABLE_KEY`
    - `MOONPAY_SECRET_KEY`
    - `MOONPAY_ENV=production` only when using live keys

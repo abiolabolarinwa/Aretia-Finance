@@ -4615,6 +4615,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   async function openLinkedMarket(chain: ChainId, address: string): Promise<void> {
     const launched = tokenOrigin(chain, address)?.startsWith('#/launchbox') ? keptLaunch(chain, address) : undefined;
     if (launched) {
+      // After onShow has finished choosing its tab: that takes the swap card back out of any token page.
+      await Promise.resolve();
       markets.showRow(launched);
       return releaseQuiet();
     }

@@ -71,7 +71,7 @@ export const PUBLIC_EVM_RPC: Readonly<Record<EvmLaunchChain, string>> = {
 /** Asked in turn when the public node turns a request away (it limits busy addresses). They serve everything but useful log ranges. */
 const BACKUP_RPC: Readonly<Record<EvmLaunchChain, readonly string[]>> = {
   bnb: ['https://bsc-dataseed.bnbchain.org', 'https://1rpc.io/bnb'],
-  ethereum: ['https://1rpc.io/eth'],
+  ethereum: ['https://cloudflare-eth.com', 'https://rpc.mevblocker.io', 'https://1rpc.io/eth'],
   polygon: ['https://polygon.drpc.org', 'https://1rpc.io/matic'],
   base: ['https://base.drpc.org', 'https://1rpc.io/base'],
   robinhood: ['https://robinhood-rpc.publicnode.com'],

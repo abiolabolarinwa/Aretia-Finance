@@ -2,12 +2,12 @@
  * Live numbers for Launch Box rows: a pool's price, change, volume and liquidity from DexScreener (by token address, in batches), and an
  * Aretia Curve's status and progress read from the chain. Nothing is invented: a token with no pool has no price, and the row says so.
  */
-import { EVM_CURVE, selector, type CurveView, type LaunchChain, type LaunchView, type PoolView } from './core.js';
+import { selector, type CurveView, type LaunchChain, type LaunchView, type PoolView } from './core.js';
 import type { StoredLaunch } from './store.js';
 import { choosePricePool, majorsOf } from '../charts/pool.js';
 import { cleanText } from '../tokens/safeText.js';
 
-const DEX_CHAIN: Readonly<Record<LaunchChain, string>> = { solana: 'solana', bnb: 'bsc', ethereum: 'ethereum', polygon: 'polygon' };
+const DEX_CHAIN: Readonly<Record<LaunchChain, string>> = { solana: 'solana', bnb: 'bsc', ethereum: 'ethereum', polygon: 'polygon', base: 'base', robinhood: 'robinhood' };
 const BATCH = 30;
 
 export interface MarketInfo {
@@ -95,7 +95,7 @@ export async function fetchPools(fetchImpl: typeof fetch, chain: LaunchChain, ad
   }
 }
 
-const GECKO_NETWORK: Readonly<Record<LaunchChain, string>> = { solana: 'solana', bnb: 'bsc', ethereum: 'eth', polygon: 'polygon_pos' };
+const GECKO_NETWORK: Readonly<Record<LaunchChain, string>> = { solana: 'solana', bnb: 'bsc', ethereum: 'eth', polygon: 'polygon_pos', base: 'base', robinhood: 'robinhood' };
 /** GeckoTerminal is asked one token at a time and allows about 30 requests a minute: past this many, the rest wait for the next refresh. */
 const GECKO_MAX = 20;
 
@@ -187,7 +187,7 @@ export function decodeCurve(hex: unknown): CurveView | 'none' | null {
 }
 
 /** Reads the curve of each token with one batched JSON-RPC request. Returns "unknown" per token when the node could not answer. */
-export async function readCurves(fetchImpl: typeof fetch, rpcUrl: string, tokens: readonly string[]): Promise<Map<string, CurveView | 'none' | 'unknown'>> {
+export async function readCurves(fetchImpl: typeof fetch, rpcUrl: string, tokens: readonly string[], curve: string): Promise<Map<string, CurveView | 'none' | 'unknown'>> {
   const out = new Map<string, CurveView | 'none' | 'unknown'>();
   for (let i = 0; i < tokens.length; i += 25) {
     const slice = tokens.slice(i, i + 25);
@@ -195,7 +195,7 @@ export async function readCurves(fetchImpl: typeof fetch, rpcUrl: string, tokens
       const res = await fetchImpl(rpcUrl, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(slice.map((t, n) => ({ jsonrpc: '2.0', id: n, method: 'eth_call', params: [{ to: EVM_CURVE, data: CURVES_SELECTOR + t.slice(2).toLowerCase().padStart(64, '0') }, 'latest'] }))),
+        body: JSON.stringify(slice.map((t, n) => ({ jsonrpc: '2.0', id: n, method: 'eth_call', params: [{ to: curve, data: CURVES_SELECTOR + t.slice(2).toLowerCase().padStart(64, '0') }, 'latest'] }))),
         signal: AbortSignal.timeout(8000),
       });
       const body = (await res.json()) as { id?: number; result?: unknown }[];

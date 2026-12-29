@@ -55,7 +55,7 @@ describe('Launch Box association (read only)', () => {
 
   it('does nothing for a chain Launch Box does not cover, and tolerates missing tables', async () => {
     const never = (async () => { throw new Error('should not be called'); }) as unknown as typeof fetch;
-    expect((await launchLookup({ supabaseUrl: 'https://x.supabase.co', serviceKey: 'k', fetchImpl: never, readFor: () => null }).find('base', [TOKEN])).size).toBe(0);
+    expect((await launchLookup({ supabaseUrl: 'https://x.supabase.co', serviceKey: 'k', fetchImpl: never, readFor: () => null }).find('arbitrum', [TOKEN])).size).toBe(0);
     const missing = (async () => new Response('{"code":"PGRST205"}', { status: 404 })) as unknown as typeof fetch;
     expect((await launchLookup({ supabaseUrl: 'https://x.supabase.co', serviceKey: 'k', fetchImpl: missing, readFor: () => null }).find('bnb', [TOKEN])).size).toBe(0);
   });

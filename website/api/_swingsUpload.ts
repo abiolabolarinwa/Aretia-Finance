@@ -21,7 +21,7 @@ import { sessionOwner, sessionSecret } from './_swingsAuth.js';
 import { rest } from './_swingsAccount.js';
 import { overBudget } from './_limits.js';
 import { EVM_FACTORIES, TOKEN_CREATED_TOPIC, type EvmLaunchChain } from '../src/swings/launchbox/core.js';
-import { PUBLIC_EVM_RPC } from '../src/swings/launchbox/indexer.js';
+import { evmNodeUrl } from '../src/swings/launchbox/indexer.js';
 import { EVM_META_CHAINS, JSON_MAX_BYTES, UPLOAD_LIMITS, hasMeta, legacyToR2, parseMetadataJson, planUpload, r2PublicBase, type TokenMeta } from '../src/swings/launchmeta/core.js';
 import { presignUrl } from '../src/swings/launchmeta/r2sign.js';
 import type { TokensEnv } from './_swingsTokens.js';
@@ -110,7 +110,7 @@ const hexWord = (a: string): string => '0x' + a.toLowerCase().replace(/^0x/, '')
 
 /** True when `txHash` is a successful creation by `creator` of exactly `token`, emitted by Aretia's factory on `chain`. Read from a node, never taken from the browser. */
 export async function creationMatches(args: { chain: EvmLaunchChain; token: string; creator: string; txHash: string; env: UploadEnv; fetchImpl: typeof fetch }): Promise<boolean> {
-  const rpc = (args.chain === 'bnb' ? args.env.EVM_RPC_BNB : args.chain === 'ethereum' ? args.env.EVM_RPC_ETHEREUM : args.env.EVM_RPC_POLYGON)?.trim() || PUBLIC_EVM_RPC[args.chain];
+  const rpc = evmNodeUrl(args.env, args.chain);
   const res = await args.fetchImpl(rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_getTransactionReceipt', params: [args.txHash] }) });
   if (!res.ok) return false;
   const receipt = obj(obj(await res.json().catch(() => null)).result);

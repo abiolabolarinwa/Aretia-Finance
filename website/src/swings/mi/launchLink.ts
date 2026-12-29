@@ -8,7 +8,7 @@
  *    is not linked.
  *  - Solana: the row must exist and Launch Box must have judged it (not pending, checked); its mint rule is Launch Box's.
  */
-import { decodeTokenCreated, EVM_FACTORIES, isLaunchChain, tokenKey, type EvmLaunchChain } from '../launchbox/core.js';
+import { decodeTokenCreated, isLaunchChain, tokenKey, type EvmLaunchChain } from '../launchbox/core.js';
 import { supabaseHeaders } from '../tokens/supabaseAuth.js';
 import type { LaunchLookup } from './engine.js';
 import { RpcError, type Read } from './rpc.js';
@@ -61,7 +61,6 @@ export async function creationVerified(read: Read, chain: EvmLaunchChain, token:
   if (!receipt || receipt.status !== '0x1' || !Array.isArray(receipt.logs)) return false;
   for (const log of receipt.logs) {
     const l = log as { address?: unknown; topics?: unknown; data?: unknown; blockNumber?: unknown; transactionHash?: unknown; logIndex?: unknown };
-    if (typeof l.address !== 'string' || l.address.toLowerCase() !== EVM_FACTORIES[chain]) continue;
     const decoded = decodeTokenCreated(chain, l);
     if (decoded && decoded.address === token.toLowerCase()) return true;
   }

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { EVM_CURVE, EVM_FACTORIES, TOKEN_CREATED_TOPIC, tokenKey } from '../src/swings/launchbox/core';
+import { LAUNCH_EVM_CHAINS, launchEnabled } from '../src/scripts/walletLaunchEvmCore';
+import { EVM_CURVE_ADDRESSES } from '../src/scripts/walletCurveEvmCore';
+import { EVM_CURVES, EVM_FACTORIES, EVM_LAUNCH_FACTORY, TOKEN_CREATED_TOPIC, tokenKey } from '../src/swings/launchbox/core';
 import { FakeLaunchStore } from '../src/swings/launchbox/fakeStore';
 import { bestPools, decodeCurve, fetchPools } from '../src/swings/launchbox/markets';
 import { handleLaunchbox, handleLaunchboxRun, resetLaunchboxCache, type LaunchboxInput } from './_launchbox';
@@ -20,7 +22,7 @@ async function seeded(): Promise<FakeLaunchStore> {
     NOW,
   );
   // The indexer ran a minute ago on every chain, so a page visit does not start its own catch-up.
-  for (const c of ['solana', 'bnb', 'ethereum', 'polygon'] as const) await store.setCursor(c, '1', NOW - 60_000, { expected: c === 'polygon' ? 0 : 1, indexed: c === 'polygon' ? 0 : 1 });
+  for (const c of ['solana', 'bnb', 'ethereum', 'polygon', 'base', 'robinhood'] as const) await store.setCursor(c, '1', NOW - 60_000, { expected: c === 'polygon' ? 0 : 1, indexed: c === 'polygon' ? 0 : 1 });
   return store;
 }
 
@@ -167,7 +169,7 @@ describe('GET /api/launchbox', () => {
     }) as unknown as typeof fetch;
     await handleLaunchbox(input({ store, fetchImpl, now: Date.now() }));
     expect(seen.urls.some((u) => u.includes('publicnode'))).toBe(true);
-    expect((await store.cursors()).length).toBe(4);
+    expect((await store.cursors()).length).toBe(6);
   });
 });
 
@@ -205,15 +207,15 @@ describe('GET /api/launchbox-run', () => {
       const result =
         method === 'eth_blockNumber' ? '0x4e20'
         : method === 'eth_getBlockByNumber' ? { timestamp: '0x6' }
-        : method === 'eth_getTransactionCount' ? (bnb ? '0x2' : '0x1')
-        : method === 'eth_getLogs' ? (bnb && params[0]!.address === EVM_FACTORIES.bnb ? [log] : [])
+        : method === 'eth_getTransactionCount' ? (bnb && (params as unknown[])[0] === EVM_FACTORIES.bnb ? '0x2' : '0x1')
+        : method === 'eth_getLogs' ? (bnb && params[0]!.address?.includes(EVM_FACTORIES.bnb) ? [log] : [])
         : [];
       return Response.json({ jsonrpc: '2.0', id: 1, result });
     }) as unknown as typeof fetch;
     const res = await handleLaunchboxRun(input({ store, fetchImpl, authorization: 'Bearer cron-secret' }));
     expect(res.status).toBe(200);
     const body = JSON.parse(res.body) as { chains: { chain: string; added: number }[] };
-    expect(body.chains.map((c) => c.chain)).toEqual(['bnb', 'ethereum', 'polygon', 'solana']);
+    expect(body.chains.map((c) => c.chain)).toEqual(['bnb', 'ethereum', 'polygon', 'base', 'robinhood', 'solana']);
     expect(store.rows.get(`bnb:${token}`)).toMatchObject({ name: 'Fresh', symbol: 'FRS', creator: A_ETH, supply: '1000', createdAt: 6000 });
     await store.setCursor('bnb', String(20_000 - 3 - 100), 2, null);
     const again = JSON.parse((await handleLaunchboxRun(input({ store, fetchImpl, authorization: 'Bearer cron-secret' }))).body) as { chains: { added: number }[] };
@@ -264,8 +266,15 @@ describe('market helpers', () => {
     expect(decodeCurve(undefined)).toBeNull();
   });
 
-  it('calls the curve at the Aretia curve address', () => {
-    expect(EVM_CURVE).toBe('0x4e85bc5bd6f08fa87ceb749372e34226556837e8');
+  it('knows the same factories and curves as the Launch page, on every network it offers', () => {
+    const live = LAUNCH_EVM_CHAINS.filter((c) => launchEnabled(c) && !c.testnet);
+    expect(live.map((c) => c.key).sort()).toEqual(Object.keys(EVM_FACTORIES).sort());
+    for (const c of live) {
+      const key = c.key as keyof typeof EVM_FACTORIES;
+      expect(EVM_FACTORIES[key]).toBe(c.factory);
+      expect(EVM_LAUNCH_FACTORY).toBe(c.launch!.factory);
+      expect(EVM_CURVES[key]).toBe(EVM_CURVE_ADDRESSES[key]);
+    }
     expect(tokenKey('bnb', A_BNB.toUpperCase().replace('0X', '0x'))).toBe(`bnb:${A_BNB}`);
   });
 });

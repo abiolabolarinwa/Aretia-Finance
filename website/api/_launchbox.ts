@@ -9,9 +9,9 @@
  */
 import { bearerMatches } from './_secrets.js';
 import { overLimit } from './_rpcProxy.js';
-import { LAUNCH_CHAINS, type CurveView, type LaunchChain, type LaunchView } from '../src/swings/launchbox/core.js';
+import { EVM_CURVES, LAUNCH_CHAINS, type CurveView, type LaunchChain, type LaunchView } from '../src/swings/launchbox/core.js';
 import { MissingTableError, type CursorRow, type LaunchStore } from '../src/swings/launchbox/store.js';
-import { PUBLIC_EVM_RPC, runIndexer, type IndexerEnv } from '../src/swings/launchbox/indexer.js';
+import { evmNodeUrl, runIndexer, type IndexerEnv } from '../src/swings/launchbox/indexer.js';
 import { readCurves, toView, type MarketInfo } from '../src/swings/launchbox/markets.js';
 import { dammMarkets, makeRpc, solanaUsd, web3Lite } from '../src/swings/launchbox/dammMarkets.js';
 import { fetchIndexPools } from '../src/swings/launchbox/indexMarkets.js';
@@ -67,8 +67,6 @@ function storeFor(input: Pick<LaunchboxInput, 'env' | 'fetchImpl' | 'store' | 'd
   if (input.store) return input.store;
   return input.db ? new D1LaunchStore(input.db) : null;
 }
-
-const evmUrl = (env: IndexerEnv, chain: Exclude<LaunchChain, 'solana'>): string => env[chain === 'bnb' ? 'EVM_RPC_BNB' : chain === 'ethereum' ? 'EVM_RPC_ETHEREUM' : 'EVM_RPC_POLYGON']?.trim() || PUBLIC_EVM_RPC[chain];
 
 function indexStatus(rows: CursorRow[]): { chain: LaunchChain; updatedAt: number | null; expected: number | null; indexed: number | null; unreadable: number | null; note: string | null }[] {
   return LAUNCH_CHAINS.map((chain) => {
@@ -147,7 +145,7 @@ export async function handleLaunchbox(input: LaunchboxInput): Promise<LaunchboxO
             staleMarket = true;
           } else marketOk = false;
         }
-        if (chain !== 'solana') for (const [a, c] of await readCurves(input.fetchImpl, evmUrl(input.env, chain), addrs)) curves.set(`${chain}:${a}`, c);
+        if (chain !== 'solana') for (const [a, c] of await readCurves(input.fetchImpl, evmNodeUrl(input.env, chain), addrs, EVM_CURVES[chain])) curves.set(`${chain}:${a}`, c);
       }),
     );
     const launches = stored.map((t) => {

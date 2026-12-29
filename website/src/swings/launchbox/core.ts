@@ -5,8 +5,8 @@
 import { keccak256 } from '../core/keccak.js';
 import { cleanText as clean, isUnsafeName } from '../tokens/safeText.js';
 
-export type LaunchChain = 'solana' | 'bnb' | 'ethereum' | 'polygon';
-export const LAUNCH_CHAINS: readonly LaunchChain[] = ['solana', 'bnb', 'ethereum', 'polygon'];
+export type LaunchChain = 'solana' | 'bnb' | 'ethereum' | 'polygon' | 'base' | 'robinhood';
+export const LAUNCH_CHAINS: readonly LaunchChain[] = ['solana', 'bnb', 'ethereum', 'polygon', 'base', 'robinhood'];
 export type EvmLaunchChain = Exclude<LaunchChain, 'solana'>;
 export const isLaunchChain = (v: unknown): v is LaunchChain => typeof v === 'string' && (LAUNCH_CHAINS as readonly string[]).includes(v);
 
@@ -15,9 +15,19 @@ export const EVM_FACTORIES: Readonly<Record<EvmLaunchChain, string>> = {
   bnb: '0xc3eb98c45795cffb10b61178332cc6fcbbc0385c',
   ethereum: '0x951a22270faa7d1c25efad2356c414cbddaba324',
   polygon: '0xca1aa427ba5906d00377a835dd9b36b049034f0c',
+  base: '0xc47c911308460d8809eb8d5117da381a06dca50c',
+  robinhood: '0xc47c911308460d8809eb8d5117da381a06dca50c',
 };
-/** The Aretia curve contract, the same address on all three chains (walletCurveEvmCore.ts). */
-export const EVM_CURVE = '0x4e85bc5bd6f08fa87ceb749372e34226556837e8';
+/** The locked-pool launch factory, which most launches use: the same address on every EVM chain (walletLaunchEvmCore.ts `launch.factory`). */
+export const EVM_LAUNCH_FACTORY = '0x509be9ff85607911c221a252b80308e5ce7f0f56';
+/** The Aretia curve contract of each chain (walletCurveEvmCore.ts). */
+export const EVM_CURVES: Readonly<Record<EvmLaunchChain, string>> = {
+  bnb: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8',
+  ethereum: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8',
+  polygon: '0x4e85bc5bd6f08fa87ceb749372e34226556837e8',
+  base: '0x8bed6801fef794922922326a805fbe0c9b4fd15a',
+  robinhood: '0x5656d13f6fb57a212a4e3dd805036ce8d43e71d7',
+};
 
 export const SOLANA_FEE_WALLET = '2tcBrd1JQjL8VHNFRYB1EurbyLiVAKZTYTYk94aVoZX2';
 export const SOLANA_FEE_LAMPORTS = 50_000_000n;
@@ -29,6 +39,8 @@ const hex = (b: Uint8Array): string => [...b].map((x) => x.toString(16).padStart
 export const selector = (signature: string): string => '0x' + hex(keccak256(enc.encode(signature))).slice(0, 8);
 /** keccak256("TokenCreated(address,address,string,string,uint8,uint256)") */
 export const TOKEN_CREATED_TOPIC = '0x' + hex(keccak256(enc.encode('TokenCreated(address,address,string,string,uint8,uint256)')));
+/** The locked-pool factory's event. Its data starts with the same four fields as TokenCreated. */
+export const TOKEN_LAUNCHED_TOPIC = '0x' + hex(keccak256(enc.encode('TokenLaunched(address,address,address,string,string,uint8,uint256,uint256,uint256)')));
 
 export const tokenKey = (chain: LaunchChain, address: string): string => `${chain}:${chain === 'solana' ? address : address.toLowerCase()}`;
 
@@ -141,14 +153,16 @@ export interface DecodedCreated extends LaunchRecord {
 }
 
 /**
- * Reads one TokenCreated log. It accepts only a log emitted by the approved factory of that chain with the right event topic and exactly the
- * indexed token and creator topics; anything else, or data that does not decode, is null. Name and symbol are cleaned; createdAt is filled in
+ * Reads one creation log: TokenCreated from the chain's token factory, or TokenLaunched (which also names the pool) from the locked-pool
+ * factory. It accepts only a log emitted by the right factory with that factory's own event topic and exactly its indexed topics; anything else, or data that does not decode, is null. Name and symbol are cleaned; createdAt is filled in
  * later from the block time.
  */
 export function decodeTokenCreated(chain: EvmLaunchChain, log: RpcLog): DecodedCreated | null {
-  if (typeof log.address !== 'string' || log.address.toLowerCase() !== EVM_FACTORIES[chain]) return null;
+  const from = typeof log.address === 'string' ? log.address.toLowerCase() : '';
+  const locked = from === EVM_LAUNCH_FACTORY;
+  if (!locked && from !== EVM_FACTORIES[chain]) return null;
   const topics = log.topics;
-  if (!Array.isArray(topics) || topics.length !== 3 || String(topics[0]).toLowerCase() !== TOKEN_CREATED_TOPIC) return null;
+  if (!Array.isArray(topics) || topics.length !== (locked ? 4 : 3) || String(topics[0]).toLowerCase() !== (locked ? TOKEN_LAUNCHED_TOPIC : TOKEN_CREATED_TOPIC)) return null;
   const t1 = String(topics[1]).toLowerCase();
   const t2 = String(topics[2]).toLowerCase();
   if (!/^0x0{24}[0-9a-f]{40}$/.test(t1) || !/^0x0{24}[0-9a-f]{40}$/.test(t2)) return null;

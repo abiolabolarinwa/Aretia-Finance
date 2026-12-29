@@ -6,9 +6,9 @@ import { D1LaunchStore, type D1Db } from './d1Store';
 import { MissingTableError } from './store';
 
 /** A real SQLite database with the real d1-aretia schema, behind the D1 binding interface. */
-function sqlite(schema = true): D1Db {
-  const raw = new DatabaseSync(':memory:');
-  if (schema) raw.exec(readFileSync(join(__dirname, '..', '..', '..', 'd1-aretia', '0006_launchbox.sql'), 'utf8'));
+const migration = (name: string): string => readFileSync(join(__dirname, '..', '..', '..', 'd1-aretia', name), 'utf8');
+function sqlite(schema = true, raw = new DatabaseSync(':memory:')): D1Db {
+  if (schema) raw.exec(migration('0006_launchbox.sql'));
   const stmt = (sql: string, values: unknown[] = []) => ({
     bind: (...v: unknown[]) => stmt(sql, v.map((x) => (x === undefined ? null : x))),
     all: async <T,>() => ({ results: raw.prepare(sql).all(...(values as never[])) as T[] }),
@@ -53,6 +53,23 @@ describe('Launch Box on D1', () => {
     await s.setCursor('bnb', '20', 2, null);
     expect(await s.getCursor('bnb')).toEqual({ chain: 'bnb', cursor: '20', updatedAt: 2, stats: null });
     expect(await s.cursors()).toHaveLength(1);
+  });
+
+  it('0009 keeps every stored token and cursor, and lets Base and Robinhood Chain in', async () => {
+    const raw = new DatabaseSync(':memory:');
+    const s = new D1LaunchStore(sqlite(true, raw));
+    await s.insertNew([evmToken, solToken], 1);
+    await s.setCursor('bnb', '10', 1, { indexed: 1 });
+    await expect(s.setCursor('base', '1', 1, null)).rejects.toThrow();
+    const before = await s.list(10);
+    raw.exec(migration('0009_launchbox_base_robinhood.sql'));
+    expect(await s.list(10)).toEqual(before);
+    expect((await s.getCursor('bnb'))?.cursor).toBe('10');
+    for (const chain of ['base', 'robinhood'] as const) {
+      await s.setCursor(chain, '1', 1, null);
+      expect(await s.insertNew([{ ...evmToken, chain }], 2)).toBe(1);
+    }
+    expect(await s.count('base')).toBe(1);
   });
 
   it('says when the migration has not been applied', async () => {

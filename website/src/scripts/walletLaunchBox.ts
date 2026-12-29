@@ -525,7 +525,7 @@ export function initLaunchBox(o: LaunchBoxOptions): { onShow(): void } {
       return;
     }
     if (data.launches.length === 0) {
-      listHost.append(empty('No tokens launched yet', 'Every token created with Aretia Launch, on Solana, BNB Chain, Ethereum and Polygon, is listed here. Be the first.', true));
+      listHost.append(empty('No tokens launched yet', 'Every token created with Aretia Launch, on Solana, BNB Chain, Ethereum, Polygon, Base and Robinhood Chain, is listed here. Be the first.', true));
       return;
     }
     const rows = viewLaunches(data.launches, filter, sort);

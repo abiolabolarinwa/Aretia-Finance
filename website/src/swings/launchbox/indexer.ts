@@ -2,7 +2,8 @@
  * The Launch Box indexer. Run on a schedule (and, when it has gone quiet, once by a page visit) by the site's server: it reads each chain a
  * little further than last time and records every Aretia-created token it finds. Nothing a browser sends is ever used.
  *
- *  - EVM (BNB Chain, Ethereum, Polygon): the factory's TokenCreated events in confirmed blocks after the stored block number. Free public nodes
+ *  - EVM (BNB Chain, Ethereum, Polygon, Base, Robinhood Chain): the creation events of both Aretia factories (the token factory and the
+ *    locked-pool launch factory) in confirmed blocks after the stored block number. Free public nodes
  *    refuse old log queries, so history is also rebuilt from the factory's own creation count (its contract nonce): token number n lives at
  *    a computable address, and its name, symbol, decimals and supply can be read from the chain at any time. That count is also a check:
  *    "expected" in the stats is how many tokens the factory has made, "indexed" how many are stored.
@@ -20,9 +21,11 @@
  */
 import {
   EVM_FACTORIES,
+  EVM_LAUNCH_FACTORY,
   SOLANA_FEE_WALLET,
   TOKEN_2022_PROGRAM,
   TOKEN_CREATED_TOPIC,
+  TOKEN_LAUNCHED_TOPIC,
   acceptSolanaLaunch,
   applyBackfill,
   applyForward,
@@ -53,16 +56,31 @@ export interface IndexerEnv {
   EVM_RPC_BNB?: string;
   EVM_RPC_ETHEREUM?: string;
   EVM_RPC_POLYGON?: string;
+  EVM_RPC_BASE?: string;
+  EVM_RPC_ROBINHOOD?: string;
 }
 
 export const PUBLIC_EVM_RPC: Readonly<Record<EvmLaunchChain, string>> = {
   bnb: 'https://bsc-rpc.publicnode.com',
   ethereum: 'https://ethereum-rpc.publicnode.com',
   polygon: 'https://polygon-bor-rpc.publicnode.com',
+  base: 'https://base-rpc.publicnode.com',
+  // Robinhood's own node: the publicnode one refuses log queries (checked 2026-12-29).
+  robinhood: 'https://rpc.mainnet.chain.robinhood.com',
 };
-const ENV_KEY: Readonly<Record<EvmLaunchChain, keyof IndexerEnv>> = { bnb: 'EVM_RPC_BNB', ethereum: 'EVM_RPC_ETHEREUM', polygon: 'EVM_RPC_POLYGON' };
+/** Asked in turn when the public node turns a request away (it limits busy addresses). They serve everything but useful log ranges. */
+const BACKUP_RPC: Readonly<Record<EvmLaunchChain, readonly string[]>> = {
+  bnb: ['https://bsc-dataseed.bnbchain.org', 'https://1rpc.io/bnb'],
+  ethereum: ['https://1rpc.io/eth'],
+  polygon: ['https://polygon.drpc.org', 'https://1rpc.io/matic'],
+  base: ['https://base.drpc.org', 'https://1rpc.io/base'],
+  robinhood: ['https://robinhood-rpc.publicnode.com'],
+};
+const ENV_KEY: Readonly<Record<EvmLaunchChain, keyof IndexerEnv>> = { bnb: 'EVM_RPC_BNB', ethereum: 'EVM_RPC_ETHEREUM', polygon: 'EVM_RPC_POLYGON', base: 'EVM_RPC_BASE', robinhood: 'EVM_RPC_ROBINHOOD' };
+/** The node for a chain: the owner's when one is set, else the public one. */
+export const evmNodeUrl = (env: IndexerEnv, chain: EvmLaunchChain): string => env[ENV_KEY[chain]]?.trim() || PUBLIC_EVM_RPC[chain];
 /** Blocks to wait for before trusting a log, per chain. */
-const CONFIRMATIONS: Readonly<Record<EvmLaunchChain, number>> = { bnb: 3, ethereum: 2, polygon: 12 };
+const CONFIRMATIONS: Readonly<Record<EvmLaunchChain, number>> = { bnb: 3, ethereum: 2, polygon: 12, base: 10, robinhood: 20 };
 /** Blocks per log query: well inside what free nodes allow (Polygon refuses more than 10,000; BNB serves only the last few thousand). */
 const SPAN = 2000;
 /** On the first run, how far behind the latest block to start reading logs. Older tokens come from the creation count. */
@@ -119,10 +137,28 @@ class Rpc {
   constructor(
     private readonly url: string,
     private readonly fetchImpl: typeof fetch,
+    private readonly backups: readonly string[] = [],
   ) {}
 
+  /** Asks the node; when it turns the request away, the backups in turn. Log queries have their own backups (getLogsFrom). */
   async call(method: string, params: unknown[]): Promise<unknown> {
-    const res = await this.fetchImpl(this.url, {
+    try {
+      return await this.ask(this.url, method, params);
+    } catch (first) {
+      if (!(first instanceof NodeRefusal) || method === 'eth_getLogs') throw first;
+      for (const url of this.backups) {
+        try {
+          return await this.ask(url, method, params);
+        } catch {
+          // Try the next one.
+        }
+      }
+      throw first;
+    }
+  }
+
+  private async ask(url: string, method: string, params: unknown[]): Promise<unknown> {
+    const res = await this.fetchImpl(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -142,7 +178,7 @@ const pad32 = (a: string): string => a.slice(2).toLowerCase().padStart(64, '0');
 
 export async function indexEvmChain(chain: EvmLaunchChain, d: IndexerDeps, deadline: number): Promise<ChainReport> {
   let own = d.env[ENV_KEY[chain]]?.trim();
-  let rpc = new Rpc(own || PUBLIC_EVM_RPC[chain], d.fetchImpl);
+  let rpc = own ? new Rpc(own, d.fetchImpl) : new Rpc(PUBLIC_EVM_RPC[chain], d.fetchImpl, BACKUP_RPC[chain]);
   // A node the owner configured that is down, expired or wrong must not freeze the index: the free public node is used instead (it
   // serves recent blocks, which is all the log window needs; older tokens come from the creation count below).
   if (own) {
@@ -151,10 +187,10 @@ export async function indexEvmChain(chain: EvmLaunchChain, d: IndexerDeps, deadl
     } catch (e) {
       console.warn(`launchbox: the configured ${chain} node failed (${String(e instanceof Error ? e.message : e).slice(0, 120)}); using the public node`);
       own = undefined;
-      rpc = new Rpc(PUBLIC_EVM_RPC[chain], d.fetchImpl);
+      rpc = new Rpc(PUBLIC_EVM_RPC[chain], d.fetchImpl, BACKUP_RPC[chain]);
     }
   }
-  const factory = EVM_FACTORIES[chain];
+  const factories = [EVM_FACTORIES[chain], EVM_LAUNCH_FACTORY];
   const report: ChainReport = { chain, added: 0, cursor: null };
   const row = await d.store.getCursor(chain);
   let cursor = row?.cursor ?? null;
@@ -168,7 +204,7 @@ export async function indexEvmChain(chain: EvmLaunchChain, d: IndexerDeps, deadl
       if (!w) break;
       let logs: unknown;
       try {
-        logs = await getLogsFrom(chain, rpc, d.fetchImpl, { address: factory, topics: [TOKEN_CREATED_TOPIC], fromBlock: hexNum(w.from), toBlock: hexNum(w.to) });
+        logs = await getLogsFrom(chain, rpc, d.fetchImpl, { address: factories, topics: [CREATION_TOPICS], fromBlock: hexNum(w.from), toBlock: hexNum(w.to) });
       } catch (e) {
         // A free node cannot answer for blocks this old. Skip to the recent window; the creation count below picks up what was skipped.
         const safe = latest - CONFIRMATIONS[chain];
@@ -197,20 +233,27 @@ export async function indexEvmChain(chain: EvmLaunchChain, d: IndexerDeps, deadl
         if (Number.isFinite(ts)) times.set(b, ts * 1000);
       }
       const records: LaunchRecord[] = found.map((f) => ({ chain, address: f.address, name: f.name, symbol: f.symbol, decimals: f.decimals, supply: f.supply, creator: f.creator, createdAt: times.get(f.blockNumber) ?? null, tx: f.tx, source: 'factory' }));
+      const known = records.length > 0 ? await d.store.existing(chain, records.map((r) => r.address)) : new Set<string>();
       report.added += await d.store.insertNew(records, d.now());
+      // Found first by the creation count (which cannot tell who made it, or when): the log fills that in.
+      for (const r of records) if (known.has(r.address)) await d.store.patch(chain, r.address, { creator: r.creator, createdAt: r.createdAt, tx: r.tx });
       cursor = String(w.to);
       await d.store.setCursor(chain, cursor, d.now(), null);
     }
     report.cursor = cursor;
 
-    // Completeness: the factory has made `expected` tokens; fill in any that the log window did not cover.
-    const nonce = Number.parseInt(String(await rpc.call('eth_getTransactionCount', [factory, 'latest'])), 16);
-    if (!Number.isSafeInteger(nonce) || nonce < 1) throw new Error('The node gave no creation count.');
-    const expected = nonce - 1;
+    // Completeness: the two factories have made `expected` tokens; fill in any that the log window did not cover.
+    const made: { factory: string; count: number }[] = [];
+    for (const factory of factories) {
+      const nonce = Number.parseInt(String(await rpc.call('eth_getTransactionCount', [factory, 'latest'])), 16);
+      if (!Number.isSafeInteger(nonce) || nonce < 1) throw new Error('The node gave no creation count.');
+      made.push({ factory, count: nonce - 1 });
+    }
+    const expected = made.reduce((n, m) => n + m.count, 0);
     let indexed = await d.store.count(chain);
     if (indexed < expected && d.now() < deadline) {
       const all: string[] = [];
-      for (let n = 1; n <= expected && n <= 5000; n++) all.push(createAddress(factory, BigInt(n)));
+      for (const m of made) for (let n = 1; n <= m.count && n <= 5000; n++) all.push(createAddress(m.factory, BigInt(n)));
       const have = await d.store.existing(chain, all);
       const missing = all.filter((a) => !have.has(a)).slice(-MAX_NONCE_FILL);
       const records: LaunchRecord[] = [];
@@ -241,7 +284,11 @@ const LOG_BACKUP: Readonly<Record<EvmLaunchChain, readonly string[]>> = {
   bnb: ['https://bsc-dataseed.bnbchain.org', 'https://bsc-dataseed1.defibit.io'],
   ethereum: [],
   polygon: [],
+  base: [],
+  robinhood: [],
 };
+/** Either factory's creation event. */
+const CREATION_TOPICS = [TOKEN_CREATED_TOPIC, TOKEN_LAUNCHED_TOPIC];
 
 /** eth_getLogs on the main node; if it refuses (an HTTP 4xx), the backups are asked in turn before the refusal is reported. */
 async function getLogsFrom(chain: EvmLaunchChain, rpc: Rpc, fetchImpl: typeof fetch, filter: Record<string, unknown>): Promise<unknown> {
@@ -266,7 +313,7 @@ async function readEvmToken(chain: EvmLaunchChain, rpc: Rpc, address: string, hi
   if (typeof code !== 'string' || code === '0x') return null;
   if (historyFrom !== null) {
     try {
-      const logs = await rpc.call('eth_getLogs', [{ address: EVM_FACTORIES[chain], topics: [TOKEN_CREATED_TOPIC, '0x' + pad32(address)], fromBlock: '0x0', toBlock: hexNum(historyFrom) }]);
+      const logs = await rpc.call('eth_getLogs', [{ address: [EVM_FACTORIES[chain], EVM_LAUNCH_FACTORY], topics: [CREATION_TOPICS, '0x' + pad32(address)], fromBlock: '0x0', toBlock: hexNum(historyFrom) }]);
       const first = Array.isArray(logs) ? logs.map((l) => decodeTokenCreated(chain, l as never)).find((x) => x !== null) : null;
       if (first) {
         const block = (await rpc.call('eth_getBlockByNumber', [hexNum(first.blockNumber), false])) as { timestamp?: string } | null;
@@ -516,7 +563,7 @@ export async function indexSolana(d: IndexerDeps, deadline: number, recheckMs = 
 
 export async function runIndexer(d: IndexerDeps): Promise<IndexerReport> {
   const budget = d.budgetMs ?? 40_000;
-  const chains = d.chains ?? (['bnb', 'ethereum', 'polygon', 'solana'] as const);
+  const chains = d.chains ?? (['bnb', 'ethereum', 'polygon', 'base', 'robinhood', 'solana'] as const);
   // The Solana re-check has its own share of the time, so reading the chains can never use it up.
   const recheckMs = chains.includes('solana') ? (d.recheckBudgetMs ?? Math.round(budget * RECHECK_SHARE)) : 0;
   const deadline = d.now() + budget - recheckMs;

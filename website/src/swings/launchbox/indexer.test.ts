@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVM_FACTORIES, SOLANA_FEE_WALLET, TOKEN_2022_PROGRAM, TOKEN_CREATED_TOPIC, createAddress, parseSolanaState, selector } from './core';
+import { EVM_FACTORIES, EVM_LAUNCH_FACTORY, SOLANA_FEE_WALLET, TOKEN_2022_PROGRAM, TOKEN_CREATED_TOPIC, TOKEN_LAUNCHED_TOPIC, createAddress, parseSolanaState, selector } from './core';
 import { FakeLaunchStore } from './fakeStore';
 import { indexEvmChain, indexSolana, runIndexer } from './indexer';
 import { base58, base58To32 } from '../tokens/token2022';
@@ -55,7 +55,8 @@ describe('EVM indexer', () => {
     eth_blockNumber: () => '0x' + latest.toString(16),
     eth_getLogs: (p: unknown[]) => logs(p[0] as { fromBlock: string; toBlock: string }),
     eth_getBlockByNumber: () => ({ timestamp: '0x' + (1_760_000_000).toString(16) }),
-    eth_getTransactionCount: () => '0x' + nonce.toString(16),
+    // The locked-pool factory has made nothing unless a test says so.
+    eth_getTransactionCount: (p: unknown[]) => (p[0] === EVM_LAUNCH_FACTORY ? '0x1' : '0x' + nonce.toString(16)),
   });
 
   it('records a token from its TokenCreated log with the block time, and moves the cursor to the end of the window', async () => {
@@ -156,6 +157,37 @@ describe('EVM indexer', () => {
     expect(report).toMatchObject({ expected: 1, indexed: 1, added: 1 });
     expect(store.rows.get(`bnb:${old}`)).toMatchObject({ name: 'Old Coin', symbol: 'OLD', decimals: 6, supply: '777', creator: null, createdAt: null, source: 'nonce' });
     expect((await store.getCursor('bnb'))?.stats).toMatchObject({ expected: 1, indexed: 1 });
+  });
+
+  it('records a locked-pool launch on Base, and asks both factories for their logs', async () => {
+    const store = new FakeLaunchStore();
+    await store.setCursor('base', '19000', 1, null);
+    const log = { ...created(T1, 19500), address: EVM_LAUNCH_FACTORY, topics: [TOKEN_LAUNCHED_TOPIC, topic(T1), topic(CREATOR), topic('0x' + '33'.repeat(20))], data: '0x' + w(192) + w(256) + w(18) + w(1000) + w(900) + w(5) + hexStr('Locked') + hexStr('LCK') };
+    const calls: Call[] = [];
+    const handlers = { ...baseHandlers((r) => (parseInt(r.fromBlock, 16) <= 19500 && parseInt(r.toBlock, 16) >= 19500 ? [log] : []), 20_000, 1), eth_getTransactionCount: (p: unknown[]) => (p[0] === EVM_LAUNCH_FACTORY ? '0x2' : '0x1') };
+    const report = await indexEvmChain('base', { store, fetchImpl: node(handlers, calls), env: {}, now: () => 5_000 }, 1e12);
+    expect(report).toMatchObject({ added: 1, expected: 1, indexed: 1 });
+    expect(report.error).toBeUndefined();
+    expect(store.rows.get(`base:${T1}`)).toMatchObject({ name: 'Locked', symbol: 'LCK', decimals: 18, supply: '1000', creator: CREATOR, source: 'factory' });
+    expect(calls.find((c) => c.method === 'eth_getLogs')!.params[0]).toMatchObject({ address: [EVM_FACTORIES.base, EVM_LAUNCH_FACTORY], topics: [[TOKEN_CREATED_TOPIC, TOKEN_LAUNCHED_TOPIC]] });
+  });
+
+  it('fills in who made a token, and when, once its log can be read', async () => {
+    const store = new FakeLaunchStore();
+    await store.setCursor('bnb', '19000', 1, null);
+    await store.insertNew([{ chain: 'bnb', address: T1, name: 'Green', symbol: 'GRN', decimals: 18, supply: '1000', creator: null, createdAt: null, tx: null, source: 'nonce' }], 1);
+    const report = await indexEvmChain('bnb', { store, fetchImpl: node(baseHandlers((r) => (parseInt(r.fromBlock, 16) <= 19500 && parseInt(r.toBlock, 16) >= 19500 ? [created(T1, 19500)] : []))), env: {}, now: () => 5_000 }, 1e12);
+    expect(report.added).toBe(0);
+    expect(store.rows.get(`bnb:${T1}`)).toMatchObject({ creator: CREATOR, createdAt: 1_760_000_000_000 });
+  });
+
+  it('asks a backup node when the public one turns the request away', async () => {
+    const store = new FakeLaunchStore();
+    const good = node(baseHandlers(() => [], 20_000, 1));
+    const fetchImpl = (async (url: string, init: { body: string }) => (url.includes('publicnode') && !init.body.includes('eth_getLogs') ? new Response('rate limit', { status: 429 }) : good(url, init as never))) as unknown as typeof fetch;
+    const report = await indexEvmChain('base', { store, fetchImpl, env: {}, now: () => 5_000 }, 1e12);
+    expect(report.error).toBeUndefined();
+    expect(report.expected).toBe(0);
   });
 
   it('says how many tokens the factory has made, so a gap is visible', async () => {
@@ -577,7 +609,7 @@ describe('runIndexer', () => {
     });
     const report = await runIndexer({ store, fetchImpl, env: {}, now: () => 1 });
     expect(report.ok).toBe(false);
-    expect(report.chains.map((c) => [c.chain, Boolean(c.error)])).toEqual([['bnb', true], ['ethereum', false], ['polygon', false], ['solana', false]]);
+    expect(report.chains.map((c) => [c.chain, Boolean(c.error)])).toEqual([['bnb', true], ['ethereum', false], ['polygon', false], ['base', false], ['robinhood', false], ['solana', false]]);
   });
 
   it('reports a missing table once, without throwing', async () => {

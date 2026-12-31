@@ -1,8 +1,9 @@
 /**
  * POST /api/record: write-only user records (d1-aretia/0003_user_records.sql). There is deliberately no read operation: the data
- * (email + wallet + activity + country/city) is private to the server and read only by an admin in Cloudflare.
+ * (email + wallet + activity + country) is private to the server and read only by an admin in Cloudflare.
  *
- *   { op: 'seen', address, network, email? }   a wallet in use; country/city come from Cloudflare, never from the page
+ *   { op: 'seen', address, network, email? }   a wallet in use; the country comes from Cloudflare, never from the page.
+ *     Region and city are not kept (owner 2026-12-31); any stored before are cleared when the wallet is next seen
  *   { op: 'activity', address, network, chain, kind, tx, tokenIn?, tokenOut?, amountIn?, amountOut? }
  *
  * An email is stored only when Privy says that email's embedded wallet is this very address, so nobody can attach an email to
@@ -20,8 +21,6 @@ export interface RecordEnv extends ProxyEnv {
 }
 export interface Place {
   country?: string | null;
-  region?: string | null;
-  city?: string | null;
 }
 export interface RecordInput {
   method: string;
@@ -74,19 +73,17 @@ export async function handleRecord(input: RecordInput) {
   const address = typeof b.address === 'string' && ADDRESS.test(b.address) ? (network === 'evm' ? b.address.toLowerCase() : b.address) : null;
   if (!network || !address || (network === 'evm') !== address.startsWith('0x')) return out(400);
   const country = plain(input.place.country, 8);
-  const region = plain(input.place.region, 60);
-  const city = plain(input.place.city, 60);
 
   if (b.op === 'seen') {
     const email = cleanEmail(b.email);
     const verified = email && (await emailOwns(email, address, network, input.env, input.fetchImpl)) ? email : null;
     await input.db
       .prepare(
-        `insert into user_wallets (address, network, email, country, region, city, first_seen, last_seen) values (?, ?, ?, ?, ?, ?, ?, ?)
+        `insert into user_wallets (address, network, email, country, first_seen, last_seen) values (?, ?, ?, ?, ?, ?)
          on conflict (address, network) do update set email = coalesce(excluded.email, user_wallets.email), country = coalesce(excluded.country, user_wallets.country),
-         region = coalesce(excluded.region, user_wallets.region), city = coalesce(excluded.city, user_wallets.city), last_seen = excluded.last_seen`,
+         region = null, city = null, last_seen = excluded.last_seen`,
       )
-      .bind(address, network, verified, country, region, city, input.now, input.now)
+      .bind(address, network, verified, country, input.now, input.now)
       .run();
     return out(204);
   }
@@ -101,10 +98,10 @@ export async function handleRecord(input: RecordInput) {
     if (seen === 'no') return out(422);
     await input.db
       .prepare(
-        `insert into user_activity (id, address, network, chain, kind, tx, token_in, token_out, amount_in, amount_out, country, city, at)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (id) do nothing`,
+        `insert into user_activity (id, address, network, chain, kind, tx, token_in, token_out, amount_in, amount_out, country, at)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (id) do nothing`,
       )
-      .bind(`${chain}:${tx}`, address, network, chain, kind, tx, plain(b.tokenIn, 64), plain(b.tokenOut, 64), plain(b.amountIn, 40), plain(b.amountOut, 40), country, city, input.now)
+      .bind(`${chain}:${tx}`, address, network, chain, kind, tx, plain(b.tokenIn, 64), plain(b.tokenOut, 64), plain(b.amountIn, 40), plain(b.amountOut, 40), country, input.now)
       .run();
     return out(204);
   }

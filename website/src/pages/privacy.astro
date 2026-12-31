@@ -2,7 +2,7 @@
 import LegalPage from '../components/typography/LegalPage.astro';
 ---
 
-<LegalPage title="Privacy" description="What Aretia Finance collects, why, who it is shared with, and how to have it deleted." updated="18 December 2026">
+<LegalPage title="Privacy" description="What Aretia Finance collects, why, who it is shared with, and how to have it deleted." updated="31 December 2026">
   <h2>Who we are</h2>
   <p>Aretia Finance runs aretiafinance.com, the Aretia app and the Aretia Wallet browser extension. For privacy questions or requests, use the <a href="/contact">contact page</a>.</p>
 
@@ -10,16 +10,21 @@ import LegalPage from '../components/typography/LegalPage.astro';
   <ul>
     <li>Aretia is self-custody. We never receive your recovery phrase or private keys, and we cannot move your funds.</li>
     <li>You can use the wallet without an account, an email address or a name.</li>
-    <li>We set no advertising or tracking cookies and use no third-party analytics.</li>
-    <li>If you choose to sign in, the little we save is tied to your public wallet address, and you can delete it yourself at any time.</li>
+    <li>We set no advertising or tracking cookies. Cloudflare, our host, measures page visits and loading speed for us.</li>
+    <li>When you connect a wallet, we save its public address, your country and the transactions you make through Aretia. If you sign in with email or Google, we save your email address with them.</li>
+    <li>You can delete those records yourself at any time.</li>
     <li>We do not sell personal data, and we do not share it for advertising.</li>
   </ul>
 
   <h2>What we collect, and why</h2>
   <ul>
     <li><strong>Public wallet address.</strong> When you connect a wallet, the page reads public balances and prices for that address from blockchains and data providers. This is needed to show you your wallet.</li>
-    <li><strong>Saved data, only if you sign in.</strong> Signing a free message (not a transaction) lets us keep, under your wallet address: favourite tokens, your swap history, alert settings, price orders, and the push addresses of the browsers or phones you turned alerts on for. This is so they follow you to other devices. The legal basis is our agreement with you to provide that feature.</li>
-    <li><strong>Anonymous counters.</strong> A daily count of visits with the country (read from the request by our host; we do not store your IP address), and, when a swap finishes or fails, the network, the two coin symbols, the wallet app's name and the kind of error. There is no wallet address, amount, cookie or identifier in them. Nothing is sent if your browser sends Do Not Track or Global Privacy Control. They tell us what is broken; the legal basis is our legitimate interest in keeping the service working.</li>
+    <li><strong>Wallet and transaction records.</strong> When you connect a wallet or create one with email or Google, we save its public address, your country (worked out by our host from your connection) and when we first and last saw it. For each swap, send, perps order or gift card you make through Aretia, we save the network, the type, the transaction, the coins and amounts, and your country. If you sign in with email or Google, we also save your email address beside your wallet address. This happens without a separate sign-in message. The records are kept in a private database that only Aretia's administrators can read, and we use them to run Aretia, help you, and understand how it is used. The legal basis is our legitimate interest in running and protecting the service; you can object or delete them at any time (see Your rights).</li>
+    <li><strong>Your profile, if you choose a @username.</strong> We keep the username, the wallets you link to it, your watchlist, and your posts, likes and reports. Usernames and posts are public.</li>
+    <li><strong>Gift cards, gas-free trades and referrals, if you use them.</strong> We keep who a gift card is from and to, the amount and message; which wallet we paid a network fee for; and which wallet referred which, with the fees earned.</li>
+    <li><strong>Data saved to your wallet, only if you sign the message.</strong> Signing a free message (not a transaction) lets us keep, under your wallet address: favourite tokens, your swap history, alert settings, price orders, and the push addresses of the browsers or phones you turned alerts on for. This is so they follow you to other devices. The legal basis is our agreement with you to provide that feature.</li>
+    <li><strong>Anonymous counters.</strong> A daily count of visits with the country (read from the request by our host; we do not store your IP address), and, when a swap finishes or fails, the network, the two coin symbols, the wallet app's name and the kind of error. There is no wallet address, amount, cookie or identifier in these counters. Nothing is sent if your browser sends Do Not Track or Global Privacy Control. They tell us what is broken; the legal basis is our legitimate interest in keeping the service working.</li>
+    <li><strong>Visits and page speed.</strong> Cloudflare Web Analytics runs on our pages and receives the page address, your browser type and how fast the page loaded. Cloudflare says it uses no cookies for this.</li>
     <li><strong>Messages you send us.</strong> Contact and application forms (through Formspree) send the name, email and message you type, used only to reply.</li>
     <li><strong>Security logs.</strong> Our hosts keep short-lived request logs (including IP addresses) to stop abuse and limit request rates. We do not use them to profile anyone.</li>
   </ul>
@@ -32,11 +37,12 @@ import LegalPage from '../components/typography/LegalPage.astro';
   <p>Some features only work by asking another service. When you use them, that service receives what it needs, usually your public address, the network and the amount, under its own privacy policy:</p>
   <ul>
     <li><strong>Hosting:</strong> Cloudflare (website and API) and Hetzner (our data server).</li>
+    <li><strong>Email and Google sign-in:</strong> Privy, which receives your email address, creates and secures your email wallet, and receives usage and error reports from its own software, which can include your wallet address. Its key export page also contains software from Coinbase and hCaptcha. If you use Google, Google knows that you signed in.</li>
     <li><strong>Blockchain access:</strong> public RPC nodes for each network, wallet-connection services (WalletConnect / Reown) and your own wallet app.</li>
     <li><strong>Swaps and moving funds:</strong> 0x and other swap routers, Circle's CCTP (moving USDC between networks), and Relay (relay.link), which moves USDC from BNB Chain into perps and carries some buys between networks.</li>
     <li><strong>Perps:</strong> Hyperliquid, which runs the perps exchange your account is on.</li>
     <li><strong>Buying and selling with cards or banks:</strong> the card provider shown at the time (currently being chosen; none is switched on), only when you use it. They may ask you for identity checks; we do not receive those documents.</li>
-    <li><strong>Prices and token data:</strong> market-data providers and token lists.</li>
+    <li><strong>Prices and token data:</strong> market-data providers such as DexScreener, and token lists. They see your connection (including your IP address) and the tokens being looked up.</li>
     <li><strong>Notifications:</strong> your browser's push service, or Firebase Cloud Messaging in the phone app. If you allow notifications in the app, we keep your phone's notification address, a copy of your watchlist and the public address of the perps account you follow to send alerts, until you turn them off or remove the app.</li>
     <li><strong>Sign-in alerts:</strong> if you sign in with email or Google, we keep a scrambled code for each device you use and which phones to alert, so we can tell you when a new device signs in. The alert names the browser, system and country of that sign-in; we do not keep those. A device is forgotten a year after it was last used.</li>
     <li><strong>Forms:</strong> Formspree.</li>
@@ -48,7 +54,8 @@ import LegalPage from '../components/typography/LegalPage.astro';
 
   <h2>How long we keep it</h2>
   <ul>
-    <li>Saved data: until you delete it. <em>[Owner decision: an automatic limit, such as two years without a sign-in, is not yet enforced.]</em></li>
+    <li>Wallet and transaction records, and data saved to your wallet: until you delete them.</li>
+    <li>Your profile, posts, gift card, gas-free trade and referral records: until you ask us to remove them, unless we must keep a record of money paid.</li>
     <li>Anonymous counters: kept as totals.</li>
     <li>Delivered alerts waiting in an inbox: removed once collected.</li>
     <li>Form messages: as long as needed to answer, then up to one year.</li>
@@ -57,7 +64,8 @@ import LegalPage from '../components/typography/LegalPage.astro';
   <h2>Your rights</h2>
   <p>Wherever you live, you can ask to see, correct, export or delete the data we hold about you, and object to or limit how we use it. Under the GDPR and UK GDPR you can also complain to your data-protection authority. Under California law (CCPA/CPRA) you have the right to know, delete and correct. We do not sell or share personal information for cross-context advertising, so there is nothing to opt out of, and we will not treat you differently for using these rights.</p>
   <ul>
-    <li><strong>Delete it yourself:</strong> in the app, while signed in, choose <em>Delete my saved data</em>. Everything saved under that wallet address is erased and every sign-in ends.</li>
+    <li><strong>Delete it yourself:</strong> in the app, while signed in, choose <em>Delete my saved data</em>. This erases your wallet and transaction records (including your email address and country), watchlist, swap history, alerts and price orders, ends every sign-in, and stops new wallet and transaction records on that device. On another device, connecting the wallet again starts new ones. Your @username, posts, gift cards, gas-free trade and referral records stay.</li>
+    <li><strong>To remove those too,</strong> or to delete without signing in, use the <a href="/contact">contact page</a>. Privy and Cloudflare hold their own records under their own policies.</li>
     <li><strong>Anything else:</strong> use the <a href="/contact">contact page</a>. We answer within 30 days and may ask you to sign a message with the wallet to prove it is yours.</li>
   </ul>
 

@@ -260,6 +260,8 @@ describe('the account endpoint', () => {
     const token = (JSON.parse((await call({ op: 'login', message: e.message, signature: e.signature })).body) as { token: string }).token;
     const out = await call({ op: 'delete-all' }, `Bearer ${token}`);
     expect([200, 207]).toContain(out.status);
+    // With no database bound, it does not claim the records are gone.
+    expect((JSON.parse(out.body) as { failed: string[] }).failed).toContain('user_records');
     expect((await call({ op: 'get' }, `Bearer ${token}`)).status).toBe(401);
   });
 

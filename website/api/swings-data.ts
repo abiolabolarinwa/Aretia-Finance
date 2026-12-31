@@ -25,6 +25,7 @@
 import { handleAdmin, handleBeacon } from './_adminStats.js';
 import { handleOwnerConvert } from './_ownerConvert.js';
 import { handleAccount } from './_swingsAccount.js';
+import { boundDb } from './_boundDb.js';
 import { handleAlertsRun, handleNotify } from './_swingsNotify.js';
 import { handleCandles } from './_swingsCandles.js';
 import { handleMeta, handleUpload } from './_swingsUpload.js';
@@ -83,7 +84,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       body = {};
     }
   }
-  if (route === 'account') out = await handleAccount({ ...common, body });
+  if (route === 'account') out = await handleAccount({ ...common, body, db: boundDb() });
   else if (route === 'referrals') out = await handleReferrals({ ...common, body });
   else if (route === 'notify') out = await handleNotify({ ...common, query, body, inboxSecret: one(req.headers['x-inbox-secret']) });
   else if (route === 'alerts-run') out = await handleAlertsRun({ ...common, query, body });

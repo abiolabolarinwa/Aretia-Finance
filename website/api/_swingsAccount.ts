@@ -4,7 +4,7 @@
  *   { op: 'nonce' }                        a single-use value to put in the sign-in message (valid five minutes)
  *   { op: 'login', message, signature }   prove control of an address; answers with a session token
  *   { op: 'sign-out-all' }                 end every session of this address, on every device
- *   { op: 'delete-all' }                   erase everything saved for this address (favourites, swaps, alerts, price orders) and sign out everywhere
+ *   { op: 'delete-all' }                   erase everything saved for this address (favourites, swaps, alerts, price orders, and the records in D1) and sign out everywhere
  *   { op: 'get' }                          the person's favourites and saved trades
  *   { op: 'favourite', chain, address, symbol, name, icon, on }   add or remove one favourite
  *   { op: 'trades', items: [...] }         save swap-history items (already-saved ones are kept as they are)
@@ -24,6 +24,8 @@ import { issueSession, loginDomains, sessionOwner, sessionSecret, sessionVersion
 import { overBudget, resetBudgets } from './_limits.js';
 import { LOGIN_WINDOW_MS } from '../src/swings/account/loginMessage.js';
 import type { TokensEnv } from './_swingsTokens.js';
+import type { D1Like } from './_d1Rest.js';
+import { eraseRecords } from './_eraseRecords.js';
 
 export interface AccountInput {
   method: string;
@@ -34,6 +36,8 @@ export interface AccountInput {
   env: TokensEnv & { SWINGS_SESSION_SECRET?: string; SWINGS_LOGIN_DOMAINS?: string };
   fetchImpl: typeof fetch;
   now: number;
+  /** Cloudflare D1, where wallet records live. Without it a delete says those could not be cleared. */
+  db?: D1Like | null;
 }
 export interface AccountOutput {
   status: number;
@@ -184,6 +188,13 @@ export async function handleAccount(input: AccountInput): Promise<AccountOutput>
         failed.push('notify_inbox');
       }
       for (const t of ['notify_channels', 'notify_prefs', 'notify_market_prefs', 'notify_market_sent', 'notify_state', 'user_price_orders', 'user_favourites', 'user_trades']) await drop(t, `owner=eq.${q}`);
+      try {
+        if (!input.db) throw new Error('no database');
+        await eraseRecords(input.db, owner.startsWith('evm:') ? 'evm' : 'solana', account);
+      } catch (e) {
+        console.error('delete-all: records not erased', e instanceof Error ? e.message : e);
+        failed.push('user_records');
+      }
       const next = (await sessionVersion(db, owner)) + 1;
       await db.call('account_sessions?on_conflict=owner', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ owner, version: next, updated_at: input.now }) });
       return json(failed.length ? 207 : 200, { ok: failed.length === 0, failed }, headers);

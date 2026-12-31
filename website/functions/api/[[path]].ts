@@ -4,6 +4,8 @@
  * (marked old) when a source fails.
  */
 import { resolveEndpoint, runLocal, type Endpoint } from '../../api/_cfLocal';
+import { bindDb } from '../../api/_boundDb';
+import type { D1Like } from '../../api/_d1Rest';
 
 /** The API's own handlers, each loaded only when one of its paths is called. */
 const HANDLERS: Record<Endpoint, () => Promise<{ default: (req: never, res: never) => unknown }>> = {
@@ -30,6 +32,7 @@ export function setApiRunner(fn: (request: Request) => Promise<Response>): void 
 }
 
 interface Env {
+  ARETIA_DB?: D1Like;
   /** Comma-separated origins of the native apps that may call the API from inside the app (capacitor://localhost, https://localhost). Empty: no cross-origin access. */
   APP_ORIGINS?: string;
 }
@@ -142,6 +145,7 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
     // The handler reads its settings from process.env: the Pages settings are handed to it (nodejs_compat).
     const proc = (globalThis as unknown as { process?: { env: Record<string, string | undefined> } }).process;
     if (proc) for (const [k, v] of Object.entries(env as Record<string, unknown>)) if (typeof v === 'string') proc.env[k] = v;
+    bindDb(env.ARETIA_DB);
     res = await runApi(request, local);
   } catch (e) {
     // The reason stays in the server log; a thrown message can name an upstream host or setting, so it is not sent to the page.

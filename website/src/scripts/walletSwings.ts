@@ -106,6 +106,7 @@ import { browserStorage, HISTORY_SAVED_EVENT, lastSwapOf, repeatLabel, SwapHisto
 import { AretiaRouter, explainNoRoute } from '../swings/router/router.js';
 import { fetchSizeImpact, searchTokens, SOL_MINT, type Quote as JupiterQuote, type TokenInfo } from './walletSwap';
 import { closeInsight, openInsight } from './walletInsights';
+import { stopRecords } from '../lib/records';
 import { canAfford, loadSlippage, quickAmountsFor, saveSlippage } from './walletQuickTrade';
 import { allInLine } from './walletAllIn';
 import { KNOWN_TOKENS, SLIPPAGE_PRESETS_BPS, autoSlippage, defaultSlippageBps, fromSmallestUnit, retrySlippageBps, toSmallestUnit } from './walletTools';
@@ -527,13 +528,14 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       });
       const wipe = el('button', { class: 'wapp__btn wapp__btn--ghost', text: 'Delete my saved data', attrs: { type: 'button' } });
       wipe.addEventListener('click', () => {
-        if (!window.confirm('Delete everything Aretia has saved for this wallet: watchlist, swap history, alerts and price orders? This cannot be undone. Your coins and your wallet are not affected.')) return;
+        if (!window.confirm('Delete everything Aretia has saved for this wallet: email, country, transaction records, watchlist, swap history, alerts and price orders? This cannot be undone. Your coins and your wallet are not affected. Your @username, posts and gift cards stay.')) return;
+        stopRecords();
         wipe.disabled = true;
         void account
           .deleteAll(session)
           .then((failed) => {
             account.signOut(sg!.family, sg!.address);
-            accountMessage = failed.length ? 'Most of your saved data was deleted; some could not be reached. Try again or contact us.' : 'Deleted. Aretia keeps nothing saved for this wallet now.';
+            accountMessage = failed.length ? 'Most of your saved data was deleted; some could not be reached. Try again or contact us.' : 'Deleted. If you have a @username, posts or gift cards, those stay. Contact us to remove them.';
           })
           .catch((e: unknown) => (accountMessage = e instanceof Error ? e.message : 'Not deleted. Try again.'))
           .finally(() => redrawAccount());

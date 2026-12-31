@@ -7,6 +7,7 @@
  *                             { op: 'fcm-subscribe', token }                 remember this phone (the Android/iPhone app, Firebase)
  *                             { op: 'device-subscribe', token, favourites, perps? } a phone with the app and no wallet (no sign-in: its token is its key)
  *                             { op: 'device-unsubscribe', token }            stop that phone's alerts
+ *                             { op: 'signin-seen' | 'signin-out', access, ... }  "New device signed in" (_signinAlerts.ts; Privy's own proof)
  *                             { op: 'unlink', id }                           remove one channel
  *                             { op: 'prefs', movePct, enabled, favourites?, bought? }
  *                                                                            how big a move to report, on/off, and which tokens: favourites,
@@ -41,6 +42,7 @@ import type { TokensEnv, TokensOutput } from './_swingsTokens.js';
 import { cleanMarketPrefs, MARKET_PREFS_OFF, type MarketPrefs } from '../src/swings/notify/market.js';
 import { deviceOwner, DEVICE_COINS, isDeviceOwner, MAX_DEVICE_FAVOURITES } from '../src/swings/notify/device.js';
 import { cleanPerpAddress, isPerpKey, runLiqAlerts, setPerpWatch } from './_swingsLiqAlerts.js';
+import { handleSignin } from './_signinAlerts.js';
 import { runMarketAlerts, type MarketAlertsEnv } from './_swingsMarketAlerts.js';
 
 export interface NotifyEnv extends TokensEnv, MarketAlertsEnv {
@@ -50,6 +52,9 @@ export interface NotifyEnv extends TokensEnv, MarketAlertsEnv {
   VAPID_SUBJECT?: string;
   /** The Firebase service account key (JSON), for notifications to the app on a phone. */
   FCM_SERVICE_ACCOUNT?: string;
+  /** Which Privy app signs people in with email and Google (public). */
+  PRIVY_APP_ID?: string;
+  PUBLIC_PRIVY_APP_ID?: string;
   /** The site's address, for links in messages. */
   SITE_ORIGIN?: string;
 }
@@ -66,6 +71,9 @@ export interface NotifyInput {
   now: number;
   /** The browser inbox's `X-Inbox-Secret` header. */
   inboxSecret?: string | null;
+  userAgent?: string | null;
+  /** The caller's country, from Cloudflare. */
+  country?: string | null;
 }
 
 const MAX_CHANNELS = 6;
@@ -327,6 +335,23 @@ export async function handleNotify(input: NotifyInput): Promise<TokensOutput> {
       return await handleDevice(input, base.db, body, headers);
     } catch {
       return json(502, { error: 'database', message: 'Phone alerts could not be reached. Try again in a moment.' }, headers);
+    }
+  }
+  if (op === 'signin-seen' || op === 'signin-out') {
+    try {
+      const out = await handleSignin({
+        db: base.db,
+        fetchImpl: input.fetchImpl,
+        now: input.now,
+        appId: input.env.PRIVY_APP_ID?.trim() || input.env.PUBLIC_PRIVY_APP_ID?.trim(),
+        userAgent: input.userAgent,
+        country: input.country,
+        body,
+        send: (ch, m) => deliver(input.env, input.fetchImpl, base.db, ch, m, input.now),
+      });
+      return json(out.status, out.data, headers);
+    } catch {
+      return json(502, { error: 'database' }, headers);
     }
   }
   let owner: string | null;

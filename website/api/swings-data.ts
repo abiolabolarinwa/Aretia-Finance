@@ -85,7 +85,7 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   }
   if (route === 'account') out = await handleAccount({ ...common, body });
   else if (route === 'referrals') out = await handleReferrals({ ...common, body });
-  else if (route === 'notify') out = await handleNotify({ ...common, query, body, inboxSecret: one(req.headers['x-inbox-secret']) });
+  else if (route === 'notify') out = await handleNotify({ ...common, query, body, inboxSecret: one(req.headers['x-inbox-secret']), userAgent: one(req.headers['user-agent']), country: one(req.headers['cf-ipcountry']) });
   else if (route === 'alerts-run') out = await handleAlertsRun({ ...common, query, body });
   else if (route === 'candles') out = await handleCandles({ ...common, query });
   else if (route === 'pools') out = await handlePools({ ...common, query });

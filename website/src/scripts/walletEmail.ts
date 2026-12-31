@@ -11,6 +11,7 @@
  */
 import { LAUNCH_HERO_HTML } from '../lib/launchHero';
 import { forgetPerpsAccount } from './walletPerpsFlag';
+import { signedInHere, signedOutHere } from './walletSigninAlert';
 import {
   EMAIL_SESSION_KEY,
   EMAIL_WALLET_NAME,
@@ -266,6 +267,7 @@ async function signOut(): Promise<void> {
   try {
     const { privy } = await loadPrivy();
     const { user } = await privy.user.get();
+    if (user) await signedOutHere(() => privy.getAccessToken());
     if (user) await privy.auth.logout({ userId: user.id });
   } catch {
     // the session ends with the page anyway
@@ -282,6 +284,8 @@ async function afterSignIn(mod: PrivyMod, privy: PrivyClient, signedIn: User, is
   byHand = true;
   // Remembered from here, not once the wallets are ready: a refresh during the set-up carries on with it instead of asking again.
   store.set(true);
+  // The account's other phones hear about a device it was never used on.
+  void signedInHere(() => privy.getAccessToken(), true);
   const user = await ensureWallets(mod, privy, signedIn);
   // Private user record (api/_records.ts) for email and Google sign-in alike; the server keeps the email only if Privy confirms it.
   {
@@ -929,6 +933,7 @@ export function initEmailWallet(id: unknown): void {
       if (!user) return false;
       // Signed out while this was under way: nothing is brought back.
       if (byHand) return true;
+      void signedInHere(() => privy.getAccessToken(), false);
       await exposeWallets(mod, privy, await ensureWallets(mod, privy, user));
       log('wallets ready');
       connectBoth();

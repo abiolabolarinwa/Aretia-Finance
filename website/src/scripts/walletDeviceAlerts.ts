@@ -66,6 +66,15 @@ const watchlist = (): { chain: string; address: string; symbol: string }[] =>
   new FavouriteStore(typeof localStorage === 'undefined' ? null : localStorage).list().slice(0, MAX_DEVICE_FAVOURITES).map((f) => ({ chain: f.chain, address: f.address, symbol: f.symbol }));
 
 let token: string | null = null;
+/** Fired when the server knows this phone. */
+export const DEVICE_READY_EVENT = 'aretia:device-ready';
+let known = false;
+/** This phone's notification address once the server knows it, else null. */
+export const phoneToken = (): string | null => (known ? token : null);
+const ready = (): void => {
+  known = true;
+  window.dispatchEvent(new Event(DEVICE_READY_EVENT));
+};
 let followed: () => string | null = () => null;
 
 /**
@@ -88,11 +97,15 @@ async function send(force: boolean): Promise<void> {
   const what = `${token.slice(-24)}|${favourites.map((f) => `${f.chain}:${f.address}`).join(',')}|${perps ?? ''}`;
   const last = get(SENT);
   const cut = last?.indexOf('|') ?? -1;
-  if (!force && last && cut > 0 && Date.now() - Number(last.slice(0, cut)) < RESEND_MS && last.slice(cut + 1) === what) return;
+  if (!force && last && cut > 0 && Date.now() - Number(last.slice(0, cut)) < RESEND_MS && last.slice(cut + 1) === what) {
+    if (!known) ready();
+    return;
+  }
   const r = await post({ op: 'device-subscribe', token, favourites, perps });
   // A phone already linked to a wallet keeps that wallet's alerts and settings; it is not told everything twice.
   markDevice(r.linked ? null : (r.id ?? null));
   put(SENT, `${Date.now()}|${what}`);
+  ready();
 }
 
 /** Turns this phone's alerts on. `force` is a press of the button: it asks again and always tells the server. */
@@ -114,6 +127,7 @@ export async function turnOffDevice(): Promise<void> {
   await post({ op: 'device-unsubscribe', token });
   markDevice(null);
   put(SENT, null);
+  known = false;
 }
 
 /** Whether the app may register this phone by itself: never against a "no", an off switch, or after a start that closed the app. Pure. */

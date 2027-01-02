@@ -909,37 +909,6 @@ export function initWalletApp(): void {
     }
   }
 
-  /** The split of the portfolio by value: one segment per top token, the rest together, with a legend beneath. */
-  function renderAllocation(all: Holding[] | null, sum: number): void {
-    const box = $('[data-alloc]');
-    const bar = $('[data-alloc-bar]');
-    const legend = $('[data-alloc-legend]');
-    if (!box || !bar || !legend) return;
-    bar.textContent = '';
-    legend.textContent = '';
-    const priced = (all ?? []).filter((h) => countsTowardTotal(h) && (h.value ?? 0) > 0);
-    box.hidden = priced.length === 0 || sum <= 0;
-    if (box.hidden) return;
-    const shades = ['#ffffff', '#e3e3e5', '#cacacc', '#2563eb'];
-    const top = priced.slice(0, shades.length);
-    const rest = priced.slice(shades.length).reduce((t, h) => t + (h.value ?? 0), 0);
-    const parts = top.map((h, i) => ({ label: h.symbol, value: h.value ?? 0, color: shades[i]! }));
-    if (rest > 0) parts.push({ label: 'Other', value: rest, color: 'rgba(255, 255, 255, 0.4)' });
-    const labels: string[] = [];
-    for (const p of parts) {
-      const pct = (p.value / sum) * 100;
-      const seg = el('span');
-      seg.style.width = `${pct}%`;
-      seg.style.background = p.color;
-      bar.append(seg);
-      const dot = el('i');
-      dot.style.background = p.color;
-      legend.append(el('li', {}, [dot, el('span', { text: p.label }), el('b', { text: `${pct < 1 ? '<1' : Math.round(pct)}%` })]));
-      labels.push(`${p.label} ${pct < 1 ? 'under 1' : Math.round(pct)}%`);
-    }
-    bar.setAttribute('aria-label', `Portfolio split: ${labels.join(', ')}`);
-  }
-
   /** The latest few transactions, for the side card on the dashboard. */
   function renderRecent(error?: string): void {
     const list = $('[data-recent]');
@@ -1099,7 +1068,6 @@ export function initWalletApp(): void {
     const body = $('[data-holdings]');
     if (!total || !sub || !body) return;
     body.textContent = '';
-    renderAllocation(null, 0);
     if (!address && !evmAccount && !ghost) {
       publishAssets(null);
       return;
@@ -1181,7 +1149,6 @@ export function initWalletApp(): void {
     else delete root!.dataset.balanceKept;
     total.textContent = pricing ? '…' : amountsHidden ? '••••' : worth;
     if (!pricing && !kept && (address || evmAccount)) saveLook(lookStore, { sol: address ?? ghost?.sol ?? null, evm: evmShown(), total: worth });
-    renderAllocation(pricing ? null : all, sum);
     sub.textContent = pricing ? `${all.length} token${all.length === 1 ? '' : 's'}; loading prices` : keptFailed ? 'Could not update just now: this is your last balance.' : all.length === 0 ? 'Add money to start, or pick a token below.' : ((): string => {
             // Plain words: only say something when part of the wallet is left out of the total.
             const left = all.length - priced.length + thinLeftOut;
@@ -2074,25 +2041,25 @@ export function initWalletApp(): void {
   // Search, as a tab of the bar on phones: the same search the round button opened.
   // Phones: the Search tab opens the Search page.
   $('[data-search-tab]')?.addEventListener('click', () => (location.hash = '#/search'));
-  $('[data-dash-buy]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-deposit]')?.click());
-  // Home on a phone: the busiest perps as cards, read once (the Perps tab reads the same list).
-  {
-    const host = $('[data-home-perps]');
-    const cards = $('[data-home-perps-cards]');
-    if (host && cards && window.matchMedia('(max-width: 720px)').matches) {
-      void import('./walletPerpsInline').then(async (m) => {
-        try {
-          await m.preloadPerps();
-        } catch {
-          return;
-        }
-        const rows = m.keptPerps();
-        if (!rows || rows.length === 0) return;
-        cards.replaceChildren(m.homePerpsCards(rows, (coin) => (location.hash = `#/perps/${encodeURIComponent(coin)}`)));
-        host.hidden = false;
-      });
-    }
-  }
+  // Home's four buttons. Buy: pick a coin. Sell: the coins on this page, each with its Sell button. Send and Receive: as on Pay and Deposit.
+  $('[data-home-buy]')?.addEventListener('click', () => (location.hash = window.matchMedia('(max-width: 720px)').matches ? '#/search' : '#/swings'));
+  $('[data-home-send]')?.addEventListener('click', () => {
+    location.hash = '#/send';
+    window.setTimeout(() => $<HTMLElement>('[data-pay-tab="send"]')?.click(), 60);
+  });
+  $('[data-home-cash]')?.addEventListener('click', () => $<HTMLButtonElement>('[data-dash-withdraw]')?.click());
+  const selling = (on: boolean): void => {
+    const box = $('#all-assets');
+    const head = $('#dash-holdings');
+    if (!box || !head) return;
+    const any = !!box.querySelector('[data-holdings] .wapp-row-btn[aria-label^="Sell"]');
+    box.classList.toggle('is-selling', on && any);
+    head.textContent = !on ? 'Your coins' : any ? 'Choose a coin to sell' : 'You have no coins to sell yet';
+    $('[data-home-sell]')?.setAttribute('aria-pressed', String(on));
+    if (on) box.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  $('[data-home-sell]')?.addEventListener('click', (e) => selling((e.currentTarget as HTMLElement).getAttribute('aria-pressed') !== 'true'));
+  window.addEventListener('hashchange', () => selling(false));
   // Home on a phone: the wallet's face beside the balance (the site bar is put away there). It follows the balance's mood and opens the
   // same menu as the face in the site bar.
   {
@@ -2315,7 +2282,7 @@ export function initWalletApp(): void {
     const tapped: { b: HTMLElement | null } = { b: null };
     const hold = (e: Event): void => {
       if (address || evmAccount || !ghost) return;
-      const b = (e.target as Element | null)?.closest<HTMLElement>('[data-dash-deposit], [data-dash-withdraw], [data-dash-move], [data-dash-buy], .nav-balance__deposit, .nav-balance__withdraw');
+      const b = (e.target as Element | null)?.closest<HTMLElement>('[data-dash-deposit], [data-dash-withdraw], [data-dash-move], [data-receive], [data-home-cash], .nav-balance__deposit, .nav-balance__withdraw');
       if (!b) return;
       e.preventDefault();
       e.stopImmediatePropagation();

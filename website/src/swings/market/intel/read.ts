@@ -21,17 +21,19 @@ export function poolsPath(page: number, now: number): string {
   return `mi_pools?select=${POOL_SELECT}&${f.join('&')}&order=vol24_usd.desc.nullslast,key.desc&limit=${PAGE}&offset=${page * PAGE}`;
 }
 
-export async function readIntelPools(reader: Reader, now: number, maxPages = MAX_POOL_PAGES): Promise<IntelPool[]> {
+/** `together`: how many pages are asked for at once (the public answer reads three at a time, the worker one). */
+export async function readIntelPools(reader: Reader, now: number, maxPages = MAX_POOL_PAGES, together = 1): Promise<IntelPool[]> {
   const out: IntelPool[] = [];
   const empty = new Map();
-  for (let page = 0; page < maxPages; page++) {
-    const got = await reader.get(poolsPath(page, now), false);
-    for (const rec of got.rows as PoolRecord[]) {
+  for (let page = 0; page < maxPages; page += together) {
+    const pages = Array.from({ length: Math.min(together, maxPages - page) }, (_, i) => page + i);
+    const got = await Promise.all(pages.map((n) => reader.get(poolsPath(n, now), false)));
+    for (const rec of got.flatMap((g) => g.rows as PoolRecord[])) {
       const row = rowFromRecord(rec, empty, now);
       const p = row ? fromMarketRow(row) : null;
       if (p) out.push(p);
     }
-    if (got.rows.length < PAGE) break;
+    if (got.some((g) => g.rows.length < PAGE)) break;
   }
   return out;
 }

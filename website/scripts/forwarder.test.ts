@@ -50,6 +50,29 @@ describe('the API forwarder keeps the last good Marketplace list', () => {
     }
   });
 
+  it('hands over the kept market mood answer at once and works out a new one behind it, once', async () => {
+    const cache = fakeCache();
+    (globalThis as unknown as { caches: unknown }).caches = { default: cache };
+    const real = globalThis.fetch;
+    const url = 'https://x.org/api/swings-market?src=intel';
+    try {
+      let n = 0;
+      globalThis.fetch = (async () => new Response(JSON.stringify({ n: ++n }), { status: 200, headers: { 'cache-control': 'public, s-maxage=60' } })) as typeof fetch;
+      const behind: Promise<unknown>[] = [];
+      const ask = (): Promise<Response> => onRequest({ request: new Request(url), env, waitUntil: (p) => void behind.push(p) });
+      expect(await (await ask()).json()).toEqual({ n: 1 });
+      await Promise.all(behind);
+      cache.expireFresh();
+      const both = await Promise.all([ask(), ask()]);
+      for (const r of both) expect(await r.json()).toMatchObject({ n: 1, stale: true });
+      await Promise.all(behind);
+      expect(n).toBe(2);
+      expect(await (await ask()).json()).toEqual({ n: 2 });
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
   it('hands on the API’s JSON reason when it answers a gateway error', async () => {
     (globalThis as unknown as { caches: unknown }).caches = { default: fakeCache() };
     const real = globalThis.fetch;

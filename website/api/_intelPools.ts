@@ -5,7 +5,7 @@
  */
 import type { Reader } from '../src/swings/mi/marketList.js';
 import type { IntelPool } from '../src/swings/market/intel/common.js';
-import { readIntelPools } from '../src/swings/market/intel/read.js';
+import { MAX_POOL_PAGES, readIntelPools } from '../src/swings/market/intel/read.js';
 
 const FRESH_MS = 60_000;
 let held: { at: number; rows: IntelPool[]; running: Promise<IntelPool[]> | null } | null = null;
@@ -19,7 +19,7 @@ export async function sharedIntelPools(reader: Reader, now: number): Promise<Int
   if (held?.running) return held.running;
   const entry = held ?? { at: -Infinity, rows: [], running: null };
   held = entry;
-  entry.running = readIntelPools(reader, now)
+  entry.running = readIntelPools(reader, now, MAX_POOL_PAGES, 3)
     .then((rows) => {
       entry.rows = rows;
       entry.at = now;

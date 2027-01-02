@@ -47,6 +47,12 @@ describe('the wallet page', () => {
   it("Home's Move tile opens the Move page (owner, 2026-12-04), not the Swap page", () => {
     expect(page).toContain('data-dash-move');
   });
+
+  it('Home is the total, Buy, Sell, Send and Receive, then the coins, then everything else', () => {
+    const at = ['data-total>', 'data-home-buy', 'data-home-sell', 'data-home-send', 'data-receive', 'id="all-assets"', 'class="wapp__card wapp-more"'].map((s) => page.indexOf(s));
+    expect(at.every((n) => n > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
 });
 
 describe('opening the wallet where the person left off', () => {

@@ -72,14 +72,10 @@ const sane = (r: MarketRow): boolean => (r.priceUsd ?? 0) >= 1e-9 && !(/^(USD[CT
 
 const skel = (cls: string, n: number): HTMLElement[] => Array.from({ length: n }, () => el('div', `${cls} whf__skel`));
 
-/** Puts the feed on phone Home right under the balance and its actions. Reads the lists once, then again when Home is shown after 60 s. */
+/** Puts the feed on phone Home under the sign-in, for someone not signed in. Reads the lists once, then again when Home is shown after 60 s. */
 export function initHomeFeed(): void {
   if (!window.matchMedia('(max-width: 720px)').matches) return;
-  // Signed in: Trending now takes the place of the Tokens section (owner 2026-12-13); holdings are in the Assets panel.
-  const tokens = document.querySelector('#all-assets');
-  const hero = document.querySelector('.wapp-dash__hero');
-  if (tokens) mountFeed(tokens, '');
-  else if (hero) mountFeed(hero, '');
+  // Signed in, Home shows the person's own coins and no feed (one simple Home); Discover has what is trending.
   // Signed out (or looking around): Home was one big sign-in card, a dead end. The sign-in is now compact and the live feed follows it.
   const gate = document.querySelector('[data-gate]');
   if (gate) mountFeed(gate, 'whf--gate');

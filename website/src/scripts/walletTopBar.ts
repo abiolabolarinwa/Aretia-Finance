@@ -46,7 +46,6 @@ export function initTopBar(): void {
   // Deposit asks how the money is coming in: crypto (an address per network), a card or PayPal, or an exchange.
   const openDepositSheet = (): void => void import('./walletDeposit').then((d) => d.openDeposit({ openPay }));
   deposit.addEventListener('click', openDepositSheet);
-  // (the bar's own Deposit, on computers, is wired below once it exists)
   // Home's two buttons (phones).
   document.querySelector('[data-dash-deposit]')?.addEventListener('click', openDepositSheet);
   document.querySelector('[data-dash-withdraw]')?.addEventListener('click', () => openPay('ramp'));
@@ -210,11 +209,6 @@ export function initTopBar(): void {
   }
   panel.append(who, over, foot, transfer, accounts, holdTitle, list, signOutCard);
   cash.append(assetsBtn, panel);
-  // Computers: Deposit on its own beside Assets, the first thing to see.
-  // "Add funds" beside More and Assets (owner 2026-12-22): the one way in to add money, not a button inside the Buy box.
-  const barDeposit = el('button', 'nav-deposit-btn', 'Add funds');
-  barDeposit.type = 'button';
-  barDeposit.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Add funds</span>';
   const setOpen = (on: boolean): void => {
     cash.classList.toggle('is-open', on);
     assetsBtn.setAttribute('aria-expanded', String(on));
@@ -240,7 +234,6 @@ export function initTopBar(): void {
     if (!cash.contains(e.target as Node)) setOpen(false);
   });
   window.addEventListener('hashchange', () => setOpen(false));
-  barDeposit.addEventListener('click', openDepositSheet);
   for (const b of [deposit, withdraw]) b.addEventListener('click', () => setOpen(false));
   const money = (n: number): string => formatFiat(n) ?? '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
   const paintAssets = (): void => {
@@ -327,13 +320,12 @@ export function initTopBar(): void {
         if (end) end.before(cash);
         else bar.append(cash);
       }
-      if (barDeposit.nextElementSibling !== cash) cash.before(barDeposit);
-      if (theme && theme.nextElementSibling !== barDeposit) barDeposit.before(theme);
+      // No Add funds button in the bar (owner 2027-01-02): it is in the Assets menu.
+      if (theme && theme.nextElementSibling !== cash) cash.before(theme);
     } else {
       if (deposit.parentElement !== box) box.append(deposit, withdraw);
       searchBtn.remove();
       cash.remove();
-      barDeposit.remove();
       if (brand) {
         if (brand.nextElementSibling !== box) brand.after(box);
       } else if (bar.firstElementChild !== box) bar.prepend(box);
@@ -350,7 +342,6 @@ export function initTopBar(): void {
     deposit.hidden = !on;
     withdraw.hidden = !on;
     cash.hidden = !on;
-    barDeposit.hidden = !on;
     paintAssets();
     connect.hidden = on;
     eye.hidden = !on;

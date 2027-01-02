@@ -43,6 +43,12 @@ const EDGE_CACHED = new Set(['/api/swings-ohlcv', '/api/swings-market', '/api/sw
 const LAST_GOOD = '/api/swings-market';
 const LAST_GOOD_SECONDS = 86_400;
 /**
+ * The market mood, rising/falling and venues answer takes several seconds to work out. A kept copy up to this old is handed over at once
+ * (marked old; the cards show its age) while a new one is worked out behind it, so nobody waits for the sum.
+ */
+const SERVE_OLD_MS = 6 * 3_600_000;
+const workingOut = new Set<string>();
+/**
  * Candles keep a day-long copy per pool and candle size (not per time window), served marked old, and cut to the window asked for, when the
  * API or the price service fails or refuses. The free price service allows each caller only a few requests a minute, so a burst of opens
  * (or a quiet minute after one) would otherwise leave the chart empty although the same pool was read a moment ago.
@@ -93,7 +99,7 @@ function fromKept(hit: Response): Response {
 /** The Market Indexer's public read API: every GET under it is shared data, and the answer says how long it may be kept (s-maxage). */
 const edgeCacheable = (pathname: string): boolean => EDGE_CACHED.has(pathname) || pathname === '/api/v1' || pathname.startsWith('/api/v1/');
 
-async function handle(context: { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }): Promise<Response> {
+async function handle(context: { request: Request; env: Env; waitUntil?: (p: Promise<unknown>) => void }, behind = false): Promise<Response> {
   const { request, env } = context;
   const incoming = new URL(request.url);
   const local = resolveEndpoint(incoming.pathname);
@@ -110,7 +116,8 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
       // fall through to the API
     }
   }
-  const lastKey = new Request(`${incoming.toString()}#last-good`, { method: 'GET' });
+  // Its own address, not only a #fragment: an edge cache may ignore the fragment, and the minute-long copy would then replace the day-long one.
+  const lastKey = new Request(`${incoming.toString()}${incoming.search ? '&' : '?'}kept=last-good#last-good`, { method: 'GET' });
   /** The last good list, as a normal answer that says it is old and from when, or null when none was kept. */
   const oldCopy = async (): Promise<Response | null> => {
     if (!edge || request.method !== 'GET') return null;
@@ -140,6 +147,18 @@ async function handle(context: { request: Request; env: Env; waitUntil?: (p: Pro
       return null;
     }
   };
+  if (edge && !behind && context.waitUntil && incoming.pathname === LAST_GOOD && incoming.searchParams.get('src') === 'intel') {
+    const old = await oldCopy();
+    const at = old ? Number(((await old.clone().json()) as { at?: number }).at) : NaN;
+    if (old && Date.now() - at < SERVE_OLD_MS) {
+      const key = cacheKey.url;
+      if (!workingOut.has(key)) {
+        workingOut.add(key);
+        context.waitUntil(handle({ request, env }, true).catch(() => undefined).finally(() => workingOut.delete(key)));
+      }
+      return old;
+    }
+  }
   let res: Response;
   try {
     // The handler reads its settings from process.env: the Pages settings are handed to it (nodejs_compat).

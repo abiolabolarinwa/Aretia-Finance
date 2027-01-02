@@ -44,7 +44,8 @@ export function moodGauge(score: number): SVGSVGElement {
 function card(title: string, hint: string, tip: string): HTMLElement {
   const c = h('section', 'wapp-ov__card');
   c.title = tip;
-  c.append(h('h3', 'wapp-ov__title', title), h('p', 'wapp-ov__hint', hint));
+  c.append(h('h3', 'wapp-ov__title', title));
+  if (hint) c.append(h('p', 'wapp-ov__hint', hint));
   return c;
 }
 
@@ -69,9 +70,15 @@ function insufficient(c: HTMLElement, why: string): HTMLElement {
   return c;
 }
 
-function moodCard(intel: IntelResult | null): HTMLElement {
-  const c = card('Market mood', intel ? `of ${intel.ammi.eligible.toLocaleString('en-US')} tokens` : 'reading the index', MOOD_TIP);
-  if (!intel) return insufficient(c, 'Waiting for the index.');
+function waiting(c: HTMLElement, loading: boolean): HTMLElement {
+  if (!loading) return insufficient(c, 'The market index did not answer. Aretia keeps trying.');
+  c.append(h('p', 'wapp-ov__fine', 'Loading…'));
+  return c;
+}
+
+function moodCard(intel: IntelResult | null, loading: boolean): HTMLElement {
+  const c = card('Market mood', intel ? `of ${intel.ammi.eligible.toLocaleString('en-US')} tokens` : '', MOOD_TIP);
+  if (!intel) return waiting(c, loading);
   const m = intel.ammi;
   if (m.score === null || m.status === 'insufficient') {
     const why = m.eligible < 20 ? `Needs at least 20 eligible tokens (${m.eligible} now).` : 'The price trend or breadth could not be worked out.';
@@ -100,10 +107,10 @@ const WINDOW_NAME: Record<Window, string> = { m5: '5 minutes', h1: 'an hour', h6
 /** The window the rising / falling card shows; kept while the page is open. */
 let arfWindow: Window = 'h24';
 
-function breadthCard(intel: IntelResult | null): HTMLElement {
+function breadthCard(intel: IntelResult | null, loading: boolean): HTMLElement {
   const w = arfWindow;
   const r = intel?.arf[w] ?? null;
-  const c = card('Rising or falling', r ? `${r.eligible.toLocaleString('en-US')} eligible tokens · ${WINDOW_LABEL[w]}` : 'reading the index', `How many eligible tokens rose by more than 0.5%, fell by more than 0.5%, or stayed within 0.5% (neutral) over ${WINDOW_NAME[w]}. Every eligible token is in exactly one group. A token needs a valid price and a change over that very window, enough liquidity and to be older than the window; one token on several pools counts once.`);
+  const c = card('Rising or falling', r ? `${r.eligible.toLocaleString('en-US')} eligible tokens · ${WINDOW_LABEL[w]}` : '', `How many eligible tokens rose by more than 0.5%, fell by more than 0.5%, or stayed within 0.5% (neutral) over ${WINDOW_NAME[w]}. Every eligible token is in exactly one group. A token needs a valid price and a change over that very window, enough liquidity and to be older than the window; one token on several pools counts once.`);
   if (intel) {
     const chips = h('div', 'wapp-ov__chips');
     for (const k of ['m5', 'h1', 'h6', 'h24'] as Window[]) {
@@ -112,13 +119,14 @@ function breadthCard(intel: IntelResult | null): HTMLElement {
       b.setAttribute('aria-pressed', String(k === w));
       b.addEventListener('click', () => {
         arfWindow = k;
-        c.replaceWith(breadthCard(intel));
+        c.replaceWith(breadthCard(intel, false));
       });
       chips.append(b);
     }
     c.append(chips);
   }
-  if (!intel || !r || r.eligible === 0 || r.risingPct === null) return insufficient(c, intel ? `No token has a valid change over ${WINDOW_NAME[w]} yet.` : 'Waiting for the index.');
+  if (!intel) return waiting(c, loading);
+  if (!r || r.eligible === 0 || r.risingPct === null) return insufficient(c, `No token has a valid change over ${WINDOW_NAME[w]} yet.`);
   const pct = (n: number | null): string => (n === null ? '–' : `${n.toFixed(1)}%`);
   const row = h('div', 'wapp-ov__split3');
   for (const [cls, label, n, p] of [['is-up', 'Rising ▲', r.rising, r.risingPct], ['', 'Neutral', r.neutral, r.neutralPct], ['is-down', 'Falling ▼', r.falling, r.fallingPct]] as const) {
@@ -143,9 +151,9 @@ function breadthCard(intel: IntelResult | null): HTMLElement {
   return c;
 }
 
-function venueCard(intel: IntelResult | null): HTMLElement {
-  const c = card('Busiest venues', intel ? `of ${intel.adv.venueCount.toLocaleString('en-US')} venues · 24H` : 'reading the index', "The exchanges with the most traded value in the last 24 hours across the pools that pass the checks (each pool once; pools far over their liquidity or traded by a few accounts are left out), each one's share of the total, and its volume against the 24 hours before. Pool-level volume: a route through several pools counts in each.");
-  if (!intel) return insufficient(c, 'Waiting for the index.');
+function venueCard(intel: IntelResult | null, loading: boolean): HTMLElement {
+  const c = card('Busiest venues', intel ? `of ${intel.adv.venueCount.toLocaleString('en-US')} venues · 24H` : '', "The exchanges with the most traded value in the last 24 hours across the pools that pass the checks (each pool once; pools far over their liquidity or traded by a few accounts are left out), each one's share of the total, and its volume against the 24 hours before. Pool-level volume: a route through several pools counts in each.");
+  if (!intel) return waiting(c, loading);
   const a = intel.adv;
   if (a.venues.length === 0) return insufficient(c, 'No venue has eligible volume yet.');
   const list = h('ul', 'wapp-ov__venues');
@@ -179,11 +187,11 @@ function venueCard(intel: IntelResult | null): HTMLElement {
 }
 
 /** The band, or null when the list is too short to say anything. */
-export function overviewBand(rows: readonly MarketRow[], o: { onOpen(r: MarketRow): void; /** What the market intelligence engine worked out, or null before it has answered. */ intel: IntelResult | null }): HTMLElement | null {
+export function overviewBand(rows: readonly MarketRow[], o: { onOpen(r: MarketRow): void; /** What the market intelligence engine worked out, or null before it has answered. */ intel: IntelResult | null; /** The first read has not ended. */ loading: boolean }): HTMLElement | null {
   if (rows.length < 3) return null;
   const band = h('div', 'wapp-ov');
   const cards = h('div', 'wapp-ov__cards');
-  cards.append(moodCard(o.intel), breadthCard(o.intel), venueCard(o.intel));
+  cards.append(moodCard(o.intel, o.loading), breadthCard(o.intel, o.loading), venueCard(o.intel, o.loading));
   band.append(cards);
   return band;
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fetchMarketIntel, intelNow, resetIntelClient, validIntel } from './client.js';
+import { fetchMarketIntel, intelLoading, intelNow, resetIntelClient, validIntel } from './client.js';
 import { computeIntel } from './compute.js';
 import { NO_HISTORY } from './ammi.js';
 
@@ -27,6 +27,18 @@ describe('the page read of the market intelligence endpoint', () => {
     expect(urls[2]).toBe('/api/swings-market?src=intel');
     expect(intelNow('bnb')).not.toBeNull();
     expect(intelNow('polygon')).toBeNull();
+  });
+  it('says loading only until the first read ends, and asks again soon after an answer marked old', async () => {
+    expect(intelLoading('bnb')).toBe(true);
+    await fetchMarketIntel('bnb', 0, answer({}, false));
+    expect(intelLoading('bnb')).toBe(false);
+    let n = 0;
+    const old = (async () => (n++, new Response(JSON.stringify({ ...good, stale: true })))) as unknown as typeof fetch;
+    await fetchMarketIntel('bnb', 100_000, old);
+    await fetchMarketIntel('bnb', 110_000, old);
+    expect(n).toBe(1);
+    await fetchMarketIntel('bnb', 116_000, old);
+    expect(n).toBe(2);
   });
   it('keeps what it had when a read fails, and gives nothing (not a made-up figure) when it never had anything', async () => {
     expect(await fetchMarketIntel('bnb', 0, answer({ error: 'index' }))).toBeNull();

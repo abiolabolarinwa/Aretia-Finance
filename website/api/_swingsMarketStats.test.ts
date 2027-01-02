@@ -143,9 +143,9 @@ describe('GET /api/swings-market?src=stats', () => {
     const w = world(rows);
     const a = JSON.parse((await handleMarketStats(input(w.fetchImpl) as never)).body) as { chains: { bnb: { pools: number } } };
     expect(a.chains.bnb.pools).toBe(1_001);
-    expect(w.calls.filter((c) => c.includes('/mi_pools'))).toHaveLength(2);
+    expect(w.calls.filter((c) => c.includes('/mi_pools'))).toHaveLength(4); // the first page, then three together
     await handleMarketStats(input(w.fetchImpl, { now: NOW + 10_000 }) as never);
-    expect(w.calls.filter((c) => c.includes('/mi_pools'))).toHaveLength(2); // within 30 seconds: no new request
+    expect(w.calls.filter((c) => c.includes('/mi_pools'))).toHaveLength(4); // within 30 seconds: no new request
   });
   it('is one set of pools with the market intelligence answer: the bar total equals the venues total', async () => {
     // One pool traded $5M on $100,000 of liquidity (50 times) from 3 accounts: wash trading by the account rules, left out of both.

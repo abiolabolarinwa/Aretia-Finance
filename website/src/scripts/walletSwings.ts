@@ -32,7 +32,7 @@ import { swipeInProgress, BOARD_CHAINS, BOARD_FILL_TO, BOARD_PAGE_SIZE, hideBoar
 import { fetchMissingCaps } from './walletMarketCap.js';
 import { fetchLivePrices } from './walletMarketPrices.js';
 import { overviewBand } from './walletMarketOverview.js';
-import { fetchMarketIntel, intelNow } from '../swings/market/intel/client.js';
+import { fetchMarketIntel, intelLoading, intelNow } from '../swings/market/intel/client.js';
 import { markSelected, marketTable, tableRowKey, updateLiquidityCells, updateLiveCells, updateRatingCells, visibleRowKeys, type TableState } from './walletMarketTable.js';
 import { createLiveStream } from './walletLiveStream.js';
 import { applyLive, capAtPrice, type LiveUpdate } from '../swings/market/liveFields.js';
@@ -2817,6 +2817,8 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
     let boardFill = new Set<string>();
     /** When the overview cards' sample was last asked for, so a failing read is not repeated at every redraw. */
     let sampleTriedAt = 0;
+    // Asked for at once, beside the lists, not after them.
+    if (m.chain === '' && window.matchMedia('(min-width: 1081px)').matches) void fetchMarketIntel('', Date.now());
     /** The board on screen, so live numbers can be written into its cards. */
     let boardEl: HTMLElement | null = null;
     let stopBoardWatch: (() => void) | null = null;
@@ -3762,11 +3764,18 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
         const intelChain = m.chain;
         if (Date.now() - sampleTriedAt > 60_000 || (intel === null && Date.now() - sampleTriedAt > 15_000)) {
           sampleTriedAt = Date.now();
+          const wanted = (): boolean => target.isConnected && !page && m.chain === intelChain && m.kind !== 'favourites';
+          const wasLoading = intelLoading(intelChain);
           void fetchMarketIntel(intelChain, Date.now()).then((got) => {
-            if (got && got.asOf !== intel?.asOf && target.isConnected && !page && m.chain === intelChain && m.kind !== 'favourites') draw();
+            if (wanted() && (got ? got.asOf !== intel?.asOf : wasLoading)) draw();
+            // An older copy was handed over at once: the new one, being worked out meanwhile, is read a little later.
+            if ((got as { stale?: boolean } | null)?.stale)
+              window.setTimeout(() => {
+                if (wanted()) void fetchMarketIntel(intelChain, Date.now()).then((next) => void (next && next.asOf !== got?.asOf && wanted() && draw()));
+              }, 16_000);
           });
         }
-        const band = overviewBand(shownRows, { onOpen: userPick, intel });
+        const band = overviewBand(shownRows, { onOpen: userPick, intel, loading: intelLoading(m.chain) });
         if (band) card.insertBefore(band, bar);
       }
       if (rows !== null && lowHidden > 0 && m.kind !== 'favourites') {

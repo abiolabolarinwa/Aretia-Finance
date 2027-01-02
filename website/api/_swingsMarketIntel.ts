@@ -43,8 +43,10 @@ export async function handleMarketIntel(input: TokensInput): Promise<TokensOutpu
   if (overLimit(`marketintel:${input.ip}`, input.now)) return hit ? ok(hit.result, true) : json(429, { error: 'rate-limit' }, { ...base, 'retry-after': '30' });
   try {
     const reader = postgrestReader(url, supabaseHeaders(key), input.fetchImpl, AbortSignal.timeout(DEADLINE_MS));
-    const rows = await sharedIntelPools(reader, input.now);
-    const stored = await readHistory(reader, scope, input.now).catch(() => ({ history: { dailyVolumes: [], hourlyReturns: [], liquiditySamples: [] }, venuesPrev: null }));
+    const [rows, stored] = await Promise.all([
+      sharedIntelPools(reader, input.now),
+      readHistory(reader, scope, input.now).catch(() => ({ history: { dailyVolumes: [], hourlyReturns: [], liquiditySamples: [] }, venuesPrev: null })),
+    ]);
     const result = computeIntel(rows, scope, input.now, stored);
     if (answers.size > 20) answers.clear();
     answers.set(scope, { at: input.now, result });

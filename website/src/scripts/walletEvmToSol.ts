@@ -202,7 +202,7 @@ export function evmToSolanaPanel(o: ToSolOptions): HTMLElement | null {
   add.type = 'button';
   add.title = 'Add funds';
   add.setAttribute('aria-label', 'Add funds');
-  add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
+  add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-balance__deposit')?.click());
   head.append(el('span', 'wtb__label', 'Available balance'), el('span', 'wtb__have-wrap'));
   head.lastElementChild!.append(have, ...(sell ? [] : [add]));
 

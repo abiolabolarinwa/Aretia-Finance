@@ -38,6 +38,8 @@ const LOGO: Record<string, string> = {
   sepolia: 'ethereum',
   polygon: 'polygon',
   polygonAmoy: 'polygon',
+  base: 'base',
+  robinhood: 'robinhood',
 };
 function logo(key: string, cls: string): HTMLImageElement | HTMLSpanElement {
   const file = LOGO[key];

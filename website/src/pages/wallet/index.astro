@@ -789,8 +789,8 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .lh-step.is-current:not(.is-here), .lh-step.is-busy:not(.is-here) { border-color: var(--color-border); box-shadow: none; }
 
   .lh-chip { color: var(--color-muted); }
-  .lh-chip:not(.is-on) .lh-chip__logo { filter: grayscale(1); opacity: 0.65; }
-  .lh-chip:hover:not(:disabled):not(.is-on) .lh-chip__logo { filter: none; opacity: 1; }
+  /* Logos keep their colours: in grey, Base's plain blue square disappears on the dark page. It is a square, so it is not cut round. */
+  .lh-chip__logo[src$='/base.png'], .lh-token__netlogo[src$='/base.png'] { border-radius: 22%; }
   .lh-chip.is-on { color: #fff; background: var(--color-brand); border-color: var(--color-brand); padding-right: 12px; box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.7), 0 0 0 3px rgba(37, 99, 235, 0.2); }
   .lh-chip__check { display: grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; font-size: 11px; font-weight: 800; color: var(--color-brand); background: #fff; border-radius: 50%; }
 
@@ -5133,10 +5133,6 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
     .nav-assets__panel .nav-assets__list { flex: none; max-height: 220px; padding: 0; border-bottom: 1px solid var(--color-border); }
     .nav-assets__panel .nav-assets__sec:last-child { border-bottom: 0; padding-bottom: 0; }
     .nav-assets__panel > .nav-trend { display: none; }
-    .nav-deposit-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-left: 10px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 700; color: #fff; background: linear-gradient(135deg, #3b82f6, #60a5fa); border: 0; border-radius: 999px; box-shadow: 0 6px 18px -6px rgba(59, 130, 246, .7); cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
-    .nav-deposit-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px -8px rgba(59, 130, 246, .85); }
-    .nav-deposit-btn:active { transform: scale(.97); }
-    .nav-deposit-btn[hidden] { display: none; }
     .nav--wallet .nav__bar > .nav-cash { margin-left: 8px; }
     .nav-assets__btn { background: transparent; color: var(--color-strong); border: 1px solid var(--color-border-strong, var(--color-border)); }
     .nav-cash.is-open .nav-assets__btn { color: #60a5fa; border-color: #60a5fa; }
@@ -6743,7 +6739,7 @@ import { LAUNCH_CSS, LAUNCH_HERO_HTML } from '../../lib/launchHero';
   .lh[data-chain] .lh-chip.is-on { color: var(--chain-ink); background: var(--chain); border-color: var(--chain);
     box-shadow: 0 8px 22px -8px color-mix(in srgb, var(--chain) 80%, transparent), 0 0 0 3px color-mix(in srgb, var(--chain) 25%, transparent) !important; transition: background-color 250ms ease, box-shadow 250ms ease; }
   .lh[data-chain='solana'] .lh-chip.is-on { background: linear-gradient(90deg, #9945ff, #14f195); border-color: transparent; }
-  .lh[data-chain] .lh-chip.is-on .lh-chip__check { color: var(--chain-ink); }
+  .lh[data-chain] .lh-chip.is-on .lh-chip__check { color: var(--chain); background: var(--chain-ink); }
   .lh[data-chain] .lh-step.is-current.is-here, .lh[data-chain] .lh-step.is-busy.is-here { border-color: var(--chain); box-shadow: 0 0 0 3px color-mix(in srgb, var(--chain) 18%, transparent); }
   .lh[data-chain] :is(.lh-step.is-current, .lh-step.is-busy) .lh-step__mark, .lh[data-chain] .lh-steps-dots i.is-on { color: var(--chain-ink); background: var(--chain); }
   .lh[data-chain] .lh__bar span { background: var(--chain); }

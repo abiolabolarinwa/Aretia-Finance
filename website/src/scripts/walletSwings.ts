@@ -1386,9 +1386,9 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
   /** The box was drawn before the balances were read: the first reading draws it again, whatever it finds. */
   const UNREAD = -2;
   let depositUntil = 0;
-  // Add funds in the top bar: the balances are read again every 10 s for a while, so money that arrives turns the box into a Buy.
+  // Add funds in the Assets menu: the balances are read again every 10 s for a while, so money that arrives turns the box into a Buy.
   document.addEventListener('click', (e) => {
-    if ((e.target as Element | null)?.closest?.('.nav-deposit-btn, .nav-balance__deposit')) depositUntil = Date.now() + 10 * 60_000;
+    if ((e.target as Element | null)?.closest?.('.nav-balance__deposit')) depositUntil = Date.now() + 10 * 60_000;
   });
   window.setInterval(() => {
     if (Date.now() < depositUntil && !document.hidden && swapPanel.querySelector('.wapp__swap-empty')) window.dispatchEvent(new Event('aretia:holdings-refresh'));
@@ -1612,7 +1612,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       emptyTotal = known ? totalOf(held) : UNREAD;
       shortOfMoney = known && crossKnown;
       // Like FOMO (owner 2026-12-22): only what there is to spend, and the main button says "Insufficient balance". No long note and no
-      // Add money here: "Add funds" is in the top bar. Dollars on every network, not this network's balance alone.
+      // Add money here: "Add funds" is in the Assets menu. Dollars on every network, not this network's balance alone.
       // On a token page the Bybit layout below shows it instead: Available balance, the slider, Insufficient balance (owner 2026-12-22).
       if (!onPage) {
         row.replaceChildren(el('div', { class: 'wapp__swap-empty wapp__swap-empty--calm' }, [el('span', { class: 'wapp__sub', text: known && crossKnown ? `$${dollarsHeld(held).toFixed(2)} available` : 'Reading your balance…' })]));
@@ -1627,7 +1627,7 @@ export function initSwings(host: SwingsHost): { onShow(view: 'swings' | 'swap' |
       const wrap = el('span', { class: 'wtb__have-wrap' }, [el('span', { class: 'wtb__have', text: `${shortAmount(fromSmallestUnit(bal, from.decimals))} ${from.symbol}` })]);
       if (!selling) {
         const add = el('button', { class: 'wtb__add', text: '+', attrs: { type: 'button', title: 'Add funds', 'aria-label': 'Add funds' } });
-        add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-deposit-btn, .nav-balance__deposit')?.click());
+        add.addEventListener('click', () => document.querySelector<HTMLElement>('.nav-balance__deposit')?.click());
         wrap.append(add);
       }
       head.append(el('span', { class: 'wtb__label', text: 'Available balance' }), wrap);
